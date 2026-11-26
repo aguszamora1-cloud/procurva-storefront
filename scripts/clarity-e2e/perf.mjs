@@ -21,8 +21,8 @@ const producto = fs.readFileSync(path.join(HARDIR, 'rsw-producto.txt'), 'utf8').
 const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP www.rosariosportwear.com 127.0.0.1'] });
 
 const OBS = () => {
-  window.__m = { lcp: 0, lcpEl: '', cls: 0, lt: [], ev: [] };
-  new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__m.lcp = e.startTime; window.__m.lcpEl = (e.element?.tagName || '') + (e.element?.closest?.('.pcp') ? ' [aviso]' : ''); } }).observe({ type: 'largest-contentful-paint', buffered: true });
+  window.__m = { lcp: 0, lcpN: 0, lcpEl: '', cls: 0, lt: [], ev: [] };
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__m.lcpN += 1; window.__m.lcp = Math.max(window.__m.lcp, e.startTime); window.__m.lcpEl = (e.element?.tagName || '') + (e.element?.closest?.('.pcp') ? ' [aviso]' : ''); } }).observe({ type: 'largest-contentful-paint', buffered: true });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__m.cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__m.lt.push([e.startTime, e.duration]); }).observe({ type: 'longtask', buffered: true });
   new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.interactionId) window.__m.ev.push(e.duration); }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
@@ -41,7 +41,8 @@ async function medir(v) {
     const m = await page.evaluate(() => {
       const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0;
       const tbt = window.__m.lt.filter(([s]) => s >= fcp).reduce((a, [, d]) => a + Math.max(0, d - 50), 0);
-      return { lcp: window.__m.lcp, lcpEl: window.__m.lcpEl, cls: window.__m.cls, tbt };
+      const bloqueoTotal = window.__m.lt.reduce((a, [, d]) => a + Math.max(0, d - 50), 0);
+      return { lcp: window.__m.lcp, lcpN: window.__m.lcpN, lcpEl: window.__m.lcpEl, fcp, cls: window.__m.cls, tbt, bloqueoTotal };
     });
     fila[nombre] = m;
   }
@@ -68,7 +69,7 @@ await browser.close();
 for (const s of servidores) s.close();
 
 const q = (arr, p) => { const a = [...arr].sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(p * (a.length - 1) + 0.5))]; };
-const met = { 'LCP home': (f) => f.home.lcp, 'LCP ficha': (f) => f.ficha.lcp, 'CLS home': (f) => f.home.cls, 'CLS ficha': (f) => f.ficha.cls, 'TBT home': (f) => f.home.tbt, 'TBT ficha': (f) => f.ficha.tbt, 'INP ficha (talle+agregar)': (f) => f.inp, 'Camino al checkout (ms)': (f) => f.checkoutMs };
+const met = { 'LCP home': (f) => f.home.lcp, 'LCP ficha': (f) => f.ficha.lcp, 'CLS home': (f) => f.home.cls, 'CLS ficha': (f) => f.ficha.cls, 'TBT home': (f) => f.home.tbt, 'TBT ficha': (f) => f.ficha.tbt, 'Bloqueo total home (desde la carga)': (f) => f.home.bloqueoTotal, 'Bloqueo total ficha (desde la carga)': (f) => f.ficha.bloqueoTotal, 'FCP home': (f) => f.home.fcp, 'FCP ficha': (f) => f.ficha.fcp, 'INP ficha (talle+agregar)': (f) => f.inp, 'Camino al checkout (ms)': (f) => f.checkoutMs };
 const tabla = {};
 for (const [nombre, fn] of Object.entries(met)) {
   const a = datos.A.map(fn), b = datos.B.map(fn), c = datos.C.map(fn);
