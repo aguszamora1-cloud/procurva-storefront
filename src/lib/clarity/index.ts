@@ -15,10 +15,28 @@ import { defensasActivas, evaluarElegibilidad, type ContextoClarity, type Motivo
 import { clarityPresente, cortarClarityYRecargar, estadoCarga, programarCarga } from './cargador';
 import { contadoresNavegacion, documentoContaminado, instalarNavegacionSegura, revisarUrlActual } from './navegacionSegura';
 import { rutaExcluida, tieneParametroSensible } from './rutas';
+import { calcularEtiquetas, leerCanal, type DatosEtiquetas, type EtiquetasClarity } from './etiquetas';
 
 let config: ConfigClarity | null = null;
 let ultimaEmpresa: string | null = null;
 let ultimoMotivo: MotivoNoElegible | 'contaminado' | 'ruta_o_parametro' | 'ok' | null = null;
+let datosEtiquetas: DatosEtiquetas | null = null;
+let enviadas: Partial<EtiquetasClarity> = {};
+
+/** Manda a Clarity sólo las etiquetas que cambiaron (D11: valores de listas cerradas). */
+function enviarEtiquetas(): void {
+  try {
+    if (!datosEtiquetas || !clarityPresente() || typeof window.clarity !== 'function') return;
+    const actuales = calcularEtiquetas(datosEtiquetas, leerCanal());
+    for (const [k, v] of Object.entries(actuales) as [keyof EtiquetasClarity, string][]) {
+      if (enviadas[k] === v) continue;
+      window.clarity('set', k, v);
+      enviadas = { ...enviadas, [k]: v };
+    }
+  } catch {
+    /* una etiqueta nunca rompe la tienda */
+  }
+}
 
 function cfg(): ConfigClarity {
   if (!config) config = leerConfigClarity(import.meta.env as Record<string, string | undefined>);
@@ -97,14 +115,18 @@ export function iniciarClarity(): void {
   }
 }
 
-export function intentarCargaClarity(companyId: string | null): void {
+export function intentarCargaClarity(companyId: string | null, etiquetas?: DatosEtiquetas): void {
   try {
     if (typeof window === 'undefined' || !hostEnLista()) return;
     ultimaEmpresa = companyId;
+    if (etiquetas) datosEtiquetas = etiquetas;
     revisarUrlActual();
-    if (clarityPresente()) return;
+    if (clarityPresente()) {
+      enviarEtiquetas();
+      return;
+    }
     if (!debeCargar()) return;
-    programarCarga(cfg().projectId as string, debeCargar);
+    programarCarga(cfg().projectId as string, debeCargar, enviarEtiquetas);
   } catch {
     /* idem */
   }
@@ -120,6 +142,18 @@ export function aceptarClarity(): void {
 export function rechazarClarity(): void {
   guardarConsentimiento('comportamiento', 'denied');
   if (clarityPresente()) cortarClarityYRecargar();
+}
+
+/**
+ * ¿Están activas las defensas en este documento? (host en la lista + consentimiento).
+ * Con defensas activas, la entrada al checkout es por carga completa.
+ */
+export function defensasActivasAhora(): boolean {
+  try {
+    return typeof window !== 'undefined' && hostEnLista() && defensasActivas(contexto(null));
+  } catch {
+    return false;
+  }
 }
 
 /** ¿Este host está habilitado para el piloto? (para mostrar el aviso y el enlace del pie). */

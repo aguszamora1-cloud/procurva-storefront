@@ -281,6 +281,32 @@ for (const [q, carga] of [['?fbclid=IwAR0canario&utm_source=facebook', false], [
   });
 }
 
+// ── 5b. Etiquetas D11 ───────────────────────────────────────────────────────
+await caso('etiquetas D11: sólo claves y valores de listas cerradas; canal sin identificadores', async () => {
+  const { ctx } = await contexto(browser, { hars, consentimiento: 'granted' });
+  // Toque de anuncio guardado de una visita anterior (la de hoy llega limpia).
+  await ctx.addInitScript(() => { try { localStorage.setItem('pc_attr_last', JSON.stringify({ at: new Date().toISOString(), fbclid: 'IwAR-SECRETO-E2E', utm_campaign: 'texto libre' })); } catch {} });
+  const page = await ctx.newPage();
+  await abrir(page, url('C', WWW, producto));
+  await esperarCarga(page);
+  await page.evaluate(() => { history.pushState({}, '', '/carrito'); dispatchEvent(new PopStateEvent('popstate')); });
+  await page.waitForTimeout(1200);
+  const sets = await page.evaluate(() => (window.__dobleClarity?.calls ?? []).filter((c) => c[0] === 'set'));
+  const PERMITIDOS = {
+    tienda: /^[a-z0-9-]{1,48}$/, modalidad: /^(minorista|mayorista|otra)$/, plantilla: /^([a-z0-9-]{1,32}|ninguna)$/,
+    plantilla_version: /^(\d{1,3}|ninguna)$/, tipo_pagina: /^(inicio|listado|producto|categorias|categoria|promo|pagina|carrito|otra)$/,
+    canal: /^(directo|buscador|social|pago|email|referido|campana)$/,
+  };
+  cierto(sets.length >= 6, `sólo ${sets.length} etiquetas`);
+  for (const [, k, v] of sets) cierto(PERMITIDOS[k] && PERMITIDOS[k].test(v), `etiqueta fuera de lista: ${k}=${v}`);
+  const txt = JSON.stringify(sets);
+  cierto(!txt.includes('SECRETO') && !txt.includes('texto libre'), 'se filtró un identificador o texto libre');
+  cierto(sets.some(([, k, v]) => k === 'tipo_pagina' && v === 'carrito'), 'no actualizó tipo_pagina al navegar');
+  cierto(sets.some(([, k, v]) => k === 'canal' && v === 'pago'), 'canal');
+  await ctx.close();
+  return { etiquetas: sets };
+});
+
 // ── 6. Inicialización duplicada ─────────────────────────────────────────────
 await caso('inicialización: un solo script tras muchas navegaciones', async () => {
   const { ctx, registro } = await contexto(browser, { hars, consentimiento: 'granted' });

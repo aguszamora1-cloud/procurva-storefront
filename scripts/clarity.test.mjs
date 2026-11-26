@@ -440,3 +440,83 @@ test('newsletter: espera al aviso de privacidad y nunca abren juntos', async () 
   m.marcarAvisoPrivacidad(false);
   assert.equal(abiertos, 1, 'una sola vez');
 });
+
+// ── D11: etiquetas (CLARITY-1B) ──────────────────────────────────────────────
+test('etiquetas: tienda, modalidad, plantilla y tipo de página con valores controlados', async () => {
+  fakeDom();
+  const m = await load(`export * from '@/lib/clarity/etiquetas';`);
+  assert.equal(m.etiquetaTienda('rosariosportwear'), 'rosariosportwear');
+  for (const malo of ['Rosario Sportwear', 'a/b', 'https://x.com', '', null, 'x'.repeat(60), 'juan@mail.com']) assert.equal(m.etiquetaTienda(malo), 'otra', String(malo));
+  assert.equal(m.etiquetaModalidad('retail'), 'minorista');
+  assert.equal(m.etiquetaModalidad('wholesale'), 'mayorista');
+  assert.equal(m.etiquetaModalidad('cualquiera'), 'otra');
+  assert.deepEqual(m.etiquetasPlantilla({ id: 'atelier', version: 2 }), { plantilla: 'atelier', plantilla_version: '2' });
+  for (const t of [null, { id: 'Atelier Pro', version: 1 }, { id: 'atelier', version: 0 }, { id: 'atelier', version: 1.5 }, { id: 'x', version: '2' }])
+    assert.deepEqual(m.etiquetasPlantilla(t), { plantilla: 'ninguna', plantilla_version: 'ninguna' });
+  const casos = { '/': 'inicio', '/productos': 'listado', '/Productos/': 'listado', '/producto/abc': 'producto', '/categorias': 'categorias', '/categoria/remeras': 'categoria', '/promo/x': 'promo', '/pagina/cambios': 'pagina', '/carrito': 'carrito', '/checkout': 'otra', '/producto/a/b': 'otra', '/cualquier/cosa': 'otra' };
+  for (const [p, t] of Object.entries(casos)) assert.equal(m.etiquetaTipoPagina(p), t, p);
+});
+
+test('etiquetas: canal por categorías, sin identificadores ni texto del toque', async () => {
+  fakeDom();
+  const m = await load(`export * from '@/lib/clarity/etiquetas';`);
+  const ahora = Date.now();
+  const at = new Date(ahora - 3600e3).toISOString();
+  const casos = [
+    [null, 'directo'],
+    [{ at, fbclid: 'IwAR-secreto' }, 'pago'],
+    [{ at, gclid: 'Cj0-secreto', utm_source: 'google' }, 'pago'],
+    [{ at, utm_source: 'facebook', utm_medium: 'paid_social' }, 'pago'],
+    [{ at, utm_source: 'newsletter', utm_medium: 'email' }, 'email'],
+    [{ at, utm_source: 'ig', utm_medium: 'bio' }, 'social'],
+    [{ at, utm_source: 'instagram' }, 'social'],
+    [{ at, referrer: 'l.instagram.com' }, 'social'],
+    [{ at, referrer: 'www.google.com.ar' }, 'buscador'],
+    [{ at, referrer: 'blog.ejemplo.com' }, 'referido'],
+    [{ at, utm_source: 'volante-local', utm_campaign: 'verano' }, 'campana'],
+    [{ at: new Date(ahora - 30 * 864e5).toISOString(), fbclid: 'x' }, 'directo'],
+    [{ at: 'no-fecha', fbclid: 'x' }, 'directo'],
+  ];
+  const permitidos = new Set(['directo', 'buscador', 'social', 'pago', 'email', 'referido', 'campana']);
+  for (const [toque, esperado] of casos) {
+    const c = m.canalDesdeToque(toque, ahora);
+    assert.equal(c, esperado, JSON.stringify(toque));
+    assert.ok(permitidos.has(c));
+  }
+});
+
+test('etiquetas: se envían al inyectar y al navegar sólo cambia tipo_pagina; nunca valores fuera de lista', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/producto/1');
+  consentir(dom);
+  dom.mapa.set('pc_attr_last', JSON.stringify({ at: new Date().toISOString(), fbclid: 'IwAR-SECRETO', utm_campaign: 'texto libre' }));
+  const m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  const datos = { slug: 'rosariosportwear', storeType: 'retail', template: null, pathname: '/producto/1' };
+  m.intentarCargaClarity(RSW, datos);
+  const sets = () => dom.window.clarity.q.filter((a) => a[0] === 'set');
+  assert.deepEqual(sets(), [
+    ['set', 'tienda', 'rosariosportwear'], ['set', 'modalidad', 'minorista'], ['set', 'plantilla', 'ninguna'],
+    ['set', 'plantilla_version', 'ninguna'], ['set', 'tipo_pagina', 'producto'], ['set', 'canal', 'pago'],
+  ]);
+  dom.window.history.pushState({}, '', '/carrito');
+  m.intentarCargaClarity(RSW, { ...datos, pathname: '/carrito' });
+  assert.deepEqual(sets().slice(6), [['set', 'tipo_pagina', 'carrito']]);
+  assert.ok(!JSON.stringify(dom.window.clarity.q).includes('SECRETO'));
+  assert.ok(!JSON.stringify(dom.window.clarity.q).includes('texto libre'));
+});
+
+test('precarga del checkout: sólo con defensas activas', async () => {
+  let dom = fakeDom('https://www.rosariosportwear.com/');
+  let m = await load(INDEX, ENV_OK);
+  assert.equal(m.defensasActivasAhora(), false, 'sin consentimiento');
+  consentir(dom);
+  assert.equal(m.defensasActivasAhora(), true);
+  dom = fakeDom('https://indumentaria-vr.procurva.app/');
+  consentir(dom);
+  m = await load(INDEX, ENV_OK);
+  assert.equal(m.defensasActivasAhora(), false, 'otro host');
+  dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  m = await load(INDEX, { ...ENV_OK, VITE_CLARITY_BUSQUEDA_RESUELTA: '' });
+  assert.equal(m.defensasActivasAhora(), false, 'búsqueda pendiente');
+});

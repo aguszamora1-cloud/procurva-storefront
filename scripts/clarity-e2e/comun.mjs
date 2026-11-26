@@ -19,12 +19,25 @@ export const HOSTS = ['www.rosariosportwear.com', 'rosariosportwear.procurva.app
 
 // ── Servidor estático HTTPS con fallback de SPA a /app.html ─────────────────
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.woff2': 'font/woff2', '.webp': 'image/webp' };
-export function servir(dist, port, cert) {
+// Modos de caché:
+//   'nostore'   todo sin caché (lo que usaba CLARITY-1A; peor que producción)
+//   'vercel'    igual que producción hoy: max-age=0, must-revalidate + ETag (304)
+//   'inmutable' /assets/* (nombres con hash) inmutables 1 año; el HTML como 'vercel'
+export function servir(dist, port, cert, modo = 'vercel') {
   const srv = https.createServer({ key: fs.readFileSync(cert.key), cert: fs.readFileSync(cert.crt) }, (req, res) => {
     const u = new URL(req.url, 'https://x');
     let f = path.join(dist, decodeURIComponent(u.pathname));
     if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'app.html');
-    res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    const st = fs.statSync(f);
+    const etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+    const esAsset = u.pathname.startsWith('/assets/');
+    const cc = modo === 'nostore' ? 'no-store'
+      : modo === 'inmutable' && esAsset ? 'public, max-age=31536000, immutable'
+      : 'public, max-age=0, must-revalidate';
+    const h = { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': cc };
+    if (modo !== 'nostore') h.etag = etag;
+    if (modo !== 'nostore' && req.headers['if-none-match'] === etag) { res.writeHead(304, h); return res.end(); }
+    res.writeHead(200, h);
     fs.createReadStream(f).pipe(res);
   });
   return new Promise((r) => srv.listen(port, '127.0.0.1', () => r(srv)));
@@ -97,6 +110,10 @@ export async function contexto(browser, opts = {}) {
       registro.faltantes.push(`${q.method()} ${q.url().split('supabase.co')[1].slice(0, 120)}`);
       return r.abort();
     }
+    // Latencia de ida y vuelta a Supabase (las respuestas grabadas son instantáneas).
+    if (opts.latenciaSupabase) await new Promise((ok) => setTimeout(ok, opts.latenciaSupabase));
+    registro.supabase = registro.supabase || [];
+    registro.supabase.push({ t: Date.now(), url: q.url().split('supabase.co')[1].split('?')[0] });
     let body = resp.content?.text ?? '';
     if (resp.content?.encoding === 'base64') body = Buffer.from(body, 'base64').toString('utf8');
     if (opts.payload && /rpc\/get_storefront_by_/.test(q.url())) body = JSON.stringify(opts.payload(JSON.parse(body), q.url()));

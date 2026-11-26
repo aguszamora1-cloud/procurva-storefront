@@ -75,7 +75,7 @@ function inyectar(projectId: string): void {
  * momento exacto de inyectar; si da false no se inyecta y la marca se libera
  * para que un cambio de ruta posterior pueda volver a intentarlo.
  */
-export function programarCarga(projectId: string, debeCargar: () => boolean): void {
+export function programarCarga(projectId: string, debeCargar: () => boolean, alInyectar?: () => void): void {
   try {
     if (clarityPresente() || window.__pcClarityProgramado) return;
     window.__pcClarityProgramado = true;
@@ -83,7 +83,10 @@ export function programarCarga(projectId: string, debeCargar: () => boolean): vo
     const disparar = () =>
       enOcio(() => {
         try {
-          if (!clarityPresente() && debeCargar()) inyectar(projectId);
+          if (!clarityPresente() && debeCargar()) {
+            inyectar(projectId);
+            alInyectar?.();
+          }
           else if (!clarityPresente()) estado = 'inactivo';
         } catch {
           estado = 'fallido';
