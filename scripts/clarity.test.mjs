@@ -1,0 +1,442 @@
+// CLARITY-1A · pruebas unitarias del piloto (sin red, sin navegador).
+// Corre con `npm run test:clarity`. Empaqueta los módulos con el esbuild que trae
+// Vite (igual que store-templates.test.mjs) y los ejecuta sobre un DOM simulado.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const CACHE_DIR = resolve(repoRoot, 'node_modules/.cache/clarity-test');
+let n = 0;
+
+async function load(entry, env = {}) {
+  mkdirSync(CACHE_DIR, { recursive: true });
+  const outfile = resolve(CACHE_DIR, `m-${process.pid}-${n++}.mjs`);
+  await build({
+    stdin: { contents: entry, resolveDir: repoRoot, loader: 'ts', sourcefile: 'entry.ts' },
+    bundle: true, platform: 'node', format: 'esm', outfile, packages: 'external',
+    alias: { '@': resolve(repoRoot, 'src') },
+    define: { 'import.meta.env': JSON.stringify(env) },
+    logLevel: 'silent',
+  });
+  return import(pathToFileURL(outfile).href);
+}
+
+// ── DOM simulado mínimo ──────────────────────────────────────────────────────
+function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = false, webdriver = false } = {}) {
+  const listeners = {};
+  const nav = { assign: [], replace: [], reload: 0 };
+  const loc = new URL(href);
+  const location = {
+    get href() { return loc.href; }, get origin() { return loc.origin; }, get hostname() { return loc.hostname; },
+    get pathname() { return loc.pathname; }, get search() { return loc.search; }, get hash() { return loc.hash; },
+    assign: (u) => nav.assign.push(String(u)), replace: (u) => nav.replace.push(String(u)), reload: () => { nav.reload += 1; },
+  };
+  const historial = { push: [], replace: [] };
+  const history = {
+    pushState(_d, _u, url) { historial.push.push(String(url)); if (url) { const u = new URL(String(url), loc.href); loc.href = u.href; } },
+    replaceState(_d, _u, url) { historial.replace.push(String(url)); if (url) { const u = new URL(String(url), loc.href); loc.href = u.href; } },
+  };
+  const mapa = new Map();
+  const storage = {
+    getItem: (k) => { if (storageRoto) throw new Error('bloqueado'); return mapa.has(k) ? mapa.get(k) : null; },
+    setItem: (k, v) => { if (storageRoto) throw new Error('bloqueado'); mapa.set(k, String(v)); },
+    removeItem: (k) => mapa.delete(k),
+  };
+  const nodos = {};
+  const head = { children: [], appendChild(el) { this.children.push(el); if (el.id) nodos[el.id] = el; return el; } };
+  const cookies = [];
+  const document = {
+    readyState: 'complete', head,
+    getElementById: (id) => nodos[id] || null,
+    createElement: (tag) => ({ tagName: tag.toUpperCase(), id: '', async: false, src: '', onerror: null }),
+    set cookie(v) { cookies.push(v); }, get cookie() { return ''; },
+  };
+  const window = {
+    location, history, localStorage: storage, sessionStorage: storage, document,
+    addEventListener: (t, fn) => { (listeners[t] ||= []).push(fn); },
+    removeEventListener: (t, fn) => { listeners[t] = (listeners[t] || []).filter((f) => f !== fn); },
+    setTimeout: (fn) => { fn(); return 1; }, clearTimeout: () => {},
+    requestIdleCallback: (fn) => { fn(); return 1; },
+  };
+  window.parent = window;
+  globalThis.window = window;
+  globalThis.document = document;
+  Object.defineProperty(globalThis, 'navigator', { value: { webdriver }, configurable: true, writable: true });
+  const emitir = (t, ev) => { for (const fn of listeners[t] || []) fn(ev); };
+  return { window, document, nav, historial, listeners, emitir, cookies, head, loc, mapa };
+}
+
+const RSW = '71ee0d15-57c6-4f9d-9f3e-0585e2479d71';
+const OTRA = 'e5f81ec4-57ef-4158-8813-96a58811d102';
+const ENV_OK = {
+  VITE_CLARITY_ENABLED: '1', VITE_CLARITY_PROJECT_ID: 'labprueba01',
+  VITE_CLARITY_ALLOWED: `${RSW}@www.rosariosportwear.com,${RSW}@rosariosportwear.procurva.app`,
+  VITE_CLARITY_BUSQUEDA_RESUELTA: '1',
+};
+const consentir = (dom, e = 'granted', ts = Date.now()) =>
+  dom.mapa.set('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts } } }));
+
+// ── config ───────────────────────────────────────────────────────────────────
+test('config: apagado por defecto y validación estricta de la lista', async () => {
+  const { leerConfigClarity } = await load(`export * from '@/lib/clarity/config';`);
+  const vacia = leerConfigClarity({});
+  assert.equal(vacia.habilitado, false);
+  assert.equal(vacia.projectId, null);
+  assert.deepEqual(vacia.permitidos, []);
+  assert.equal(vacia.busquedaResuelta, false);
+  const c = leerConfigClarity({
+    VITE_CLARITY_ENABLED: '1', VITE_CLARITY_PROJECT_ID: 'AbC123xyz',
+    VITE_CLARITY_ALLOWED: ` ${RSW}@WWW.RosarioSportwear.com ,nouuid@x.com,${RSW}@*.procurva.app,${RSW}@a.com@b.com,${OTRA}@host con espacio.com,${RSW}@rosariosportwear.procurva.app:443`,
+  });
+  assert.equal(c.projectId, 'abc123xyz');
+  assert.deepEqual(c.permitidos, [{ companyId: RSW, host: 'www.rosariosportwear.com' }]);
+  assert.equal(leerConfigClarity({ VITE_CLARITY_PROJECT_ID: 'x"><script>' }).projectId, null);
+  assert.equal(leerConfigClarity({ VITE_CLARITY_PROJECT_ID: 'abc' }).projectId, null);
+});
+
+// ── rutas y parámetros ───────────────────────────────────────────────────────
+test('rutas: excluidas con mayúsculas, barras, codificación; no excluye vecinas', async () => {
+  const { rutaExcluida, normalizarRuta } = await load(`export * from '@/lib/clarity/rutas';`);
+  for (const p of ['/checkout', '/Checkout', '/CHECKOUT/', '//checkout', '/%63heckout', '/checkout/success', '/checkout/failure/', '/resena/abc123', '/Resena/ABC', '/cuenta', '/login', '/registro', '/mi-cuenta/pedidos'])
+    assert.equal(rutaExcluida(p), true, p);
+  for (const p of ['/', '/carrito', '/productos', '/checkouts', '/producto/checkout', '/resenas', '/categoria/cuenta', '/pagina/login-info'])
+    assert.equal(rutaExcluida(p), false, p);
+  assert.equal(normalizarRuta('/%E0%A4%A'), '/%e0%a4%a'); // codificación rota: no lanza
+});
+
+test('parámetros: anuncios, búsqueda, pedido y datos personales; utm y filtros permitidos', async () => {
+  const { tieneParametroSensible, urlSensible } = await load(`export * from '@/lib/clarity/rutas';`);
+  for (const s of ['?fbclid=abc', '?FBCLID=abc', '?gclid=x', '?gbraid=x', '?wbraid=x', '?ttclid=x', '?msclkid=x', '?srsltid=x', '?_gl=x', '?q=remera', '?coupon=HOLA', '?order=1&total=2', '?token=x', '?email=a@b.c', '?utm_source=fb&fbclid=1'])
+    assert.equal(tieneParametroSensible(s), true, s);
+  for (const s of ['', '?', '?utm_source=meta&utm_campaign=verano', '?categoria=remeras&orden=precio', '?color=negro', '?seccion=nuevos', '?gad_source=1'])
+    assert.equal(tieneParametroSensible(s), false, s);
+  assert.equal(tieneParametroSensible('', '#outfits'), false);
+  assert.equal(tieneParametroSensible('', '#token=abc'), true);
+  assert.equal(urlSensible(new URL('https://x.com/productos?q=hola')), true);
+  assert.equal(urlSensible(new URL('https://x.com/producto/1')), false);
+});
+
+// ── consentimiento ───────────────────────────────────────────────────────────
+test('consentimiento: falla cerrado (sin dato, versión, vencido, futuro, roto)', async () => {
+  const dom = fakeDom();
+  const m = await load(`export * from '@/lib/clarity/consentimiento';`);
+  assert.equal(m.leerConsentimiento('comportamiento'), null);
+  consentir(dom, 'granted');
+  assert.equal(m.leerConsentimiento('comportamiento'), 'granted');
+  consentir(dom, 'denied');
+  assert.equal(m.leerConsentimiento('comportamiento'), 'denied');
+  dom.mapa.set('pc_consent', JSON.stringify({ v: 99, c: { comportamiento: { e: 'granted', ts: Date.now() } } }));
+  assert.equal(m.leerConsentimiento('comportamiento'), null, 'otra versión del texto');
+  consentir(dom, 'granted', Date.now() - 183 * 864e5);
+  assert.equal(m.leerConsentimiento('comportamiento'), null, 'vencido');
+  consentir(dom, 'granted', Date.now() + 864e5);
+  assert.equal(m.leerConsentimiento('comportamiento'), null, 'fecha futura');
+  dom.mapa.set('pc_consent', '{roto');
+  assert.equal(m.leerConsentimiento('comportamiento'), null, 'JSON roto');
+  dom.mapa.set('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'yes', ts: Date.now() } } }));
+  assert.equal(m.leerConsentimiento('comportamiento'), null, 'valor inválido');
+  assert.equal(m.guardarConsentimiento('comportamiento', 'granted'), true);
+  assert.equal(m.leerConsentimiento('comportamiento'), 'granted');
+});
+
+test('consentimiento: sin almacenamiento vale sólo para este documento', async () => {
+  fakeDom('https://www.rosariosportwear.com/', { storageRoto: true });
+  const m = await load(`export * from '@/lib/clarity/consentimiento';`);
+  assert.equal(m.leerConsentimiento('comportamiento'), null);
+  assert.equal(m.guardarConsentimiento('comportamiento', 'granted'), false);
+  assert.equal(m.leerConsentimiento('comportamiento'), 'granted');
+  // Documento nuevo (módulo nuevo): no quedó nada.
+  const m2 = await load(`export * from '@/lib/clarity/consentimiento';`);
+  assert.equal(m2.leerConsentimiento('comportamiento'), null);
+});
+
+test('consentimiento: avisa cambios de otra pestaña', async () => {
+  const dom = fakeDom();
+  const m = await load(`export * from '@/lib/clarity/consentimiento';`);
+  let avisos = 0;
+  const baja = m.escucharConsentimientoExterno(() => avisos++);
+  dom.emitir('storage', { key: 'pc_consent' });
+  dom.emitir('storage', { key: 'otra' });
+  dom.emitir('storage', { key: null });
+  baja();
+  dom.emitir('storage', { key: 'pc_consent' });
+  assert.equal(avisos, 2);
+});
+
+// ── elegibilidad ─────────────────────────────────────────────────────────────
+test('elegibilidad: cada motivo, aislamiento por empresa y por host', async () => {
+  const { evaluarElegibilidad, defensasActivas } = await load(`export * from '@/lib/clarity/elegibilidad';`);
+  const { leerConfigClarity } = await load(`export * from '@/lib/clarity/config';`);
+  const config = leerConfigClarity(ENV_OK);
+  const base = { config, host: 'www.rosariosportwear.com', companyId: RSW, consentimiento: 'granted', vistaPrevia: false, enmarcada: false, automatizado: false };
+  assert.deepEqual(evaluarElegibilidad(base), { ok: true });
+  const casos = [
+    [{ config: leerConfigClarity({}) }, 'apagado'],
+    [{ config: leerConfigClarity({ ...ENV_OK, VITE_CLARITY_PROJECT_ID: '' }) }, 'sin_project_id'],
+    [{ config: leerConfigClarity({ ...ENV_OK, VITE_CLARITY_BUSQUEDA_RESUELTA: '' }) }, 'busqueda_pendiente'],
+    [{ vistaPrevia: true }, 'vista_previa'],
+    [{ enmarcada: true }, 'enmarcada'],
+    [{ automatizado: true }, 'automatizado'],
+    [{ host: 'mayoristarosario.procurva.app' }, 'host_no_permitido'],
+    [{ host: 'indumentaria-vr.procurva.app', companyId: OTRA }, 'host_no_permitido'],
+    [{ consentimiento: null }, 'sin_consentimiento'],
+    [{ consentimiento: 'denied' }, 'rechazado'],
+    [{ companyId: null }, 'sin_empresa'],
+    [{ companyId: OTRA }, 'empresa_no_permitida'],
+  ];
+  for (const [cambio, motivo] of casos) assert.deepEqual(evaluarElegibilidad({ ...base, ...cambio }), { ok: false, motivo }, motivo);
+  assert.equal(defensasActivas({ ...base, companyId: null }), true, 'defensas antes de resolver la empresa');
+  assert.equal(defensasActivas({ ...base, consentimiento: null }), false);
+});
+
+// ── cargador ─────────────────────────────────────────────────────────────────
+test('cargador: una sola inyección, ad_Storage denegado, re-chequeo al inyectar', async () => {
+  const dom = fakeDom();
+  const m = await load(`export * from '@/lib/clarity/cargador';`);
+  m.programarCarga('labprueba01', () => true);
+  m.programarCarga('labprueba01', () => true);
+  m.programarCarga('labprueba01', () => true);
+  const scripts = dom.head.children.filter((e) => e.tagName === 'SCRIPT');
+  assert.equal(scripts.length, 1);
+  assert.equal(scripts[0].src, 'https://www.clarity.ms/tag/labprueba01');
+  assert.equal(scripts[0].async, true);
+  assert.deepEqual(dom.window.clarity.q[0], ['consentv2', { ad_Storage: 'denied', analytics_Storage: 'granted' }]);
+  assert.equal(m.estadoCarga(), 'inyectado');
+  scripts[0].onerror();
+  assert.equal(m.estadoCarga(), 'fallido');
+  assert.doesNotThrow(() => dom.window.clarity('event', 'x')); // cola inerte
+});
+
+test('cargador: si al momento de inyectar ya no corresponde, no inyecta y permite reintentar', async () => {
+  const dom = fakeDom();
+  const m = await load(`export * from '@/lib/clarity/cargador';`);
+  m.programarCarga('labprueba01', () => false);
+  assert.equal(dom.head.children.length, 0);
+  assert.equal(m.estadoCarga(), 'inactivo');
+  m.programarCarga('labprueba01', () => true);
+  assert.equal(dom.head.children.length, 1);
+});
+
+test('cargador: revocación avisa a Clarity, borra cookies y recarga', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/productos');
+  const m = await load(`export * from '@/lib/clarity/cargador';`);
+  m.programarCarga('labprueba01', () => true);
+  m.cortarClarityYRecargar();
+  const q = dom.window.clarity.q.map((a) => JSON.stringify(a));
+  assert.ok(q.includes(JSON.stringify(['consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' }])));
+  assert.ok(q.includes(JSON.stringify(['consent', false])));
+  assert.ok(dom.cookies.some((c) => c.startsWith('_clck=;') && c.includes('Max-Age=0')));
+  assert.ok(dom.cookies.some((c) => c.startsWith('_clsk=;') && c.includes('domain=.rosariosportwear.com')));
+  assert.equal(dom.nav.reload, 1);
+});
+
+// ── navegación segura ────────────────────────────────────────────────────────
+function clic(dom, href, extra = {}) {
+  const a = { getAttribute: (k) => (k === 'href' ? href : extra[k] ?? null), hasAttribute: (k) => k in extra };
+  const ev = { target: { closest: () => a }, button: 0, defaultPrevented: false, metaKey: false, ctrlKey: false, shiftKey: false, altKey: false,
+    preventDefault() { this.defaultPrevented = true; }, stopped: false, stopImmediatePropagation() { this.stopped = true; }, ...extra.ev };
+  dom.emitir('click', ev);
+  return ev;
+}
+
+test('navegación: L1 clic a /checkout pasa a carga completa sólo con defensas activas', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/carrito');
+  const m = await load(`export * from '@/lib/clarity/navegacionSegura';`);
+  let activas = false;
+  m.instalarNavegacionSegura(() => activas);
+  let ev = clic(dom, '/checkout');
+  assert.equal(ev.defaultPrevented, false, 'sin defensas: comportamiento de siempre');
+  activas = true;
+  ev = clic(dom, '/checkout');
+  assert.equal(ev.defaultPrevented, true);
+  assert.equal(ev.stopped, true);
+  assert.deepEqual(dom.nav.assign, ['https://www.rosariosportwear.com/checkout']);
+  for (const [href, extra] of [['/productos', {}], ['/checkout', { ev: { ctrlKey: true } }], ['/checkout', { ev: { button: 1 } }], ['/checkout', { target: '_blank' }], ['https://otro.com/checkout', {}], ['/checkout', { download: '' }]]) {
+    const e = clic(dom, href, extra);
+    assert.equal(e.defaultPrevented, false, `${href} ${JSON.stringify(extra)}`);
+  }
+  assert.equal(m.contadoresNavegacion().l1, 1);
+});
+
+test('navegación: L2 navegarSeguro y L3 red del historial', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/producto/1');
+  const m = await load(`export * from '@/lib/clarity/navegacionSegura';`);
+  let activas = true;
+  m.instalarNavegacionSegura(() => activas);
+  const spa = [];
+  m.navegarSeguro((to) => spa.push(to), '/checkout');
+  assert.deepEqual(spa, []);
+  assert.deepEqual(dom.nav.assign, ['https://www.rosariosportwear.com/checkout']);
+  m.navegarSeguro((to) => spa.push(to), '/carrito');
+  assert.deepEqual(spa, ['/carrito']);
+  dom.window.history.pushState({}, '', '/Checkout/');
+  assert.deepEqual(dom.historial.push, [], 'no llega al historial original');
+  assert.equal(dom.nav.assign.at(-1), 'https://www.rosariosportwear.com/Checkout/');
+  dom.window.history.replaceState({}, '', '/resena/x');
+  assert.deepEqual(dom.nav.replace, ['https://www.rosariosportwear.com/resena/x']);
+  dom.window.history.replaceState({}, '', '/productos?categoria=remeras'); // CouponContext y filtros
+  assert.equal(dom.historial.replace.length, 1);
+  assert.deepEqual(m.contadoresNavegacion(), { l1: 0, l2: 1, l3: 2, l5: 0 });
+  activas = false;
+  m.navegarSeguro((to) => spa.push(to), '/checkout');
+  assert.equal(spa.at(-1), '/checkout', 'sin defensas: SPA como siempre');
+});
+
+test('navegación: documento contaminado por parámetros (inicial o por SPA)', async () => {
+  let dom = fakeDom('https://www.rosariosportwear.com/?fbclid=abc&utm_source=fb');
+  let m = await load(`export * from '@/lib/clarity/navegacionSegura';`);
+  m.instalarNavegacionSegura(() => true);
+  assert.equal(m.documentoContaminado(), true);
+  dom = fakeDom('https://www.rosariosportwear.com/');
+  m = await load(`export * from '@/lib/clarity/navegacionSegura';`);
+  m.instalarNavegacionSegura(() => true);
+  assert.equal(m.documentoContaminado(), false);
+  dom.window.history.pushState({}, '', '/productos?q=remera');
+  assert.equal(m.documentoContaminado(), true);
+  assert.equal(dom.historial.push.length, 1, 'la búsqueda sigue funcionando igual');
+  // Referrer con parámetros (pestaña nueva desde una página con ?fbclid= o ?q=).
+  for (const [ref, esperado] of [['https://www.rosariosportwear.com/?fbclid=x', true], ['https://www.rosariosportwear.com/productos?q=hola', true], ['https://www.rosariosportwear.com/checkout', true], ['https://l.facebook.com/', false], ['https://www.google.com/', false], ['', false]]) {
+    dom = fakeDom('https://www.rosariosportwear.com/producto/1');
+    dom.document.referrer = ref;
+    m = await load(`export * from '@/lib/clarity/navegacionSegura';`);
+    m.instalarNavegacionSegura(() => true);
+    assert.equal(m.documentoContaminado(), esperado, `referrer ${ref}`);
+  }
+});
+
+test('navegación: L5 recarga si con Clarity presente la URL queda sensible (atrás/adelante)', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/productos');
+  const m = await load(`export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';`);
+  m.instalarNavegacionSegura(() => true);
+  m.programarCarga('labprueba01', () => true);
+  dom.loc.href = 'https://www.rosariosportwear.com/checkout';
+  dom.emitir('popstate', {});
+  assert.equal(dom.nav.reload, 1);
+  assert.equal(m.contadoresNavegacion().l5, 1);
+});
+
+// ── orquestación completa ────────────────────────────────────────────────────
+const INDEX = `export * from '@/lib/clarity'; export * from '@/lib/clarity/cargador'; export * from '@/lib/clarity/navegacionSegura';`;
+
+test('aislamiento: fuera de la lista no instala NADA (ni historial, ni listeners)', async () => {
+  for (const [href, env] of [
+    ['https://indumentaria-vr.procurva.app/', ENV_OK],
+    ['https://mayoristarosario.procurva.app/', ENV_OK],
+    ['https://www.rosariosportwear.com/', {}],
+    ['https://www.rosariosportwear.com/', { ...ENV_OK, VITE_CLARITY_ENABLED: '0' }],
+  ]) {
+    const dom = fakeDom(href);
+    consentir(dom);
+    const push = dom.window.history.pushState;
+    const m = await load(INDEX, env);
+    m.iniciarClarity();
+    m.intentarCargaClarity(RSW);
+    assert.equal(dom.window.history.pushState, push, href);
+    assert.equal(Object.keys(dom.listeners).length, 0, href);
+    assert.equal(dom.head.children.length, 0, href);
+  }
+});
+
+test('flujo: sin consentimiento no carga; al aceptar carga; búsqueda pendiente bloquea', async () => {
+  let dom = fakeDom('https://www.rosariosportwear.com/');
+  let m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  assert.equal(dom.head.children.length, 0);
+  m.aceptarClarity();
+  assert.equal(dom.head.children.length, 1);
+
+  dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  m = await load(INDEX, { ...ENV_OK, VITE_CLARITY_BUSQUEDA_RESUELTA: '' });
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  assert.equal(dom.head.children.length, 0, 'busqueda_pendiente');
+  assert.equal(m.clarityDisponibleEnEsteHost(), false);
+});
+
+test('flujo: otra empresa en un host permitido no carga; automatización no carga', async () => {
+  let dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  let m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(OTRA);
+  assert.equal(dom.head.children.length, 0);
+  dom = fakeDom('https://www.rosariosportwear.com/', { webdriver: true });
+  consentir(dom);
+  m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  assert.equal(dom.head.children.length, 0);
+});
+
+test('flujo: llegada desde anuncio (fbclid) no carga en ese documento, ni después de navegar', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/?fbclid=IwAR123&utm_source=facebook');
+  consentir(dom);
+  const m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  dom.window.history.pushState({}, '', '/producto/1');
+  m.intentarCargaClarity(RSW);
+  assert.equal(dom.head.children.length, 0);
+  assert.equal(globalThis.window.__pcClarityDiag.motivo, 'contaminado');
+});
+
+test('flujo: en ruta excluida no carga; rechazo con Clarity presente recarga', async () => {
+  let dom = fakeDom('https://www.rosariosportwear.com/checkout');
+  consentir(dom);
+  let m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  assert.equal(dom.head.children.length, 0);
+
+  dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  assert.equal(dom.head.children.length, 1);
+  m.rechazarClarity();
+  assert.equal(dom.nav.reload, 1);
+  assert.match(dom.mapa.get('pc_consent'), /"denied"/);
+});
+
+test('flujo: revocación en otra pestaña y página restaurada (bfcache) recargan', async () => {
+  let dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  let m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  consentir(dom, 'denied');
+  dom.emitir('storage', { key: 'pc_consent' });
+  assert.equal(dom.nav.reload, 1, 'otra pestaña');
+
+  dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  dom.emitir('pageshow', { persisted: false });
+  assert.equal(dom.nav.reload, 0);
+  consentir(dom, 'granted', Date.now() - 200 * 864e5); // venció mientras estaba en caché
+  dom.emitir('pageshow', { persisted: true });
+  assert.equal(dom.nav.reload, 1, 'bfcache');
+});
+
+test('newsletter: espera al aviso de privacidad y nunca abren juntos', async () => {
+  fakeDom();
+  const m = await load(`export * from '@/lib/clarity/avisoPrivacidad';`);
+  assert.equal(m.avisoPrivacidadVisible(), false);
+  let abiertos = 0;
+  m.marcarAvisoPrivacidad(true);
+  m.alCerrarAvisoPrivacidad(() => abiertos++);
+  assert.equal(abiertos, 0);
+  m.marcarAvisoPrivacidad(false);
+  assert.equal(abiertos, 1);
+  m.marcarAvisoPrivacidad(false);
+  assert.equal(abiertos, 1, 'una sola vez');
+});

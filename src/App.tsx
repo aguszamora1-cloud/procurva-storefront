@@ -16,6 +16,7 @@ import { ContrastScope } from '@/components/ContrastScope';
 import { Analytics } from '@/components/Analytics';
 import { MetaPixelPageView } from '@/components/MetaPixelPageView';
 import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
+import { ClarityLoader } from '@/components/ClarityLoader';
 import { StoreNotFound } from '@/pages/StoreNotFound';
 import { RouteNotFound } from '@/pages/RouteNotFound';
 import { WholesalePasswordGate } from '@/pages/WholesalePasswordGate';
@@ -59,6 +60,7 @@ function StoreRoutes() {
         <Analytics />
         <MetaPixelPageView />
         <StorefrontAnalytics />
+        <ClarityLoader />
         <Layout>
           {/* El contenido de la ruta queda retenido hasta que sus bloques estén
               listos; el header y el footer nunca parpadean. */}

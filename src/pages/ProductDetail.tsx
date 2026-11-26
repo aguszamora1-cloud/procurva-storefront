@@ -51,6 +51,7 @@ import {
 import type { CustomSection, Product, ProductDetailSlot, StoreConfig, Variant } from '@/lib/types';
 import { useTypography } from '@/hooks/useTypography';
 import { useInk } from '@/hooks/useInk';
+import { navegarSeguro } from '@/lib/clarity/navegacionSegura';
 
 /**
  * Grupos visuales de la columna derecha. Los tokens de un mismo grupo que queden
@@ -684,7 +685,7 @@ export function ProductDetail() {
     if (primaryDisabled) return;
     primaryAdd();
     closeCart();
-    navigate('/checkout');
+    navegarSeguro(navigate, '/checkout');
   };
   // Mostrar los selectores únicos (un talle y un color) salvo cuando están
   // abiertas las filas por unidad.

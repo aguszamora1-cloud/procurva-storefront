@@ -114,7 +114,7 @@ export function SizeFinder({ sizes, onSelect }: Props) {
   };
 
   return (
-    <div>
+    <div data-clarity-mask="true">
       <p className="text-sm text-subtle">
         Contanos tus datos y te recomendamos el talle ideal para esta prenda.
       </p>

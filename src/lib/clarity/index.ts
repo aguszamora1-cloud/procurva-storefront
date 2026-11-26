@@ -1,0 +1,132 @@
+// CLARITY · orquestación del piloto (CLARITY-1A, todo apagado por defecto).
+//
+// main.tsx llama a iniciarClarity() antes del router. ClarityLoader (dentro del
+// router) llama a intentarCargaClarity() cuando la tienda está resuelta y en cada
+// cambio de ruta. El aviso de privacidad (pendiente de aprobación visual) usará
+// aceptarClarity() / rechazarClarity().
+//
+// En cualquier tienda o host que no esté en la lista, iniciarClarity() no instala
+// nada: ni listeners ni envolturas del historial.
+
+import { isPreviewMode } from '@/lib/previewMode';
+import { leerConfigClarity, type ConfigClarity } from './config';
+import { escucharConsentimientoExterno, guardarConsentimiento, leerConsentimiento } from './consentimiento';
+import { defensasActivas, evaluarElegibilidad, type ContextoClarity, type MotivoNoElegible } from './elegibilidad';
+import { clarityPresente, cortarClarityYRecargar, estadoCarga, programarCarga } from './cargador';
+import { contadoresNavegacion, documentoContaminado, instalarNavegacionSegura, revisarUrlActual } from './navegacionSegura';
+import { rutaExcluida, tieneParametroSensible } from './rutas';
+
+let config: ConfigClarity | null = null;
+let ultimaEmpresa: string | null = null;
+let ultimoMotivo: MotivoNoElegible | 'contaminado' | 'ruta_o_parametro' | 'ok' | null = null;
+
+function cfg(): ConfigClarity {
+  if (!config) config = leerConfigClarity(import.meta.env as Record<string, string | undefined>);
+  return config;
+}
+
+function enmarcada(): boolean {
+  try {
+    return window.parent !== window;
+  } catch {
+    return true;
+  }
+}
+
+function contexto(companyId: string | null): ContextoClarity {
+  return {
+    config: cfg(),
+    host: window.location.hostname,
+    companyId,
+    consentimiento: leerConsentimiento('comportamiento'),
+    vistaPrevia: isPreviewMode(),
+    enmarcada: enmarcada(),
+    automatizado: navigator.webdriver === true,
+  };
+}
+
+function hostEnLista(): boolean {
+  const c = cfg();
+  if (!c.habilitado || !c.projectId) return false;
+  const host = window.location.hostname.toLowerCase();
+  return c.permitidos.some((p) => p.host === host);
+}
+
+/** ¿Corresponde inyectar AHORA, en este documento y en esta URL? */
+function debeCargar(): boolean {
+  const r = evaluarElegibilidad(contexto(ultimaEmpresa));
+  if (!r.ok) {
+    ultimoMotivo = r.motivo;
+    return false;
+  }
+  if (documentoContaminado()) {
+    ultimoMotivo = 'contaminado';
+    return false;
+  }
+  if (rutaExcluida(window.location.pathname) || tieneParametroSensible(window.location.search, window.location.hash)) {
+    ultimoMotivo = 'ruta_o_parametro';
+    return false;
+  }
+  ultimoMotivo = 'ok';
+  return true;
+}
+
+/** Si Clarity está presente y ya no corresponde (revocó, venció), se corta. */
+function revalidar(): void {
+  if (clarityPresente() && !evaluarElegibilidad(contexto(ultimaEmpresa)).ok) cortarClarityYRecargar();
+}
+
+export function iniciarClarity(): void {
+  try {
+    if (typeof window === 'undefined' || !hostEnLista()) return;
+    instalarNavegacionSegura(() => defensasActivas(contexto(null)));
+    escucharConsentimientoExterno(revalidar); // otra pestaña revocó
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) {
+        revisarUrlActual();
+        revalidar(); // página restaurada desde la caché del navegador
+      }
+    });
+    // Diagnóstico sin datos personales (sólo contadores y motivo), para las pruebas.
+    Object.defineProperty(window, '__pcClarityDiag', {
+      configurable: true,
+      get: () => ({ estado: estadoCarga(), motivo: ultimoMotivo, contaminado: documentoContaminado(), ...contadoresNavegacion() }),
+    });
+  } catch {
+    /* Clarity jamás puede romper la tienda */
+  }
+}
+
+export function intentarCargaClarity(companyId: string | null): void {
+  try {
+    if (typeof window === 'undefined' || !hostEnLista()) return;
+    ultimaEmpresa = companyId;
+    revisarUrlActual();
+    if (clarityPresente()) return;
+    if (!debeCargar()) return;
+    programarCarga(cfg().projectId as string, debeCargar);
+  } catch {
+    /* idem */
+  }
+}
+
+/** Para el aviso de privacidad: acepta y, si corresponde, carga. */
+export function aceptarClarity(): void {
+  guardarConsentimiento('comportamiento', 'granted');
+  intentarCargaClarity(ultimaEmpresa);
+}
+
+/** Para el aviso de privacidad: rechaza; si Clarity estaba presente, corta y recarga. */
+export function rechazarClarity(): void {
+  guardarConsentimiento('comportamiento', 'denied');
+  if (clarityPresente()) cortarClarityYRecargar();
+}
+
+/** ¿Este host está habilitado para el piloto? (para mostrar el aviso y el enlace del pie). */
+export function clarityDisponibleEnEsteHost(): boolean {
+  try {
+    return hostEnLista() && cfg().busquedaResuelta;
+  } catch {
+    return false;
+  }
+}

@@ -5,6 +5,7 @@ import { subscribeNewsletter } from '@/lib/newsletter';
 import { getPreviewChannel } from '@/lib/previewChannel';
 import { isDesignerFrame } from '@/lib/designerFrame';
 import { PREVIEW_BLOCKED_MESSAGES } from '@/lib/previewGuard';
+import { alCerrarAvisoPrivacidad, avisoPrivacidadVisible } from '@/lib/clarity/avisoPrivacidad';
 
 /** ¿El color es claro? (para elegir color de texto legible encima). */
 function isLight(hex: string): boolean {
@@ -70,8 +71,15 @@ export function NewsletterPopup() {
     let armed = false;
 
     let cancelled = false;
+    let soltarAviso: (() => void) | undefined;
     const show = () => {
       if (shownRef.current || cancelled) return;
+      // Nunca junto con el aviso de privacidad: espera a que se cierre.
+      if (avisoPrivacidadVisible()) {
+        soltarAviso?.();
+        soltarAviso = alCerrarAvisoPrivacidad(show);
+        return;
+      }
       shownRef.current = true;
       setVisible(true);
     };
@@ -108,6 +116,7 @@ export function NewsletterPopup() {
 
     return () => {
       cancelled = true;
+      soltarAviso?.();
       window.clearTimeout(delayTimer);
       window.clearTimeout(scrollIdle);
       window.removeEventListener('scroll', onScroll);
@@ -175,6 +184,7 @@ export function NewsletterPopup() {
 
   return (
     <div
+      data-clarity-mask="true"
       className={`fixed inset-0 z-[1100] flex items-center justify-center p-4 transition-opacity duration-200 ${
         entered ? 'opacity-100' : 'opacity-0'
       }`}

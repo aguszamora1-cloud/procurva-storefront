@@ -53,6 +53,7 @@ export function CouponChip({ items, mode, storeType, hasNonStackablePromo, showA
     const active = ev.discount > 0;
     return (
       <div
+        data-clarity-mask="true"
         className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 ${
           active ? 'bg-accent-a10' : 'bg-amber-50'
         } ${className}`}
@@ -190,7 +191,7 @@ export function CouponPdpChip({ product, hasNonStackablePromo = false, color = n
   };
 
   return (
-    <div className={`flex items-center gap-2.5 rounded-lg border border-dashed border-accent-a50 bg-accent-a05 px-3 py-2.5 ${className}`}>
+    <div data-clarity-mask="true" className={`flex items-center gap-2.5 rounded-lg border border-dashed border-accent-a50 bg-accent-a05 px-3 py-2.5 ${className}`}>
       <Tag className="h-4 w-4 shrink-0 text-accent" />
       <div className="min-w-0 flex-1">
         <p className="text-[calc(13px_*_var(--font-scale,1))] font-semibold text-accent">
