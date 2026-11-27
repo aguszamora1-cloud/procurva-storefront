@@ -66,6 +66,13 @@ export function leerConsentimiento(categoria: Categoria, ahora = Date.now()): Es
   return item.e;
 }
 
+/** Elección vigente con su fecha (para "Tu elección actual" del aviso). */
+export function leerEleccion(categoria: Categoria, ahora = Date.now()): { estado: 'granted' | 'denied'; ts: number } | null {
+  const estado = leerConsentimiento(categoria, ahora);
+  const ts = leerGuardado()?.c?.[categoria]?.ts;
+  return estado && typeof ts === 'number' ? { estado, ts } : null;
+}
+
 /** Guarda la elección. Devuelve true si quedó persistida en el dispositivo. */
 export function guardarConsentimiento(
   categoria: Categoria,

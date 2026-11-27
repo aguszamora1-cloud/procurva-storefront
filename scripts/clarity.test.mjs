@@ -441,6 +441,49 @@ test('newsletter: espera al aviso de privacidad y nunca abren juntos', async () 
   assert.equal(abiertos, 1, 'una sola vez');
 });
 
+// ── Aviso V2 (CLARITY-1C.3) ──────────────────────────────────────────────────
+test('aviso: el pie reabre el aviso; la baja deja de escuchar', async () => {
+  fakeDom();
+  const m = await load(`export * from '@/lib/clarity/avisoPrivacidad';`);
+  let pedidos = 0;
+  const baja = m.alPedirPreferencias(() => pedidos++);
+  m.abrirPreferenciasPrivacidad();
+  assert.equal(pedidos, 1);
+  baja();
+  m.abrirPreferenciasPrivacidad();
+  assert.equal(pedidos, 1);
+});
+
+test('aviso: "Tu elección actual" sólo con una elección vigente, con su fecha', async () => {
+  const dom = fakeDom();
+  const m = await load(`export * from '@/lib/clarity/consentimiento';`);
+  assert.equal(m.leerEleccion('comportamiento'), null);
+  const ts = Date.now() - 864e5;
+  consentir(dom, 'denied', ts);
+  assert.deepEqual(m.leerEleccion('comportamiento'), { estado: 'denied', ts });
+  consentir(dom, 'granted', Date.now() - 183 * 864e5);
+  assert.equal(m.leerEleccion('comportamiento'), null, 'vencida: se vuelve a preguntar');
+});
+
+test('aviso: corresponde sólo en el host del piloto, fuera de checkout, reseñas y vista previa', async () => {
+  const casos = [
+    ['https://www.rosariosportwear.com/', ENV_OK, true],
+    ['https://www.rosariosportwear.com/producto/1?color=rojo', ENV_OK, true],
+    ['https://www.rosariosportwear.com/checkout', ENV_OK, false],
+    ['https://www.rosariosportwear.com/Checkout/success', ENV_OK, false],
+    ['https://www.rosariosportwear.com/resena', ENV_OK, false],
+    ['https://www.rosariosportwear.com/?pc_preview=1', ENV_OK, false],
+    ['https://indumentaria-vr.procurva.app/', ENV_OK, false],
+    ['https://www.rosariosportwear.com/', {}, false],
+    ['https://www.rosariosportwear.com/', { ...ENV_OK, VITE_CLARITY_BUSQUEDA_RESUELTA: '' }, false],
+  ];
+  for (const [href, env, esperado] of casos) {
+    fakeDom(href);
+    const m = await load(INDEX, env);
+    assert.equal(m.avisoCorresponde(new URL(href).pathname), esperado, `${href} ${JSON.stringify(env).slice(0, 40)}`);
+  }
+});
+
 // ── D11: etiquetas (CLARITY-1B) ──────────────────────────────────────────────
 test('etiquetas: tienda, modalidad, plantilla y tipo de página con valores controlados', async () => {
   fakeDom();

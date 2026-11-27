@@ -2,8 +2,8 @@
 //
 // main.tsx llama a iniciarClarity() antes del router. ClarityLoader (dentro del
 // router) llama a intentarCargaClarity() cuando la tienda está resuelta y en cada
-// cambio de ruta. El aviso de privacidad (pendiente de aprobación visual) usará
-// aceptarClarity() / rechazarClarity().
+// cambio de ruta. El aviso de privacidad (components/AvisoPrivacidad) usa
+// avisoCorresponde(), aceptarClarity() y rechazarClarity().
 //
 // En cualquier tienda o host que no esté en la lista, iniciarClarity() no instala
 // nada: ni listeners ni envolturas del historial.
@@ -160,6 +160,19 @@ export function defensasActivasAhora(): boolean {
 export function clarityDisponibleEnEsteHost(): boolean {
   try {
     return hostEnLista() && cfg().busquedaResuelta;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * ¿Corresponde mostrar el aviso por sí solo en esta ruta? Host del piloto, sin
+ * vista previa ni iframe, fuera de checkout y reseñas (ahí Clarity nunca carga y
+ * el aviso no debe tapar el pago). Reabrirlo desde el pie no pasa por acá.
+ */
+export function avisoCorresponde(pathname: string): boolean {
+  try {
+    return clarityDisponibleEnEsteHost() && !isPreviewMode() && !enmarcada() && !rutaExcluida(pathname);
   } catch {
     return false;
   }

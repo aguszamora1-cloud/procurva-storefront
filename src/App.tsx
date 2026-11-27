@@ -17,6 +17,7 @@ import { Analytics } from '@/components/Analytics';
 import { MetaPixelPageView } from '@/components/MetaPixelPageView';
 import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
 import { ClarityLoader } from '@/components/ClarityLoader';
+import { AvisoPrivacidad } from '@/components/AvisoPrivacidad';
 import { StoreNotFound } from '@/pages/StoreNotFound';
 import { RouteNotFound } from '@/pages/RouteNotFound';
 import { WholesalePasswordGate } from '@/pages/WholesalePasswordGate';
@@ -89,6 +90,8 @@ function StoreRoutes() {
           </Suspense>
           </RouteGate>
         </Layout>
+        {/* Sólo en los hosts del piloto de Clarity; en el resto no renderiza nada. */}
+        <AvisoPrivacidad />
       </FirstPaintProvider>
       </BrowserRouter>
       </CategoryTiersProvider>
