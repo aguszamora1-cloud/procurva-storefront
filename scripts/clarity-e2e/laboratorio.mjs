@@ -61,7 +61,20 @@ export function simuladorSupabase(port, cert, hars, log = []) {
       res.end(body);
     });
   });
-  return new Promise((ok) => srv.listen(port, '127.0.0.1', () => ok(srv)));
+  return new Promise((ok) => srv.listen(port, process.env.LAB_HOST_BIND || '127.0.0.1', () => ok(srv)));
+}
+
+/**
+ * Páginas SÓLO del laboratorio (nunca existen en la tienda): fijan el consentimiento
+ * en un dispositivo físico mientras el aviso de privacidad no esté programado.
+ */
+export function paginasLaboratorio(req, res) {
+  const u = new URL(req.url, 'https://x');
+  const estado = u.pathname === '/__lab/aceptar' ? 'granted' : u.pathname === '/__lab/rechazar' ? 'denied' : null;
+  if (!estado) return false;
+  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Laboratorio</title><p style="font:16px system-ui;padding:24px">Laboratorio: consentimiento = <b>${estado}</b>. Volviendo a la tienda…</p><script>localStorage.setItem('pc_consent',JSON.stringify({v:1,c:{comportamiento:{e:'${estado}',ts:Date.now()}}}));setTimeout(function(){location.replace('/')},800)</script>`);
+  return true;
 }
 
 /** Reglas de resolución para Chromium: hosts del laboratorio a 127.0.0.1, el resto sensible a ninguna parte. */
@@ -79,7 +92,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const [dist, harDir, certDir, pTienda = '8443', pSupa = '8460'] = process.argv.slice(2);
   const cert = { key: path.join(certDir, 'lab.key'), crt: path.join(certDir, 'lab.crt') };
   const log = [];
-  await servir(path.resolve(dist), Number(pTienda), cert, 'vercel');
+  await servir(path.resolve(dist), Number(pTienda), cert, 'vercel', paginasLaboratorio);
   await simuladorSupabase(Number(pSupa), cert, indiceHar(harDir), log);
   console.log(`Tienda: https://<host del laboratorio>:${pTienda}  ·  Supabase simulado: https://supabase.lab.test:${pSupa}`);
   console.log('Ctrl+C para cortar. Los envíos de analítica quedan en el registro local, nunca salen.');

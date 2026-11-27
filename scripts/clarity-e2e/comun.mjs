@@ -23,8 +23,9 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 //   'nostore'   todo sin caché (lo que usaba CLARITY-1A; peor que producción)
 //   'vercel'    igual que producción hoy: max-age=0, must-revalidate + ETag (304)
 //   'inmutable' /assets/* (nombres con hash) inmutables 1 año; el HTML como 'vercel'
-export function servir(dist, port, cert, modo = 'vercel') {
+export function servir(dist, port, cert, modo = 'vercel', extra = null) {
   const srv = https.createServer({ key: fs.readFileSync(cert.key), cert: fs.readFileSync(cert.crt) }, (req, res) => {
+    if (extra && extra(req, res)) return; // rutas propias del laboratorio
     const u = new URL(req.url, 'https://x');
     let f = path.join(dist, decodeURIComponent(u.pathname));
     if (!f.startsWith(dist) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(dist, 'app.html');
@@ -40,7 +41,7 @@ export function servir(dist, port, cert, modo = 'vercel') {
     res.writeHead(200, h);
     fs.createReadStream(f).pipe(res);
   });
-  return new Promise((r) => srv.listen(port, '127.0.0.1', () => r(srv)));
+  return new Promise((r) => srv.listen(port, process.env.LAB_HOST_BIND || '127.0.0.1', () => r(srv)));
 }
 
 // ── Reproducción de Supabase desde HAR ──────────────────────────────────────

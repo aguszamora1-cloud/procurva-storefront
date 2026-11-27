@@ -34,7 +34,7 @@ const logSupa = [];
 servidores.push(await simuladorSupabase(8460, cert, indiceHar(HARDIR), logSupa));
 // Doble de Clarity en el 443 local (www.clarity.ms mapeado a 127.0.0.1).
 const DOBLE = 'window.__dobleClarity=true;';
-servidores.push(await new Promise((ok) => {
+if (!process.env.CLARITY_REAL) servidores.push(await new Promise((ok) => {
   const s = https.createServer({ key: fs.readFileSync(cert.key), cert: fs.readFileSync(cert.crt) }, (req, res) => {
     if (req.url.startsWith('/tag/')) { res.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'no-cache' }); return res.end(DOBLE); }
     res.writeHead(204); res.end();
@@ -43,7 +43,7 @@ servidores.push(await new Promise((ok) => {
   s.listen(443, '127.0.0.1', () => ok(s));
 }));
 const producto = fs.readFileSync(path.join(HARDIR, 'rsw-producto.txt'), 'utf8').trim();
-const browser = await chromium.launch({ args: [`--host-resolver-rules=${reglasHosts({ dobleClarity: true })}`] });
+const browser = await chromium.launch({ args: [`--host-resolver-rules=${reglasHosts({ dobleClarity: !process.env.CLARITY_REAL })}`] });
 
 const MARCA = () => {
   const marcar = () => {
@@ -125,8 +125,7 @@ for (let i = 0; i < Number(N); i++) {
       const k = `${v.id}|${disp}`;
       let r = null;
       for (let intento = 1; intento <= 2 && !r; intento++) {
-        try { r = await correr(v, disp); } catch (e) { fallos.push({ k, corrida: i + 1, intento, error: String(e?.message || e).split('
-')[0] }); }
+        try { r = await correr(v, disp); } catch (e) { fallos.push({ k, corrida: i + 1, intento, error: String(e?.message || e).split(String.fromCharCode(10))[0] }); }
       }
       if (r) (datos[k] ||= []).push(r);
     }

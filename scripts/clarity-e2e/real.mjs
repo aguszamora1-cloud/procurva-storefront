@@ -195,6 +195,25 @@ await caso('R7 móvil (Pixel 7 emulado): ficha → checkout sin Clarity en el ch
   await ctx.close();
 });
 
+await caso('R8 rendimiento de carga con el script (8 corridas, consentimiento vs rechazo, mismo build)', async () => {
+  const med = { granted: { fcp: [], bloqueo: [] }, denied: { fcp: [], bloqueo: [] } };
+  for (let i = 0; i < 8; i++) {
+    for (const c of ['denied', 'granted']) {
+      const { ctx } = await contexto({ consent: c, device: devices['Pixel 7'] });
+      await ctx.addInitScript(() => { window.__lt = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(e.duration); }).observe({ type: 'longtask', buffered: true }); });
+      const p = await ctx.newPage();
+      const cdp = await ctx.newCDPSession(p);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+      await abrir(p, BASE + producto); await esperar(p, 8000);
+      const m = await p.evaluate(() => ({ fcp: performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0, bloqueo: window.__lt.reduce((a, d) => a + Math.max(0, d - 50), 0) }));
+      med[c].fcp.push(m.fcp); med[c].bloqueo.push(m.bloqueo);
+      await ctx.close();
+    }
+  }
+  const mediana = (a) => { const s = [...a].sort((x, y) => x - y); return Math.round(s[Math.floor(s.length / 2)]); };
+  return { fcpMediana: { rechazo: mediana(med.denied.fcp), consentimiento: mediana(med.granted.fcp) }, bloqueoTotalMediana: { rechazo: mediana(med.denied.bloqueo), consentimiento: mediana(med.granted.bloqueo) }, nota: 'Δ = costo del script de Clarity con CPU x4 (incluye los 8 s posteriores a la carga)' };
+});
+
 await browser.close();
 for (const s of servidores) s.close();
 const ok = resultados.filter((r) => r.ok).length;
