@@ -6,14 +6,16 @@ import { ChevronDown } from 'lucide-react';
 // Colores, tipografías y radios salen del tema de la tienda. Aceptar y Rechazar
 // son idénticos (44 px de alto, mismo estilo). El texto secundario usa el gris
 // AA del tema (--color-muted-aa: 4,5:1 sobre el fondo de la tienda).
+// Para subir por encima de una barra fija se usa transform, no bottom: mover con
+// transform no cuenta como desplazamiento de diseño (CLS 0).
 // Texto legal definitivo pendiente: al cambiarlo, subir VERSION_CONSENTIMIENTO.
 const CSS = `
-.pcp{position:fixed;z-index:45;left:8px;right:8px;bottom:calc(8px + var(--pcp-barra,0px));
+.pcp{position:fixed;z-index:45;left:8px;right:8px;bottom:8px;transform:translateY(calc(-1 * var(--pcp-barra,0px)));
   padding:12px 14px max(12px,env(safe-area-inset-bottom));
   background:var(--color-background,#fff);color:var(--color-text,#000);
   border:1px solid var(--color-text,#000);border-radius:var(--radius-lg,0);box-shadow:0 10px 30px rgba(0,0,0,.10);
   font-family:var(--font-body,system-ui);-webkit-font-smoothing:antialiased;box-sizing:border-box;
-  transition:bottom .15s ease-out}
+  transition:transform .15s ease-out}
 .pcp *{box-sizing:border-box}
 .pcp:focus{outline:none}
 .pcp p{margin:0;font-size:calc(13px*var(--font-scale,1));line-height:1.45}
@@ -35,7 +37,7 @@ const CSS = `
   background:transparent;color:var(--color-text,#000);font-family:var(--font-heading,inherit);
   font-size:calc(12px*var(--font-scale,1));font-weight:700;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
 .pcp .pcp-btn:focus-visible,.pcp .pcp-mas:focus-visible,.pcp a:focus-visible{outline:2px solid var(--color-text,#000);outline-offset:3px}
-@media (min-width:768px){.pcp{left:24px;right:auto;bottom:calc(24px + var(--pcp-barra,0px));width:400px;padding:16px 18px}}
+@media (min-width:768px){.pcp{left:24px;right:auto;bottom:24px;width:400px;padding:16px 18px}}
 @media (max-width:339px){.pcp .pcp-acciones{grid-template-columns:1fr}}
 `;
 

@@ -282,6 +282,22 @@ for (const disp of ['iPhone 13', 'iPhone SE (3rd gen)', 'iPhone SE']) {
     return r;
   });
 
+  await caso(`${disp}: el aviso no mueve nada (CLS 0) en la portada y en la ficha con barra fija`, async () => {
+    const { ctx } = await contexto(browser, { hars, device: devices[disp] });
+    await ctx.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); });
+    const page = await ctx.newPage();
+    const r = {};
+    for (const [n, ruta] of [['portada', '/'], ['ficha', producto]]) {
+      await abrir(page, url('C', WWW, ruta));
+      await esperarAviso(page);
+      await page.waitForTimeout(3000);
+      r[n] = await page.evaluate(() => Math.round(window.__cls * 10000) / 10000);
+    }
+    cierto(r.portada === 0 && r.ficha === 0, `CLS ${JSON.stringify(r)}`);
+    await ctx.close();
+    return r;
+  });
+
   await caso(`${disp}: "Agregar al carrito", cajón y "Finalizar compra" usables con el aviso abierto`, async () => {
     const { ctx } = await contexto(browser, { hars, device: devices[disp] });
     const page = await ctx.newPage();

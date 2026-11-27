@@ -26,6 +26,8 @@ const V = [
   { id: 'A', dist: 'lab-A', port: 8441, consent: null },
   { id: 'R', dist: 'lab-real', port: 8443, consent: 'denied' },
   { id: 'C', dist: 'lab-real', port: 8443, consent: 'granted' },
+  // CLARITY-1C.3: sin elección, con el aviso de privacidad visible (Clarity no carga).
+  { id: 'V', dist: 'lab-real', port: 8443, consent: null },
 ];
 const servidores = [
   await servir(path.join(DISTS, 'lab-A'), 8441, cert, 'inmutable'),
@@ -98,8 +100,8 @@ const tabla = [];
 for (const disp of ['escritorio', 'movil']) for (const vis of ['primera', 'repetida']) for (const met of ['lcp', 'cls', 'tbt', 'bloqueo', 'inp']) {
   const val = (id) => (datos[`${id}|${disp}`] || []).map((d) => d[vis][met]);
   const fila = { disp, visita: vis, metrica: met };
-  for (const id of ['A', 'R', 'C']) fila[`${id} med`] = met === 'cls' ? r1(q(val(id), 0.5)) : Math.round(q(val(id), 0.5));
-  for (const id of ['R', 'C']) {
+  for (const id of ['A', 'R', 'C', 'V']) fila[`${id} med`] = met === 'cls' ? r1(q(val(id), 0.5)) : Math.round(q(val(id), 0.5));
+  for (const id of ['R', 'C', 'V']) {
     fila[`${id}-A med`] = met === 'cls' ? r1(q(val(id), 0.5) - q(val('A'), 0.5)) : Math.round(q(val(id), 0.5) - q(val('A'), 0.5));
     fila[`${id}-A p75`] = met === 'cls' ? r1(q(val(id), 0.75) - q(val('A'), 0.75)) : Math.round(q(val(id), 0.75) - q(val('A'), 0.75));
   }
