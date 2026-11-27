@@ -16,18 +16,28 @@ const RUTAS_EXCLUIDAS = [
   '/registro',
 ];
 
-// Claves en minúsculas. Identificadores de clic de anuncios, buscador, cupón,
-// datos de pedido o de pago y cualquier dato personal que alguien pudiera poner
-// en un enlace. Las utm_* NO están: son de campaña, no de persona.
+// Claves en minúsculas; la comparación ignora mayúsculas (FBCLID, Fbclid…).
+// Identificadores de clic de anuncios y de mail marketing, buscador, cupón,
+// datos de pedido o de pago, vista previa y cualquier dato personal que alguien
+// pudiera poner en un enlace. utm_source/medium/campaign NO están (son de
+// campaña); utm_term y utm_content SÍ: pueden traer la palabra buscada o texto libre.
+// El panel de Clarity admite 50 parámetros (distinguen mayúsculas): esta lista
+// es la red completa e independiente de lo que esté cargado allá (CLARITY-1C.2).
 const PARAMETROS_SENSIBLES = new Set([
   // Anuncios y enlaces
   'fbclid', 'gclid', 'gclsrc', 'dclid', 'wbraid', 'gbraid', 'msclkid', 'ttclid',
   'twclid', 'li_fat_id', 'epik', 'sccid', 'igshid', 'srsltid', '_gl', 'mc_eid', '_kx',
+  'irclickid', 'rb_clickid', 'yclid', 'utm_term', 'utm_content',
+  // Mail marketing (identifican a la persona)
+  '_hsenc', '_hsmi', 'mkt_tok',
   // Buscador y cupón
   'q', 'coupon',
   // Pedido, pago, reseña
   'order', 'total', 'transfer', 'method', 'token', 'payment_id', 'collection_id',
+  'collection_status', 'payment_type',
   'preference_id', 'external_reference', 'merchant_order_id', 'status',
+  // Vista previa del ERP (si llegan fuera de una vista previa válida)
+  'pc_preview', 'preview', 'pc_template',
   // Datos personales
   'email', 'mail', 'phone', 'tel', 'telefono', 'dni', 'cuit', 'name', 'nombre',
 ]);

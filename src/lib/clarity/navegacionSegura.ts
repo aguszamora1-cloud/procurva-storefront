@@ -111,7 +111,19 @@ function envolver(metodo: 'pushState' | 'replaceState'): void {
           else window.location.replace(u.href);
           return;
         }
-        if (urlSensible(u)) contaminado = true;
+        if (urlSensible(u)) {
+          contaminado = true;
+          // Con Clarity ya grabando, la URL sensible NO puede entrar a este
+          // documento (Clarity registra cada cambio de historial y sólo
+          // enmascara los nombres exactos cargados en el panel). Pasa a carga
+          // completa: el documento nuevo nace contaminado y Clarity no carga.
+          if (clarityPresente()) {
+            contadores.l3 += 1;
+            if (metodo === 'pushState') window.location.assign(u.href);
+            else window.location.replace(u.href);
+            return;
+          }
+        }
       }
     } catch {
       /* ante la duda, se comporta como siempre */

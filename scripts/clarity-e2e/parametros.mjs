@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
+import https from 'node:https';
 import { chromium, servir } from './comun.mjs';
 import { reglasHosts, huellaCertificado } from './laboratorio.mjs';
 
@@ -31,16 +32,23 @@ const RUN = crypto.randomBytes(3).toString('hex').toUpperCase();
 // para no colisionar con su versión en minúsculas (q / Q).
 const t = (nombre, caso) => `ZQX${RUN}${nombre.replace(/[^a-z0-9]/gi, '').toUpperCase()}${/[A-Z]/.test(nombre) ? 'MAY' : ''}${caso}`;
 
-// Enmascarados en el panel (26/11): nombres exactos, distinguen mayúsculas.
-const ENMASCARADOS = ['q', 'fbclid', 'gclid', 'gbraid', 'wbraid', 'msclkid', 'ttclid', 'dclid', 'twclid', 'srsltid', 'coupon', 'email', 'token'];
-// Controles: NO están en el panel.
-const CONTROLES = ['color', 'utm_term', '_gl', 'igshid'];
-const MAYUSCULAS = ['Q', 'FBCLID', 'GCLID'];
+// Enmascarados: la lista "drop" que Microsoft entrega HOY en el tag del proyecto
+// (lo que está guardado en el panel y ya se propagó). Distinguen mayúsculas.
+const tagCfg = await new Promise((ok) => https.get(`https://www.clarity.ms/tag/${PROJECT}`, { headers: { 'user-agent': 'Mozilla/5.0 Chrome/147.0' } }, (r) => { let b = ''; r.on('data', (c) => (b += c)); r.on('end', () => { const m = /\{"projectId".*\}/.exec(b); try { ok(m ? JSON.parse(m[0]) : null); } catch { ok(null); } }); }).on('error', () => ok(null)));
+const ENMASCARADOS = tagCfg?.drop || [];
+console.log(`tag: ${ENMASCARADOS.length} parámetros enmascarados · track=${tagCfg?.track}`);
+// Controles positivos: parámetros benignos que nunca se enmascaran (tienen que salir).
+const CONTROLES = ['color', 'seccion'];
+// Candidatos de la auditoría que todavía NO estén en el panel (se informa si salen).
+const CANDIDATOS = ['utm_term', 'utm_content', '_gl', 'igshid', 'gclsrc', 'li_fat_id', 'mc_eid', '_kx']
+  .filter((n) => !ENMASCARADOS.includes(n));
+// Variantes en mayúsculas de los enmascarados que el panel no tenga.
+const MAYUSCULAS = [...new Set(ENMASCARADOS.map((n) => n.toUpperCase()))].filter((n) => n !== n.toLowerCase() && !ENMASCARADOS.includes(n));
 
 function query(caso, nombres) {
   return nombres.map((n) => `${encodeURIComponent(n)}=${n === 'email' ? `${t(n, caso).toLowerCase()}%40example.com` : t(n, caso)}`).join('&');
 }
-const TODOS = [...ENMASCARADOS, ...CONTROLES, ...MAYUSCULAS];
+const TODOS = [...ENMASCARADOS, ...CONTROLES, ...CANDIDATOS, ...MAYUSCULAS];
 
 // ── Página sintética ────────────────────────────────────────────────────────
 const PAGINA = (titulo) => `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
@@ -136,7 +144,7 @@ for (const e of envios) {
 }
 const resumen = TODOS.map((n) => ({
   parametro: n,
-  grupo: ENMASCARADOS.includes(n) ? 'enmascarado en el panel' : CONTROLES.includes(n) ? 'control (no enmascarado)' : 'mayúsculas (no enmascarado)',
+  grupo: ENMASCARADOS.includes(n) ? 'enmascarado en el panel' : CONTROLES.includes(n) ? 'control (no enmascarado)' : CANDIDATOS.includes(n) ? 'candidato sin cargar' : 'mayúsculas sin cargar',
   carga: hallazgos[n]?.C ? 'SALE' : 'no sale',
   spaPush: hallazgos[n]?.S ? 'SALE' : 'no sale',
   spaReplace: hallazgos[n]?.R ? 'SALE' : 'no sale',

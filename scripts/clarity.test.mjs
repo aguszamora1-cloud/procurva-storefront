@@ -520,3 +520,131 @@ test('precarga del checkout: sólo con defensas activas', async () => {
   m = await load(INDEX, { ...ENV_OK, VITE_CLARITY_BUSQUEDA_RESUELTA: '' });
   assert.equal(m.defensasActivasAhora(), false, 'búsqueda pendiente');
 });
+
+// ── CLARITY-1C.2 · lista completa de parámetros sensibles ───────────────────
+// 13 cargados en el panel + 37 agregados (50, el máximo de Clarity) + 15 que
+// quedan sólo en el código. El panel distingue mayúsculas; el código no.
+const SENSIBLES_PANEL = ['q', 'fbclid', 'gclid', 'gbraid', 'wbraid', 'msclkid', 'ttclid', 'dclid', 'twclid', 'srsltid', 'coupon', 'email', 'token',
+  'gclsrc', '_gl', 'igshid', 'li_fat_id', 'epik', 'sccid', 'irclickid', 'rb_clickid', 'yclid', 'utm_term', 'utm_content',
+  'mc_eid', '_kx', '_hsenc', '_hsmi', 'mkt_tok', 'mail', 'phone', 'tel', 'telefono', 'dni', 'cuit', 'name', 'nombre'];
+const SENSIBLES_SOLO_CODIGO = ['order', 'total', 'transfer', 'method', 'payment_id', 'collection_id', 'collection_status', 'preference_id',
+  'external_reference', 'merchant_order_id', 'status', 'payment_type', 'pc_preview', 'preview', 'pc_template'];
+const TODOS_SENSIBLES = [...SENSIBLES_PANEL, ...SENSIBLES_SOLO_CODIGO];
+const variantes = (n) => [...new Set([n, n.toUpperCase(), n.charAt(0).toUpperCase() + n.slice(1), n.replace(/[a-z]/g, (c, i) => (i % 2 ? c.toUpperCase() : c))])];
+const BENIGNOS = ['utm_source', 'utm_medium', 'utm_campaign', 'color', 'seccion', 'categoria', 'orden', 'gad_source', 'page'];
+
+test('parámetros 1C.2: los 52 sensibles en todas sus variantes de mayúsculas, en query y en hash', async () => {
+  const { tieneParametroSensible, urlSensible } = await load(`export * from '@/lib/clarity/rutas';`);
+  assert.equal(TODOS_SENSIBLES.length, 52);
+  for (const n of TODOS_SENSIBLES) for (const v of variantes(n)) {
+    assert.equal(tieneParametroSensible(`?${v}=ZQX`), true, `query ${v}`);
+    assert.equal(tieneParametroSensible(`?color=negro&${v}=ZQX`), true, `query mezclada ${v}`);
+    assert.equal(tieneParametroSensible(`?${v}`), true, `sin valor ${v}`);
+    assert.equal(tieneParametroSensible('', `#${v}=ZQX`), true, `hash ${v}`);
+    assert.equal(urlSensible(new URL(`https://www.rosariosportwear.com/producto/1?${encodeURIComponent(v)}=ZQX`)), true, `url ${v}`);
+  }
+  for (const n of BENIGNOS) assert.equal(tieneParametroSensible(`?${n}=x`), false, `benigno ${n}`);
+});
+
+test('parámetros 1C.2: referrer con cualquier sensible (cualquier mayúscula) contamina el documento', async () => {
+  for (const n of TODOS_SENSIBLES) for (const v of variantes(n)) {
+    for (const origen of ['https://www.rosariosportwear.com/productos', 'https://otro-sitio.example/landing']) {
+      const dom = fakeDom('https://www.rosariosportwear.com/producto/1');
+      dom.document.referrer = `${origen}?${encodeURIComponent(v)}=ZQX`;
+      const m = await load(`export * from '@/lib/clarity/navegacionSegura';`);
+      m.instalarNavegacionSegura(() => true);
+      assert.equal(m.documentoContaminado(), true, `referrer ${origen} ${v}`);
+    }
+  }
+  const dom = fakeDom('https://www.rosariosportwear.com/producto/1');
+  dom.document.referrer = 'https://www.rosariosportwear.com/productos?utm_source=meta&color=negro';
+  const m = await load(`export * from '@/lib/clarity/navegacionSegura';`);
+  m.instalarNavegacionSegura(() => true);
+  assert.equal(m.documentoContaminado(), false, 'referrer benigno');
+});
+
+test('parámetros 1C.2: con Clarity ya cargado, pushState/replaceState a URL sensible pasa a carga completa', async () => {
+  for (const n of TODOS_SENSIBLES) for (const v of variantes(n)) {
+    for (const metodo of ['pushState', 'replaceState']) {
+      const dom = fakeDom('https://www.rosariosportwear.com/productos');
+      const m = await load(`export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';`);
+      m.instalarNavegacionSegura(() => true);
+      m.programarCarga('labprueba01', () => true);
+      assert.equal(m.clarityPresente(), true);
+      const destino = `/productos?${encodeURIComponent(v)}=ZQX`;
+      dom.window.history[metodo]({}, '', destino);
+      const lista = metodo === 'pushState' ? dom.historial.push : dom.historial.replace;
+      assert.equal(lista.length, 0, `${metodo} ${v}: no entra al historial del documento grabado`);
+      const salida = metodo === 'pushState' ? dom.nav.assign : dom.nav.replace;
+      assert.deepEqual(salida, [`https://www.rosariosportwear.com${destino}`], `${metodo} ${v}: carga completa`);
+      assert.equal(m.documentoContaminado(), true);
+    }
+  }
+  // Sin Clarity presente la tienda navega igual que siempre (sólo marca el documento).
+  const dom = fakeDom('https://www.rosariosportwear.com/productos');
+  const m = await load(`export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';`);
+  m.instalarNavegacionSegura(() => true);
+  dom.window.history.pushState({}, '', '/productos?q=remera');
+  assert.equal(dom.historial.push.length, 1);
+  assert.deepEqual(dom.nav.assign, []);
+  // Con Clarity presente, parámetros benignos siguen por SPA.
+  const dom2 = fakeDom('https://www.rosariosportwear.com/productos');
+  const m2 = await load(`export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';`);
+  m2.instalarNavegacionSegura(() => true);
+  m2.programarCarga('labprueba01', () => true);
+  dom2.window.history.pushState({}, '', '/productos?categoria=remeras&orden=precio&utm_source=meta');
+  dom2.window.history.replaceState({}, '', '/productos?color=negro');
+  assert.equal(dom2.historial.push.length, 1);
+  assert.equal(dom2.historial.replace.length, 1);
+  assert.deepEqual([...dom2.nav.assign, ...dom2.nav.replace], []);
+});
+
+test('parámetros 1C.2: atrás/adelante a una URL sensible con Clarity presente recarga (L5)', async () => {
+  for (const n of TODOS_SENSIBLES) for (const v of [n, n.toUpperCase()]) {
+    const dom = fakeDom('https://www.rosariosportwear.com/productos');
+    const m = await load(`export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';`);
+    m.instalarNavegacionSegura(() => true);
+    m.programarCarga('labprueba01', () => true);
+    dom.loc.href = `https://www.rosariosportwear.com/producto/1?${encodeURIComponent(v)}=ZQX`;
+    dom.emitir('popstate', {});
+    assert.equal(dom.nav.reload, 1, `popstate ${v}`);
+  }
+});
+
+test('parámetros 1C.2: los 15 fuera del panel, en accesos inesperados fuera de checkout y vista previa, no cargan Clarity', async () => {
+  const RUTAS = ['/', '/producto/1', '/productos', '/categorias', '/carrito', '/pagina/nosotros'];
+  for (const n of SENSIBLES_SOLO_CODIGO) for (const v of [n, n.toUpperCase(), n.charAt(0).toUpperCase() + n.slice(1)]) for (const r of RUTAS) {
+    // pc_preview/preview con un valor distinto de "1" NO es vista previa: el bloqueo es por parámetro.
+    const valor = /^(pc_preview|preview)$/i.test(n) ? 'abc' : 'ZQX';
+    const dom = fakeDom(`https://www.rosariosportwear.com${r}?${encodeURIComponent(v)}=${valor}`);
+    consentir(dom);
+    const m = await load(INDEX, ENV_OK);
+    m.iniciarClarity();
+    m.intentarCargaClarity(RSW);
+    dom.window.history.pushState({}, '', '/producto/2');
+    m.intentarCargaClarity(RSW);
+    assert.equal(dom.head.children.length, 0, `${r}?${v}`);
+    assert.equal(globalThis.window.__pcClarityDiag.motivo, 'contaminado', `${r}?${v}`);
+  }
+  // Variantes que tampoco son vista previa válida.
+  for (const q of ['?PC_PREVIEW=1', '?Preview=1', '?preview=true', '?pc_template=atelier']) {
+    const dom = fakeDom(`https://www.rosariosportwear.com/${q}`);
+    consentir(dom);
+    const m = await load(INDEX, ENV_OK);
+    m.iniciarClarity();
+    m.intentarCargaClarity(RSW);
+    assert.equal(dom.head.children.length, 0, q);
+  }
+  // Llegada a una SPA ya grabando: ningún nombre de los 15 entra al documento.
+  for (const n of SENSIBLES_SOLO_CODIGO) {
+    const dom = fakeDom('https://www.rosariosportwear.com/');
+    consentir(dom);
+    const m = await load(INDEX, ENV_OK);
+    m.iniciarClarity();
+    m.intentarCargaClarity(RSW);
+    assert.equal(dom.head.children.length, 1, 'Clarity cargó');
+    dom.window.history.pushState({}, '', `/producto/1?${n.toUpperCase()}=ZQX`);
+    assert.equal(dom.historial.push.length, 0, n);
+    assert.equal(dom.nav.assign.length, 1, n);
+  }
+});
