@@ -17,7 +17,7 @@ import https from 'node:https';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { chromium, devices, servir, abrir, agregarAlCarrito } from './comun.mjs';
-import { indiceHar, simuladorSupabase, reglasHosts } from './laboratorio.mjs';
+import { indiceHar, simuladorSupabase, reglasHosts, huellaCertificado } from './laboratorio.mjs';
 
 const [DIST, HARDIR, CERTDIR, OUT, ...flags] = process.argv.slice(2);
 const DOBLE = flags.includes('--doble');
@@ -39,7 +39,7 @@ if (DOBLE) {
   }));
 }
 const producto = fs.readFileSync(path.join(HARDIR, 'rsw-producto.txt'), 'utf8').trim();
-const browser = await chromium.launch({ args: [`--host-resolver-rules=${reglasHosts({ dobleClarity: DOBLE })}`] });
+const browser = await chromium.launch({ args: [`--host-resolver-rules=${reglasHosts({ dobleClarity: DOBLE })}`, `--ignore-certificate-errors-spki-list=${huellaCertificado(CERTDIR)}`] });
 const BASE = 'https://www.rosariosportwear.com:8443';
 const ES_CLARITY = /(^|\.)clarity\.ms$|^c\.bing\.com$/;
 const CANARIOS = ['ZQXNOMBRECANARIO', 'canario.zqx@example.com', '1199990000', '99888777', 'Calle Canario 1234', '2000ZQ', 'zqxbusqueda', 'IwAR0canario', 'Cj0canario', 'CANARIO10'];
@@ -57,7 +57,7 @@ function decodificar(buf) {
 }
 
 async function contexto({ consent = null, device = null } = {}) {
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block', locale: 'es-AR', ...(device || { viewport: { width: 1366, height: 900 } }) });
+  const ctx = await browser.newContext({ serviceWorkers: 'block', locale: 'es-AR', ...(device || { viewport: { width: 1366, height: 900 } }) });
   await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
   await ctx.addInitScript(() => { try { localStorage.setItem('procurva_nl_popup:71ee0d15-57c6-4f9d-9f3e-0585e2479d71', 'subscribed'); } catch {} });
   await ctx.addInitScript((rsw) => {

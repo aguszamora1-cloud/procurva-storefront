@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import https from 'node:https';
 import { chromium, devices, servir, abrir, agregarAlCarrito } from './comun.mjs';
-import { indiceHar, simuladorSupabase, reglasHosts } from './laboratorio.mjs';
+import { indiceHar, simuladorSupabase, reglasHosts, huellaCertificado } from './laboratorio.mjs';
 
 const [DISTS, HARDIR, CERTDIR, OUT, N = '6'] = process.argv.slice(2);
 fs.mkdirSync(OUT, { recursive: true });
@@ -43,7 +43,7 @@ if (!process.env.CLARITY_REAL) servidores.push(await new Promise((ok) => {
   s.listen(443, '127.0.0.1', () => ok(s));
 }));
 const producto = fs.readFileSync(path.join(HARDIR, 'rsw-producto.txt'), 'utf8').trim();
-const browser = await chromium.launch({ args: [`--host-resolver-rules=${reglasHosts({ dobleClarity: !process.env.CLARITY_REAL })}`] });
+const browser = await chromium.launch({ args: [`--host-resolver-rules=${reglasHosts({ dobleClarity: !process.env.CLARITY_REAL })}`, `--ignore-certificate-errors-spki-list=${huellaCertificado(CERTDIR)}`] });
 
 const MARCA = () => {
   const marcar = () => {
@@ -97,7 +97,7 @@ async function unaVez(page, v, url) {
 
 async function correr(v, disp) {
   const movil = disp === 'movil';
-  const ctx = await browser.newContext({ ignoreHTTPSErrors: true, serviceWorkers: 'block', locale: 'es-AR', ...(movil ? devices['Pixel 7'] : { viewport: { width: 1366, height: 900 } }) });
+  const ctx = await browser.newContext({ serviceWorkers: 'block', locale: 'es-AR', ...(movil ? devices['Pixel 7'] : { viewport: { width: 1366, height: 900 } }) });
   await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
   await ctx.addInitScript(() => { try { localStorage.setItem('procurva_nl_popup:71ee0d15-57c6-4f9d-9f3e-0585e2479d71', 'subscribed'); } catch {} });
   if (v.consent) await ctx.addInitScript((e) => { try { if (!localStorage.getItem('pc_consent')) localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts: Date.now() } } })); } catch {} }, v.consent);
