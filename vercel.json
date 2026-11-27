@@ -10,6 +10,10 @@
   ],
   "rewrites": [
     {
+      "source": "/assets/:path*",
+      "destination": "/api/asset-faltante"
+    },
+    {
       "source": "/robots.txt",
       "destination": "/api/robots"
     },

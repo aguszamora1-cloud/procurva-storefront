@@ -12,6 +12,7 @@
 // También sirve de forma independiente para el laboratorio con Clarity real o
 // con un iPhone (ver CLARITY1B_LABORATORIO.md):
 //   node scripts/clarity-e2e/laboratorio.mjs <dist> <dir HAR> <dir cert> [puerto tienda] [puerto supabase]
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
@@ -100,4 +101,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
     const faltan = log.filter((l) => l.tipo === 'faltante').length;
     if (faltan) console.log(`pedidos no grabados hasta ahora: ${faltan}`);
   }, 30000).unref();
+}
+
+/**
+ * Huella SPKI del certificado del laboratorio, para Chromium
+ * (--ignore-certificate-errors-spki-list). Con ignoreHTTPSErrors Chromium acepta
+ * la conexión pero NO guarda nada en la caché HTTP (todo vuelve con 200): las
+ * pruebas de caché tienen que confiar en el certificado, no ignorar el error.
+ */
+export function huellaCertificado(certDir) {
+  const x = new crypto.X509Certificate(fs.readFileSync(path.join(certDir, 'lab.crt')));
+  return crypto.createHash('sha256').update(x.publicKey.export({ type: 'spki', format: 'der' })).digest('base64');
 }
