@@ -78,7 +78,10 @@ const esperar = (p, ms = 6000) => p.waitForTimeout(ms);
 const desdeDoc = (envios, desde) => envios.slice(desde);
 
 const resultados = [];
+// --solo=R9,R11: corre sólo esas pruebas
+const SOLO = (flags.find((f) => f.startsWith('--solo=')) || '').slice(7).split(',').filter(Boolean);
 async function caso(nombre, fn) {
+  if (SOLO.length && !SOLO.some((s) => nombre.startsWith(s + ' '))) return;
   try { const d = await fn(); resultados.push({ nombre, ok: true, detalle: d ?? null }); console.log('ok    ' + nombre); }
   catch (e) { resultados.push({ nombre, ok: false, error: String(e?.message || e) }); console.log('FALLA ' + nombre + '\n      ' + String(e?.message || e)); }
 }
@@ -125,8 +128,11 @@ await caso('R3 con consentimiento: carga, navega por SPA y no envía canarios', 
   cierto(envios.length > 0, 'Clarity no envió nada (¿proyecto o consentimiento?)');
   cierto(rev.fugas.length === 0, 'fugas: ' + rev.fugas.join(', '));
   const conRuta = (ruta) => envios.some((e) => decodificar(e.cuerpo).textos.some((t) => t.includes(ruta)));
+  // Cookies y pedidos de terceros con publicidad denegada (consentv2 ad_Storage: denied)
+  const cookies = (await ctx.cookies()).map((c) => `${c.name} @ ${c.domain}`);
+  const sinCuerpo = [...new Set(envios.filter((e) => !e.cuerpo?.length).map((e) => e.url.split('?')[0]))];
   await ctx.close();
-  return { ...rev, registraCambiosSPA: { productos: conRuta('/productos'), categorias: conRuta('/categorias'), carrito: conRuta('/carrito') } };
+  return { ...rev, registraCambiosSPA: { productos: conRuta('/productos'), categorias: conRuta('/categorias'), carrito: conRuta('/carrito') }, cookies, pedidosSinCuerpo: sinCuerpo };
 });
 await caso('R4 rutas sensibles: checkout por carga completa, 0 envíos desde el checkout, canarios del formulario no salen', async () => {
   const { ctx, envios } = await contexto({ consent: 'granted' });
@@ -193,6 +199,97 @@ await caso('R7 móvil (Pixel 7 emulado): ficha → checkout sin Clarity en el ch
   const despues = desdeDoc(envios, antes).filter((e) => /\/checkout/.test(e.pagina)).length;
   cierto(despues === 0, `${despues} envíos desde el checkout`);
   await ctx.close();
+});
+
+const todoDecodificado = (envios) => envios.flatMap((e) => decodificar(e.cuerpo).textos).join('\n');
+await caso('R9 Strict y etiquetas D11: texto visible no sale, etiquetas sólo de la lista cerrada', async () => {
+  const { ctx, envios } = await contexto({ consent: 'granted' });
+  const p = await ctx.newPage();
+  await abrir(p, BASE + producto); await esperar(p, 9000);
+  // Strict tapa el texto del DOM, pero Clarity registra aparte el <title>, la URL y
+  // los metadatos del producto (JSON-LD/OpenGraph): verificado en CLARITY-1C. Para
+  // medir Strict se buscan textos del CUERPO que no estén en el título ni en metadatos.
+  const visibles = await p.evaluate(() => {
+    const meta = [document.title, ...[...document.querySelectorAll('meta[content]')].map((m) => m.content), ...[...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent)].join('\n');
+    const cuerpo = [...document.querySelectorAll('main p, main button, main li, main span, main label, nav a, footer a')]
+      .map((e) => e.innerText?.trim()).filter((s) => s && s.length >= 6 && s.length <= 80 && !meta.includes(s));
+    const h1 = document.querySelector('h1')?.innerText?.trim() || '';
+    const precios = (document.body.innerText.match(/\$\s?[\d.]{5,}/g) || []).slice(0, 3);
+    return { h1, precios, titulo: document.title, cuerpo: [...new Set(cuerpo)].slice(0, 40) };
+  });
+  await p.close(); await esperar(await ctx.newPage(), 2000);
+  const todo = todoDecodificado(envios);
+  const ETIQ = ['tienda', 'modalidad', 'plantilla', 'plantilla_version', 'tipo_pagina', 'canal'];
+  const etiquetas = Object.fromEntries(ETIQ.map((k) => [k, todo.includes(`"${k}"`)]));
+  const valores = { 'tipo_pagina=producto': todo.includes('"producto"'), 'modalidad=minorista': todo.includes('"minorista"'), 'canal=directo': todo.includes('"directo"') };
+  const h1Sale = visibles.h1.length > 3 && todo.includes(visibles.h1);
+  const precioSale = visibles.precios.some((x) => todo.includes(x.replace(/\s/g, '')) || todo.includes(x));
+  const tituloSale = !!visibles.titulo && todo.includes(visibles.titulo);
+  const cuerpoSale = visibles.cuerpo.filter((s) => todo.includes(s));
+  cierto(envios.length > 0, 'sin envíos');
+  cierto(visibles.cuerpo.length >= 5, 'pocos textos de control en la página: ' + visibles.cuerpo.length);
+  cierto(cuerpoSale.length === 0 && !precioSale, `texto del cuerpo en el tráfico: ${JSON.stringify(cuerpoSale)} precio=${precioSale}`);
+  cierto(Object.values(etiquetas).filter(Boolean).length >= 4, 'etiquetas D11 no encontradas: ' + JSON.stringify(etiquetas));
+  await ctx.close();
+  return { etiquetas, valores, textosDelCuerpoRevisados: visibles.cuerpo.length, precioSale,
+    fueraDeStrict: { tituloDelDocumento: tituloSale, nombreDelProducto_h1: h1Sale, titulo: visibles.titulo } };
+});
+await caso('R10 aislamiento: otros hosts y comercios no cargan Clarity aun con consentimiento', async () => {
+  const det = {};
+  for (const h of ['rosariosportwear.procurva.app', 'mayoristarosario.procurva.app', 'indumentaria-vr.procurva.app']) {
+    const { ctx, envios } = await contexto({ consent: 'granted' });
+    const p = await ctx.newPage();
+    await abrir(p, `https://${h}:8443/`); await esperar(p, 7000);
+    det[h] = { pedidos: envios.length, tag: await p.evaluate(() => !!document.getElementById('pc-clarity-tag')) };
+    await ctx.close();
+  }
+  cierto(Object.values(det).every((d) => d.pedidos === 0 && !d.tag), JSON.stringify(det));
+  return det;
+});
+await caso('R11 inicialización única: un solo tag y un solo clarity.js tras navegar', async () => {
+  const { ctx, envios } = await contexto({ consent: 'granted' });
+  const p = await ctx.newPage();
+  await abrir(p, BASE + '/'); await esperar(p);
+  for (const r of ['/productos', producto, '/', '/categorias']) {
+    await p.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, r);
+    await esperar(p, 1500);
+  }
+  const n = await p.evaluate(() => ({
+    tags: document.querySelectorAll('script[src*="clarity.ms/tag/"]').length,
+    js: document.querySelectorAll('script[src*="scripts.clarity.ms"]').length,
+  }));
+  const dup = todoDecodificado(envios).includes('dup.');
+  cierto(n.tags === 1 && n.js === 1 && !dup, JSON.stringify({ ...n, dup }));
+  await ctx.close();
+  return n;
+});
+await caso('R12 analítica comercial: mismos eventos con consentimiento y con rechazo', async () => {
+  const cuenta = {};
+  for (const c of ['denied', 'granted']) {
+    const { ctx } = await contexto({ consent: c });
+    const i = logSupa.length;
+    const p = await ctx.newPage();
+    await abrir(p, BASE + producto); await esperar(p, 3000);
+    await agregarAlCarrito(p); await esperar(p, 3000);
+    cuenta[c] = logSupa.slice(i).filter((x) => x.tipo === 'track').map((x) => x.cuerpo.match(/"(event_type|event|type)"\s*:\s*"([a-z_]+)"/)?.[2] || x.url).sort();
+    await ctx.close();
+  }
+  cierto(JSON.stringify(cuenta.denied) === JSON.stringify(cuenta.granted) && cuenta.granted.length > 0, JSON.stringify(cuenta));
+  return cuenta;
+});
+await caso('R13 caída del script: clarity.ms inaccesible, la tienda y el carrito funcionan', async () => {
+  const b2 = await chromium.launch({ args: [`--host-resolver-rules=${reglasHosts()}, MAP *.clarity.ms ~NOTFOUND, MAP www.clarity.ms ~NOTFOUND`, `--ignore-certificate-errors-spki-list=${huellaCertificado(CERTDIR)}`] });
+  const ctx = await b2.newContext({ serviceWorkers: 'block', locale: 'es-AR' });
+  await ctx.addInitScript(() => { try { localStorage.setItem('procurva_nl_popup:71ee0d15-57c6-4f9d-9f3e-0585e2479d71', 'subscribed'); localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'granted', ts: Date.now() } } })); } catch {} });
+  const errores = [];
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errores.push(String(e.message)));
+  await abrir(p, BASE + producto); await esperar(p, 5000);
+  await agregarAlCarrito(p);
+  await p.getByRole('link', { name: /finalizar compra/i }).first().click();
+  await p.locator('input[name="name"]').waitFor({ timeout: 20000 });
+  await b2.close();
+  cierto(errores.length === 0, errores.join(' | '));
 });
 
 await caso('R8 rendimiento de carga con el script (8 corridas, consentimiento vs rechazo, mismo build)', async () => {
