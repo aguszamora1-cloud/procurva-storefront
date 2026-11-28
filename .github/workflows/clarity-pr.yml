@@ -1,0 +1,44 @@
+# CLARITY-1C.4 · pruebas obligatorias en cada PR que toca Clarity, el aviso, la
+# llave de la tienda o el registro de versiones. Sin red hacia Microsoft ni
+# Supabase: unitarias (DOM simulado), check de rutas y tipos. Las E2E con la
+# tienda grabada siguen en el laboratorio local y su evidencia va en el PR.
+name: Clarity · pruebas del piloto
+
+on:
+  pull_request:
+    paths:
+      - 'src/lib/clarity/**'
+      - 'src/components/AvisoPrivacidad*.tsx'
+      - 'src/components/ClarityLoader.tsx'
+      - 'src/components/Footer.tsx'
+      - 'src/components/NewsletterPopup.tsx'
+      - 'src/context/StoreProvider.tsx'
+      - 'src/App.tsx'
+      - 'src/main.tsx'
+      - 'scripts/clarity.test.mjs'
+      - 'scripts/check-clarity-rutas.mjs'
+      - 'scripts/clarity-e2e/**'
+      - '.github/workflows/clarity-*.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Unitarias de Clarity (incluye la llave de la tienda)
+        run: npm run test:clarity
+      - name: Rutas excluidas
+        run: npm run check:clarity
+      - name: Tipos
+        run: npx tsc --noEmit
+      - name: Registro de versiones legible
+        run: node -e "const r=require('./scripts/clarity-e2e/versiones-verificadas.json'); if(!r.proyectos[r.proyectoPorDefecto]) throw new Error('proyectoPorDefecto sin configuración esperada')"

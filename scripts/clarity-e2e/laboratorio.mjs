@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { servir } from './comun.mjs';
+import { conLlave, servir } from './comun.mjs';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -39,8 +39,18 @@ export function indiceHar(dir) {
   return mapa;
 }
 
-/** Simulador de Supabase. `log` recibe cada pedido (para medir y para no enviar nada real). */
-export function simuladorSupabase(port, cert, hars, log = []) {
+/**
+ * Simulador de Supabase. `log` recibe cada pedido (para medir y para no enviar nada real).
+ * `opciones.llave`: settings.clarity del payload de la tienda ('activo' por defecto,
+ * o LAB_LLAVE_CLARITY, vacía = sin el campo). Puede ser una función.
+ */
+export function simuladorSupabase(port, cert, hars, log = [], opciones = {}) {
+  const llave = () => {
+    const v = typeof opciones.llave === 'function' ? opciones.llave() : opciones.llave;
+    if (v !== undefined) return v;
+    const e = process.env.LAB_LLAVE_CLARITY;
+    return e === undefined ? undefined : e === '' ? null : e;
+  };
   const srv = https.createServer({ key: fs.readFileSync(cert.key), cert: fs.readFileSync(cert.crt) }, (req, res) => {
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
     let cuerpo = '';
@@ -54,10 +64,17 @@ export function simuladorSupabase(port, cert, hars, log = []) {
         return res.end('{}');
       }
       const r = hars.get(`${req.method} ${u.pathname}${u.search} ${cuerpo}`);
-      log.push({ t, tipo: r ? 'supabase' : 'faltante', url: u.pathname });
+      log.push({ t, tipo: r ? 'supabase' : 'faltante', url: u.pathname, ...(r ? {} : { metodo: req.method, search: u.search, cuerpo: cuerpo.slice(0, 300) }) });
       if (!r) { res.writeHead(404, { ...CORS, 'content-type': 'application/json' }); return res.end('{"message":"no grabado"}'); }
       let body = r.content?.text ?? '';
       if (r.content?.encoding === 'base64') body = Buffer.from(body, 'base64');
+      if (/\/rpc\/get_storefront_by_/.test(u.pathname)) {
+        try {
+          body = JSON.stringify(conLlave(JSON.parse(String(body)), llave()));
+        } catch {
+          /* respuesta no JSON: se sirve tal cual */
+        }
+      }
       res.writeHead(r.status, { ...CORS, 'content-type': r.content?.mimeType || 'application/json' });
       res.end(body);
     });

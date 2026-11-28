@@ -4,6 +4,7 @@ import { useStoreStatus } from '@/context/StoreProvider';
 import { aceptarClarity, avisoCorresponde, rechazarClarity } from '@/lib/clarity';
 import { escucharConsentimientoExterno, leerConsentimiento, leerEleccion } from '@/lib/clarity/consentimiento';
 import { alPedirPreferencias, marcarAvisoPrivacidad } from '@/lib/clarity/avisoPrivacidad';
+import { alCambiarLlaveClarity, llaveClarityAbierta } from '@/lib/clarity/llave';
 import Tarjeta from './AvisoPrivacidadTarjeta';
 
 /**
@@ -16,9 +17,14 @@ export default function AvisoPrivacidadGestor() {
   const { pathname } = useLocation();
   const [reabierto, setReabierto] = useState(false);
   const [version, setVersion] = useState(0); // fuerza releer el consentimiento
+  // Apagado de emergencia: con la llave de la tienda cerrada (o sin el payload
+  // fresco todavía) el aviso no aparece solo. Desde el pie se puede reabrir igual.
+  const [llave, setLlave] = useState(() => llaveClarityAbierta());
 
   useEffect(() => {
     const bajaPedido = alPedirPreferencias(() => setReabierto(true));
+    const bajaLlave = alCambiarLlaveClarity(() => setLlave(llaveClarityAbierta()));
+    setLlave(llaveClarityAbierta()); // pudo cambiar entre el render y el efecto
     const bajaExterno = escucharConsentimientoExterno(() => {
       setReabierto(false);
       setVersion((v) => v + 1);
@@ -26,12 +32,13 @@ export default function AvisoPrivacidadGestor() {
     return () => {
       bajaPedido();
       bajaExterno();
+      bajaLlave();
     };
   }, []);
 
   const abierto =
     status === 'ready' &&
-    (reabierto || (leerConsentimiento('comportamiento') === null && avisoCorresponde(pathname)));
+    (reabierto || (llave && leerConsentimiento('comportamiento') === null && avisoCorresponde(pathname)));
   // `version` participa del cálculo de `abierto` a través de la relectura.
   void version;
 

@@ -2,8 +2,10 @@
 //
 // main.tsx llama a iniciarClarity() antes del router. ClarityLoader (dentro del
 // router) llama a intentarCargaClarity() cuando la tienda está resuelta y en cada
-// cambio de ruta. El aviso de privacidad (components/AvisoPrivacidad) usa
-// avisoCorresponde(), aceptarClarity() y rechazarClarity().
+// cambio de ruta; también se intenta cuando llega la llave de la tienda
+// (llave.ts, apagado de emergencia). El aviso de privacidad
+// (components/AvisoPrivacidad) usa avisoCorresponde(), aceptarClarity() y
+// rechazarClarity().
 //
 // En cualquier tienda o host que no esté en la lista, iniciarClarity() no instala
 // nada: ni listeners ni envolturas del historial.
@@ -16,10 +18,11 @@ import { clarityPresente, cortarClarityYRecargar, estadoCarga, programarCarga } 
 import { contadoresNavegacion, documentoContaminado, instalarNavegacionSegura, revisarUrlActual } from './navegacionSegura';
 import { rutaExcluida, tieneParametroSensible } from './rutas';
 import { calcularEtiquetas, leerCanal, type DatosEtiquetas, type EtiquetasClarity } from './etiquetas';
+import { alCambiarLlaveClarity, estadoLlaveClarity, llaveClarityAbierta } from './llave';
 
 let config: ConfigClarity | null = null;
 let ultimaEmpresa: string | null = null;
-let ultimoMotivo: MotivoNoElegible | 'contaminado' | 'ruta_o_parametro' | 'ok' | null = null;
+let ultimoMotivo: MotivoNoElegible | 'llave_cerrada' | 'contaminado' | 'ruta_o_parametro' | 'ok' | null = null;
 let datosEtiquetas: DatosEtiquetas | null = null;
 let enviadas: Partial<EtiquetasClarity> = {};
 
@@ -77,6 +80,11 @@ function debeCargar(): boolean {
     ultimoMotivo = r.motivo;
     return false;
   }
+  // Apagado de emergencia (llave.ts): sin "activo" en el payload fresco, no carga.
+  if (!llaveClarityAbierta()) {
+    ultimoMotivo = 'llave_cerrada';
+    return false;
+  }
   if (documentoContaminado()) {
     ultimoMotivo = 'contaminado';
     return false;
@@ -91,7 +99,7 @@ function debeCargar(): boolean {
 
 /** Si Clarity está presente y ya no corresponde (revocó, venció), se corta. */
 function revalidar(): void {
-  if (clarityPresente() && !evaluarElegibilidad(contexto(ultimaEmpresa)).ok) cortarClarityYRecargar();
+  if (clarityPresente() && (!llaveClarityAbierta() || !evaluarElegibilidad(contexto(ultimaEmpresa)).ok)) cortarClarityYRecargar();
 }
 
 export function iniciarClarity(): void {
@@ -99,6 +107,12 @@ export function iniciarClarity(): void {
     if (typeof window === 'undefined' || !hostEnLista()) return;
     instalarNavegacionSegura(() => defensasActivas(contexto(null)));
     escucharConsentimientoExterno(revalidar); // otra pestaña revocó
+    // Llave de la tienda: al abrirse con el payload fresco, se intenta cargar; si
+    // se cierra con Clarity presente, se corta y recarga.
+    alCambiarLlaveClarity(() => {
+      if (llaveClarityAbierta()) intentarCargaClarity(ultimaEmpresa);
+      else revalidar();
+    });
     window.addEventListener('pageshow', (e) => {
       if (e.persisted) {
         revisarUrlActual();
@@ -108,7 +122,7 @@ export function iniciarClarity(): void {
     // Diagnóstico sin datos personales (sólo contadores y motivo), para las pruebas.
     Object.defineProperty(window, '__pcClarityDiag', {
       configurable: true,
-      get: () => ({ estado: estadoCarga(), motivo: ultimoMotivo, contaminado: documentoContaminado(), ...contadoresNavegacion() }),
+      get: () => ({ estado: estadoCarga(), motivo: ultimoMotivo, llave: estadoLlaveClarity(), contaminado: documentoContaminado(), ...contadoresNavegacion() }),
     });
   } catch {
     /* Clarity jamás puede romper la tienda */

@@ -68,9 +68,26 @@ const DOBLE_CLARITY = `(function(){
 })();`;
 
 /**
+ * Llave de la tienda (apagado de emergencia, CLARITY-1C.4). Las grabaciones son
+ * anteriores a la llave: el laboratorio la agrega al payload para que Clarity
+ * pueda cargar. `undefined` = 'activo'; `null` = sin el campo.
+ */
+export function conLlave(json, valor) {
+  if (!json || typeof json !== 'object' || !json.settings || typeof json.settings !== 'object') return json;
+  const settings = { ...json.settings };
+  const v = valor === undefined ? 'activo' : valor;
+  if (v === null) delete settings.clarity;
+  else settings.clarity = v;
+  return { ...json, settings };
+}
+
+/**
  * Contexto aislado con todo el ruteo de laboratorio.
  * opts.clarity: 'doble' | 'error500' | 'colgado' | 'excepcion'
  * opts.payload: (json, url) => json   (variantes de plantilla)
+ * opts.llave: settings.clarity del payload ('activo' por defecto; null lo quita;
+ *   puede ser una función para cambiarlo en medio de la prueba)
+ * opts.rpcTiendaFalla: () => boolean   (la RPC de la tienda responde 500)
  */
 export async function contexto(browser, opts = {}) {
   const ctx = await browser.newContext({
@@ -117,7 +134,12 @@ export async function contexto(browser, opts = {}) {
     registro.supabase.push({ t: Date.now(), url: q.url().split('supabase.co')[1].split('?')[0] });
     let body = resp.content?.text ?? '';
     if (resp.content?.encoding === 'base64') body = Buffer.from(body, 'base64').toString('utf8');
-    if (opts.payload && /rpc\/get_storefront_by_/.test(q.url())) body = JSON.stringify(opts.payload(JSON.parse(body), q.url()));
+    if (/rpc\/get_storefront_by_/.test(q.url())) {
+      if (opts.rpcTiendaFalla?.()) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"caída simulada"}' });
+      let j = JSON.parse(body);
+      if (opts.payload) j = opts.payload(j, q.url());
+      body = JSON.stringify(conLlave(j, typeof opts.llave === 'function' ? opts.llave() : opts.llave));
+    }
     return r.fulfill({ status: resp.status, contentType: resp.content?.mimeType || 'application/json', body });
   });
   await ctx.route(/functions\/v1\/(storefront-track|track-event)/, (r) => {

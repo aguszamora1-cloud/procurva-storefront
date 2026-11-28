@@ -320,7 +320,11 @@ test('navegación: L5 recarga si con Clarity presente la URL queda sensible (atr
 });
 
 // ── orquestación completa ────────────────────────────────────────────────────
-const INDEX = `export * from '@/lib/clarity'; export * from '@/lib/clarity/cargador'; export * from '@/lib/clarity/navegacionSegura';`;
+// INDEX abre la llave de la tienda (como un payload fresco con clarity "activo")
+// para que las pruebas de flujo se concentren en lo suyo. INDEX_SIN_LLAVE la deja
+// como arranca un documento real: cerrada hasta que llegue el payload.
+const INDEX_SIN_LLAVE = `export * from '@/lib/clarity'; export * from '@/lib/clarity/cargador'; export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/llave';`;
+const INDEX = `import { fijarLlaveClarity } from '@/lib/clarity/llave'; fijarLlaveClarity({ clarity: 'activo' }); ${INDEX_SIN_LLAVE}`;
 
 test('aislamiento: fuera de la lista no instala NADA (ni historial, ni listeners)', async () => {
   for (const [href, env] of [
@@ -690,4 +694,78 @@ test('parámetros 1C.2: los 15 fuera del panel, en accesos inesperados fuera de 
     assert.equal(dom.historial.push.length, 0, n);
     assert.equal(dom.nav.assign.length, 1, n);
   }
+});
+
+// ── Apagado de emergencia: llave de la tienda (CLARITY-1C.4) ────────────────
+test('llave: cerrada por defecto; sólo "activo" exacto la abre; un error sólo la cierra', async () => {
+  fakeDom();
+  const m = await load(`export * from '@/lib/clarity/llave';`);
+  assert.equal(m.estadoLlaveClarity(), 'sin_respuesta');
+  assert.equal(m.llaveClarityAbierta(), false);
+  for (const v of [null, undefined, {}, { clarity: true }, { clarity: 'Activo' }, { clarity: 'activo ' }, { clarity: 1 }, 'activo', []]) {
+    m.fijarLlaveClarity(v);
+    assert.equal(m.llaveClarityAbierta(), false, JSON.stringify(v));
+  }
+  m.fijarLlaveClarity({ clarity: 'activo', otro: 1 });
+  assert.equal(m.llaveClarityAbierta(), true);
+  m.cerrarLlaveClarity();
+  assert.equal(m.estadoLlaveClarity(), 'cerrada');
+  const raro = new Proxy({}, { get() { throw new Error('x'); } });
+  m.fijarLlaveClarity(raro);
+  assert.equal(m.llaveClarityAbierta(), false, 'payload que explota: cerrada');
+});
+
+test('llave: sin respuesta todavía (sólo caché) no carga; el payload fresco con "activo" carga', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW); // status 'ready' por la caché de sessionStorage
+  assert.equal(dom.head.children.length, 0);
+  assert.equal(dom.window.__pcClarityDiag.motivo, 'llave_cerrada');
+  assert.equal(dom.window.__pcClarityDiag.llave, 'sin_respuesta');
+  m.fijarLlaveClarity({ clarity: 'activo' }); // llega la revalidación
+  assert.equal(dom.head.children.length, 1, 'carga sin esperar otro cambio de ruta');
+  assert.equal(dom.window.__pcClarityDiag.llave, 'activa');
+});
+
+test('llave: campo ausente, otro valor o RPC caída no cargan, ni al navegar ni al aceptar', async () => {
+  for (const cierre of [(m) => m.fijarLlaveClarity({}), (m) => m.fijarLlaveClarity({ clarity: 'apagado' }), (m) => m.cerrarLlaveClarity()]) {
+    const dom = fakeDom('https://www.rosariosportwear.com/');
+    const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+    m.iniciarClarity();
+    cierre(m);
+    m.intentarCargaClarity(RSW);
+    m.aceptarClarity();
+    dom.loc.href = 'https://www.rosariosportwear.com/productos';
+    m.intentarCargaClarity(RSW);
+    assert.equal(dom.head.children.length, 0);
+    assert.equal(dom.window.__pcClarityDiag.motivo, 'llave_cerrada');
+    assert.equal(dom.nav.reload, 0, 'sin Clarity presente no recarga');
+  }
+});
+
+test('llave: cerrarla con Clarity presente avisa la revocación, borra cookies y recarga', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  m.iniciarClarity();
+  m.fijarLlaveClarity({ clarity: 'activo' });
+  m.intentarCargaClarity(RSW);
+  assert.equal(dom.head.children.length, 1);
+  m.fijarLlaveClarity({ clarity: 'apagado' });
+  assert.equal(dom.nav.reload, 1);
+  assert.ok(dom.window.clarity.q.map((a) => JSON.stringify(a)).includes(JSON.stringify(['consent', false])));
+  assert.ok(dom.cookies.some((c) => c.startsWith('_clck=;')));
+});
+
+test('llave: en un host fuera de la lista la llave abierta no hace nada', async () => {
+  const dom = fakeDom('https://indumentaria-vr.procurva.app/');
+  consentir(dom);
+  const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  m.iniciarClarity();
+  m.fijarLlaveClarity({ clarity: 'activo' });
+  m.intentarCargaClarity(OTRA);
+  assert.equal(dom.head.children.length, 0);
+  assert.equal(dom.window.__pcClarityDiag, undefined);
 });

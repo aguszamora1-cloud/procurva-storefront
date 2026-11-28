@@ -1,0 +1,123 @@
+# CLARITY-1C.4 · control centralizado del script de Microsoft Clarity.
+#
+# Independiente de cualquier PC: corre en GitHub todos los días a las 09:00 ART.
+# GitHub sólo programa los workflows de la rama por defecto (main): mientras este
+# archivo no esté en main, no corre nada.
+#
+# 1. Control (siempre, ~1 min, sin navegador): lee el tag y clarity.js de cada
+#    proyecto de versiones-verificadas.json y los compara con lo validado.
+# 2. Si cambió la versión, el contenido o la plantilla del tag: corre en el acto
+#    las pruebas obligatorias P1–P6 (página sintética, proyecto de laboratorio,
+#    sin datos de comercios). P7 (tienda grabada) y P8 (rendimiento) siguen en el
+#    laboratorio local: la versión no queda validada hasta correrlas y registrarla.
+# 3. Si algo no está validado: abre (o actualiza) un issue con la etiqueta
+#    clarity-vigilancia, y el job falla (GitHub avisa por mail a quien lo programó).
+#
+# No fija ni aloja ninguna copia del script. No toca la tienda, ni Supabase, ni
+# Vercel. Las pruebas mandan datos SINTÉTICOS al proyecto de laboratorio.
+name: Clarity · vigilancia del script
+
+on:
+  schedule:
+    - cron: '0 12 * * *' # 09:00 ART (UTC-3)
+  workflow_dispatch:
+    inputs:
+      forzar_pruebas:
+        description: 'Correr P1–P6 aunque no haya cambios'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: clarity-vigilancia
+  cancel-in-progress: false
+
+jobs:
+  control:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      TZ: America/Argentina/Buenos_Aires
+      SALIDA: ${{ github.workspace }}/clarity-vigilancia
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Control de versión y configuración (sólo lectura)
+        id: control
+        run: |
+          set +e
+          node scripts/clarity-e2e/vigilancia.mjs --todos --ci --salida="$SALIDA"
+          echo "codigo=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Preparar navegador del laboratorio
+        id: preparar
+        if: steps.control.outputs.codigo == '10' || inputs.forzar_pruebas
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.59.1
+          npx playwright install --with-deps chromium
+          node "$GITHUB_WORKSPACE/scripts/clarity-e2e/cert-laboratorio.mjs" "$RUNNER_TEMP/cert"
+
+      - name: Pruebas obligatorias P1–P6
+        id: pruebas
+        if: steps.preparar.outcome == 'success'
+        env:
+          PLAYWRIGHT_DIR: ${{ runner.temp }}/pw/package.json
+        run: |
+          set +e
+          node scripts/clarity-e2e/vigilancia.mjs --todos --ci --salida="$SALIDA" \
+            --verificar --solo-sinteticas --cert="$RUNNER_TEMP/cert" ${{ inputs.forzar_pruebas && '--forzar' || '' }}
+          echo "codigo=$?" >> "$GITHUB_OUTPUT"
+
+      - name: Guardar evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: clarity-vigilancia
+          path: clarity-vigilancia
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Avisar (issue)
+        if: always() && (steps.pruebas.outputs.codigo || steps.control.outputs.codigo) != '0'
+        uses: actions/github-script@v7
+        env:
+          CODIGO: ${{ steps.pruebas.outputs.codigo || steps.control.outputs.codigo }}
+        with:
+          script: |
+            const fs = require('fs');
+            const archivo = `${process.env.SALIDA}/resumen.md`;
+            const cuerpo = (fs.existsSync(archivo) ? fs.readFileSync(archivo, 'utf8') : `El control terminó con código ${process.env.CODIGO} sin resumen.`)
+              + `\n\nCorrida: ${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}\n`;
+            const etiqueta = 'clarity-vigilancia';
+            try { await github.rest.issues.getLabel({ ...context.repo, name: etiqueta }); }
+            catch { await github.rest.issues.createLabel({ ...context.repo, name: etiqueta, color: 'b60205', description: 'Control diario de Microsoft Clarity' }); }
+            const abiertos = await github.rest.issues.listForRepo({ ...context.repo, state: 'open', labels: etiqueta, per_page: 1 });
+            const codigo = process.env.CODIGO;
+            const titulo = codigo === '40' ? 'Clarity: VERIFICACIÓN FALLIDA, apagado de emergencia'
+              : codigo === '20' ? 'Clarity: configuración del panel distinta de la esperada'
+              : codigo === '30' ? 'Clarity: el tag no tiene configuración'
+              : 'Clarity: versión o plantilla del script sin validar';
+            if (abiertos.data.length) {
+              await github.rest.issues.createComment({ ...context.repo, issue_number: abiertos.data[0].number, body: cuerpo });
+              if (codigo === '40') await github.rest.issues.update({ ...context.repo, issue_number: abiertos.data[0].number, title: titulo });
+            } else {
+              await github.rest.issues.create({ ...context.repo, title: titulo, body: cuerpo, labels: [etiqueta] });
+            }
+
+      - name: Resultado
+        if: always()
+        env:
+          CODIGO: ${{ steps.pruebas.outputs.codigo || steps.control.outputs.codigo }}
+        run: |
+          test -f "$SALIDA/resumen.md" && cat "$SALIDA/resumen.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "Código final: $CODIGO"
+          test "$CODIGO" = "0"

@@ -16,6 +16,16 @@
 //   node scripts/clarity-e2e/vigilancia.mjs --verificar --dists=<dir> --har=<dir> --cert=<dir> [--salida=<dir>] [--rendimiento]
 //   node scripts/clarity-e2e/vigilancia.mjs --registrar=<verificacion.json> --responsable="<nombre>"
 //
+// Control centralizado (GitHub Actions, .github/workflows/clarity-vigilancia.yml):
+//   node scripts/clarity-e2e/vigilancia.mjs --todos --ci --salida=<dir>
+//     [--verificar --solo-sinteticas --cert=<dir>]
+//   --todos: controla cada proyecto del registro; la verificación corre sobre el
+//            proyecto de pruebas (proyectoPorDefecto), nunca sobre el de producción.
+//   --ci: sin notificación de Windows; deja resumen.md (para el aviso en GitHub).
+//   --solo-sinteticas: P1–P6 (página sintética, sin datos de comercios). P7 y P8
+//            necesitan la tienda grabada y siguen en el laboratorio local; una
+//            verificación así NO deja la versión como validada.
+//
 // Códigos de salida: 0 todo validado · 10 versión, contenido o plantilla no
 // validados · 20 configuración distinta de la esperada · 30 tag inaccesible o
 // sin configuración (proyecto borrado o ID equivocado) · 40 verificación fallida.
@@ -115,7 +125,8 @@ function correr(nombre, script, argumentos, salida) {
 
 function verificar(estado) {
   const dists = opt('dists'), har = opt('har'), cert = opt('cert');
-  if (!dists || !har || !cert) { console.error('--verificar necesita --dists (con lab-real y lab-A), --har y --cert'); process.exit(2); }
+  const soloSinteticas = !!opt('solo-sinteticas');
+  if (!cert || (!soloSinteticas && (!dists || !har))) { console.error('--verificar necesita --cert y, salvo con --solo-sinteticas, --dists (con lab-real y lab-A) y --har'); process.exit(2); }
   const dir = path.join(SALIDA, `verificacion-${estado.version}-${Date.now()}`);
   const pruebas = [];
   const lee = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
@@ -138,6 +149,14 @@ function verificar(estado) {
   pruebas.push({ id: 'P6', nombre: 'Parámetros del panel enmascarados antes de transmitir', ok: !!pm && pm.dictamen.startsWith('ENMASCARADO'), detalle: pm?.dictamen || 'sin resultado' });
 
   // 3. La tienda con el script real: aislamiento, checkout, rechazo, revocación, Strict.
+  //    Necesita la tienda grabada: con --solo-sinteticas queda pendiente.
+  if (soloSinteticas) {
+    const resultado = { fecha: ahoraART(), proyecto: PROYECTO, estado, alcance: 'sinteticas', pendientes: ['P7', 'P8'], pruebas, ok: pruebas.every((p) => p.ok), carpeta: dir };
+    fs.writeFileSync(path.join(dir, 'verificacion.json'), JSON.stringify(resultado, null, 2));
+    console.table(pruebas.map(({ id, nombre, ok, detalle }) => ({ id, nombre, ok: ok ? 'BIEN' : 'FALLA', detalle: String(detalle).slice(0, 90) })));
+    console.log(`${resultado.ok ? 'P1–P6 BIEN (faltan P7 y P8 en el laboratorio local)' : 'VERIFICACIÓN FALLIDA'} · ${path.join(dir, 'verificacion.json')}`);
+    return resultado;
+  }
   const st = correr('real', 'real.mjs', [path.join(dists, 'lab-real'), har, cert, path.join(dir, 'real'), '--solo=R1,R2,R3,R4,R5,R6,R9,R10,R11,R13'], dir);
   const rl = lee(path.join(dir, 'real', 'resultado-real.json'));
   pruebas.push({ id: 'P7', nombre: 'Tienda con script real (R1–R6, R9–R11, R13)', ok: st === 0, detalle: rl ? `${rl.ok}/${rl.total}` : 'sin resultado' });
@@ -167,33 +186,75 @@ function registrar(archivo) {
   const e = v.estado;
   const pruebas = v.pruebas.map((p) => `${p.id} ${p.ok ? 'BIEN' : 'FALLA'}`).join(', ');
   const conPerf = v.pruebas.some((p) => p.id === 'P8');
+  const conTienda = v.pruebas.some((p) => p.id === 'P7');
   const ver = registro.versiones.find((x) => x.version === e.version && x.sha256 === e.script.sha256);
-  const entrada = { version: e.version, sha256: e.script.sha256, bytes: e.script.bytes, estado: conPerf ? 'validada' : 'privacidad validada, falta rendimiento', verificada: v.fecha, responsable, pruebas, evidencia: v.carpeta };
+  // Sólo P1–P8 completas dejan la versión "validada": cualquier otro estado sigue avisando [10].
+  const estadoVersion = !conTienda ? 'privacidad sintética validada, faltan P7 y rendimiento' : conPerf ? 'validada' : 'privacidad validada, falta rendimiento';
+  const entrada = { version: e.version, sha256: e.script.sha256, bytes: e.script.bytes, estado: estadoVersion, verificada: v.fecha, responsable, pruebas, evidencia: v.carpeta };
   if (ver) Object.assign(ver, entrada); else registro.versiones.push(entrada);
   const pl = registro.plantillasTag.find((p) => p.sha256 === e.plantillaTag);
-  const plEntrada = { sha256: e.plantillaTag, estado: 'validada', verificada: v.fecha, responsable, sincronizacion: e.sincronizacionEnTag, condicionada: e.sincronizacionCondicionada };
+  const plEntrada = { sha256: e.plantillaTag, estado: conTienda ? 'validada' : 'privacidad sintética validada, falta P7', verificada: v.fecha, responsable, sincronizacion: e.sincronizacionEnTag, condicionada: e.sincronizacionCondicionada };
   if (pl) Object.assign(pl, plEntrada); else registro.plantillasTag.push(plEntrada);
   fs.writeFileSync(REGISTRO, JSON.stringify(registro, null, 2) + '\n');
   console.log(`Registrado ${e.version} (${entrada.estado}) y plantilla ${e.plantillaTag.slice(0, 12)}… en ${REGISTRO}`);
 }
 
+// ── Resumen para el aviso de GitHub (issue) ──────────────────────────────────
+const SIGNIFICADO = { 0: 'todo validado', 10: 'versión, contenido o plantilla no validados', 20: 'configuración del panel distinta de la esperada', 30: 'tag sin configuración: Clarity no carga', 40: 'VERIFICACIÓN FALLIDA: regresión de privacidad' };
+function resumenMarkdown(controles, verificacion, final) {
+  const l = [`## Control de Clarity · ${ahoraART()}`, '', `**Resultado: [${final}] ${SIGNIFICADO[final] || ''}**`, ''];
+  l.push('| Proyecto | Rol | clarity.js | sha256 | Cookies (track) | Parámetros | Código |', '|---|---|---|---|---|---|---|');
+  for (const { estado: e, codigo } of controles) l.push(`| \`${e.proyecto}\` | ${registro.proyectos[e.proyecto]?.rol || 'sin registrar'} | ${e.version ?? '-'} | \`${e.script?.sha256?.slice(0, 12) ?? '-'}…\` | ${e.config?.track} | ${e.config?.drop?.length ?? '-'} | ${codigo} |`);
+  const alertas = controles.flatMap((c) => c.alertas.map((a) => `- \`${c.estado.proyecto}\` [${a.codigo}] ${a.detalle}`));
+  if (alertas.length) l.push('', '### Alertas', ...alertas);
+  if (verificacion) {
+    l.push('', `### Pruebas obligatorias (${verificacion.alcance === 'sinteticas' ? 'P1–P6, página sintética' : 'completas'})`, '', '| Prueba | Resultado | Detalle |', '|---|---|---|');
+    for (const p of verificacion.pruebas) l.push(`| ${p.id} ${p.nombre} | ${p.ok ? 'BIEN' : '**FALLA**'} | ${String(p.detalle).replace(/\|/g, '/').slice(0, 160)} |`);
+    if (verificacion.pendientes?.length) l.push('', `Pendientes en el laboratorio local: ${verificacion.pendientes.join(', ')} (tienda grabada y rendimiento). Hasta correrlas, la versión **no** queda validada.`);
+  }
+  l.push('', '### Qué hacer', final === 40
+    ? '**Apagado de emergencia hoy** (llave de la tienda, `PROCEDIMIENTO.md` §2), guardar la evidencia (artefacto de esta corrida) y avisar a Microsoft. No reactivar hasta que una verificación dé BIEN.'
+    : final === 20 ? 'Revisar el panel de Microsoft (`PROCEDIMIENTO.md` §1). Si volvió Cookies ON o cambió el host de subida: apagado de emergencia.'
+      : final === 30 ? 'Clarity no carga y la tienda funciona igual. Revisar el panel: proyecto borrado o ID equivocado.'
+        : final === 10 ? 'Correr P7 y P8 en el laboratorio local el mismo día y registrar la versión con `--registrar` (lo hace una persona, por PR).'
+          : 'Nada.');
+  l.push('', 'Evidencia completa: artefacto `clarity-vigilancia` de esta corrida (90 días).');
+  return l.join('\n') + '\n';
+}
+
 // ── Principal ────────────────────────────────────────────────────────────────
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   if (opt('registrar')) { registrar(String(opt('registrar'))); process.exit(0); }
-  const estado = await leerEstado(PROYECTO);
-  const alertas = comparar(estado, registro);
-  const codigo = alertas.length ? Math.max(...alertas.map((a) => a.codigo)) : 0;
-  const linea = { ...estado, alertas, codigo };
-  fs.appendFileSync(path.join(SALIDA, 'historial.jsonl'), JSON.stringify(linea) + '\n');
-  fs.writeFileSync(path.join(SALIDA, 'ultimo.json'), JSON.stringify(linea, null, 2));
-  console.log(`${estado.fecha} · proyecto ${PROYECTO} · clarity.js ${estado.version ?? '-'} · track ${estado.config?.track} · drop ${estado.config?.drop?.length ?? '-'}`);
-  if (!alertas.length) console.log('Todo validado.');
-  for (const a of alertas) console.log(`[${a.codigo}] ${a.tipo}: ${a.detalle}`);
-  if (alertas.length) {
-    fs.writeFileSync(path.join(SALIDA, 'AVISO.txt'), `${estado.fecha}\nClarity: cambio no validado en el proyecto ${PROYECTO}.\n\n${alertas.map((a) => `- ${a.detalle}`).join('\n')}\n\nQué hacer: tmp_CLARITY1C3_INFORME.md §1.4 (procedimiento ante cambios).\n`);
-    if (opt('avisar')) avisarWindows('Clarity: versión o configuración no validada', alertas.map((a) => a.detalle).join(' · '));
+  const CI = !!opt('ci');
+  const proyectos = opt('todos') ? Object.keys(registro.proyectos) : [PROYECTO];
+  const controles = [];
+  for (const p of proyectos) {
+    const estado = await leerEstado(p);
+    const alertas = comparar(estado, registro);
+    const codigo = alertas.length ? Math.max(...alertas.map((a) => a.codigo)) : 0;
+    controles.push({ estado, alertas, codigo });
+    fs.appendFileSync(path.join(SALIDA, 'historial.jsonl'), JSON.stringify({ ...estado, alertas, codigo }) + '\n');
+    console.log(`${estado.fecha} · proyecto ${p} (${registro.proyectos[p]?.rol || 'sin registrar'}) · clarity.js ${estado.version ?? '-'} · track ${estado.config?.track} · drop ${estado.config?.drop?.length ?? '-'}`);
+    if (!alertas.length) console.log('  Todo validado.');
+    for (const a of alertas) console.log(`  [${a.codigo}] ${a.tipo}: ${a.detalle}`);
+  }
+  fs.writeFileSync(path.join(SALIDA, 'ultimo.json'), JSON.stringify(controles.length === 1 ? { ...controles[0].estado, alertas: controles[0].alertas, codigo: controles[0].codigo } : controles, null, 2));
+  const todas = controles.flatMap((c) => c.alertas.map((a) => ({ ...a, proyecto: c.estado.proyecto })));
+  const codigo = todas.length ? Math.max(...todas.map((a) => a.codigo)) : 0;
+  if (todas.length) {
+    fs.writeFileSync(path.join(SALIDA, 'AVISO.txt'), `${ahoraART()}\nClarity: cambio no validado.\n\n${todas.map((a) => `- [${a.proyecto}] ${a.detalle}`).join('\n')}\n\nQué hacer: scripts/clarity-e2e/PROCEDIMIENTO.md (procedimiento ante cambios).\n`);
+    if (opt('avisar') && !CI) avisarWindows('Clarity: versión o configuración no validada', todas.map((a) => a.detalle).join(' · '));
   }
   let final = codigo;
-  if (opt('verificar') && alertas.length && codigo !== 30) { const v = verificar(estado); if (!v.ok) final = 40; }
+  let verificacion = null;
+  // Las pruebas corren sobre el proyecto de pruebas, con lo que Microsoft le sirve
+  // hoy; nunca sobre el de producción (no se ensucian sus grabaciones).
+  const deLaboratorio = controles.find((c) => c.estado.proyecto === PROYECTO);
+  const hayCambio = todas.some((a) => a.codigo === 10);
+  if (opt('verificar') && deLaboratorio && (hayCambio || opt('forzar')) && deLaboratorio.codigo !== 30) {
+    verificacion = verificar(deLaboratorio.estado);
+    if (!verificacion.ok) final = 40;
+  }
+  if (CI) fs.writeFileSync(path.join(SALIDA, 'resumen.md'), resumenMarkdown(controles, verificacion, final));
   process.exit(final);
 }
