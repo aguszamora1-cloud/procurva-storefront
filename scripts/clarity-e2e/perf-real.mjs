@@ -48,13 +48,17 @@ const OBS = () => {
 async function visita(ctx, v, movil, conInteraccion) {
   const page = await ctx.newPage();
   if (movil) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 }); }
+  // Una pestaña que no está al frente no emite LCP ni FCP: sin esto, la visita repetida
+  // de escritorio a veces quedaba sin medición y contaba como 0 ms.
+  await page.bringToFront();
   await abrir(page, `https://www.rosariosportwear.com:${v.port}${producto}`);
   await page.waitForTimeout(8000); // carga diferida de Clarity (load + ocio, tope 3 s) y sus primeros envíos
   const m = await page.evaluate(() => {
     const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0;
     const lt = window.__m.lt;
     return {
-      lcp: window.__m.lcpN ? window.__m.lcp : fcp, lcpReal: window.__m.lcpN > 0, fcp, cls: window.__m.cls,
+      // Sin LCP ni FCP no hay medición: null (queda fuera de la mediana), nunca 0.
+      lcp: window.__m.lcpN ? window.__m.lcp : (fcp || null), lcpReal: window.__m.lcpN > 0, fcp, cls: window.__m.cls,
       tbt: lt.filter(([s]) => s >= fcp && s <= 8000).reduce((a, [, d]) => a + Math.max(0, d - 50), 0),
       bloqueo: lt.reduce((a, [, d]) => a + Math.max(0, d - 50), 0),
       clarity: !!document.querySelector('script[src*="scripts.clarity.ms"]'),
@@ -109,6 +113,11 @@ for (const disp of ['escritorio', 'movil']) for (const vis of ['primera', 'repet
 }
 console.table(tabla);
 const lcpReal = Object.values(datos).flat().some((d) => d.primera.lcpReal);
+// Cobertura: cuántas visitas de cada variante tienen LCP medido. Con menos de la mitad,
+// la comparación de esa fila no vale (vigilancia lo toma como medición inválida).
+const cobertura = {};
+for (const [k, arr] of Object.entries(datos)) for (const vis of ['primera', 'repetida']) cobertura[`${k}|${vis}`] = { medidas: arr.filter((d) => Number.isFinite(d[vis].lcp)).length, total: arr.length };
+const coberturaInsuficiente = Object.entries(cobertura).filter(([, c]) => c.medidas * 2 < c.total).map(([k, c]) => `${k} ${c.medidas}/${c.total}`);
 const clarityCargo = (datos['C|escritorio'] || []).every((d) => d.primera.clarity);
-fs.writeFileSync(path.join(OUT, 'perf-real.json'), JSON.stringify({ fecha: new Date().toISOString(), corridas: Number(N), lcpReal, clarityCargo, tabla, fallos, datos }, null, 2));
-console.log(`LCP real emitido: ${lcpReal} · Clarity cargó en C: ${clarityCargo} · fallos: ${fallos.length}`);
+fs.writeFileSync(path.join(OUT, 'perf-real.json'), JSON.stringify({ fecha: new Date().toISOString(), corridas: Number(N), lcpReal, clarityCargo, cobertura, coberturaInsuficiente, tabla, fallos, datos }, null, 2));
+console.log(`LCP real emitido: ${lcpReal} · Clarity cargó en C: ${clarityCargo} · fallos: ${fallos.length} · cobertura insuficiente: ${coberturaInsuficiente.join(', ') || 'ninguna'}`);

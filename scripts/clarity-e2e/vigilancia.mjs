@@ -172,7 +172,11 @@ function verificar(estado) {
     const pf = lee(path.join(dir, 'perf', 'perf-real.json'));
     const lim = { lcp: 100, inp: 20, tbt: 50, cls: 0 };
     const malas = (pf?.tabla || []).filter((f) => f.metrica in lim).filter((f) => f['C-A med'] > lim[f.metrica] || (lim[f.metrica] > 0 && f['C-A p75'] > 1.5 * lim[f.metrica]) || (f.metrica === 'cls' && f['C-A p75'] > 0));
-    pruebas.push({ id: 'P8', nombre: 'Rendimiento dentro de los umbrales', ok: !!pf && pf.clarityCargo && malas.length === 0, detalle: pf ? (malas.map((f) => `${f.disp}/${f.visita}/${f.metrica} med ${f['C-A med']} p75 ${f['C-A p75']}`).join('; ') || 'todas cumplen') : 'sin resultado' });
+    const sinMedir = pf?.coberturaInsuficiente || [];
+    const filasNaN = (pf?.tabla || []).filter((f) => f.metrica in lim && !Number.isFinite(f['C-A med'])).map((f) => `${f.disp}/${f.visita}/${f.metrica}`);
+    const invalida = sinMedir.length > 0 || filasNaN.length > 0;
+    pruebas.push({ id: 'P8', nombre: 'Rendimiento dentro de los umbrales', ok: !!pf && pf.clarityCargo && !invalida && malas.length === 0,
+      detalle: !pf ? 'sin resultado' : invalida ? `medición inválida (faltan muestras: ${[...sinMedir, ...filasNaN].join('; ')})` : (malas.map((f) => `${f.disp}/${f.visita}/${f.metrica} med ${f['C-A med']} p75 ${f['C-A p75']}`).join('; ') || 'todas cumplen') });
   }
 
   const pendientes = opt('rendimiento') ? [] : ['P8'];
