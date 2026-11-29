@@ -18,6 +18,7 @@ import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { conLlave, servir } from './comun.mjs';
+import { esSintetica, tiendaSintetica } from './tienda-sintetica.mjs';
 
 const CORS = {
   'access-control-allow-origin': '*',
@@ -28,6 +29,7 @@ const CORS = {
 
 /** Índice de los HAR por método + ruta + query + cuerpo (sin el host real). */
 export function indiceHar(dir) {
+  if (esSintetica(dir)) return tiendaSintetica();
   const mapa = new Map();
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.har'))) {
     for (const e of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).log.entries) {

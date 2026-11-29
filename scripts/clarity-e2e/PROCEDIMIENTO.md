@@ -23,7 +23,7 @@ node scripts/clarity-e2e/vigilancia.mjs --todos
 
 | Código | Qué significa | Qué hacer |
 |---|---|---|
-| `10` | Microsoft cambió la versión, el contenido o la plantilla del tag | El workflow ya corrió P1–P6. Si dieron FALLA: apagado de emergencia (§2) el mismo día. Si dieron BIEN: correr P7 y P8 en el laboratorio local (§3) y registrar (§4). |
+| `10` | Microsoft cambió la versión, el contenido o la plantilla del tag | El workflow ya corrió P1–P8 sobre la tienda sintética. Si dieron BIEN: revisar la evidencia (artefacto) y registrar (§4). Si sólo falló P8: repetir P8 en el laboratorio local antes de decidir. |
 | `20` · `track: true` | Alguien volvió a encender Cookies en el panel: reaparecen MUID y `c.gif` | Apagar Cookies en el panel. Hasta que esté hecho: apagado de emergencia. |
 | `20` · faltan parámetros | Se borraron parámetros enmascarados del panel | Volver a cargarlos. El código igual bloquea los 52: no hace falta apagar. |
 | `20` · host de subida | Microsoft cambió el destino de los envíos | Si no es `*.clarity.ms`: apagado de emergencia. |
@@ -32,17 +32,39 @@ node scripts/clarity-e2e/vigilancia.mjs --todos
 
 Mientras haya un `10` sin registrar, la versión **no** está validada. El aviso se repite todos los días en el mismo issue (etiqueta `clarity-vigilancia`). Se cierra a mano cuando el registro entra a `main`.
 
+### Entre la detección y la validación
+
+El piloto no fija ni aloja el script: carga el de Microsoft. Cuando Microsoft publica una versión nueva:
+
+1. **Desde que Microsoft la publica hasta el control siguiente** (hasta 24 h, porque el control corre una vez por día): los visitantes que aceptaron reciben la versión nueva, sin verificar. Nadie lo sabe todavía.
+2. **Control (09:00 ART):** detecta el cambio (`10`) y corre P1–P8 en el acto, en menos de una hora:
+   - Si falla la privacidad (P1–P7), el código es `40`: issue y apagado de emergencia (§2), que ejecuta una persona.
+   - Si sólo falla el rendimiento (P8), el código sigue en `10`: se repite P8 en local y se decide.
+   - Si da BIEN, el código sigue en `10` hasta el registro.
+3. **Hasta el registro:** la versión sigue cargando en producción. Las pruebas BIEN dan evidencia de que respeta la privacidad, pero **no** la validan. La valida una persona al registrarla (§4).
+
+Lo que siempre vale, valide o no la versión:
+- el consentimiento;
+- las rutas y los parámetros excluidos;
+- la configuración del panel (Cookies apagadas, parámetros enmascarados);
+- el bloqueo por código de los 52 parámetros.
+
+La ventana sin verificar es como máximo de 24 h más el tiempo de reacción de una persona. Para achicarla, se puede subir la frecuencia del control (`cron` del workflow). El control sin pruebas tarda menos de un minuto.
+
 **Límite conocido:** Microsoft puede servir versiones distintas a cada proyecto. El control **lee** todos los proyectos del registro, pero las **pruebas** corren sólo sobre el de laboratorio, para no ensuciar las grabaciones reales. Si el proyecto de producción recibe una versión que el laboratorio todavía no tiene, el aviso `10` lo muestra, pero no se puede probar hasta que llegue al laboratorio. En ese caso, decidir si se apaga.
 
 ## 2. Apagado de emergencia (sin deploy)
 
-1. Ejecutar `scripts/clarity-e2e/sql/llave-2-apagar.sql` en Supabase. Lo hace el dueño: una persona, nunca un script automático. Saca `clarity` de los settings de las tiendas de la empresa.
-2. **Efecto:**
+1. Ejecutar `scripts/clarity-e2e/sql/llave-2-apagar.sql` en Supabase. Lo hace el dueño: una persona, nunca un script automático. Pone `clarity: "apagado"` en los settings de las tiendas de la empresa.
+   - **No borrar la clave a mano.** Una pestaña del ERP abierta antes del apagado que guarda después volvería a escribir `"activo"`. Con `"apagado"`, el Guardar del ERP conserva el valor de la base (probado con el `mergeSettings` real de `OnlineCatalog.tsx`).
+2. **Efecto (no es instantáneo):** la llave se lee una sola vez por carga completa de la página. No hay intervalo de comprobación.
    - Los documentos nuevos dejan de cargar Clarity apenas se guarda el cambio.
-   - Una pestaña ya abierta con Clarity deja de grabar en su próxima carga completa. La entrada al checkout ya es una carga completa.
+   - Una pestaña ya abierta con Clarity, en primer o segundo plano, sigue grabando mientras navega por la SPA. Deja de grabar en su próxima carga completa: recargar, abrir un enlace en una pestaña nueva o entrar al checkout (que ya es una carga completa).
+   - Una página restaurada con «Atrás» desde la caché del navegador usa la llave que tenía en memoria. Si tenía Clarity, sigue hasta la próxima carga completa.
+   - Sin conexión, Clarity no puede enviar. Al volver la conexión, la pestaña sigue con la llave que tenía.
    - Si una pestaña recibe la llave cerrada con Clarity presente, avisa la revocación a Clarity, borra `_clck` y `_clsk`, y recarga.
 3. **Verificar:** en la tienda, `window.__pcClarityDiag` tiene que mostrar `llave: 'cerrada'` y `motivo: 'llave_cerrada'`. Además, no tiene que haber pedidos a `clarity.ms`.
-4. **Último recurso** (irreversible, se pierden las grabaciones): borrar el proyecto en el panel de Microsoft. El tag pasa a responder vacío y Clarity no carga en ningún lado.
+4. **Si hace falta cortar también las pestañas ya abiertas:** borrar el proyecto en el panel de Microsoft. Es irreversible y se pierden las grabaciones. Después de borrarlo, el tag pasa a responder vacío y Clarity no carga en ningún lado. Las pestañas que ya tienen el script lo tienen en memoria, y Microsoft no documenta si dejan de enviar.
 
 Un payload que llega sin el campo, con otro valor o con la RPC caída también apaga Clarity. Un error nunca lo enciende.
 
@@ -52,14 +74,18 @@ Un payload que llega sin el campo, con otro valor o con la RPC caída también a
 |---|---|---|
 | P1–P5 (`cookies.mjs`, configuración B) | GitHub Actions y laboratorio local | Sin `c.gif`, sin cookies de terceros, sólo `_clck` y `_clsk`, señal `[5,0,1]`, continuidad de sesión |
 | P6 (`parametros.mjs`) | GitHub Actions y laboratorio local | Los parámetros del panel se enmascaran antes de transmitir |
-| P7 (`real.mjs`) | Laboratorio local (tienda grabada) | La tienda con el script real: aislamiento, checkout, rechazo, revocación, Strict, caída del script |
-| P8 (`perf-real.mjs`) | Laboratorio local | LCP +100 ms, INP +20 ms, TBT +50 ms, CLS 0; p75 ≤ 1,5 × límite |
+| P7 (`real.mjs`) | GitHub Actions y laboratorio local, sobre la **tienda sintética** | La tienda con el script real: aislamiento, checkout, rechazo, revocación, Strict, caída del script |
+| P8 (`perf-real.mjs`) | GitHub Actions y laboratorio local, sobre la tienda sintética | LCP +100 ms, INP +20 ms, TBT +50 ms, CLS 0; p75 ≤ 1,5 × límite |
+
+La tienda sintética (`tienda-sintetica.mjs`, carpeta `sintetica/`) tiene todos los datos inventados. No hay grabaciones, respuestas de APIs ni datos de comercios. Nunca se suben grabaciones al repositorio.
 
 En el laboratorio local corre todo junto:
 
 ```
-node scripts/clarity-e2e/vigilancia.mjs --verificar --forzar --dists=<dir con lab-real y lab-A> --har=<grabación> --cert=<dir> --rendimiento
+node scripts/clarity-e2e/vigilancia.mjs --verificar --forzar --dists=<dir con lab-real y lab-A> --sintetica --cert=<dir> --rendimiento
 ```
+
+`--har=<grabación local>` sigue sirviendo para contrastar con la tienda real en la PC, sin subirla.
 
 Para generar un certificado descartable: `node scripts/clarity-e2e/cert-laboratorio.mjs <dir>`.
 
@@ -84,4 +110,7 @@ Cada PR que toca Clarity, el aviso, la llave o el registro corre `.github/workfl
 - `e2e.mjs`
 - `aviso.mjs`
 - `llave.mjs`
+- `llave-limites.mjs` (pestañas abiertas, segundo plano, «Atrás», sin conexión)
 - `real.mjs`
+
+Todas aceptan la carpeta `sintetica` en lugar de una grabación.

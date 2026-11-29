@@ -13,18 +13,20 @@
 //
 // Uso:
 //   node scripts/clarity-e2e/vigilancia.mjs [--proyecto=zk05l0wzs0] [--salida=<dir>] [--avisar]
-//   node scripts/clarity-e2e/vigilancia.mjs --verificar --dists=<dir> --har=<dir> --cert=<dir> [--salida=<dir>] [--rendimiento]
+//   node scripts/clarity-e2e/vigilancia.mjs --verificar --dists=<dir> (--sintetica | --har=<dir>) --cert=<dir> [--salida=<dir>] [--rendimiento]
 //   node scripts/clarity-e2e/vigilancia.mjs --registrar=<verificacion.json> --responsable="<nombre>"
 //
 // Control centralizado (GitHub Actions, .github/workflows/clarity-vigilancia.yml):
 //   node scripts/clarity-e2e/vigilancia.mjs --todos --ci --salida=<dir>
-//     [--verificar --solo-sinteticas --cert=<dir>]
+//     [--verificar --dists=<dir> --sintetica --cert=<dir> --rendimiento]
 //   --todos: controla cada proyecto del registro; la verificación corre sobre el
 //            proyecto de pruebas (proyectoPorDefecto), nunca sobre el de producción.
 //   --ci: sin notificación de Windows; deja resumen.md (para el aviso en GitHub).
-//   --solo-sinteticas: P1–P6 (página sintética, sin datos de comercios). P7 y P8
-//            necesitan la tienda grabada y siguen en el laboratorio local; una
-//            verificación así NO deja la versión como validada.
+//   --sintetica: P7 y P8 corren sobre la tienda SINTÉTICA (tienda-sintetica.mjs,
+//            datos inventados), sin grabaciones de comercios. Es lo que usa GitHub.
+//   --solo-sinteticas: sólo P1–P6. Una verificación así NO deja la versión validada.
+//   Ninguna verificación registra nada: una versión queda «validada» sólo cuando
+//   una persona revisa la evidencia y corre --registrar (por PR).
 //
 // Códigos de salida: 0 todo validado · 10 versión, contenido o plantilla no
 // validados · 20 configuración distinta de la esperada · 30 tag inaccesible o
@@ -35,6 +37,7 @@ import https from 'node:https';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { esSintetica } from './tienda-sintetica.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const REGISTRO = path.join(AQUI, 'versiones-verificadas.json');
@@ -124,9 +127,11 @@ function correr(nombre, script, argumentos, salida) {
 }
 
 function verificar(estado) {
-  const dists = opt('dists'), har = opt('har'), cert = opt('cert');
+  const dists = opt('dists'), cert = opt('cert');
+  const har = opt('har') || (opt('sintetica') ? path.join(AQUI, 'sintetica') : null);
+  const datos = esSintetica(har) ? 'tienda sintética' : har ? 'grabación local' : 'sin tienda';
   const soloSinteticas = !!opt('solo-sinteticas');
-  if (!cert || (!soloSinteticas && (!dists || !har))) { console.error('--verificar necesita --cert y, salvo con --solo-sinteticas, --dists (con lab-real y lab-A) y --har'); process.exit(2); }
+  if (!cert || (!soloSinteticas && (!dists || !har))) { console.error('--verificar necesita --cert y, salvo con --solo-sinteticas, --dists (con lab-real y lab-A) y --sintetica o --har'); process.exit(2); }
   const dir = path.join(SALIDA, `verificacion-${estado.version}-${Date.now()}`);
   const pruebas = [];
   const lee = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
@@ -149,9 +154,9 @@ function verificar(estado) {
   pruebas.push({ id: 'P6', nombre: 'Parámetros del panel enmascarados antes de transmitir', ok: !!pm && pm.dictamen.startsWith('ENMASCARADO'), detalle: pm?.dictamen || 'sin resultado' });
 
   // 3. La tienda con el script real: aislamiento, checkout, rechazo, revocación, Strict.
-  //    Necesita la tienda grabada: con --solo-sinteticas queda pendiente.
+  //    Con --sintetica corre sobre datos inventados; con --solo-sinteticas queda pendiente.
   if (soloSinteticas) {
-    const resultado = { fecha: ahoraART(), proyecto: PROYECTO, estado, alcance: 'sinteticas', pendientes: ['P7', 'P8'], pruebas, ok: pruebas.every((p) => p.ok), carpeta: dir };
+    const resultado = { fecha: ahoraART(), proyecto: PROYECTO, estado, alcance: 'sinteticas', datos: 'página sintética', pendientes: ['P7', 'P8'], pruebas, ok: pruebas.every((p) => p.ok), carpeta: dir };
     fs.writeFileSync(path.join(dir, 'verificacion.json'), JSON.stringify(resultado, null, 2));
     console.table(pruebas.map(({ id, nombre, ok, detalle }) => ({ id, nombre, ok: ok ? 'BIEN' : 'FALLA', detalle: String(detalle).slice(0, 90) })));
     console.log(`${resultado.ok ? 'P1–P6 BIEN (faltan P7 y P8 en el laboratorio local)' : 'VERIFICACIÓN FALLIDA'} · ${path.join(dir, 'verificacion.json')}`);
@@ -159,7 +164,7 @@ function verificar(estado) {
   }
   const st = correr('real', 'real.mjs', [path.join(dists, 'lab-real'), har, cert, path.join(dir, 'real'), '--solo=R1,R2,R3,R4,R5,R6,R9,R10,R11,R13'], dir);
   const rl = lee(path.join(dir, 'real', 'resultado-real.json'));
-  pruebas.push({ id: 'P7', nombre: 'Tienda con script real (R1–R6, R9–R11, R13)', ok: st === 0, detalle: rl ? `${rl.ok}/${rl.total}` : 'sin resultado' });
+  pruebas.push({ id: 'P7', nombre: `Tienda con script real (R1–R6, R9–R11, R13), ${datos}`, ok: st === 0, detalle: rl ? `${rl.ok}/${rl.total}` : 'sin resultado' });
 
   // 4. Rendimiento (opcional: ~25 min). Umbrales de CLARITY-0.1 §7.
   if (opt('rendimiento')) {
@@ -170,7 +175,8 @@ function verificar(estado) {
     pruebas.push({ id: 'P8', nombre: 'Rendimiento dentro de los umbrales', ok: !!pf && pf.clarityCargo && malas.length === 0, detalle: pf ? (malas.map((f) => `${f.disp}/${f.visita}/${f.metrica} med ${f['C-A med']} p75 ${f['C-A p75']}`).join('; ') || 'todas cumplen') : 'sin resultado' });
   }
 
-  const resultado = { fecha: ahoraART(), proyecto: PROYECTO, estado, pruebas, ok: pruebas.every((p) => p.ok), carpeta: dir };
+  const pendientes = opt('rendimiento') ? [] : ['P8'];
+  const resultado = { fecha: ahoraART(), proyecto: PROYECTO, estado, alcance: 'completa', datos, pendientes, pruebas, ok: pruebas.every((p) => p.ok), carpeta: dir };
   fs.writeFileSync(path.join(dir, 'verificacion.json'), JSON.stringify(resultado, null, 2));
   console.table(pruebas.map(({ id, nombre, ok, detalle }) => ({ id, nombre, ok: ok ? 'BIEN' : 'FALLA', detalle: String(detalle).slice(0, 90) })));
   console.log(`${resultado.ok ? 'VERIFICACIÓN BIEN' : 'VERIFICACIÓN FALLIDA'} · ${path.join(dir, 'verificacion.json')}`);
@@ -208,15 +214,19 @@ function resumenMarkdown(controles, verificacion, final) {
   const alertas = controles.flatMap((c) => c.alertas.map((a) => `- \`${c.estado.proyecto}\` [${a.codigo}] ${a.detalle}`));
   if (alertas.length) l.push('', '### Alertas', ...alertas);
   if (verificacion) {
-    l.push('', `### Pruebas obligatorias (${verificacion.alcance === 'sinteticas' ? 'P1–P6, página sintética' : 'completas'})`, '', '| Prueba | Resultado | Detalle |', '|---|---|---|');
+    l.push('', `### Pruebas obligatorias (${verificacion.alcance === 'sinteticas' ? 'P1–P6, página sintética' : `P1–P${verificacion.pendientes?.includes('P8') ? '7' : '8'}, ${verificacion.datos}`})`, '', '| Prueba | Resultado | Detalle |', '|---|---|---|');
     for (const p of verificacion.pruebas) l.push(`| ${p.id} ${p.nombre} | ${p.ok ? 'BIEN' : '**FALLA**'} | ${String(p.detalle).replace(/\|/g, '/').slice(0, 160)} |`);
-    if (verificacion.pendientes?.length) l.push('', `Pendientes en el laboratorio local: ${verificacion.pendientes.join(', ')} (tienda grabada y rendimiento). Hasta correrlas, la versión **no** queda validada.`);
+    if (verificacion.pendientes?.length) l.push('', `Pendientes: ${verificacion.pendientes.join(', ')}. Hasta correrlas, la versión **no** queda validada.`);
+    l.push('', 'Que las pruebas den BIEN **no** valida la versión: una persona revisa la evidencia y la registra con `--registrar`, por PR. Mientras tanto el aviso se repite cada día.');
   }
   l.push('', '### Qué hacer', final === 40
     ? '**Apagado de emergencia hoy** (llave de la tienda, `PROCEDIMIENTO.md` §2), guardar la evidencia (artefacto de esta corrida) y avisar a Microsoft. No reactivar hasta que una verificación dé BIEN.'
     : final === 20 ? 'Revisar el panel de Microsoft (`PROCEDIMIENTO.md` §1). Si volvió Cookies ON o cambió el host de subida: apagado de emergencia.'
       : final === 30 ? 'Clarity no carga y la tienda funciona igual. Revisar el panel: proyecto borrado o ID equivocado.'
-        : final === 10 ? 'Correr P7 y P8 en el laboratorio local el mismo día y registrar la versión con `--registrar` (lo hace una persona, por PR).'
+        : final === 10 ? (verificacion && !verificacion.ok
+          ? 'Sólo falló el rendimiento (P8), no la privacidad. Repetir P8 en el laboratorio local (los runners de GitHub son ruidosos). Si se confirma, decidir si se apaga. No registrar.'
+          : verificacion?.ok ? 'Revisar la evidencia (artefacto) y registrar la versión con `--registrar`, por PR. Lo hace una persona.'
+            : 'Correr las pruebas obligatorias y registrar la versión con `--registrar` (lo hace una persona, por PR).')
           : 'Nada.');
   l.push('', 'Evidencia completa: artefacto `clarity-vigilancia` de esta corrida (90 días).');
   return l.join('\n') + '\n';
@@ -253,7 +263,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   const hayCambio = todas.some((a) => a.codigo === 10);
   if (opt('verificar') && deLaboratorio && (hayCambio || opt('forzar')) && deLaboratorio.codigo !== 30) {
     verificacion = verificar(deLaboratorio.estado);
-    if (!verificacion.ok) final = 40;
+    const fallaPrivacidad = verificacion.pruebas.some((p) => !p.ok && p.id !== 'P8');
+    if (fallaPrivacidad) final = 40;
+    else if (!verificacion.ok) final = Math.max(final, 10); // sólo rendimiento: no validada, no es emergencia
   }
   if (CI) fs.writeFileSync(path.join(SALIDA, 'resumen.md'), resumenMarkdown(controles, verificacion, final));
   process.exit(final);

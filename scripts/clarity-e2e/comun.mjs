@@ -7,6 +7,7 @@
 // manda la URL, el título y TODO el texto visible en cada cambio de historial
 // y cada 1,5 s. Nunca se envía un pedido.
 import { createRequire } from 'node:module';
+import { esSintetica, tiendaSintetica } from './tienda-sintetica.mjs';
 import fs from 'node:fs';
 import https from 'node:https';
 import path from 'node:path';
@@ -46,6 +47,7 @@ export function servir(dist, port, cert, modo = 'vercel', extra = null) {
 
 // ── Reproducción de Supabase desde HAR ──────────────────────────────────────
 export function cargarHars(dir) {
+  if (esSintetica(dir)) return tiendaSintetica();
   const mapa = new Map();
   for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.har'))) {
     for (const e of JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')).log.entries) {

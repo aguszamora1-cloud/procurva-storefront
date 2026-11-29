@@ -7,9 +7,12 @@
 # 1. Control (siempre, ~1 min, sin navegador): lee el tag y clarity.js de cada
 #    proyecto de versiones-verificadas.json y los compara con lo validado.
 # 2. Si cambió la versión, el contenido o la plantilla del tag: corre en el acto
-#    las pruebas obligatorias P1–P6 (página sintética, proyecto de laboratorio,
-#    sin datos de comercios). P7 (tienda grabada) y P8 (rendimiento) siguen en el
-#    laboratorio local: la versión no queda validada hasta correrlas y registrarla.
+#    las pruebas obligatorias P1–P8 contra el proyecto de laboratorio:
+#    P1–P6 en una página sintética, y P7 (privacidad) y P8 (rendimiento) sobre la
+#    TIENDA SINTÉTICA (scripts/clarity-e2e/tienda-sintetica.mjs). Todos los datos
+#    son inventados: no hay grabaciones, respuestas de APIs ni datos de comercios.
+#    Que den BIEN NO valida la versión: una persona revisa la evidencia y la
+#    registra por PR (vigilancia.mjs --registrar). Hasta entonces el aviso sigue.
 # 3. Si algo no está validado: abre (o actualiza) un issue con la etiqueta
 #    clarity-vigilancia, y el job falla (GitHub avisa por mail a quien lo programó).
 #
@@ -23,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       forzar_pruebas:
-        description: 'Correr P1–P6 aunque no haya cambios'
+        description: 'Correr P1–P8 aunque no haya cambios'
         type: boolean
         default: false
 
@@ -38,7 +41,7 @@ concurrency:
 jobs:
   control:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 90
     env:
       TZ: America/Argentina/Buenos_Aires
       SALIDA: ${{ github.workspace }}/clarity-vigilancia
@@ -66,15 +69,35 @@ jobs:
           npx playwright install --with-deps chromium
           node "$GITHUB_WORKSPACE/scripts/clarity-e2e/cert-laboratorio.mjs" "$RUNNER_TEMP/cert"
 
-      - name: Pruebas obligatorias P1–P6
-        id: pruebas
+      # Dos builds del MISMO commit contra el Supabase simulado (supabase.lab.test):
+      #   lab-A    sin variables de Clarity (referencia de rendimiento)
+      #   lab-real con el proyecto de laboratorio, sólo para RSW@www.rosariosportwear.com
+      # La clave anónima es de mentira: el simulador no la valida y nada sale a internet
+      # salvo los pedidos a clarity.ms del proyecto de laboratorio.
+      - name: Construir la tienda del laboratorio
+        id: construir
         if: steps.preparar.outcome == 'success'
+        env:
+          VITE_SUPABASE_URL: https://supabase.lab.test:8460
+          VITE_SUPABASE_ANON_KEY: clave-anon-de-laboratorio
+        run: |
+          npm ci --no-audit --no-fund
+          mkdir -p "$RUNNER_TEMP/dists"
+          npm run build
+          cp -r dist "$RUNNER_TEMP/dists/lab-A"
+          PROYECTO=$(node -p "require('./scripts/clarity-e2e/versiones-verificadas.json').proyectoPorDefecto")
+          VITE_CLARITY_ENABLED=1 VITE_CLARITY_PROJECT_ID="$PROYECTO"           VITE_CLARITY_ALLOWED=71ee0d15-57c6-4f9d-9f3e-0585e2479d71@www.rosariosportwear.com           VITE_CLARITY_BUSQUEDA_RESUELTA=1 npm run build
+          cp -r dist "$RUNNER_TEMP/dists/lab-real"
+
+      - name: Pruebas obligatorias P1–P8 (tienda sintética)
+        id: pruebas
+        if: steps.construir.outcome == 'success'
         env:
           PLAYWRIGHT_DIR: ${{ runner.temp }}/pw/package.json
         run: |
           set +e
           node scripts/clarity-e2e/vigilancia.mjs --todos --ci --salida="$SALIDA" \
-            --verificar --solo-sinteticas --cert="$RUNNER_TEMP/cert" ${{ inputs.forzar_pruebas && '--forzar' || '' }}
+            --verificar --dists="$RUNNER_TEMP/dists" --sintetica --cert="$RUNNER_TEMP/cert" --rendimiento             ${{ inputs.forzar_pruebas && '--forzar' || '' }}
           echo "codigo=$?" >> "$GITHUB_OUTPUT"
 
       - name: Guardar evidencia
