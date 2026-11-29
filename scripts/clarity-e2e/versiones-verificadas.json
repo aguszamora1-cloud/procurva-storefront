@@ -1,0 +1,109 @@
+{
+  "_leeme": "Registro de lo verificado en el laboratorio (CLARITY-1C.3). Lo actualiza una persona con vigilancia.mjs --registrar después de revisar la verificación. Nunca a mano sin evidencia.",
+  "proyectoPorDefecto": "zk05l0wzs0",
+  "proyectos": {
+    "zk05l0wzs0": {
+      "rol": "laboratorio (datos sintéticos)",
+      "configEsperada": {
+        "track": false,
+        "content": false,
+        "expire": 365,
+        "cookies": [
+          "_uetmsclkid",
+          "_uetvid",
+          "_clck"
+        ],
+        "uploadHost": "^https://[a-z].clarity.ms/collect$",
+        "drop": [
+          "q",
+          "fbclid",
+          "gclid",
+          "gbraid",
+          "wbraid",
+          "msclkid",
+          "ttclid",
+          "dclid",
+          "twclid",
+          "srsltid",
+          "coupon",
+          "email",
+          "token",
+          "FBCLID",
+          "GCLID",
+          "GBRAID",
+          "WBRAID",
+          "MSCLKID",
+          "TTCLID",
+          "DCLID",
+          "TWCLID",
+          "SRSLTID",
+          "Q",
+          "COUPON",
+          "EMAIL",
+          "TOKEN",
+          "gclsrc",
+          "_gl",
+          "igshid",
+          "li_fat_id",
+          "epik",
+          "sccid",
+          "irclickid",
+          "rb_clickid",
+          "yclid",
+          "utm_term",
+          "utm_content",
+          "mc_eid",
+          "_kx",
+          "_hsenc",
+          "_hsmi",
+          "mkt_tok",
+          "mail",
+          "phone",
+          "tel",
+          "telefono",
+          "dni",
+          "cuit",
+          "name",
+          "nombre"
+        ]
+      }
+    }
+  },
+  "versiones": [
+    {
+      "version": "0.8.77",
+      "sha256": "3bee84f008cb19ecd678af27d8575c55d11c832b86fc708cd7df4c0023bc8a40",
+      "bytes": 73892,
+      "estado": "privacidad validada, falta rendimiento",
+      "verificada": "2026-11-27 13:07 ART",
+      "responsable": "laboratorio CLARITY-1C.2",
+      "pruebas": "configuración B: cookies.mjs B (0 c.gif, 0 Set-Cookie de Microsoft, sólo _clck/_clsk, continuidad), parametros.mjs 50 (sin fuga por la URL de la página), real.mjs R1–R6 y R9 7/7",
+      "nota": "sha calculado el 27/11 sobre la URL versionada; el rendimiento real se midió con 0.8.80-beta",
+      "evidencia": "ProCurva/tmp_CLARITY1C2_EVIDENCIA"
+    },
+    {
+      "version": "0.8.80-beta",
+      "sha256": "f28e8fd7f52fbdfcf8180629072d97ce90ed2dba356b092ffae48d8a6b107a99",
+      "bytes": 74002,
+      "estado": "pendiente",
+      "verificada": "2026-11-27 madrugada ART",
+      "responsable": "laboratorio CLARITY-1C real",
+      "pruebas": "sólo con Cookies ON: real.mjs R1–R13 13/13, parametros.mjs 13, rendimiento real dentro de umbrales",
+      "nota": "falta verificarla con la configuración B (Cookies OFF)",
+      "evidencia": "ProCurva/tmp_CLARITY1C_EVIDENCIA"
+    }
+  ],
+  "plantillasTag": [
+    {
+      "sha256": "1b013eb47de78cb1c667d55b153d3c612d66d212a5869e964e5a696ec5ac4042",
+      "estado": "reemplazada",
+      "verificada": "2026-11-26 noche ART",
+      "responsable": "laboratorio CLARITY-1C real",
+      "sincronizacion": [
+        "https://c.clarity.ms/c.gif"
+      ],
+      "condicionada": false,
+      "nota": "tag con c.gif sin condición de consentimiento; Microsoft lo reemplazó el 27/11"
+    }
+  ]
+}

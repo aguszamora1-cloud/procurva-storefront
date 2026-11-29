@@ -17,6 +17,7 @@ import { onTemplatePreviewChange, previewTemplate, requestedTemplate } from '@/l
 import { setStoreCountry } from '@/lib/regional';
 import { ALL_PRODUCTS, normalizeProductFilter, type ProductFilter } from '@/lib/productFilter';
 import { getPreviewChannel } from '@/lib/previewChannel';
+import { cerrarLlaveClarity, fijarLlaveClarity } from '@/lib/clarity/llave';
 
 type StoreStatus =
   | 'loading'
@@ -242,6 +243,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   function unlock(resolved: ResolvedStorefront): void {
     const cacheId = cacheIdRef.current ?? (resolved.slug || '').toLowerCase();
     if (cacheId) markUnlocked(cacheId);
+    // Payload fresco de verify_storefront_password: también decide la llave de Clarity.
+    fijarLlaveClarity(resolved.settings);
     setPendingStore(null);
     applyResolved(resolved);
   }
@@ -294,6 +297,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (cancelled) return;
 
         if (error) {
+          // Llave de Clarity (apagado de emergencia): sin payload fresco, cerrada.
+          cerrarLlaveClarity();
           console.error('[StoreProvider] error', error);
           // Si ya teníamos config cacheada, la mantenemos (no rompemos la tienda).
           if (!cached) setStatus('error');
@@ -302,6 +307,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
         const resolved = data as ResolvedStorefront | null;
         if (!resolved || !resolved.company_id) {
+          cerrarLlaveClarity();
           setStatus('not-found');
           return;
         }
@@ -318,6 +324,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // construcción no pedimos código. Invalidamos la cache para que un
         // visitante recurrente no vea el catálogo viejo por un instante.
         if (resolved.active === false) {
+          cerrarLlaveClarity();
           try {
             sessionStorage.removeItem(cacheKey(cacheId));
           } catch {
@@ -335,6 +342,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
         // Tienda mayorista protegida: requiere código.
         if (resolved.requires_password) {
+          cerrarLlaveClarity();
           // Ya desbloqueada en esta sesión y con config buena (cache): mantenerla.
           if (isUnlocked(cacheId) && (cached || config)) {
             setStatus('ready');
@@ -351,9 +359,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
 
         // Tienda pública (minorista o mayorista pública): aplicar config completa.
+        // La llave de Clarity sale SÓLO de este payload fresco, nunca de la caché.
+        fijarLlaveClarity(resolved.settings);
         applyResolved(resolved);
       } catch (e) {
         if (cancelled) return;
+        cerrarLlaveClarity();
         console.error('[StoreProvider] unexpected', e);
         if (!cached) setStatus('error');
       }

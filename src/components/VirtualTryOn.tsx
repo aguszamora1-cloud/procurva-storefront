@@ -270,6 +270,7 @@ export function VirtualTryOn({ garmentImageUrl, garmentName, garmentCategory = '
 
       {open && (
         <div
+          data-clarity-mask="true"
           className="fixed inset-0 z-[1100] flex items-center justify-center p-3 sm:p-4"
           role="dialog"
           aria-modal="true"

@@ -15,7 +15,7 @@ export function SearchPanel() {
         searchOpen ? 'max-h-24 border-t border-line opacity-100' : 'max-h-0 opacity-0'
       }`}
     >
-      <form onSubmit={submitSearch} className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3 md:px-6">
+      <form onSubmit={submitSearch} data-clarity-mask="true" className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-3 md:px-6">
         <Search className="h-5 w-5 shrink-0 text-on-surface-muted" />
         <input
           ref={searchInputRef}

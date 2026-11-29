@@ -5,6 +5,8 @@ import { instagramHref } from '@/lib/storeConfig';
 import { footerPolicyLinks, type FooterPolicyKey } from '@/lib/footerPolicies';
 import { PolicyDialog } from './PolicyDialog';
 import { whatsappLink } from '@/lib/utils';
+import { clarityDisponibleEnEsteHost } from '@/lib/clarity';
+import { abrirPreferenciasPrivacidad } from '@/lib/clarity/avisoPrivacidad';
 import { SILHOUETTE_CLASS, useLogoSilhouette } from '@/hooks/useLogoSilhouette';
 import { useStorePayments } from '@/hooks/useStorePayments';
 
@@ -56,6 +58,8 @@ export function Footer() {
   const policies = footerPolicyLinks(config);
   const [openPolicy, setOpenPolicy] = useState<FooterPolicyKey | null>(null);
   const activePolicy = policies.find((p) => p.key === openPolicy) ?? null;
+  // Piloto de Clarity: sólo en sus hosts aparece el enlace para cambiar la elección.
+  const [preferencias] = useState(() => clarityDisponibleEnEsteHost());
 
   return (
     <footer className="bg-primary text-[var(--color-on-primary)]">
@@ -150,6 +154,15 @@ export function Footer() {
       <div className="border-t border-[var(--color-on-primary)]/10">
         <div className="mx-auto flex max-w-none flex-wrap justify-between gap-2 px-6 py-5 text-[calc(11px_*_var(--font-scale,1))] tracking-[0.5px] text-[var(--color-on-primary)]/50">
           <span>© {new Date().getFullYear()} {config.name.toUpperCase()}</span>
+          {preferencias && (
+            <button
+              type="button"
+              onClick={abrirPreferenciasPrivacidad}
+              className="uppercase text-[var(--color-on-primary)]/85 underline underline-offset-2 transition-colors hover:text-accent"
+            >
+              Preferencias de privacidad
+            </button>
+          )}
           {config.showPoweredBy && (
             <a href="https://procurva.app" target="_blank" rel="noreferrer" className="transition-colors hover:text-accent">
               POWERED BY PROCURVA

@@ -1506,7 +1506,8 @@ export function Checkout() {
                             ? transferAccount
                               ? 'Transferí y enviá el comprobante'
                               : mpEnabled
-                                ? 'Pago online con Mercado Pago'
+                                ? // H2/H3: por MP sólo admite saldo (lo impone create-preference).
+                                  'Con tu saldo de Mercado Pago'
                                 : 'Coordinamos la transferencia por WhatsApp'
                             : 'Lo coordinamos por WhatsApp';
                   return (
@@ -1540,6 +1541,17 @@ export function Checkout() {
                   {cashOnPickup
                     ? 'El pago en efectivo no está disponible para esta forma de entrega. Si querés abonar en efectivo, elegí retirar el pedido.'
                     : 'El pago en efectivo no está disponible para esta forma de entrega. Si querés abonar en efectivo, elegí otra.'}
+                </p>
+              )}
+
+              {/* Transferencia por Mercado Pago (H2/H3): sólo saldo disponible; tarjeta y cuotas van por "Tarjeta" */}
+              {payMethod === 'transferencia' && !transferAccount && mpEnabled && (
+                <p className="mt-3 flex items-start gap-1.5 text-[calc(12px_*_var(--font-scale,1))] leading-snug text-muted">
+                  <Info className="mt-px h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    Pagás con el saldo disponible en tu cuenta de Mercado Pago. Puede que te pida iniciar sesión.
+                    Si querés pagar con tarjeta o en cuotas, elegí Tarjeta.
+                  </span>
                 </p>
               )}
 

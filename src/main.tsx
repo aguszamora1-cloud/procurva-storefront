@@ -14,6 +14,7 @@ import { isPreviewMode } from './lib/previewMode';
 import { getPreviewChannel, initPreviewChannel, parentOrigins } from './lib/previewChannel';
 import { initDesignerFrame } from './lib/designerFrame';
 import { initPreviewInspect } from './lib/previewInspect';
+import { iniciarClarity } from './lib/clarity';
 
 // Antes del router: la URL de aterrizaje (utm_*, fbclid...) se pierde en el primer
 // click de la SPA. La guardamos ya para atribuir el pedido a la campaña que lo trajo.
@@ -29,6 +30,9 @@ initDesignerFrame(parentOrigins());
 // EDITOR E3.0: selección visual de secciones. No instala nada hasta que el ERP la
 // activa por el canal (con el handshake completo); en una visita pública, nada.
 initPreviewInspect(getPreviewChannel());
+// CLARITY-1A: piloto por comercio, apagado por defecto. Fuera de los hosts de la
+// lista no instala nada; dentro, la entrada al checkout pasa a carga completa.
+iniciarClarity();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -80,6 +80,7 @@ import { Atelier2Card } from './Card';
 import { Atelier2Choices } from './Choices';
 import { installmentsBacked, shippingPromiseLines, trustBadgesBacked } from './facts';
 import { useAtelier2Palette } from './palette';
+import { navegarSeguro } from '@/lib/clarity/navegacionSegura';
 
 const ROOT = '.a2-pdp';
 
@@ -338,7 +339,7 @@ function ProductView({ product }: { product: Product }) {
     if (tier.inTierMode) tier.handleAddTier();
     else pdp.add();
     closeCart();
-    navigate('/checkout');
+    navegarSeguro(navigate, '/checkout');
   };
 
   // Barra fija del celular: aparece cuando el botón principal sale de la pantalla (mismo criterio que Classic).
