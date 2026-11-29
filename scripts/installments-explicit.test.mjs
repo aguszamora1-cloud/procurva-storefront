@@ -57,6 +57,17 @@ const settingsFor = (v, extra = {}) => {
   return s;
 };
 
+/**
+ * CLASSIC-FIX-01 (aprobado por Agus el 29/11/2026): Destacados ya no trae la
+ * volanta de fábrica «Lo más buscado». Es la única diferencia aceptada en
+ * sectionHeadings: la base sin esa volanta tiene que ser idéntica.
+ */
+function sinVolantaDeFabrica(cfg, nuevo) {
+  if (cfg?.sectionHeadings?.featured?.label !== 'Lo más buscado') return cfg;
+  assert.equal(nuevo.sectionHeadings.featured.label, '', 'Destacados sin volanta de fábrica');
+  return { ...cfg, sectionHeadings: { ...cfg.sectionHeadings, featured: { ...cfg.sectionHeadings.featured, label: '' } } };
+}
+
 test('Classic no cambia: misma configuración normalizada que 6feaeac, salvo installmentsExplicit', { skip: OLD ? false : 'sin git' }, () => {
   for (const [name, v] of Object.entries(VALUES)) {
     for (const extra of [{}, { card_payment_text: 'Hasta 6 cuotas con bancos' }, { price_display: 'contado' }]) {
@@ -67,7 +78,7 @@ test('Classic no cambia: misma configuración normalizada que 6feaeac, salvo ins
       const { installmentsExplicit, shippingPromiseTitleExplicit: _promesa, mpCuentaPriceMode, ...b } = NEW.normalizeStoreConfig(resolved(settingsFor(v, extra)));
       assert.equal(typeof installmentsExplicit, 'boolean', name);
       assert.equal(mpCuentaPriceMode, 'cash', name);
-      assert.deepEqual(b, a, `card_installments=${name} ${JSON.stringify(extra)}`);
+      assert.deepEqual(b, sinVolantaDeFabrica(a, b), `card_installments=${name} ${JSON.stringify(extra)}`);
       for (const price of [0, 1000, 35715]) assert.equal(NEW.installmentsLabel(b, price), NEW.installmentsLabel(a, price));
     }
   }

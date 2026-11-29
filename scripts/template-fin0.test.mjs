@@ -138,9 +138,20 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *    nuevos. El checkout ofrece la misma lista que antes en las 16
  *    combinaciones (scripts/pay-methods.test.mjs). Aprobado por Agus el
  *    29/11/2026, como cambio de Classic para todos los comercios.
+ *  - CLASSIC-FIX-01, Bloque B: links del comercio en la misma pestaña
+ *    (SectionLink + lib/storeLink.ts, banners y portada), alto de la portada en
+ *    escritorio (Hero + hooks/useHeroOffset.ts) y Destacados sin la volanta
+ *    «Lo más buscado» (storeConfig: sólo esa línea; installments-explicit y
+ *    shipping-promise-explicit lo comprueban). scripts/classic-fix-01-b.test.mjs
+ *    y e2e/classic-fix-01/visual.mjs. Aprobado por Agus el 29/11/2026.
  */
 const CLASSIC_APPROVED = {
-  'src/lib/storeConfig.ts': '3d9d840f1aa37c52d4ade7ee7ec3cf33d532854190263c00622743f94da53bde',
+  'src/lib/storeConfig.ts': 'f1fc7f3f90713c9e371c964aacc582a1ba954bed2c7cf0a925c96de7d8e86879',
+  'src/components/Hero.tsx': 'a0dd94666e6f7d4900030cbfeee0e97ed15d36112a648968ab8ee80cf727e473',
+  'src/components/SectionLink.tsx': '7156247cbb512108b7f8bee531d1fbf2a01128d3a978e4f1cee12c4eefb3caa9',
+  'src/components/home/CustomBannerSection.tsx': '4357b7d78ea851ab71ae59108db26171ba8e515dd8acd75b2b8f7724adb6a8c9',
+  'src/lib/storeLink.ts': '6f733edbdc3c21000debc1e45dbdd74b0eadb729ebe6cedef46d97c9ac227699',
+  'src/hooks/useHeroOffset.ts': '3f250dfaf6340567614478b3fe192e41d3f2b1b68a4d19e53ccbc89efb279651',
   'src/lib/types.ts': '6fbc53d5a7dba1389cf5cfc8ce1f9633b97655adeb1a5cf4af34c38b5fa079d2',
   'src/pages/Checkout.tsx': '38d99714f83b69956e0f4e0dbf541e5a24491fc9ef1eae1af06453ed9387b4bc',
   'src/components/Footer.tsx': '572658529fca905a4f9f0043b9f527fa20f16a1fb90bfca2b43882e382c4b42e',

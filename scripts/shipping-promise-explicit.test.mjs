@@ -60,6 +60,17 @@ const settingsFor = (title, subtitle, extra = {}) => {
   return s;
 };
 
+/**
+ * CLASSIC-FIX-01 (aprobado por Agus el 29/11/2026): Destacados ya no trae la
+ * volanta de fábrica «Lo más buscado». Es la única diferencia aceptada en
+ * sectionHeadings: la base sin esa volanta tiene que ser idéntica.
+ */
+function sinVolantaDeFabrica(cfg, nuevo) {
+  if (cfg?.sectionHeadings?.featured?.label !== 'Lo más buscado') return cfg;
+  assert.equal(nuevo.sectionHeadings.featured.label, '', 'Destacados sin volanta de fábrica');
+  return { ...cfg, sectionHeadings: { ...cfg.sectionHeadings, featured: { ...cfg.sectionHeadings.featured, label: '' } } };
+}
+
 test('Classic no cambia: misma configuración normalizada que 6feaeac, salvo los campos nuevos', { skip: OLD ? false : 'sin git' }, () => {
   const extras = [{}, { shipping_promise_enabled: false }, { trust_badges: ['Uno', 'Dos'] }, { section_trust_badges: false }];
   for (const [tn, t] of Object.entries(TITLES))
@@ -72,7 +83,7 @@ test('Classic no cambia: misma configuración normalizada que 6feaeac, salvo los
         assert.equal(typeof shippingPromiseTitleExplicit, 'boolean');
         assert.equal(typeof installmentsExplicit, 'boolean');
         assert.equal(mpCuentaPriceMode, 'cash');
-        assert.deepEqual(b, a, `título ${tn}, subtítulo ${sn}, ${JSON.stringify(extra)}`);
+        assert.deepEqual(b, sinVolantaDeFabrica(a, b), `título ${tn}, subtítulo ${sn}, ${JSON.stringify(extra)}`);
       }
 });
 

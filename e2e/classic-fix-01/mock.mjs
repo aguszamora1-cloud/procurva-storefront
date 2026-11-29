@@ -107,6 +107,7 @@ export async function installMock(context, data, { base }) {
     if (rpc) {
       if (rpc === 'get_storefront_by_slug' || rpc === 'get_storefront_by_custom_domain') return json(route, data.tienda);
       if (rpc === 'get_catalog_shipping_methods') return json(route, data.envios ?? []);
+      if (data.rpc && rpc in data.rpc) return json(route, data.rpc[rpc]);
       if (rpc in RPC_LECTURA) return json(route, RPC_LECTURA[rpc]);
       log.desconocidas.add(`rpc ${rpc}`);
       return json(route, null);

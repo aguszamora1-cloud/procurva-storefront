@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useTypography } from '@/hooks/useTypography';
+import { SectionLink } from '@/components/SectionLink';
 import type {
   CustomSection,
   CustomSectionBannerContent,
@@ -36,10 +37,12 @@ function Slide({ slide, label, load }: { slide: CustomSectionBannerSlide; label:
       />
     </picture>
   );
+  // Rutas de la tienda en la misma pestaña; URLs de afuera en otra (SectionLink,
+  // CLASSIC-FIX-01). Antes todo abría otra pestaña.
   return slide.link_url ? (
-    <a href={slide.link_url} target="_blank" rel="noopener noreferrer" aria-label={slide.alt_text || label}>
+    <SectionLink to={slide.link_url} ariaLabel={slide.alt_text || label}>
       {img}
-    </a>
+    </SectionLink>
   ) : (
     img
   );
@@ -208,9 +211,9 @@ function ScrollBanner({ slides, label }: { slides: CustomSectionBannerSlide[]; l
           return (
             <div key={i} className="shrink-0 snap-start basis-[80%] sm:basis-[45%] lg:basis-[30%]">
               {sl.link_url ? (
-                <a href={sl.link_url} target="_blank" rel="noopener noreferrer" aria-label={sl.alt_text || label}>
+                <SectionLink to={sl.link_url} ariaLabel={sl.alt_text || label}>
                   {img}
-                </a>
+                </SectionLink>
               ) : (
                 img
               )}
