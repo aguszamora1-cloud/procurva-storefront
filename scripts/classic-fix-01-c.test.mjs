@@ -16,6 +16,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
+import { baseMain, cambiosPorArchivo, commitsPropios, hashCompleto, motivoSalteo } from './classic-fix-01-cobros.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE_DIR = resolve(repoRoot, 'node_modules/.cache/classic-fix-01-c-test');
@@ -155,11 +156,17 @@ test('2d. guardas: Classic, plantillas y precios por cantidad usan la regla', ()
   assert.match(tb, /useFirstPaintGate\(gateKey, pending\)/);
 });
 
-test('3. la lógica de cobro no cambió en el Bloque C', { skip: (() => { try { execFileSync('git', ['rev-parse', 'dbad8ec'], { cwd: repoRoot }); return false; } catch { return 'sin git'; } })() }, () => {
-  const cambiados = execFileSync(
-    'git',
-    ['diff', '--name-only', 'dbad8ec', '--', 'src/pages/Checkout.tsx', 'src/lib/cart.ts', 'src/lib/cartAmounts.ts', 'src/lib/orders.ts', 'src/lib/checkout.ts', 'src/lib/tierPurchase.ts', 'src/lib/coupons.ts', 'src/lib/shipping.ts'],
-    { cwd: repoRoot, encoding: 'utf8' },
-  ).trim();
-  assert.equal(cambiados, '', `archivos de cobro cambiados: ${cambiados}`);
+// Sólo lo que CLASSIC-FIX-01 introduce respecto de main (ver classic-fix-01-cobros.mjs):
+// el único commit propio que toca estos archivos es el Bloque A (25ff01a), y el
+// aporte neto de la rama sobre main es exactamente el de A + B (d5d53aa → dbad8ec).
+const COBRO_C = ['src/pages/Checkout.tsx', 'src/lib/cart.ts', 'src/lib/cartAmounts.ts', 'src/lib/orders.ts', 'src/lib/checkout.ts', 'src/lib/tierPurchase.ts', 'src/lib/coupons.ts', 'src/lib/shipping.ts'];
+test('3. la lógica de cobro no cambió en el Bloque C', { skip: motivoSalteo(repoRoot, ['d5d53aa', '25ff01a', 'dbad8ec']) }, () => {
+  const permitidos = [hashCompleto(repoRoot, '25ff01a')];
+  const propios = commitsPropios(repoRoot, COBRO_C).filter((c) => !permitidos.includes(c));
+  assert.deepEqual(propios, [], `commits de la rama que tocan archivos de cobro: ${propios.join(', ')}`);
+  assert.deepEqual(
+    cambiosPorArchivo(repoRoot, baseMain(repoRoot), null, COBRO_C),
+    cambiosPorArchivo(repoRoot, 'd5d53aa', 'dbad8ec', COBRO_C),
+    'el aporte de la rama a los archivos de cobro no es el aprobado en A y B',
+  );
 });
