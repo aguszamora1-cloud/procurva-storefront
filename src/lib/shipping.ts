@@ -476,6 +476,30 @@ export async function fetchShippingOptions(
     .filter((o) => (channel ? methodAvailableForChannel(o, channel) : true));
 }
 
+// Método por defecto si el negocio no configuró ninguno: SÓLO envío a domicilio.
+// No incluimos "Retiro en local" como fallback: el retiro debe aparecer
+// únicamente si el negocio lo configuró explícitamente y activo
+// (isPickup: true). Mostrarlo por defecto hacía que llegaran pedidos como
+// "Retiro" sin dirección en tiendas que no ofrecen retiro.
+// `allowsCash: true` a propósito: este fallback es de tienda SIN configurar, donde
+// el envío es "a coordinar" y todo se arregla por WhatsApp; no le sacamos el
+// efectivo a nadie por no haber cargado los métodos.
+// Lo usan el checkout y el pie (medios de pago, CLASSIC-FIX-01): los dos tienen
+// que ver la misma lista de entregas para decir lo mismo sobre el efectivo.
+export const FALLBACK_SHIPPING_OPTIONS: ShippingOption[] = [
+  { id: 'envio', name: 'Envío a domicilio', kind: 'home', requiresAddress: true, cost: null, icon: 'truck', description: 'Envío a todo el país', coversAllPostalCodes: true, postalCodeRanges: [], allowsCash: true, excludeFromFreeShipping: false, featured: false, carrier: false },
+];
+
+/**
+ * Entregas del canal tal como las ve el checkout: activas, acotadas al canal y,
+ * si no queda ninguna, el método «a coordinar» de respaldo. Misma secuencia que
+ * Checkout.tsx (carga + `channelMethods`).
+ */
+export async function fetchCheckoutShippingOptions(companyId: string, channel: StoreChannel): Promise<ShippingOption[]> {
+  const list = await fetchShippingOptions(companyId, channel);
+  return list.length > 0 ? list : FALLBACK_SHIPPING_OPTIONS;
+}
+
 /** Colores del badge de rapidez según el texto del tiempo estimado. */
 export function etaBadgeColors(eta: string): { bg: string; color: string } {
   const t = eta.toLowerCase();

@@ -1,5 +1,6 @@
 import type { Product, ProductImage, StoreConfig } from './types';
 import { formatMoney } from './regional';
+import { installmentsOffer, type InstallmentsConfig } from './payMethods';
 import {
   priceForSize,
   priceForSizeOrNull,
@@ -13,24 +14,25 @@ export function formatPrice(value: number | null | undefined): string {
 }
 
 /**
- * ÚNICO lugar que decide el renglón de cuotas del precio de tarjeta.
+ * ÚNICO lugar que arma el renglón de cuotas del precio de tarjeta. QUÉ cuotas se
+ * pueden anunciar lo decide `installmentsOffer` (lib/payMethods.ts,
+ * CLASSIC-FIX-01): sólo con tarjeta en el checkout (Mercado Pago) y con un
+ * número o un texto que el comercio haya guardado. En 0 no se muestra nada, ni
+ * siquiera el texto libre. Antes se anunciaban «3 cuotas sin interés» por
+ * defecto aunque la tienda no cobrara con tarjeta.
  *
- *  - `installmentsCount === 0` → el comercio eligió NO anunciar cuotas: no se
- *    muestra nada, ni siquiera el texto libre. Es la forma de sacar el renglón.
- *  - Con cuotas > 1, el "Texto informativo Tarjeta" (`cardPaymentText`) pisa el
- *    armado automático; si está vacío, se arma `N cuotas sin interés de $X`.
+ *  - El "Texto informativo Tarjeta" (`cardPaymentText`) pisa el armado
+ *    automático; si está vacío, se arma `N cuotas sin interés de $X`.
  *
  * `cardPrice` es el precio CON TARJETA (nunca el de contado): las cuotas se
  * calculan siempre sobre el que efectivamente se financia.
  */
-export function installmentsLabel(
-  config: Pick<StoreConfig, 'installmentsCount' | 'cardPaymentText'>,
-  cardPrice: number,
-): string {
-  if (config.installmentsCount <= 0) return '';
-  if (config.cardPaymentText) return config.cardPaymentText;
-  if (config.installmentsCount < 2 || !(cardPrice > 0)) return '';
-  return `${config.installmentsCount} cuotas sin interés de ${formatPrice(Math.round(cardPrice / config.installmentsCount))}`;
+export function installmentsLabel(config: InstallmentsConfig, cardPrice: number): string {
+  const offer = installmentsOffer(config);
+  if (!offer) return '';
+  if (offer.text) return offer.text;
+  if (!(cardPrice > 0)) return '';
+  return `${offer.count} cuotas sin interés de ${formatPrice(Math.round(cardPrice / offer.count))}`;
 }
 
 export interface PricePair {

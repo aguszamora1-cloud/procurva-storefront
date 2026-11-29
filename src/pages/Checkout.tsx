@@ -13,7 +13,7 @@ import { formatPrice, whatsappLink } from '@/lib/utils';
 import { groupCartItems, evalMinOrder, priceCartItems } from '@/lib/cart';
 import { buildWhatsappOrderWithCustomer } from '@/lib/checkout';
 import { createCatalogOrder, startMercadoPagoCheckout, startGoCuotasCheckout, checkCartStock, CouponError, StockError, type CouponErrorCode, type CustomerInfo, type StockShortfall, type PriceBreakdown } from '@/lib/orders';
-import { effectiveShippingCost, evalFreeShipping, expandMethod, hasOwnZoneCoverage, isFreeByPromo, methodAvailableForChannel, methodAvailableForPostalCode, normalizePostalCode, type FreeShippingStatus, type ShippingOption, type StoreChannel } from '@/lib/shipping';
+import { FALLBACK_SHIPPING_OPTIONS, effectiveShippingCost, evalFreeShipping, expandMethod, hasOwnZoneCoverage, isFreeByPromo, methodAvailableForChannel, methodAvailableForPostalCode, normalizePostalCode, type FreeShippingStatus, type ShippingOption, type StoreChannel } from '@/lib/shipping';
 import { looksLikePhone } from '@/lib/phone';
 import { computeDiscount, eligibleSubtotal, eligibleItems, minimumBase } from '@/lib/coupons';
 import { track } from '@/lib/tracking';
@@ -26,6 +26,7 @@ import { useCorreoAgencies } from '@/hooks/useCorreoAgencies';
 import { FeaturedShippingTag } from '@/components/FeaturedShippingTag';
 import { OrderBumpOffer } from '@/components/OrderBumpOffer';
 import type { CartItem, CheckoutPayMethod } from '@/lib/types';
+import { installmentsOffer, storePayMethods } from '@/lib/payMethods';
 import { useFreeShippingProducts } from '@/hooks/useFreeShippingProducts';
 import { carrierWithAgency, correoPostalCode, type CorreoAgency } from '@/lib/micorreo';
 import { PREVIEW_BLOCKED_MESSAGES, usePreviewProtected } from '@/lib/previewGuard';
@@ -102,17 +103,10 @@ function saveCustomer(companyId: string, data: SavedCustomer): void {
   }
 }
 
-// Método por defecto si el negocio no configuró ninguno: SÓLO envío a domicilio.
-// No incluimos "Retiro en local" como fallback: el retiro debe aparecer
-// únicamente si el negocio lo configuró explícitamente y activo
-// (isPickup: true). Mostrarlo por defecto hacía que llegaran pedidos como
-// "Retiro" sin dirección en tiendas que no ofrecen retiro.
-// `allowsCash: true` a propósito: este fallback es de tienda SIN configurar, donde
-// el envío es "a coordinar" y todo se arregla por WhatsApp; no le sacamos el
-// efectivo a nadie por no haber cargado los métodos.
-const FALLBACK_METHODS: ShippingOption[] = [
-  { id: 'envio', name: 'Envío a domicilio', kind: 'home', requiresAddress: true, cost: null, icon: 'truck', description: 'Envío a todo el país', coversAllPostalCodes: true, postalCodeRanges: [], allowsCash: true, excludeFromFreeShipping: false, featured: false, carrier: false },
-];
+// Método por defecto si el negocio no configuró ninguno (envío «a coordinar»,
+// con efectivo). Vive en lib/shipping.ts porque el pie lo necesita igual para
+// decir lo mismo sobre el efectivo (CLASSIC-FIX-01).
+const FALLBACK_METHODS: ShippingOption[] = FALLBACK_SHIPPING_OPTIONS;
 
 /** Etiqueta de precio por opción de entrega: 0 = "Gratis", null = "A coordinar", resto = precio. */
 function shippingPriceLabel(cost: number | null): { text: string; free: boolean } {
@@ -279,7 +273,10 @@ export function Checkout() {
   const gcEnabled = config.gocuotasEnabled;
   const waEnabled = Boolean(config.whatsapp);
   const transferAccount = config.transferAccount;
-  // Métodos disponibles según lo que el negocio tenga configurado:
+  // Métodos disponibles según lo que el negocio tenga configurado. Las reglas
+  // viven en `storePayMethods` (lib/payMethods.ts, CLASSIC-FIX-01), la misma
+  // función que arma los medios de pago del pie: la tienda no puede anunciar un
+  // medio que el checkout no ofrece.
   //  - transferencia: contado; con cuenta bancaria cargada es transferencia directa
   //    (no requiere MP ni WhatsApp); sin cuenta, va a MP si está habilitado y si no se
   //    coordina por WhatsApp. Por eso alcanza con MP, WhatsApp o una cuenta cargada.
@@ -289,15 +286,15 @@ export function Checkout() {
   //  - mp_cuenta: contado (dinero en cuenta de MP); sólo si hay Mercado Pago.
   //  - gocuotas: contado (débito en cuotas sin interés); sólo si hay GoCuotas.
   const hasTransferAccount = Boolean(transferAccount);
-  const payMethods = useMemo<PayMethod[]>(() => {
-    const list: PayMethod[] = [];
-    if (mpEnabled || waEnabled || hasTransferAccount) list.push('transferencia');
-    if (waEnabled) list.push('efectivo');
-    if (mpEnabled) list.push('mp_cuenta');
-    if (mpEnabled) list.push('tarjeta');
-    if (gcEnabled) list.push('gocuotas');
-    return list;
-  }, [mpEnabled, gcEnabled, waEnabled, hasTransferAccount]);
+  const payMethods = useMemo<PayMethod[]>(
+    () => storePayMethods(config),
+    // Las mismas cuatro condiciones de siempre: la lista no se rearma por cada
+    // config fresca que llega con otro objeto.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [mpEnabled, gcEnabled, waEnabled, hasTransferAccount],
+  );
+  // Cuotas que se pueden anunciar (las mismas que la ficha y la portada).
+  const cardOffer = installmentsOffer(config);
   // El que viene marcado de entrada lo elige el comercio (editor → Checkout);
   // default 'transferencia'. Si la tienda no ofrece ese medio, el primero de la lista.
   const preferredPayMethod = config.defaultPayMethod;
@@ -1496,11 +1493,11 @@ export function Checkout() {
                             : 'Efectivo';
                   const sub =
                     m === 'tarjeta'
-                      ? // 0 cuotas = el comercio eligió no anunciar financiación: acá tampoco.
-                        config.installmentsCount <= 0
-                        ? 'Pago con tarjeta'
-                        : config.cardPaymentText ||
-                          (config.installmentsCount > 1 ? `Hasta ${config.installmentsCount} cuotas` : 'Pago con tarjeta')
+                      ? // Mismas cuotas que la ficha y la portada (installmentsOffer): sólo
+                        // las que guardó el comercio. Sin número guardado, el 3 por defecto
+                        // no se anuncia; en 0 eligió no anunciar financiación.
+                        cardOffer?.text ||
+                        (cardOffer && cardOffer.count > 1 ? `Hasta ${cardOffer.count} cuotas sin interés` : 'Pago con tarjeta')
                       : m === 'mp_cuenta'
                         ? 'Pagás con tu saldo de Mercado Pago'
                         : m === 'gocuotas'

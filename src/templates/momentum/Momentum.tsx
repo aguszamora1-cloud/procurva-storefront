@@ -17,6 +17,8 @@ import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { useProducts } from '@/hooks/useProducts';
 import { useProduct } from '@/hooks/useProduct';
 import { useHomeSections } from '@/hooks/useHomeSections';
+import { useStorePayments } from '@/hooks/useStorePayments';
+import { installmentsOffer } from '@/lib/payMethods';
 import { useCategories } from '@/hooks/useCategories';
 import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
@@ -58,32 +60,31 @@ import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type Temp
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useOverlay, type CartAmount } from '../shared/ui';
 import './momentum.css';
 
-const PAYMENT_LABELS: Record<string, string> = {
-  mercadopago: 'Mercado Pago',
-  visa: 'Visa',
-  mastercard: 'Mastercard',
-  amex: 'American Express',
-  naranja: 'Naranja X',
-  transferencia: 'Transferencia',
-  efectivo: 'Efectivo',
-  gocuotas: 'GoCuotas',
-};
-
 /**
  * Beneficios REALES de la tienda: sólo lo que el comercio configuró (envío
  * gratis desde un monto y cuotas sin interés). La plantilla no calcula ni
  * promete nada por su cuenta. Se muestran una sola vez, en la franja superior.
+ * Las cuotas salen de `installmentsOffer` (CLASSIC-FIX-01), igual que en la
+ * ficha y el checkout: antes se anunciaban «3 cuotas sin interés» por defecto
+ * aunque la tienda no cobrara con tarjeta.
  */
 function useBenefits() {
   const c = useStore();
+  const offer = installmentsOffer(c);
+  const offerKey = offer ? `${offer.count}|${offer.text}` : '';
   return useMemo(() => {
     const list: { key: string; icon: ReactNode; title: string; text: string }[] = [];
     if (c.freeShippingFrom > 0)
       list.push({ key: 'envio', icon: <Truck />, title: 'Envío gratis', text: `desde ${formatPrice(c.freeShippingFrom)}` });
-    if (c.installmentsCount >= 2)
-      list.push({ key: 'cuotas', icon: <CreditCard />, title: `${c.installmentsCount} cuotas sin interés`, text: 'con tarjeta de crédito' });
+    if (offer)
+      list.push(
+        offer.text
+          ? { key: 'cuotas', icon: <CreditCard />, title: offer.text, text: '' }
+          : { key: 'cuotas', icon: <CreditCard />, title: `${offer.count} cuotas sin interés`, text: 'con tarjeta de crédito' },
+      );
     return list;
-  }, [c.freeShippingFrom, c.installmentsCount]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [c.freeShippingFrom, offerKey]);
 }
 
 // ── Búsqueda (siempre visible) ────────────────────────────────────────────────
@@ -124,7 +125,7 @@ function MomentumHeader() {
   // la tienda eligió publicar.
   const { announcement } = useStore();
   const messages = marqueeMessages(announcement);
-  const util = useBenefits().map((b) => `${b.title} ${b.text}`);
+  const util = useBenefits().map((b) => `${b.title} ${b.text}`.trim());
   return (
     <header className="mo-header">
       {(messages.length > 0 || util.length > 0 || wa) && (
@@ -267,7 +268,9 @@ function MomentumFooter() {
   const policies = usePolicies();
   const { products } = useProducts();
   const { categories } = useCategories(products);
-  const payments = config.paymentMethods.map((m) => PAYMENT_LABELS[m] ?? m.charAt(0).toUpperCase() + m.slice(1));
+  // Sólo los medios que el checkout realmente ofrece (CLASSIC-FIX-01); las
+  // casillas del editor eligen cuáles mostrar, nunca habilitan uno.
+  const payments = useStorePayments();
   return (
     <footer className="mo-footer">
       <div className="mo-footer__grid">

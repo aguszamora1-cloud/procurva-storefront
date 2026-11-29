@@ -133,11 +133,21 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *    por Agus el 26/11/2026.
  *  storeConfig.ts y types.ts llevan a la vez PR #28 y los dos campos de las
  *  plantillas: su diff contra main es exactamente el de Atelier 2 (7 y 16 líneas).
+ *  - CLASSIC-FIX-01, Bloque A (medios de pago y cuotas desde una regla,
+ *    lib/payMethods.ts): Footer, Checkout, utils, shipping y los dos archivos
+ *    nuevos. El checkout ofrece la misma lista que antes en las 16
+ *    combinaciones (scripts/pay-methods.test.mjs). Aprobado por Agus el
+ *    29/11/2026, como cambio de Classic para todos los comercios.
  */
 const CLASSIC_APPROVED = {
   'src/lib/storeConfig.ts': '3d9d840f1aa37c52d4ade7ee7ec3cf33d532854190263c00622743f94da53bde',
   'src/lib/types.ts': '6fbc53d5a7dba1389cf5cfc8ce1f9633b97655adeb1a5cf4af34c38b5fa079d2',
-  'src/pages/Checkout.tsx': '7181a252783e2ac8d20373c222a0cc1e068d692fdca0936201c2eebbd8519324',
+  'src/pages/Checkout.tsx': '38d99714f83b69956e0f4e0dbf541e5a24491fc9ef1eae1af06453ed9387b4bc',
+  'src/components/Footer.tsx': '572658529fca905a4f9f0043b9f527fa20f16a1fb90bfca2b43882e382c4b42e',
+  'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
+  'src/lib/utils.ts': '1b324c3785a6d7532a8aec6afeda1b4a1a3ac382c3969ddf58ea0eebd88fa72f',
+  'src/lib/payMethods.ts': 'c46baa3ec316abd145666c9160e9b4f2fba48a72704d9bc195a9fa35449d35af',
+  'src/hooks/useStorePayments.ts': 'd5b819e753b8f456d221d4477cc2e4b3f45ead5630e281d840582506b9eb6e39',
   'src/pages/ProductDetail.tsx': '9dd70f91b2bf7395b3e821d52db3a604450ec8801dd766af031f1d71701a0cff',
   'src/lib/productLayoutPlan.ts': '73978dd8a5bfc76a4ccc60d32bec893d4bed1d514b1271f1d5628a93ecd87617',
 };

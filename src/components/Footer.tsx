@@ -6,15 +6,7 @@ import { footerPolicyLinks, type FooterPolicyKey } from '@/lib/footerPolicies';
 import { PolicyDialog } from './PolicyDialog';
 import { whatsappLink } from '@/lib/utils';
 import { SILHOUETTE_CLASS, useLogoSilhouette } from '@/hooks/useLogoSilhouette';
-
-const PAYMENT_LABELS: Record<string, string> = {
-  mercadopago: 'MercadoPago',
-  visa: 'Visa',
-  mastercard: 'Mastercard',
-  amex: 'Amex',
-  transferencia: 'Transferencia',
-  efectivo: 'Efectivo',
-};
+import { useStorePayments } from '@/hooks/useStorePayments';
 
 const IgIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -52,8 +44,10 @@ export function Footer() {
   const config = useStore();
   const ig = instagramHref(config.instagramUrl);
   const wa = config.whatsapp ? whatsappLink(config.whatsapp, 'Hola! Quería hacer una consulta.') : '';
-  const payments =
-    config.paymentMethods.length > 0 ? config.paymentMethods : ['mercadopago', 'visa', 'mastercard', 'transferencia', 'efectivo'];
+  // Sólo los medios que el checkout realmente ofrece (CLASSIC-FIX-01). Antes, con
+  // las casillas del editor vacías, el pie inventaba «MercadoPago · Visa ·
+  // Mastercard · Transferencia · Efectivo». Vacía = no se pinta la fila.
+  const payments = useStorePayments();
   // El footer va sobre el color primario: siluetear el logo SÓLO si hace falta
   // (antes se filtraba siempre y un logo .jpg quedaba como un bloque blanco).
   const logoSilhouette = useLogoSilhouette(config.logoUrl, config.colorPrimary);
@@ -133,22 +127,24 @@ export function Footer() {
         <PolicyDialog title={activePolicy.label} text={activePolicy.text} onClose={() => setOpenPolicy(null)} />
       )}
 
-      {/* Métodos de pago */}
-      <div className="border-t border-[var(--color-on-primary)]/10">
-        <div className="mx-auto flex max-w-none flex-wrap items-center justify-between gap-4 px-6 py-6">
-          <p className="text-[calc(11px_*_var(--font-scale,1))] font-semibold uppercase tracking-[1px] text-[var(--color-on-primary)]/50">Aceptamos</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {payments.map((p) => (
-              <span
-                key={p}
-                className="inline-flex items-center rounded border border-[var(--color-on-primary)]/15 bg-[var(--color-on-primary)]/[0.04] px-2.5 py-1 text-[calc(11px_*_var(--font-scale,1))] tracking-wide text-[var(--color-on-primary)]/85"
-              >
-                {PAYMENT_LABELS[p] ?? p}
-              </span>
-            ))}
+      {/* Métodos de pago: sólo si el checkout ofrece alguno */}
+      {payments.length > 0 && (
+        <div className="border-t border-[var(--color-on-primary)]/10" data-footer-payments>
+          <div className="mx-auto flex max-w-none flex-wrap items-center justify-between gap-4 px-6 py-6">
+            <p className="text-[calc(11px_*_var(--font-scale,1))] font-semibold uppercase tracking-[1px] text-[var(--color-on-primary)]/50">Aceptamos</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {payments.map((p) => (
+                <span
+                  key={p}
+                  className="inline-flex items-center rounded border border-[var(--color-on-primary)]/15 bg-[var(--color-on-primary)]/[0.04] px-2.5 py-1 text-[calc(11px_*_var(--font-scale,1))] tracking-wide text-[var(--color-on-primary)]/85"
+                >
+                  {p}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* Bottom bar */}
       <div className="border-t border-[var(--color-on-primary)]/10">

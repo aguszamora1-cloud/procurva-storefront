@@ -27,6 +27,7 @@
     "test:template-fin0": "node --test scripts/template-fin0.test.mjs",
     "test:layout-plan": "node --test scripts/product-layout-plan.test.mjs",
     "test:installments": "node --test scripts/installments-explicit.test.mjs",
+    "test:pay-methods": "node --test scripts/pay-methods.test.mjs",
     "test:shipping-promise": "node --test scripts/shipping-promise-explicit.test.mjs",
     "test:atelier2-guards": "node --test scripts/atelier2-guards.test.mjs",
     "test:template-atelier2": "node --test scripts/template-atelier2.test.mjs",
