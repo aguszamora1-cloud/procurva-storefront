@@ -362,7 +362,7 @@ export function ProductList() {
         <p className={ty('mb-2 text-[calc(11px_*_var(--font-scale,1))] font-semibold uppercase tracking-[2px] text-accent', 'eyebrow', 'mb-2 text-accent')}>
           {query ? 'Búsqueda' : sectionView ? sectionView.label : 'Catálogo'}
         </p>
-        <h1 className={ty('font-heading text-[calc(32px_*_var(--font-scale,1))] font-semibold uppercase tracking-[1px] text-text md:text-[calc(44px_*_var(--font-scale,1))]', 'page-title', 'text-text')}>
+        <h1 data-clarity-mask="true" className={ty('font-heading text-[calc(32px_*_var(--font-scale,1))] font-semibold uppercase tracking-[1px] text-text md:text-[calc(44px_*_var(--font-scale,1))]', 'page-title', 'text-text')}>
           {query ? <>Resultados para “{query}”</> : sectionView ? sectionView.title : 'Todos los productos'}
         </h1>
         {/* Sin búsqueda activa: aclaramos qué es esta vista. Para Destacados y

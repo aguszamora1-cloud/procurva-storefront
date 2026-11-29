@@ -45,6 +45,7 @@ import { planBelowProduct, planRightColumn, type RightAnchor } from '@/lib/produ
 import type { CustomSection, Product, ProductDetailSlot, StoreConfig, Variant } from '@/lib/types';
 import { useTypography } from '@/hooks/useTypography';
 import { useInk } from '@/hooks/useInk';
+import { navegarSeguro } from '@/lib/clarity/navegacionSegura';
 
 // Grupos visuales (RIGHT_GROUP), tokens de la columna (RIGHT_TOKENS) y el orden
 // de las dos zonas viven en lib/productLayoutPlan.ts: los comparte con las
@@ -463,7 +464,7 @@ export function ProductDetail() {
     if (primaryDisabled) return;
     primaryAdd();
     closeCart();
-    navigate('/checkout');
+    navegarSeguro(navigate, '/checkout');
   };
   // Mostrar los selectores únicos (un talle y un color) salvo cuando están
   // abiertas las filas por unidad.

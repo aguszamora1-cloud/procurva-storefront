@@ -99,7 +99,7 @@ export function ShippingCalculator({ productId }: { productId?: string } = {}) {
   };
 
   return (
-    <div className="border-t border-line pt-6">
+    <div data-clarity-mask="true" className="border-t border-line pt-6">
       <p className={ty('mb-2 text-[calc(13px_*_var(--font-scale,1))] font-semibold text-subtle', 'block-title', 'mb-2 text-text')}>Calculá tu envío</p>
 
       {/* La promo se anuncia acá, con el precio del producto a la vista: es

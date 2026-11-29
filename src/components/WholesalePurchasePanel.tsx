@@ -31,6 +31,7 @@ import { applyPromoToPrice, type Promotion } from '@/lib/promotions';
 import type { CartItem, Product } from '@/lib/types';
 import { useTypography } from '@/hooks/useTypography';
 import { useInk } from '@/hooks/useInk';
+import { navegarSeguro } from '@/lib/clarity/navegacionSegura';
 
 type PanelTab = 'sueltos' | 'curva' | 'surtida' | 'pack';
 
@@ -244,7 +245,7 @@ export function WholesalePurchasePanel({
 
   const goCheckout = () => {
     close();
-    navigate('/checkout');
+    navegarSeguro(navigate, '/checkout');
   };
 
   const submit = (mode: 'cart' | 'buy') => {
