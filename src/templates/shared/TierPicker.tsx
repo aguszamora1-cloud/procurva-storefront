@@ -1,6 +1,7 @@
 import { useId, type ComponentType } from 'react';
 import { useStore } from '@/context/StoreProvider';
 import { formatPrice } from '@/lib/utils';
+import { cardAvailable } from '@/lib/payMethods';
 import type { TierPurchase } from '@/hooks/useTierPurchase';
 import type { PdpState } from './commerce';
 
@@ -35,7 +36,7 @@ export function TierPicker({ tier, prefix }: { tier: TierPurchase; prefix: strin
               {o.strikePrice != null && <s>{formatPrice(o.strikePrice)}</s>}
               <b>{formatPrice(o.unitPrice)}</b> c/u
             </span>
-            {config.quantityTiersShowCardPrice && o.cardPrice != null && (
+            {config.quantityTiersShowCardPrice && cardAvailable(config) && o.cardPrice != null && (
               <span className={`${prefix}-tier__card`}>{formatPrice(o.cardPrice)} con tarjeta c/u</span>
             )}
             {config.quantityTiersShowSavings && (o.savings ?? 0) > 0 && (

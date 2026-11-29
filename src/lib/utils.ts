@@ -1,6 +1,6 @@
 import type { Product, ProductImage, StoreConfig } from './types';
 import { formatMoney } from './regional';
-import { installmentsOffer, type InstallmentsConfig } from './payMethods';
+import { effectivePriceDisplay, installmentsOffer, type InstallmentsConfig } from './payMethods';
 import {
   priceForSize,
   priceForSizeOrNull,
@@ -72,21 +72,31 @@ export interface PricePair {
  *
  * `cash` puede venir null/igual/mayor a `card` (producto sin descuento de
  * contado): en ese caso hay un solo precio y es `card`.
+ *
+ * Sin tarjeta en el checkout (CLASSIC-FIX-01, H8), «Todos los precios» se
+ * muestra como «Solo contado» (`effectivePriceDisplay`): no se anuncia un
+ * «$X con tarjeta» que no se puede pagar. Aplica cuando el llamador pasa la
+ * config de la tienda (trae `mercadopagoEnabled`); PriceHierarchy recibe el modo
+ * ya resuelto desde PriceStack.
  */
 export function resolvePricePair(
-  config: Pick<StoreConfig, 'priceDisplay' | 'cashLabel'> & Partial<Pick<StoreConfig, 'priceEmphasis'>>,
+  config: Pick<StoreConfig, 'priceDisplay' | 'cashLabel'> & Partial<Pick<StoreConfig, 'priceEmphasis' | 'mercadopagoEnabled'>>,
   cash: number | null | undefined,
   card: number,
 ): PricePair {
+  const display =
+    typeof config.mercadopagoEnabled === 'boolean'
+      ? effectivePriceDisplay({ priceDisplay: config.priceDisplay, mercadopagoEnabled: config.mercadopagoEnabled })
+      : config.priceDisplay;
   const hasCash = cash != null && cash > 0 && cash < card;
-  if (!hasCash || config.priceDisplay === 'card') {
+  if (!hasCash || display === 'card') {
     return {
       primary: card, cardLine: null, cashLabel: '', isCash: false,
       cardFirst: false, big: card, bigLabel: '', small: null, smallLabel: '',
     };
   }
   const cashPrice = cash as number;
-  const cardLine = config.priceDisplay === 'contado' ? null : card;
+  const cardLine = display === 'contado' ? null : card;
   const cardFirst = config.priceEmphasis === 'card' && cardLine != null;
   return {
     primary: cashPrice,

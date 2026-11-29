@@ -1,6 +1,9 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useStore } from '@/context/StoreProvider';
+import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { useInk } from '@/hooks/useInk';
+import { useStorePayFacts } from '@/hooks/useStorePayments';
+import { trustBadgeBacked } from '@/lib/payMethods';
 
 // Íconos line-art (mismo viewBox/stroke que lucide para mantener el look RSW).
 const ICON = {
@@ -52,6 +55,9 @@ const HandCoinsIcon = () => (
  */
 const ICONS: ReactNode[] = [<TruckIcon />, <HandCoinsIcon />, <CreditCardIcon />, <ShieldCheckIcon />];
 
+/** Columnas en escritorio según cuántos sellos quedan (clases literales para Tailwind). */
+const MD_COLS: Record<number, string> = { 1: 'md:grid-cols-1', 2: 'md:grid-cols-2', 3: 'md:grid-cols-3', 4: 'md:grid-cols-4' };
+
 interface Props {
   /** Variante acoplada al hero: banda full-width, sin borde superior, con color
    *  de fondo configurable. Sin esta prop, render clásico (ej. detalle de producto). */
@@ -76,22 +82,39 @@ export function TrustBadges({ attached = false, background }: Props = {}) {
   const label = ink.on(config.trustBadgesTextColorCustom || config.colorText, bg || config.colorBackground, 0.8);
   const textColor = ink.aa ? label.text : config.trustBadgesTextColor;
 
+  // Sólo sellos con respaldo (CLASSIC-FIX-01, H7): «Abonás al recibir» exige
+  // efectivo con todas las entregas, «Compra protegida» y «Pagás como quieras»
+  // Mercado Pago, el título de fábrica de la promesa de envío que el comercio lo
+  // haya guardado, y un texto propio que nombra un medio, que ese medio esté en
+  // el checkout (trustBadgeBacked). Cada sello conserva el ícono de su lugar.
+  // Mientras se leen las entregas, el sello que depende del efectivo reserva su
+  // lugar invisible y el primer pintado espera (sin saltos).
+  const facts = useStorePayFacts();
+  const cells = ICONS.map((icon, i) => ({ icon, text: labels[i] ?? '', ok: labels[i] ? trustBadgeBacked(labels[i], facts) : false })).filter(
+    (c) => c.ok !== false,
+  );
+  const pending = cells.some((c) => c.ok === null);
+  const gateKey = `trust-badges-${useId()}`;
+  useFirstPaintGate(gateKey, pending);
+  if (cells.length === 0) return null;
+
   const grid = (
     <div
-      className={`grid grid-cols-2 gap-y-5 border-b border-line py-6 md:grid-cols-4 md:gap-y-0 ${
+      className={`grid ${cells.length === 1 ? 'grid-cols-1' : 'grid-cols-2'} gap-y-5 border-b border-line py-6 ${MD_COLS[cells.length]} md:gap-y-0 ${
         attached ? '' : 'border-t'
       }`}
+      data-trust-badges={cells.length}
     >
-      {ICONS.map((icon, i) => (
+      {cells.map((c, i) => (
         <div
           key={i}
-          style={{ color: textColor }}
-          className="flex flex-col items-center border-line px-3 text-center odd:border-r md:border-r md:last:border-r-0"
+          style={{ color: textColor, visibility: c.ok === null ? 'hidden' : undefined }}
+          className="flex flex-col items-center border-line px-3 text-center odd:border-r md:border-r md:last:border-r-0 [&:last-child:nth-child(odd)]:border-r-0"
         >
-          <span className="mb-2">{icon}</span>
+          <span className="mb-2">{c.icon}</span>
           <span className="text-[calc(12px_*_var(--font-scale,1))] font-medium leading-[1.35] opacity-80 md:text-[calc(12px_*_var(--font-scale,1))]"
             style={ink.aa && label.alpha !== 0.8 ? { opacity: label.alpha } : undefined}>
-            {labels[i] ?? ''}
+            {c.text}
           </span>
         </div>
       ))}

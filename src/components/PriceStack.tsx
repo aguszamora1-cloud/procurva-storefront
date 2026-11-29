@@ -1,6 +1,7 @@
 import { useStore } from '@/context/StoreProvider';
 import { usePromotions } from '@/context/PromotionsContext';
 import { getPriceInfo, installmentsLabel, listPriceInfo } from '@/lib/utils';
+import { effectivePriceDisplay } from '@/lib/payMethods';
 import type { Product } from '@/lib/types';
 import { PriceHierarchy, type PriceVariant } from './PriceHierarchy';
 
@@ -62,7 +63,8 @@ export function PriceStack({ product, variant = 'card', color, size }: Props) {
     <PriceHierarchy
       cash={hasCashDiscount ? (shownCash as number) : null}
       card={shownCard}
-      priceDisplay={config.priceDisplay}
+      // Sin tarjeta en el checkout se muestra como «Solo contado» (CLASSIC-FIX-01, H8).
+      priceDisplay={effectivePriceDisplay(config)}
       priceEmphasis={config.priceEmphasis}
       cashLabel={config.cashLabel}
       strike={onPromo ? mainPrice : comparePrice}

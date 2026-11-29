@@ -146,3 +146,97 @@ export function installmentsOffer(c: InstallmentsConfig): { count: number; text:
   if (c.installmentsExplicit === true && c.installmentsCount >= 2) return { count: c.installmentsCount, text: '' };
   return null;
 }
+
+// ── Bloque C (H8): precio con tarjeta sólo si la tarjeta se puede pagar ────────
+
+/** ¿El checkout ofrece pagar con tarjeta? (hoy, sólo con Mercado Pago). */
+export function cardAvailable(c: Pick<PayConfig, 'mercadopagoEnabled'>): boolean {
+  return storePayMethods({ mercadopagoEnabled: c.mercadopagoEnabled, gocuotasEnabled: false, whatsapp: '', transferAccount: null }).includes('tarjeta');
+}
+
+/**
+ * Qué precios se MUESTRAN. Sin tarjeta en el checkout, todo se cobra a precio
+ * de contado (transferencia, efectivo, GoCuotas), así que la tienda muestra
+ * «Solo contado»:
+ *  - «Todos los precios»: el renglón «$X con tarjeta» (y sus cuotas)
+ *    anunciaba un medio que la tienda no cobra;
+ *  - «Solo tarjeta»: mostraba un único precio (el de tarjeta) que nadie paga,
+ *    más alto que el que cobra el checkout.
+ * Es sólo presentación: los montos del carrito y del checkout no cambian. Con
+ * tarjeta, la elección del comercio se respeta tal cual.
+ */
+export function effectivePriceDisplay(
+  c: Pick<StoreConfig, 'priceDisplay'> & Pick<PayConfig, 'mercadopagoEnabled'>,
+): StoreConfig['priceDisplay'] {
+  return cardAvailable(c) ? c.priceDisplay : 'contado';
+}
+
+// ── Bloque C (H7): sellos comerciales con respaldo ────────────────────────────
+
+/**
+ * Título de fábrica de la promesa de envío (DEFAULTS.shippingPromiseTitle en
+ * storeConfig). scripts/pay-methods.test.mjs comprueba que coinciden.
+ */
+export const DEFAULT_SHIPPING_PROMISE_TITLE = 'Envío rápido';
+
+/** Lo que la tienda puede respaldar, para validar un sello. */
+export interface BadgeFacts {
+  methods: CheckoutPayMethod[];
+  /** null = todavía no se sabe (se están leyendo las entregas). */
+  cash: CashScope | null;
+  /** Hay cuotas anunciables (installmentsOffer). */
+  installments: boolean;
+  /** El comercio guardó el título de la promesa de envío. */
+  shippingPromiseExplicit: boolean;
+  /** Título de fábrica de la promesa de envío («Envío rápido»). */
+  defaultShippingTitle: string;
+}
+
+const norm = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[.!¡]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+/**
+ * ¿Se puede mostrar este sello? `true` sí, `false` no, `null` todavía no se sabe
+ * (depende de las entregas, que se están leyendo).
+ *
+ * El texto se valida por lo que AFIRMA, no por quién lo escribió: el editor
+ * guarda los cuatro sellos de fábrica cuando el comercio toca uno, así que un
+ * «Abonás al recibir» guardado no prueba que la tienda cobre al recibir.
+ *  - Sellos de fábrica: «Abonás al recibir» exige efectivo con TODAS las
+ *    entregas; «Pagás como quieras», tarjeta (y con ella transferencia);
+ *    «Compra protegida» (el programa de Mercado Pago), Mercado Pago; el título
+ *    de fábrica de la promesa de envío, que el comercio lo haya guardado.
+ *  - Texto propio del comercio: si nombra un medio, ese medio tiene que estar
+ *    en el checkout (cuotas, tarjeta o marcas, efectivo, contra entrega,
+ *    Mercado Pago, transferencia). Lo que no nombra medios se muestra tal cual.
+ */
+export function trustBadgeBacked(text: string, f: BadgeFacts): boolean | null {
+  const t = norm(text);
+  if (!t) return false;
+  const has = (m: CheckoutPayMethod) => f.methods.includes(m);
+  const cashAny = (): boolean | null => (!has('efectivo') ? false : f.cash === null ? null : f.cash !== 'none');
+  const cashAll = (): boolean | null => (!has('efectivo') ? false : f.cash === null ? null : f.cash === 'all');
+
+  if (t === norm(f.defaultShippingTitle)) return f.shippingPromiseExplicit;
+  if (t === 'abonas al recibir') return cashAll();
+  if (t === 'pagas como quieras') return has('tarjeta');
+  if (t === 'compra protegida') return has('mp_cuenta');
+
+  const checks: (boolean | null)[] = [];
+  if (/\bcuotas?\b/.test(t)) checks.push(f.installments || has('gocuotas'));
+  if (/\b(visa|mastercard|master|amex|american express|naranja|tarjetas?|credito)\b/.test(t)) checks.push(has('tarjeta'));
+  if (/\bdebito\b/.test(t)) checks.push(has('tarjeta') || has('gocuotas'));
+  if (/\bmercado ?pago\b/.test(t)) checks.push(has('mp_cuenta'));
+  if (/\btransferencia\b/.test(t)) checks.push(has('transferencia'));
+  if (/\bcontra ?entrega\b|\bal recibir\b|\babonas al recibir\b/.test(t)) checks.push(cashAll());
+  else if (/\befectivo\b/.test(t)) checks.push(cashAny());
+  if (checks.includes(false)) return false;
+  if (checks.includes(null)) return null;
+  return true;
+}

@@ -144,6 +144,11 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *    «Lo más buscado» (storeConfig: sólo esa línea; installments-explicit y
  *    shipping-promise-explicit lo comprueban). scripts/classic-fix-01-b.test.mjs
  *    y e2e/classic-fix-01/visual.mjs. Aprobado por Agus el 29/11/2026.
+ *  - CLASSIC-FIX-01, Bloque C: sellos con respaldo (TrustBadges), precio con
+ *    tarjeta sólo con tarjeta en el checkout (utils.resolvePricePair, PriceStack,
+ *    precios por cantidad en ProductDetail) y la regla en payMethods. Sólo
+ *    presentación: los archivos de cobro no cambian (classic-fix-01-c.test.mjs).
+ *    Aprobado por Agus el 29/11/2026.
  */
 const CLASSIC_APPROVED = {
   'src/lib/storeConfig.ts': 'f1fc7f3f90713c9e371c964aacc582a1ba954bed2c7cf0a925c96de7d8e86879',
@@ -156,10 +161,12 @@ const CLASSIC_APPROVED = {
   'src/pages/Checkout.tsx': '38d99714f83b69956e0f4e0dbf541e5a24491fc9ef1eae1af06453ed9387b4bc',
   'src/components/Footer.tsx': '572658529fca905a4f9f0043b9f527fa20f16a1fb90bfca2b43882e382c4b42e',
   'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
-  'src/lib/utils.ts': '1b324c3785a6d7532a8aec6afeda1b4a1a3ac382c3969ddf58ea0eebd88fa72f',
-  'src/lib/payMethods.ts': 'c46baa3ec316abd145666c9160e9b4f2fba48a72704d9bc195a9fa35449d35af',
-  'src/hooks/useStorePayments.ts': 'd5b819e753b8f456d221d4477cc2e4b3f45ead5630e281d840582506b9eb6e39',
-  'src/pages/ProductDetail.tsx': '9dd70f91b2bf7395b3e821d52db3a604450ec8801dd766af031f1d71701a0cff',
+  'src/lib/utils.ts': 'f9111fcddc60fb030acda4f957fd684d5815f64ffb34e005379df253c4d21e86',
+  'src/lib/payMethods.ts': '87b5aba9c6873e61475c9ccccd15f61c20a88ef4e74e092e5ce70af83ca41589',
+  'src/hooks/useStorePayments.ts': '92821426bdc0523172b45de32434ffdc41438b485a8182f546d4b67fd0c9891c',
+  'src/pages/ProductDetail.tsx': '76d880995e7eef9617e39ec727af1e0725491b67d96eeb37334b54b665bd5e9f',
+  'src/components/TrustBadges.tsx': '0bba8e56b7e46a565830feb59ca727e9382d3396a4a85f373fc5cda2f8e5bc6c',
+  'src/components/PriceStack.tsx': '9b0b8e925cb2c209d99f0f76fcab71a26184e8a2e5120de61d47d3031c686fe9',
   'src/lib/productLayoutPlan.ts': '73978dd8a5bfc76a4ccc60d32bec893d4bed1d514b1271f1d5628a93ecd87617',
 };
 const contentHash = (file) =>
