@@ -28,14 +28,27 @@ const V = [
   { id: 'C', dist: 'lab-real', port: 8443, consent: 'granted' },
   // CLARITY-1C.3: sin elección, con el aviso de privacidad visible (Clarity no carga).
   { id: 'V', dist: 'lab-real', port: 8443, consent: null },
+  // Tienda SIN Clarity habilitado (otra empresa, fuera de la lista del build), con el
+  // visitante que aceptó: O (esta rama) contra AO (origin/main), en el mismo host.
+  // Verifica que el costo quede sólo en las tiendas con Clarity habilitado.
+  { id: 'AO', dist: 'lab-A', port: 8441, consent: 'granted', otra: true },
+  { id: 'O', dist: 'lab-real', port: 8443, consent: 'granted', otra: true },
 ];
+const HOST_PILOTO = 'www.rosariosportwear.com';
+const HOST_OTRA = 'indumentaria-vr.procurva.app';
 const servidores = [
   await servir(path.join(DISTS, 'lab-A'), 8441, cert, 'inmutable'),
   await servir(path.join(DISTS, 'lab-real'), 8443, cert, 'inmutable'),
   await simuladorSupabase(8460, cert, indiceHar(HARDIR), []),
 ];
 const producto = fs.readFileSync(path.join(HARDIR, 'rsw-producto.txt'), 'utf8').trim();
-const browser = await chromium.launch({ args: [`--host-resolver-rules=${reglasHosts()}`, `--ignore-certificate-errors-spki-list=${huellaCertificado(CERTDIR)}`] });
+const archivoOtra = path.join(HARDIR, 'vr-producto.txt');
+const productoOtra = fs.existsSync(archivoOtra) ? fs.readFileSync(archivoOtra, 'utf8').trim() : null;
+if (!productoOtra) console.warn('Sin vr-producto.txt: se omiten las variantes de la tienda sin Clarity (AO y O).');
+// channel 'chromium' = Chromium completo en el headless nuevo. El chromium-headless-shell
+// (el predeterminado de Playwright) a veces registra first-paint sin FCP ni LCP en la visita
+// repetida de escritorio (29/11: 5 de 24 sin medir, aun con reintentos). Con el completo, 24/24.
+const browser = await chromium.launch({ channel: 'chromium', args: [`--host-resolver-rules=${reglasHosts()}`, `--ignore-certificate-errors-spki-list=${huellaCertificado(CERTDIR)}`] });
 
 const OBS = () => {
   window.__m = { lcp: 0, lcpN: 0, cls: 0, lt: [], ev: [] };
@@ -51,7 +64,7 @@ async function visita(ctx, v, movil, conInteraccion) {
   // Una pestaña que no está al frente no emite LCP ni FCP: sin esto, la visita repetida
   // de escritorio a veces quedaba sin medición y contaba como 0 ms.
   await page.bringToFront();
-  await abrir(page, `https://www.rosariosportwear.com:${v.port}${producto}`);
+  await abrir(page, `https://${v.otra ? HOST_OTRA : HOST_PILOTO}:${v.port}${v.otra ? productoOtra : producto}`);
   await page.waitForTimeout(8000); // carga diferida de Clarity (load + ocio, tope 3 s) y sus primeros envíos
   const m = await page.evaluate(() => {
     const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0;
@@ -79,6 +92,7 @@ const fallos = [];
 for (let i = 0; i < Number(N); i++) {
   for (const movil of [false, true]) {
     for (const v of V) {
+      if (v.otra && !productoOtra) continue;
       const k = `${v.id}|${movil ? 'movil' : 'escritorio'}`;
       try {
         const ctx = await browser.newContext({ serviceWorkers: 'block', locale: 'es-AR', ...(movil ? devices['Pixel 7'] : { viewport: { width: 1366, height: 900 } }) });
@@ -87,9 +101,15 @@ for (let i = 0; i < Number(N); i++) {
         if (v.consent) await ctx.addInitScript((e) => { try { localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts: Date.now() } } })); } catch {} }, v.consent);
         await ctx.addInitScript(OBS);
         const primera = await visita(ctx, v, movil, true);
-        const repetida = await visita(ctx, v, movil, true);
+        // En corridas largas, Chromium headless a veces no registra el pintado de la
+        // visita repetida en escritorio (ni FCP ni LCP; no se reproduce aislado). Se repite
+        // la visita repetida en el mismo contexto: la caché queda en el mismo estado
+        // (todo guardado). Hasta 2 reintentos, registrados. Sin medición, queda null.
+        let repetida = await visita(ctx, v, movil, true);
+        let reintentos = 0;
+        while (!Number.isFinite(repetida.lcp) && reintentos < 2) { reintentos++; repetida = await visita(ctx, v, movil, true); }
         await ctx.close();
-        (datos[k] ||= []).push({ primera, repetida });
+        (datos[k] ||= []).push({ primera, repetida, reintentos });
       } catch (e) { fallos.push({ k, corrida: i + 1, error: String(e?.message || e).split('\n')[0] }); }
     }
   }
@@ -104,10 +124,12 @@ const tabla = [];
 for (const disp of ['escritorio', 'movil']) for (const vis of ['primera', 'repetida']) for (const met of ['lcp', 'cls', 'tbt', 'bloqueo', 'inp']) {
   const val = (id) => (datos[`${id}|${disp}`] || []).map((d) => d[vis][met]);
   const fila = { disp, visita: vis, metrica: met };
-  for (const id of ['A', 'R', 'C', 'V']) fila[`${id} med`] = met === 'cls' ? r1(q(val(id), 0.5)) : Math.round(q(val(id), 0.5));
-  for (const id of ['R', 'C', 'V']) {
-    fila[`${id}-A med`] = met === 'cls' ? r1(q(val(id), 0.5) - q(val('A'), 0.5)) : Math.round(q(val(id), 0.5) - q(val('A'), 0.5));
-    fila[`${id}-A p75`] = met === 'cls' ? r1(q(val(id), 0.75) - q(val('A'), 0.75)) : Math.round(q(val(id), 0.75) - q(val('A'), 0.75));
+  for (const id of ['A', 'R', 'C', 'V', 'AO', 'O']) fila[`${id} med`] = met === 'cls' ? r1(q(val(id), 0.5)) : Math.round(q(val(id), 0.5));
+  fila['C p75'] = met === 'cls' ? r1(q(val('C'), 0.75)) : Math.round(q(val('C'), 0.75));
+  for (const [id, base] of [['R', 'A'], ['C', 'A'], ['V', 'A'], ['O', 'AO']]) {
+    const n = `${id}-${base}`;
+    fila[`${n} med`] = met === 'cls' ? r1(q(val(id), 0.5) - q(val(base), 0.5)) : Math.round(q(val(id), 0.5) - q(val(base), 0.5));
+    fila[`${n} p75`] = met === 'cls' ? r1(q(val(id), 0.75) - q(val(base), 0.75)) : Math.round(q(val(id), 0.75) - q(val(base), 0.75));
   }
   tabla.push(fila);
 }
@@ -119,5 +141,8 @@ const cobertura = {};
 for (const [k, arr] of Object.entries(datos)) for (const vis of ['primera', 'repetida']) cobertura[`${k}|${vis}`] = { medidas: arr.filter((d) => Number.isFinite(d[vis].lcp)).length, total: arr.length };
 const coberturaInsuficiente = Object.entries(cobertura).filter(([, c]) => c.medidas * 2 < c.total).map(([k, c]) => `${k} ${c.medidas}/${c.total}`);
 const clarityCargo = (datos['C|escritorio'] || []).every((d) => d.primera.clarity);
-fs.writeFileSync(path.join(OUT, 'perf-real.json'), JSON.stringify({ fecha: new Date().toISOString(), corridas: Number(N), lcpReal, clarityCargo, cobertura, coberturaInsuficiente, tabla, fallos, datos }, null, 2));
-console.log(`LCP real emitido: ${lcpReal} · Clarity cargó en C: ${clarityCargo} · fallos: ${fallos.length} · cobertura insuficiente: ${coberturaInsuficiente.join(', ') || 'ninguna'}`);
+// La tienda sin Clarity habilitado nunca tiene que pedir el script, aunque el visitante acepte.
+const clarityEnOtra = Object.entries(datos).filter(([k]) => k.startsWith('O|')).some(([, a]) => a.some((d) => d.primera.clarity || d.repetida.clarity));
+const reintentos = Object.values(datos).flat().reduce((a, d) => a + (d.reintentos || 0), 0);
+fs.writeFileSync(path.join(OUT, 'perf-real.json'), JSON.stringify({ fecha: new Date().toISOString(), corridas: Number(N), lcpReal, clarityCargo, clarityEnOtra, conOtra: !!productoOtra, reintentos, cobertura, coberturaInsuficiente, tabla, fallos, datos }, null, 2));
+console.log(`LCP real emitido: ${lcpReal} · Clarity cargó en C: ${clarityCargo} · Clarity en la tienda sin habilitar: ${clarityEnOtra} · reintentos: ${reintentos} · fallos: ${fallos.length} · cobertura insuficiente: ${coberturaInsuficiente.join(', ') || 'ninguna'}`);

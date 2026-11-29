@@ -75,7 +75,7 @@ Un payload que llega sin el campo, con otro valor o con la RPC caída también a
 | P1–P5 (`cookies.mjs`, configuración B) | GitHub Actions y laboratorio local | Sin `c.gif`, sin cookies de terceros, sólo `_clck` y `_clsk`, señal `[5,0,1]`, continuidad de sesión |
 | P6 (`parametros.mjs`) | GitHub Actions y laboratorio local | Los parámetros del panel se enmascaran antes de transmitir |
 | P7 (`real.mjs`) | GitHub Actions y laboratorio local, sobre la **tienda sintética** | La tienda con el script real: aislamiento, checkout, rechazo, revocación, Strict, caída del script |
-| P8 (`perf-real.mjs`) | GitHub Actions y laboratorio local, sobre la tienda sintética | LCP +100 ms, INP +20 ms, TBT +50 ms, CLS 0; p75 ≤ 1,5 × límite |
+| P8 (`perf-real.mjs`) | GitHub Actions y laboratorio local, sobre la tienda sintética | LCP +100 ms, INP +20 ms en escritorio y +35 ms en celular (excepción aprobada el 29/11), TBT +50 ms, CLS 0; p75 ≤ 1,5 × límite. INP absoluto con Clarity: p75 ≤ 200 ms. Una tienda sin Clarity habilitado no paga costo ni pide el script. Una medición incompleta es inválida y no aprueba |
 
 La tienda sintética (`tienda-sintetica.mjs`, carpeta `sintetica/`) tiene todos los datos inventados. No hay grabaciones, respuestas de APIs ni datos de comercios. Nunca se suben grabaciones al repositorio.
 

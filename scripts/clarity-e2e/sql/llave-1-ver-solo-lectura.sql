@@ -1,14 +1,16 @@
 -- ============================================================================
--- CLARITY · llave de la tienda (apagado de emergencia) · SOLO LECTURA (v2, 28/11/2026)
+-- CLARITY · llave de la tienda (apagado de emergencia) · SOLO LECTURA (v2.1, 29/11/2026)
 -- Base: producción ProCurva (kmafsugiixkpmqxgetug). Una sola consulta (WITH + SELECT).
 -- No escribe nada, no llama funciones de la app y no devuelve el código de las
 -- funciones: sólo booleanos, nombres y el valor de settings.clarity.
 -- Empresa: Rosario Sportwear (71ee0d15-57c6-4f9d-9f3e-0585e2479d71).
 -- Devuelve una fila por tienda de la empresa. Las columnas 1 a 4 son iguales en todas.
 --
---   1 rpc_publicas_usan_payload  ¿get_storefront_by_slug y get_storefront_by_custom_domain
---                                 DESPLEGADAS arman la respuesta con storefront_payload?
---                                 Esperado: true.
+--   1 rpc_publicas_usan_payload  ¿get_storefront_by_slug DESPLEGADA arma la respuesta con
+--                                 storefront_payload, y get_storefront_by_custom_domain la
+--                                 usa directo o delegando en get_storefront_by_slug?
+--                                 Esperado: true. (v2.1, 29/11: la v2 exigía la llamada
+--                                 directa en las dos y daba false por diseño.)
 --   2 pasa_settings_entero       ¿storefront_payload DESPLEGADA arma `settings` desde
 --                                 s.st->'settings' entero, como 20260928 en el repo?
 --                                 Esperado: true. Si da false, hace falta una migración
@@ -50,7 +52,10 @@ tiendas AS (
      AND jsonb_typeof(e.value) = 'object'
 )
 SELECT
-  (SELECT count(*) = 2 AND bool_and(def LIKE '%storefront_payload(%')
+  -- slug llama a storefront_payload; custom_domain delega en get_storefront_by_slug (20260922).
+  (SELECT count(*) = 2 AND bool_and(CASE WHEN proname = 'get_storefront_by_slug'
+                                         THEN def LIKE '%storefront_payload(%'
+                                         ELSE def LIKE '%storefront_payload(%' OR def LIKE '%get_storefront_by_slug(%' END)
      FROM fn WHERE proname IN ('get_storefront_by_slug', 'get_storefront_by_custom_domain'))   AS rpc_publicas_usan_payload,
   (SELECT bool_and(def LIKE '%s.st->''settings''%' AND def LIKE '%''settings''%')
      FROM payload)                                                                             AS pasa_settings_entero,

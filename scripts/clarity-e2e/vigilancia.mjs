@@ -170,13 +170,26 @@ function verificar(estado) {
   if (opt('rendimiento')) {
     correr('perf', 'perf-real.mjs', [dists, har, cert, path.join(dir, 'perf'), String(opt('corridas', '8'))], dir);
     const pf = lee(path.join(dir, 'perf', 'perf-real.json'));
-    const lim = { lcp: 100, inp: 20, tbt: 50, cls: 0 };
-    const malas = (pf?.tabla || []).filter((f) => f.metrica in lim).filter((f) => f['C-A med'] > lim[f.metrica] || (lim[f.metrica] > 0 && f['C-A p75'] > 1.5 * lim[f.metrica]) || (f.metrica === 'cls' && f['C-A p75'] > 0));
+    // Presupuesto de Clarity (C contra A). INP móvil +35 ms: excepción aprobada por Agus
+    // el 29/11; escritorio sigue en +20 ms. p75 ≤ 1,5 × límite y CLS 0, como antes.
+    const LIM = { escritorio: { lcp: 100, inp: 20, tbt: 50, cls: 0 }, movil: { lcp: 100, inp: 35, tbt: 50, cls: 0 } };
+    // INP absoluto de la tienda con Clarity: p75 dentro de «bueno» de Google (≤ 200 ms).
+    const INP_ABSOLUTO = 200;
+    const filas = (pf?.tabla || []).filter((f) => f.metrica in LIM.escritorio);
+    const excede = (f, n, lim) => f[`${n} med`] > lim || (lim > 0 && f[`${n} p75`] > 1.5 * lim) || (f.metrica === 'cls' && f[`${n} p75`] > 0);
+    const malas = filas.filter((f) => excede(f, 'C-A', LIM[f.disp][f.metrica]))
+      .map((f) => `${f.disp}/${f.visita}/${f.metrica} med ${f['C-A med']} p75 ${f['C-A p75']} (límite ${LIM[f.disp][f.metrica]})`);
+    const absolutas = filas.filter((f) => f.metrica === 'inp' && f['C p75'] > INP_ABSOLUTO).map((f) => `${f.disp}/${f.visita}/inp absoluto p75 ${f['C p75']} > ${INP_ABSOLUTO}`);
+    // Tienda sin Clarity habilitado (O contra AO): sin costo, con los límites de escritorio en las medianas.
+    const otra = pf?.conOtra ? filas.filter((f) => f['O-AO med'] > LIM.escritorio[f.metrica] || (f.metrica === 'cls' && f['O-AO p75'] > 0))
+      .map((f) => `sin Clarity ${f.disp}/${f.visita}/${f.metrica} med ${f['O-AO med']}`) : ['sin la tienda sin Clarity (falta vr-producto.txt)'];
+    if (pf?.clarityEnOtra) otra.push('la tienda sin Clarity habilitado pidió el script');
     const sinMedir = pf?.coberturaInsuficiente || [];
-    const filasNaN = (pf?.tabla || []).filter((f) => f.metrica in lim && !Number.isFinite(f['C-A med'])).map((f) => `${f.disp}/${f.visita}/${f.metrica}`);
-    const invalida = sinMedir.length > 0 || filasNaN.length > 0;
-    pruebas.push({ id: 'P8', nombre: 'Rendimiento dentro de los umbrales', ok: !!pf && pf.clarityCargo && !invalida && malas.length === 0,
-      detalle: !pf ? 'sin resultado' : invalida ? `medición inválida (faltan muestras: ${[...sinMedir, ...filasNaN].join('; ')})` : (malas.map((f) => `${f.disp}/${f.visita}/${f.metrica} med ${f['C-A med']} p75 ${f['C-A p75']}`).join('; ') || 'todas cumplen') });
+    const filasNaN = filas.filter((f) => !Number.isFinite(f['C-A med']) || (pf?.conOtra && !Number.isFinite(f['O-AO med']))).map((f) => `${f.disp}/${f.visita}/${f.metrica}`);
+    const invalida = !pf || !pf.clarityCargo || sinMedir.length > 0 || filasNaN.length > 0;
+    const problemas = [...malas, ...absolutas, ...otra];
+    pruebas.push({ id: 'P8', nombre: 'Rendimiento dentro de los umbrales', ok: !invalida && problemas.length === 0,
+      detalle: !pf ? 'sin resultado' : !pf.clarityCargo ? 'medición inválida (Clarity no cargó en C)' : invalida ? `medición inválida (faltan muestras: ${[...sinMedir, ...filasNaN].join('; ')})` : (problemas.join('; ') || `todas cumplen (reintentos: ${pf.reintentos || 0})`) });
   }
 
   const pendientes = opt('rendimiento') ? [] : ['P8'];
