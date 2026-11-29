@@ -179,11 +179,23 @@ export function effectivePriceDisplay(
  */
 export const DEFAULT_SHIPPING_PROMISE_TITLE = 'Envío rápido';
 
+/**
+ * ¿La transferencia se cobra por Mercado Pago? Mismo ruteo que el checkout
+ * (`routing` en pages/Checkout.tsx): con cuenta bancaria cargada es
+ * transferencia directa (manual, sin pasarela); sin cuenta, va a Mercado Pago si
+ * está habilitado y si no se coordina por WhatsApp.
+ */
+export function transferViaMercadoPago(c: Pick<PayConfig, 'mercadopagoEnabled' | 'transferAccount'>): boolean {
+  return Boolean(c.mercadopagoEnabled) && !c.transferAccount;
+}
+
 /** Lo que la tienda puede respaldar, para validar un sello. */
 export interface BadgeFacts {
   methods: CheckoutPayMethod[];
   /** null = todavía no se sabe (se están leyendo las entregas). */
   cash: CashScope | null;
+  /** La transferencia (si se ofrece) se cobra por Mercado Pago (transferViaMercadoPago). */
+  transferViaMp: boolean;
   /** Hay cuotas anunciables (installmentsOffer). */
   installments: boolean;
   /** El comercio guardó el título de la promesa de envío. */
@@ -210,8 +222,11 @@ const norm = (t: string) =>
  * «Abonás al recibir» guardado no prueba que la tienda cobre al recibir.
  *  - Sellos de fábrica: «Abonás al recibir» exige efectivo con TODAS las
  *    entregas; «Pagás como quieras», tarjeta (y con ella transferencia);
- *    «Compra protegida» (el programa de Mercado Pago), Mercado Pago; el título
- *    de fábrica de la promesa de envío, que el comercio lo haya guardado.
+ *    «Compra protegida» (la protección es de Mercado Pago y sólo cubre lo que
+ *    se cobra por Mercado Pago), que TODO lo que ofrece el checkout pase por
+ *    Mercado Pago: nada de efectivo, GoCuotas ni transferencia directa (Bloque
+ *    D); el título de fábrica de la promesa de envío, que el comercio lo haya
+ *    guardado.
  *  - Texto propio del comercio: si nombra un medio, ese medio tiene que estar
  *    en el checkout (cuotas, tarjeta o marcas, efectivo, contra entrega,
  *    Mercado Pago, transferencia). Lo que no nombra medios se muestra tal cual.
@@ -226,7 +241,11 @@ export function trustBadgeBacked(text: string, f: BadgeFacts): boolean | null {
   if (t === norm(f.defaultShippingTitle)) return f.shippingPromiseExplicit;
   if (t === 'abonas al recibir') return cashAll();
   if (t === 'pagas como quieras') return has('tarjeta');
-  if (t === 'compra protegida') return has('mp_cuenta');
+  if (t === 'compra protegida') {
+    if (!has('mp_cuenta') || has('gocuotas') || (has('transferencia') && !f.transferViaMp)) return false;
+    // Efectivo: sólo cuenta si alguna entrega lo acepta (si no, el checkout no lo ofrece).
+    return !has('efectivo') ? true : f.cash === null ? null : f.cash === 'none';
+  }
 
   const checks: (boolean | null)[] = [];
   if (/\bcuotas?\b/.test(t)) checks.push(f.installments || has('gocuotas'));

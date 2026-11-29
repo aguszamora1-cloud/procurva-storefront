@@ -629,7 +629,8 @@ function MomentumHome() {
   const hero = useHero();
   const bannerMode = Boolean(hero.image && !hero.hasText);
   const titles: Record<TabKey, string> = {
-    featured: useHeading('featured', 'Más vendidos'),
+    // Los destacados los elige el comercio, no salen de ventas (CLASSIC-FIX-01, H10).
+    featured: useHeading('featured', 'Destacados'),
     new: useHeading('new_arrivals', 'Nuevos'),
     offers: useHeading('offers', 'Ofertas'),
   };

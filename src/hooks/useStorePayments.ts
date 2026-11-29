@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore, useStoreType } from '@/context/StoreProvider';
 import { fetchCheckoutShippingOptions, type StoreChannel } from '@/lib/shipping';
-import { DEFAULT_SHIPPING_PROMISE_TITLE, cashScope, footerPayments, installmentsOffer, storePayMethods, type BadgeFacts, type CashScope } from '@/lib/payMethods';
+import { DEFAULT_SHIPPING_PROMISE_TITLE, cashScope, footerPayments, installmentsOffer, storePayMethods, transferViaMercadoPago, type BadgeFacts, type CashScope } from '@/lib/payMethods';
 
 /**
  * Lo que la tienda realmente cobra (CLASSIC-FIX-01): medios del checkout y con
@@ -58,15 +58,17 @@ export function useStorePayFacts(): BadgeFacts {
 
   const cash: CashScope | null = !needsCash ? 'none' : loaded && loaded.key === key ? loaded.scope : null;
   const installments = installmentsOffer(config) !== null;
+  const transferViaMp = transferViaMercadoPago(config);
   return useMemo(
     () => ({
       methods,
       cash,
+      transferViaMp,
       installments,
       shippingPromiseExplicit: config.shippingPromiseTitleExplicit === true,
       defaultShippingTitle: DEFAULT_SHIPPING_PROMISE_TITLE,
     }),
-    [methods, cash, installments, config.shippingPromiseTitleExplicit],
+    [methods, cash, transferViaMp, installments, config.shippingPromiseTitleExplicit],
   );
 }
 

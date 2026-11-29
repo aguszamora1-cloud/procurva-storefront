@@ -67,9 +67,32 @@ test('logoWeight: acotado y sin medidas válidas da 1', () => {
 // ── 2. Pasos de compra ────────────────────────────────────────────────────────
 test('merchantPurchaseSteps: los pasos de fábrica no se muestran', () => {
   assert.deepEqual(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: DEFAULT_PURCHASE_FLOW }), []);
-  // Una COPIA idéntica es del comercio (los guardó así): se respeta su texto.
+  // CLASSIC-FIX-01 (H9, aprobado por Agus 29/11/2026): una COPIA idéntica
+  // tampoco. El editor del ERP guarda los cuatro de fábrica en cuanto el
+  // comercio toca cualquier paso, así que guardados no quiere decir escritos.
   const copia = DEFAULT_PURCHASE_FLOW.map((s) => ({ ...s }));
-  assert.equal(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: copia }).length, copia.length);
+  assert.deepEqual(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: copia }), []);
+  // Con otro estado u orden siguen siendo los de fábrica.
+  const reordenada = [...copia].reverse().map((s) => ({ ...s, state: 'pending' }));
+  assert.deepEqual(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: reordenada }), []);
+});
+
+test('merchantPurchaseSteps: lo escrito por el comercio va tal cual; lo de fábrica, sin la promesa', () => {
+  const mezcla = [
+    { ...DEFAULT_PURCHASE_FLOW[0], detail: 'Transferencia o Mercado Pago' },
+    { ...DEFAULT_PURCHASE_FLOW[1] },
+    { ...DEFAULT_PURCHASE_FLOW[2], detail: '  envío GRATIS · 2-5 días al interior ' },
+    { name: 'Retirás en el local', detail: 'Lunes a viernes de 10 a 18', state: 'pending' },
+  ];
+  assert.deepEqual(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: mezcla }), [
+    { ...DEFAULT_PURCHASE_FLOW[0], detail: 'Transferencia o Mercado Pago' },
+    { ...DEFAULT_PURCHASE_FLOW[1], detail: '' },
+    { ...DEFAULT_PURCHASE_FLOW[2], detail: '' },
+    { name: 'Retirás en el local', detail: 'Lunes a viernes de 10 a 18', state: 'pending' },
+  ]);
+  // Ningún detalle de fábrica sobrevive en la salida.
+  const promesas = DEFAULT_PURCHASE_FLOW.map((s) => s.detail);
+  for (const s of merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: mezcla })) assert.ok(!promesas.includes(s.detail), s.detail);
 });
 
 test('merchantPurchaseSteps: apagado no muestra nada; nombres vacíos afuera', () => {
@@ -149,6 +172,12 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *    precios por cantidad en ProductDetail) y la regla en payMethods. Sólo
  *    presentación: los archivos de cobro no cambian (classic-fix-01-c.test.mjs).
  *    Aprobado por Agus el 29/11/2026.
+ *  - CLASSIC-FIX-01, Bloque D: «Así funciona tu compra» con la regla de las
+ *    plantillas (PurchaseFlow → merchantPurchaseSteps), sin «Más elegido» en los
+ *    precios por cantidad (useTierPurchase: sólo el destacado) y «Compra
+ *    protegida» sólo si todo se cobra por Mercado Pago (payMethods +
+ *    useStorePayments). Cobros, pedidos y precios sin cambios
+ *    (classic-fix-01-d.test.mjs). Aprobado por Agus el 29/11/2026.
  */
 const CLASSIC_APPROVED = {
   'src/lib/storeConfig.ts': 'f1fc7f3f90713c9e371c964aacc582a1ba954bed2c7cf0a925c96de7d8e86879',
@@ -162,8 +191,10 @@ const CLASSIC_APPROVED = {
   'src/components/Footer.tsx': '572658529fca905a4f9f0043b9f527fa20f16a1fb90bfca2b43882e382c4b42e',
   'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
   'src/lib/utils.ts': 'f9111fcddc60fb030acda4f957fd684d5815f64ffb34e005379df253c4d21e86',
-  'src/lib/payMethods.ts': '87b5aba9c6873e61475c9ccccd15f61c20a88ef4e74e092e5ce70af83ca41589',
-  'src/hooks/useStorePayments.ts': '92821426bdc0523172b45de32434ffdc41438b485a8182f546d4b67fd0c9891c',
+  'src/lib/payMethods.ts': '375ca2dca824a3a8eef1781945c5008339a4dbe349e7893053631796bf57a64e',
+  'src/hooks/useStorePayments.ts': 'e58853b88d89988a93e9b03215141efb6f28274705e632f4afae17573b39233d',
+  'src/components/PurchaseFlow.tsx': '6236a4ed4498bbdc8757e4b81d68b6e8d608a8d3cb7c5e2d4d315ee17abd130c',
+  'src/hooks/useTierPurchase.ts': '632a694984076a9af213bc1c79e0a66e407fd4f5492c2bc7e3c4636dbd017187',
   'src/pages/ProductDetail.tsx': '76d880995e7eef9617e39ec727af1e0725491b67d96eeb37334b54b665bd5e9f',
   'src/components/TrustBadges.tsx': '0bba8e56b7e46a565830feb59ca727e9382d3396a4a85f373fc5cda2f8e5bc6c',
   'src/components/PriceStack.tsx': '9b0b8e925cb2c209d99f0f76fcab71a26184e8a2e5120de61d47d3031c686fe9',

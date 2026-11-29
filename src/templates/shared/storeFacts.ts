@@ -19,14 +19,29 @@ export function logoWeight(naturalWidth: number, naturalHeight: number): number 
   return Math.round((1 / Math.sqrt(ratio)) * 1000) / 1000;
 }
 
+const normStep = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+const FACTORY_STEPS = new Set(DEFAULT_PURCHASE_FLOW.map((s) => `${normStep(s.name)}|${normStep(s.detail)}`));
+const isFactoryStep = (s: { name: string; detail: string }) => FACTORY_STEPS.has(`${normStep(s.name)}|${normStep(s.detail)}`);
+
 /**
- * Pasos de «Así funciona tu compra» que escribió el comercio. storeConfig
- * devuelve la MISMA lista DEFAULT_PURCHASE_FLOW cuando no hay pasos guardados (o
- * ninguno válido): esos textos son promesas genéricas («Envío gratis · 2-5 días
- * al interior», «Con seguimiento en tiempo real») que la tienda nunca confirmó,
- * así que en las plantillas no van. Apagado por el comercio: tampoco.
+ * Pasos de «Así funciona tu compra» que escribió el comercio, en Classic y en
+ * las plantillas (CLASSIC-FIX-01, H9). Los textos de fábrica
+ * (DEFAULT_PURCHASE_FLOW) son promesas genéricas («Pagás con tarjeta,
+ * transferencia o efectivo», «En 24hs hábiles», «Envío gratis · 2-5 días al
+ * interior», «Con seguimiento en tiempo real») que la tienda nunca confirmó.
+ *
+ * - Sin pasos guardados (storeConfig devuelve la MISMA lista de fábrica) o
+ *   apagado por el comercio: nada.
+ * - Guardados pero todos iguales a los de fábrica: nada. El editor del ERP
+ *   muestra los cuatro de fábrica y guarda los cuatro en cuanto el comercio toca
+ *   cualquiera (un estado, el orden), así que «guardado» no es «escrito por él».
+ * - Mezcla: los pasos que el comercio escribió van tal cual (su texto es su
+ *   responsabilidad); los que siguen idénticos a fábrica conservan el nombre,
+ *   que es neutro, y pierden el detalle, que es la promesa.
  */
 export function merchantPurchaseSteps(config: Pick<StoreConfig, 'purchaseFlowEnabled' | 'purchaseFlowSteps'>): StoreConfig['purchaseFlowSteps'] {
   if (!config.purchaseFlowEnabled || config.purchaseFlowSteps === DEFAULT_PURCHASE_FLOW) return [];
-  return config.purchaseFlowSteps.filter((s) => s.name.trim());
+  const steps = config.purchaseFlowSteps.filter((s) => s.name.trim());
+  if (steps.every(isFactoryStep)) return [];
+  return steps.map((s) => (isFactoryStep(s) ? { ...s, detail: '' } : s));
 }

@@ -44,13 +44,16 @@ const code = (f) => readFileSync(resolve(repoRoot, f), 'utf8');
 const facts = (o = {}) => ({
   methods: [],
   cash: 'none',
+  transferViaMp: false,
   installments: false,
   shippingPromiseExplicit: false,
   defaultShippingTitle: M.DEFAULT_SHIPPING_PROMISE_TITLE,
   ...o,
 });
 const SOLO_WA = { methods: ['transferencia', 'efectivo'] };
-const CON_MP = { methods: ['transferencia', 'mp_cuenta', 'tarjeta'] };
+// Mercado Pago sin cuenta bancaria cargada: la transferencia también va por MP
+// (Bloque D agrega el dato a los hechos; es lo que da storePayMethods({ MP })).
+const CON_MP = { methods: ['transferencia', 'mp_cuenta', 'tarjeta'], transferViaMp: true };
 
 test('0. el título de fábrica de la promesa de envío coincide con storeConfig', () => {
   const c = M.normalizeStoreConfig({ company_id: 'c', name: 'T', slug: 't', plan: 'TIENDA', store_type: 'retail', settings: {} });

@@ -25,9 +25,8 @@ export function TierPicker({ tier, prefix }: { tier: TierPurchase; prefix: strin
       <legend>Elegí cuántas llevás</legend>
       <div className={`${prefix}-tiers__opts`}>
         {tier.tierOptions.map((o) => (
-          <label key={o.units} className={`${prefix}-tier`} data-active={o.isActive || undefined} data-featured={o.isFeatured || undefined}>
+          <label key={o.units} className={`${prefix}-tier`} data-active={o.isActive || undefined}>
             <input type="radio" className="tpl-sr" name={name} checked={!!o.isActive} onChange={() => tier.setTierUnits(o.units)} />
-            {o.isFeatured && <span className={`${prefix}-tier__badge`}>Más elegido</span>}
             <span className={`${prefix}-tier__head`}>
               <span className={`${prefix}-tier__units`}>Lleva {o.units}</span>
               {o.discountPct > 0 && <span className={`${prefix}-tier__off`}>{o.discountPct}% OFF</span>}
