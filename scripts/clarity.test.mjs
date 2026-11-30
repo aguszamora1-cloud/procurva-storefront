@@ -701,6 +701,25 @@ test('parámetros 1C.2: atrás/adelante a una URL sensible con Clarity presente 
     assert.equal(dom.nav.reload, 1, `popstate ${v}`);
     assert.equal(frenado, 1, `el evento siguió hacia Clarity: ${v}`);
   }
+  // La recarga por URL sensible no deja que Clarity mande su último paquete (pagehide lleva
+  // location.href, que ya es la URL sensible); antes de eso, los eventos de salida pasan.
+  {
+    const dom = fakeDom('https://www.rosariosportwear.com/productos');
+    const m = await load(`export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';`);
+    m.instalarNavegacionSegura(() => true);
+    m.programarCarga('labprueba01', () => true);
+    let frenados = 0;
+    const ev = () => ({ stopImmediatePropagation: () => { frenados += 1; } });
+    dom.emitir('pagehide', ev());
+    assert.equal(frenados, 0, 'sin recarga sensible, pagehide pasa');
+    dom.loc.href = 'https://www.rosariosportwear.com/?fbclid=ZQX';
+    dom.emitir('popstate', ev());
+    assert.equal(dom.nav.reload, 1);
+    frenados = 0;
+    for (const t of ['pagehide', 'beforeunload', 'unload']) dom.emitir(t, ev());
+    dom.emitirDoc('visibilitychange', ev());
+    assert.equal(frenados, 4, 'los eventos de salida llegaron a Clarity durante la recarga sensible');
+  }
   // URL limpia: el evento sigue normal (el router lo necesita).
   const dom = fakeDom('https://www.rosariosportwear.com/productos');
   const m = await load(`export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';`);

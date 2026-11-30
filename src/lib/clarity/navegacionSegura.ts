@@ -24,6 +24,15 @@ const contadores: ContadoresNavegacion = { l1: 0, l2: 0, l3: 0, l5: 0 };
 let instalada = false;
 let contaminado = false;
 let activas: () => boolean = () => false;
+// Recarga por una URL sensible YA presente en este documento (Atrás/Adelante, página
+// restaurada): Clarity manda un último paquete al salir (pagehide) con location.href, que
+// ahora es la URL sensible. Mientras dura esa recarga, los eventos de salida no llegan a
+// Clarity (estos oyentes se instalan antes que Clarity y corren primero, en captura).
+let silenciarSalida = false;
+const EVENTOS_SALIDA_VENTANA = ['pagehide', 'beforeunload', 'unload'] as const;
+function frenarSalida(e: Event): void {
+  if (silenciarSalida) e.stopImmediatePropagation();
+}
 
 function aUrl(destino: string | URL | null | undefined): URL | null {
   if (destino == null) return null;
@@ -57,6 +66,7 @@ export function revisarUrlActual(): void {
     contaminado = true;
     if (clarityPresente()) {
       contadores.l5 += 1;
+      silenciarSalida = true;
       window.location.reload();
     }
   } catch {
@@ -158,6 +168,8 @@ export function instalarNavegacionSegura(estanActivas: () => boolean): void {
   // «Atrás»/«Adelante» deja una URL sensible en un documento con Clarity, el evento no
   // sigue (Clarity no llega a registrar esa URL) y se recarga.
   window.addEventListener('popstate', alVolver, true);
+  for (const t of EVENTOS_SALIDA_VENTANA) window.addEventListener(t, frenarSalida, true);
+  document.addEventListener('visibilitychange', frenarSalida, true);
 }
 
 function alVolver(e: PopStateEvent): void {
@@ -173,6 +185,7 @@ function alVolver(e: PopStateEvent): void {
 export function _reiniciarNavegacionSegura(): void {
   instalada = false;
   contaminado = false;
+  silenciarSalida = false;
   activas = () => false;
   contadores.l1 = contadores.l2 = contadores.l3 = contadores.l5 = 0;
 }

@@ -310,7 +310,8 @@ await caso('R14 V1 visita desde un anuncio: la SPA no graba; F5 en página segur
   await ctx.close();
   cierto(spa === 0, `la SPA del aterrizaje envió ${spa}`);
   cierto(trasF5 > 0, 'F5 en la página segura no grabó');
-  cierto(!/canarioRV14|fbclid/i.test(texto), 'el click-id llegó a Clarity');
+  const fuga = [...texto.matchAll(/.{0,80}(canarioRV14|fbclid).{0,80}/gi)].map((m) => m[0]).slice(0, 6);
+  cierto(fuga.length === 0, 'el click-id llegó a Clarity: ' + JSON.stringify({ spa, trasF5, fuga }));
   cierto(!tag, 'Clarity siguió en el documento del aterrizaje');
   return { enviosSpa: spa, enviosTrasF5: trasF5, clickIdEnClarity: false, clarityTrasAtras: tag };
 });
