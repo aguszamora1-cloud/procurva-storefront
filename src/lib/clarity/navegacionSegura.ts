@@ -154,7 +154,19 @@ export function instalarNavegacionSegura(estanActivas: () => boolean): void {
   window.addEventListener('click', alClic, true);
   envolver('pushState');
   envolver('replaceState');
-  window.addEventListener('popstate', revisarUrlActual);
+  // Captura: corre antes que cualquier otro oyente de popstate (Clarity, el router). Si
+  // «Atrás»/«Adelante» deja una URL sensible en un documento con Clarity, el evento no
+  // sigue (Clarity no llega a registrar esa URL) y se recarga.
+  window.addEventListener('popstate', alVolver, true);
+}
+
+function alVolver(e: PopStateEvent): void {
+  try {
+    if (clarityPresente() && urlSensible(new URL(window.location.href))) e.stopImmediatePropagation();
+  } catch {
+    /* nunca romper la navegación */
+  }
+  revisarUrlActual();
 }
 
 /** Sólo para pruebas. */

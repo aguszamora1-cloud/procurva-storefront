@@ -43,25 +43,31 @@ const captura = (page, nombre) => page.screenshot({ path: path.join(OUT, 'captur
 const sinExcluidas = (reg) => reg.collect.every((b) => { try { return !/\/(checkout|resena)/i.test(new URL(JSON.parse(b).url).pathname); } catch { return true; } });
 
 // ── 1. Aislamiento multiempresa y dominios autorizados ──────────────────────
-await caso('aislamiento: otra empresa (VR) con consentimiento no instala nada', async () => {
+// V1: el techo de build está en todas las tiendas (diagnóstico y defensas se instalan en
+// cualquier host); el aislamiento lo da el servidor: clarity_config_tienda responde null
+// para un host sin conexión y nada carga ni se envía.
+await caso('aislamiento: otra empresa (VR) con consentimiento: el servidor dice que no y no carga nada', async () => {
   const { ctx, registro } = await contexto(browser, { hars, consentimiento: 'granted' });
   const page = await ctx.newPage();
   await abrir(page, url('C', 'indumentaria-vr.procurva.app'));
   await esperarCarga(page);
   const nativo = await page.evaluate(() => /\[native code\]/.test(history.pushState.toString()));
   cierto(registro.tag.length === 0 && !(await tieneTag(page)), 'cargó Clarity en otra empresa');
-  cierto((await diag(page)) === null, 'instaló diagnóstico');
-  cierto(nativo, 'envolvió el historial');
+  const d = await diag(page);
+  cierto(d?.llave === 'cerrada' && d?.consultas >= 1, 'el servidor no fue consultado o la llave no quedó cerrada: ' + JSON.stringify(d));
+  cierto(registro.clarityRpc.length >= 1 && registro.collect.length === 0, 'consulta o envío inesperado');
   await ctx.close();
-  return { faltantes: registro.faltantes.length };
+  return { faltantes: registro.faltantes.length, historialNativo: nativo, llave: d?.llave };
 });
-await caso('aislamiento: mayorista de la misma empresa (otro host) no instala nada', async () => {
+await caso('aislamiento: mayorista de la misma empresa (otro host): el servidor dice que no y no carga nada', async () => {
   const { ctx, registro } = await contexto(browser, { hars, consentimiento: 'granted' });
   const page = await ctx.newPage();
   await abrir(page, url('C', 'mayoristarosario.procurva.app'));
   await esperarCarga(page);
-  cierto(registro.tag.length === 0, 'cargó en la mayorista');
-  cierto((await diag(page)) === null, 'instaló diagnóstico');
+  cierto(registro.tag.length === 0 && !(await tieneTag(page)), 'cargó en la mayorista');
+  const d = await diag(page);
+  cierto(d?.llave === 'cerrada', 'llave no cerrada en la mayorista: ' + JSON.stringify(d));
+  cierto(registro.collect.length === 0, 'envió datos desde la mayorista');
   await ctx.close();
 });
 for (const host of [WWW, SUB]) {

@@ -148,6 +148,23 @@ export async function contexto(browser, opts = {}) {
     registro.track.push({ fn: r.request().url().includes('storefront-track') ? 'storefront-track' : 'track-event', body: r.request().postData() || '' });
     return r.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
   });
+  // CLARITY V1: la única fuente de activación es clarity_config_tienda(host). Este doble
+  // hace lo que la base: {p} SÓLO para los hosts minoristas de RSW y con la llave del
+  // laboratorio "activa"; NULL para todo lo demás (VR, la mayorista, llave apagada).
+  // Se registra DESPUÉS de los HAR para que gane (lo último registrado corre primero).
+  registro.clarityRpc = [];
+  await ctx.route(/supabase\.co\/rest\/v1\/rpc\/clarity_config_tienda/, async (r) => {
+    let host = null;
+    try { host = JSON.parse(r.request().postData() || '{}').p_host ?? null; } catch {}
+    registro.clarityRpc.push({ t: Date.now(), host });
+    if (opts.latenciaSupabase) await new Promise((ok) => setTimeout(ok, opts.latenciaSupabase));
+    if (opts.rpcClarityFalla?.()) return r.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"caída simulada"}' });
+    const llave = typeof opts.llave === 'function' ? opts.llave() : opts.llave;
+    const activa = llave === undefined || llave === 'activo';
+    const hosts = opts.hostsClarity || ['www.rosariosportwear.com', 'rosariosportwear.procurva.app'];
+    const p = opts.proyecto || process.env.CLARITY_E2E_PROYECTO || 'labprueba01';
+    return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(activa && hosts.includes(host) ? { p } : null) });
+  });
   await ctx.route(/googletagmanager|google-analytics|googleadservices|doubleclick|facebook\.(com|net)|analytics\.tiktok/, (r) => r.abort());
   await ctx.route(/c\.bing\.com|[a-z]\.clarity\.ms\/collect/, (r) => {
     registro.collect.push(r.request().postData() || '');

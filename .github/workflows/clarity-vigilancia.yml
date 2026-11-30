@@ -86,7 +86,9 @@ jobs:
           npm run build
           cp -r dist "$RUNNER_TEMP/dists/lab-A"
           PROYECTO=$(node -p "require('./scripts/clarity-e2e/versiones-verificadas.json').proyectoPorDefecto")
-          VITE_CLARITY_ENABLED=1 VITE_CLARITY_PROJECT_ID="$PROYECTO"           VITE_CLARITY_ALLOWED=71ee0d15-57c6-4f9d-9f3e-0585e2479d71@www.rosariosportwear.com           VITE_CLARITY_BUSQUEDA_RESUELTA=1 npm run build
+          # CLARITY V1: el build sólo lleva el techo; el proyecto lo da clarity_config_tienda
+          # (en el laboratorio, laboratorio.mjs responde {p: CLARITY_E2E_PROYECTO}).
+          VITE_CLARITY_ENABLED=1 VITE_CLARITY_BUSQUEDA_RESUELTA=1 npm run build
           cp -r dist "$RUNNER_TEMP/dists/lab-real"
 
       - name: Pruebas obligatorias P1–P8 (tienda sintética)
@@ -96,6 +98,7 @@ jobs:
           PLAYWRIGHT_DIR: ${{ runner.temp }}/pw/package.json
         run: |
           set +e
+          export CLARITY_E2E_PROYECTO=$(node -p "require('./scripts/clarity-e2e/versiones-verificadas.json').proyectoPorDefecto")
           node scripts/clarity-e2e/vigilancia.mjs --todos --ci --salida="$SALIDA" \
             --verificar --dists="$RUNNER_TEMP/dists" --sintetica --cert="$RUNNER_TEMP/cert" --rendimiento             ${{ inputs.forzar_pruebas && '--forzar' || '' }}
           echo "codigo=$?" >> "$GITHUB_OUTPUT"

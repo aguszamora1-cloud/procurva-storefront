@@ -144,11 +144,11 @@ await caso('L12 sin conexión durante el apagado: al volver la conexión sigue h
   return { sigueAlVolverLaConexion: sigue, enviosTrasVolver, resumen: `sigue=${sigue} (${enviosTrasVolver} envíos)` };
 });
 
-await caso('L13 documento nuevo: el tag se pide sólo después de la respuesta de la tienda (con 1,5 s de latencia)', async () => {
+await caso('L13 documento nuevo: el tag se pide sólo después de la respuesta del servidor (clarity_config_tienda, con 1,5 s de latencia)', async () => {
   const { ctx } = await contexto(browser, { hars, consentimiento: 'granted', latenciaSupabase: 1500 });
   const page = await ctx.newPage();
   const tiempos = { rpc: null, tag: null };
-  page.on('response', (r) => { if (/rpc\/get_storefront_by_/.test(r.url()) && tiempos.rpc === null) tiempos.rpc = Date.now(); });
+  page.on('response', (r) => { if (/rpc\/clarity_config_tienda/.test(r.url()) && tiempos.rpc === null) tiempos.rpc = Date.now(); });
   page.on('request', (r) => { if (/www\.clarity\.ms\/tag\//.test(r.url()) && tiempos.tag === null) tiempos.tag = Date.now(); });
   await abrir(page, url('/')); await esperarCarga(page);
   cierto(tiempos.rpc && tiempos.tag, `rpc=${tiempos.rpc} tag=${tiempos.tag}`);
@@ -156,6 +156,43 @@ await caso('L13 documento nuevo: el tag se pide sólo después de la respuesta d
   await ctx.close();
   return { msEntreLlaveYTag: tiempos.tag - tiempos.rpc, resumen: `tag ${tiempos.tag - tiempos.rpc} ms después de la llave` };
 });
+
+// ── V1: pestañas abiertas. Con Clarity presente la tienda vuelve a preguntar al
+// servidor (al navegar, como mucho 1/min; al volver a la pestaña; cada 5 min). Si
+// el servidor dice que no, corta y recarga: el documento nuevo ya no trae Clarity.
+async function apagadoEnPestana(disparar) {
+  let llave = 'activo';
+  const { ctx, registro } = await contexto(browser, { hars, consentimiento: 'granted', llave: () => llave });
+  const page = await ctx.newPage();
+  const envios = enviosDe(page);
+  let cargas = 0;
+  page.on('load', () => { cargas += 1; });
+  await abrir(page, url('/')); await esperarCarga(page);
+  cierto(await tieneTag(page), 'no cargó antes del apagado');
+  const consultasAntes = registro.clarityRpc.length;
+  llave = 'apagado';
+  await page.waitForTimeout(61_000); // pasa el mínimo de 1 minuto entre consultas
+  const cargasAntes = cargas;
+  await disparar(page);
+  await page.waitForTimeout(4000);
+  await esperarCarga(page);
+  const tCorte = Date.now();
+  await page.waitForTimeout(3000);
+  const recargo = cargas > cargasAntes;
+  const sigue = await tieneTag(page);
+  cierto(registro.clarityRpc.length > consultasAntes, 'no volvió a consultar al servidor');
+  cierto(recargo, 'no recargó la pestaña');
+  cierto(!sigue && recientes(envios, tCorte) === 0, 'Clarity siguió después del corte');
+  await ctx.close();
+  return { consultas: registro.clarityRpc.length, recargo, sigue };
+}
+await caso('L14 V1 pestaña abierta + apagado en el servidor + navegación por la SPA: corta y recarga', () =>
+  apagadoEnPestana((page) => irPorSpa(page, '/productos')));
+await caso('L15 V1 pestaña abierta + apagado en el servidor + volver a la pestaña: corta y recarga', () =>
+  apagadoEnPestana((page) => page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'visible' });
+    document.dispatchEvent(new Event('visibilitychange'));
+  })));
 
 const ok = resultados.filter((r) => r.ok).length;
 fs.writeFileSync(path.join(OUT, 'resultado-llave-limites.json'), JSON.stringify({ fecha: new Date().toISOString(), datos: HARDIR, resultados }, null, 2));

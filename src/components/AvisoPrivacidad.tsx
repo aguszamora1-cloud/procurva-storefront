@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState } from 'react';
-import { clarityDisponibleEnEsteHost } from '@/lib/clarity';
+import { lazy, Suspense } from 'react';
+import { useClarityDisponible } from '@/lib/clarity/useDisponible';
 
 // Toda la lógica, el texto y los estilos del aviso bajan en un chunk aparte y
-// sólo en los hosts del piloto: el resto de las tiendas no descarga nada.
+// sólo en los hosts con Clarity habilitado por el servidor: el resto de las tiendas no descarga nada.
 const Gestor = lazy(() => import('./AvisoPrivacidadGestor'));
 
 /**
@@ -10,7 +10,7 @@ const Gestor = lazy(() => import('./AvisoPrivacidadGestor'));
  * No modal. Debe renderizarse dentro del <BrowserRouter>.
  */
 export function AvisoPrivacidad() {
-  const [disponible] = useState(() => clarityDisponibleEnEsteHost());
+  const disponible = useClarityDisponible();
   if (!disponible) return null;
   return (
     <Suspense fallback={null}>

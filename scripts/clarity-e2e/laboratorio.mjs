@@ -65,6 +65,19 @@ export function simuladorSupabase(port, cert, hars, log = [], opciones = {}) {
         res.writeHead(200, { ...CORS, 'content-type': 'application/json' });
         return res.end('{}');
       }
+      // CLARITY V1: clarity_config_tienda (única fuente de activación), como la base:
+      // {p} sólo para los hosts minoristas de RSW con la llave del laboratorio activa.
+      if (/\/rpc\/clarity_config_tienda$/.test(u.pathname)) {
+        let host = null;
+        try { host = JSON.parse(cuerpo || '{}').p_host ?? null; } catch {}
+        log.push({ t, tipo: 'clarity', url: u.pathname, host });
+        const v = llave();
+        const activa = v === undefined || v === 'activo';
+        const hosts = (process.env.LAB_HOSTS_CLARITY || 'www.rosariosportwear.com,rosariosportwear.procurva.app').split(',');
+        const p = opciones.proyecto || process.env.CLARITY_E2E_PROYECTO || 'labprueba01';
+        res.writeHead(200, { ...CORS, 'content-type': 'application/json' });
+        return res.end(JSON.stringify(activa && hosts.includes(host) ? { p } : null));
+      }
       const r = hars.get(`${req.method} ${u.pathname}${u.search} ${cuerpo}`);
       log.push({ t, tipo: r ? 'supabase' : 'faltante', url: u.pathname, ...(r ? {} : { metodo: req.method, search: u.search, cuerpo: cuerpo.slice(0, 300) }) });
       if (!r) { res.writeHead(404, { ...CORS, 'content-type': 'application/json' }); return res.end('{"message":"no grabado"}'); }

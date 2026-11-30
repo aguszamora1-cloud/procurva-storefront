@@ -8,9 +8,8 @@
 // Uso:
 //   node scripts/clarity-e2e/real.mjs <dist lab> <dir HAR> <dir cert> <salida> [--doble]
 // <dist lab>: build con VITE_SUPABASE_URL=https://supabase.lab.test:8460,
-//   VITE_CLARITY_ENABLED=1, VITE_CLARITY_PROJECT_ID=<ID del proyecto LAB>,
-//   VITE_CLARITY_ALLOWED=71ee0d15-57c6-4f9d-9f3e-0585e2479d71@www.rosariosportwear.com,
-//   VITE_CLARITY_BUSQUEDA_RESUELTA=1 (sólo en este build de laboratorio).
+//   VITE_CLARITY_ENABLED=1 y VITE_CLARITY_BUSQUEDA_RESUELTA=1 (V1: el proyecto lo da el
+//   simulador de clarity_config_tienda; exportar CLARITY_E2E_PROYECTO=<ID del proyecto LAB>).
 // --doble: usa un doble local en lugar de Clarity (para probar este script).
 import fs from 'node:fs';
 import https from 'node:https';
@@ -234,7 +233,9 @@ await caso('R9 Strict y etiquetas D11: texto visible no sale, etiquetas sólo de
   return { etiquetas, valores, textosDelCuerpoRevisados: visibles.cuerpo.length, precioSale,
     fueraDeStrict: { tituloDelDocumento: tituloSale, nombreDelProducto_h1: h1Sale, titulo: visibles.titulo } };
 });
-await caso('R10 aislamiento: otros hosts y comercios no cargan Clarity aun con consentimiento', async () => {
+// V1: el servidor habilita los hosts VERIFICADOS de la tienda minorista conectada (dominio
+// propio y subdominio procurva.app). La mayorista (D3) y otra empresa nunca.
+await caso('R10 aislamiento: mayorista y otra empresa no cargan Clarity aun con consentimiento; el subdominio verificado sí', async () => {
   const det = {};
   for (const h of ['rosariosportwear.procurva.app', 'mayoristarosario.procurva.app', 'indumentaria-vr.procurva.app']) {
     const { ctx, envios } = await contexto({ consent: 'granted' });
@@ -243,7 +244,9 @@ await caso('R10 aislamiento: otros hosts y comercios no cargan Clarity aun con c
     det[h] = { pedidos: envios.length, tag: await p.evaluate(() => !!document.getElementById('pc-clarity-tag')) };
     await ctx.close();
   }
-  cierto(Object.values(det).every((d) => d.pedidos === 0 && !d.tag), JSON.stringify(det));
+  const ajenos = ['mayoristarosario.procurva.app', 'indumentaria-vr.procurva.app'];
+  cierto(ajenos.every((h) => det[h].pedidos === 0 && !det[h].tag), JSON.stringify(det));
+  cierto(det['rosariosportwear.procurva.app'].tag, 'el subdominio verificado no cargó: ' + JSON.stringify(det));
   return det;
 });
 await caso('R11 inicialización única: un solo tag y un solo clarity.js tras navegar', async () => {
@@ -292,6 +295,25 @@ await caso('R13 caída del script: clarity.ms inaccesible, la tienda y el carrit
   cierto(errores.length === 0, errores.join(' | '));
 });
 
+await caso('R14 V1 visita desde un anuncio: la SPA no graba; F5 en página segura sí; «Atrás» al aterrizaje corta sin enviar el click-id', async () => {
+  const { ctx, envios } = await contexto({ consent: 'granted' });
+  const p = await ctx.newPage();
+  await abrir(p, BASE + '/?fbclid=IwAR0canarioRV14&utm_source=facebook'); await esperar(p, 3000);
+  await p.evaluate((to) => { history.pushState({}, '', to); dispatchEvent(new PopStateEvent('popstate')); }, producto);
+  await esperar(p, 4000);
+  const spa = envios.length;
+  await p.reload({ waitUntil: 'load' }); await esperar(p, 8000);
+  const trasF5 = envios.length;
+  await p.goBack({ waitUntil: 'load' }).catch(() => {}); await esperar(p, 8000);
+  const texto = todoDecodificado(envios);
+  const tag = await p.evaluate(() => !!document.getElementById('pc-clarity-tag'));
+  await ctx.close();
+  cierto(spa === 0, `la SPA del aterrizaje envió ${spa}`);
+  cierto(trasF5 > 0, 'F5 en la página segura no grabó');
+  cierto(!/canarioRV14|fbclid/i.test(texto), 'el click-id llegó a Clarity');
+  cierto(!tag, 'Clarity siguió en el documento del aterrizaje');
+  return { enviosSpa: spa, enviosTrasF5: trasF5, clickIdEnClarity: false, clarityTrasAtras: tag };
+});
 await caso('R8 rendimiento de carga con el script (8 corridas, consentimiento vs rechazo, mismo build)', async () => {
   const med = { granted: { fcp: [], bloqueo: [] }, denied: { fcp: [], bloqueo: [] } };
   for (let i = 0; i < 8; i++) {

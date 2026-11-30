@@ -55,8 +55,29 @@ function cola(): ColaClarity {
   return window.clarity as ColaClarity;
 }
 
+/**
+ * Máscara global ANTES de iniciar Clarity (CLARITY-6B §3): en <body>, no en #root,
+ * para cubrir también los portales (lightbox, reels, historias, outfits). Le gana al
+ * modo del panel (incluso a Relaxed). No cubre título, URL ni referrer: eso lo cubren
+ * las rutas excluidas y los parámetros sensibles (rutas.ts). Sin <body>, no se inyecta.
+ */
+export const ATRIBUTO_MASCARA = 'data-clarity-mask';
+function enmascararDocumento(): boolean {
+  try {
+    if (!document.body) return false;
+    document.body.setAttribute(ATRIBUTO_MASCARA, 'true');
+    return document.body.getAttribute(ATRIBUTO_MASCARA) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 function inyectar(projectId: string): void {
   if (clarityPresente()) return;
+  if (!enmascararDocumento()) {
+    estado = 'fallido';
+    return;
+  }
   const clarity = cola();
   clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'granted' });
   const s = document.createElement('script');
