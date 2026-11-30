@@ -47,10 +47,14 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
     removeItem: (k) => mapa.delete(k),
   };
   const nodos = {};
+  const intervalos = [];
   const head = { children: [], appendChild(el) { this.children.push(el); if (el.id) nodos[el.id] = el; return el; } };
+  const body = { attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; } };
+  const docListeners = {};
   const cookies = [];
   const document = {
-    readyState: 'complete', head,
+    readyState: 'complete', head, body, visibilityState: 'visible',
+    addEventListener: (t, fn) => { (docListeners[t] ||= []).push(fn); },
     getElementById: (id) => nodos[id] || null,
     createElement: (tag) => ({ tagName: tag.toUpperCase(), id: '', async: false, src: '', onerror: null }),
     set cookie(v) { cookies.push(v); }, get cookie() { return ''; },
@@ -60,6 +64,7 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
     addEventListener: (t, fn) => { (listeners[t] ||= []).push(fn); },
     removeEventListener: (t, fn) => { listeners[t] = (listeners[t] || []).filter((f) => f !== fn); },
     setTimeout: (fn) => { fn(); return 1; }, clearTimeout: () => {},
+    setInterval: (fn) => { intervalos.push(fn); return intervalos.length; },
     requestIdleCallback: (fn) => { fn(); return 1; },
   };
   window.parent = window;
@@ -67,35 +72,32 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
   globalThis.document = document;
   Object.defineProperty(globalThis, 'navigator', { value: { webdriver }, configurable: true, writable: true });
   const emitir = (t, ev) => { for (const fn of listeners[t] || []) fn(ev); };
-  return { window, document, nav, historial, listeners, emitir, cookies, head, loc, mapa };
+  const emitirDoc = (t, ev) => { for (const fn of docListeners[t] || []) fn(ev); };
+  return { window, document, nav, historial, listeners, docListeners, emitir, emitirDoc, intervalos, cookies, head, body, loc, mapa };
 }
 
 const RSW = '71ee0d15-57c6-4f9d-9f3e-0585e2479d71';
 const OTRA = 'e5f81ec4-57ef-4158-8813-96a58811d102';
-const ENV_OK = {
-  VITE_CLARITY_ENABLED: '1', VITE_CLARITY_PROJECT_ID: 'labprueba01',
-  VITE_CLARITY_ALLOWED: `${RSW}@www.rosariosportwear.com,${RSW}@rosariosportwear.procurva.app`,
-  VITE_CLARITY_BUSQUEDA_RESUELTA: '1',
-};
+// Techo de build encendido (CLARITY V1): qué host y qué proyecto los decide el servidor.
+const ENV_OK = { VITE_CLARITY_ENABLED: '1', VITE_CLARITY_BUSQUEDA_RESUELTA: '1' };
+const PROY = 'labprueba01';
+/** Microtareas pendientes (la consulta al servidor es asíncrona). */
+const tic = () => new Promise((r) => setImmediate(r));
+/** Un "servidor" como clarity_config_tienda: {p} sólo para los hosts minoristas de RSW. */
+const HOSTS_RSW = new Set(['www.rosariosportwear.com', 'rosariosportwear.procurva.app']);
+const servidor = (llamadas = [], resp = (h) => (HOSTS_RSW.has(h) ? { p: PROY } : null)) => async (host) => { llamadas.push(host); return { data: resp(host), error: null }; };
 const consentir = (dom, e = 'granted', ts = Date.now()) =>
   dom.mapa.set('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts } } }));
 
 // ── config ───────────────────────────────────────────────────────────────────
-test('config: apagado por defecto y validación estricta de la lista', async () => {
+test('config: apagado por defecto; el build sólo es el techo (sin ID ni lista de hosts)', async () => {
   const { leerConfigClarity } = await load(`export * from '@/lib/clarity/config';`);
-  const vacia = leerConfigClarity({});
-  assert.equal(vacia.habilitado, false);
-  assert.equal(vacia.projectId, null);
-  assert.deepEqual(vacia.permitidos, []);
-  assert.equal(vacia.busquedaResuelta, false);
-  const c = leerConfigClarity({
-    VITE_CLARITY_ENABLED: '1', VITE_CLARITY_PROJECT_ID: 'AbC123xyz',
-    VITE_CLARITY_ALLOWED: ` ${RSW}@WWW.RosarioSportwear.com ,nouuid@x.com,${RSW}@*.procurva.app,${RSW}@a.com@b.com,${OTRA}@host con espacio.com,${RSW}@rosariosportwear.procurva.app:443`,
-  });
-  assert.equal(c.projectId, 'abc123xyz');
-  assert.deepEqual(c.permitidos, [{ companyId: RSW, host: 'www.rosariosportwear.com' }]);
-  assert.equal(leerConfigClarity({ VITE_CLARITY_PROJECT_ID: 'x"><script>' }).projectId, null);
-  assert.equal(leerConfigClarity({ VITE_CLARITY_PROJECT_ID: 'abc' }).projectId, null);
+  assert.deepEqual(leerConfigClarity({}), { habilitado: false, busquedaResuelta: false });
+  assert.deepEqual(leerConfigClarity({ VITE_CLARITY_ENABLED: '1', VITE_CLARITY_BUSQUEDA_RESUELTA: 'true' }), { habilitado: true, busquedaResuelta: true });
+  // Las variables del piloto ya no encienden ni eligen nada.
+  const viejo = leerConfigClarity({ VITE_CLARITY_PROJECT_ID: 'labprueba01', VITE_CLARITY_ALLOWED: `${RSW}@www.rosariosportwear.com` });
+  assert.deepEqual(viejo, { habilitado: false, busquedaResuelta: false });
+  for (const v of ['0', 'false', '', 'si', 'yes']) assert.equal(leerConfigClarity({ VITE_CLARITY_ENABLED: v }).habilitado, false, v);
 });
 
 // ── rutas y parámetros ───────────────────────────────────────────────────────
@@ -168,29 +170,27 @@ test('consentimiento: avisa cambios de otra pestaña', async () => {
 });
 
 // ── elegibilidad ─────────────────────────────────────────────────────────────
-test('elegibilidad: cada motivo, aislamiento por empresa y por host', async () => {
+test('elegibilidad: cada motivo; el host y la empresa los decide el servidor (llave)', async () => {
   const { evaluarElegibilidad, defensasActivas } = await load(`export * from '@/lib/clarity/elegibilidad';`);
   const { leerConfigClarity } = await load(`export * from '@/lib/clarity/config';`);
   const config = leerConfigClarity(ENV_OK);
-  const base = { config, host: 'www.rosariosportwear.com', companyId: RSW, consentimiento: 'granted', vistaPrevia: false, enmarcada: false, automatizado: false };
+  const base = { config, llaveAbierta: true, companyId: RSW, consentimiento: 'granted', vistaPrevia: false, enmarcada: false, automatizado: false };
   assert.deepEqual(evaluarElegibilidad(base), { ok: true });
   const casos = [
     [{ config: leerConfigClarity({}) }, 'apagado'],
-    [{ config: leerConfigClarity({ ...ENV_OK, VITE_CLARITY_PROJECT_ID: '' }) }, 'sin_project_id'],
     [{ config: leerConfigClarity({ ...ENV_OK, VITE_CLARITY_BUSQUEDA_RESUELTA: '' }) }, 'busqueda_pendiente'],
     [{ vistaPrevia: true }, 'vista_previa'],
     [{ enmarcada: true }, 'enmarcada'],
     [{ automatizado: true }, 'automatizado'],
-    [{ host: 'mayoristarosario.procurva.app' }, 'host_no_permitido'],
-    [{ host: 'indumentaria-vr.procurva.app', companyId: OTRA }, 'host_no_permitido'],
+    [{ llaveAbierta: false }, 'llave_cerrada'],
     [{ consentimiento: null }, 'sin_consentimiento'],
     [{ consentimiento: 'denied' }, 'rechazado'],
     [{ companyId: null }, 'sin_empresa'],
-    [{ companyId: OTRA }, 'empresa_no_permitida'],
   ];
   for (const [cambio, motivo] of casos) assert.deepEqual(evaluarElegibilidad({ ...base, ...cambio }), { ok: false, motivo }, motivo);
   assert.equal(defensasActivas({ ...base, companyId: null }), true, 'defensas antes de resolver la empresa');
   assert.equal(defensasActivas({ ...base, consentimiento: null }), false);
+  assert.equal(defensasActivas({ ...base, llaveAbierta: false }), false, 'sin respuesta del servidor no hay defensas (ni cargas)');
 });
 
 // ── cargador ─────────────────────────────────────────────────────────────────
@@ -320,29 +320,69 @@ test('navegación: L5 recarga si con Clarity presente la URL queda sensible (atr
 });
 
 // ── orquestación completa ────────────────────────────────────────────────────
-// INDEX abre la llave de la tienda (como un payload fresco con clarity "activo")
+// INDEX abre la llave (como si el servidor hubiera respondido {p} para este host)
 // para que las pruebas de flujo se concentren en lo suyo. INDEX_SIN_LLAVE la deja
-// como arranca un documento real: cerrada hasta que llegue el payload.
+// como arranca un documento real: cerrada hasta que responda clarity_config_tienda.
 const INDEX_SIN_LLAVE = `export * from '@/lib/clarity'; export * from '@/lib/clarity/cargador'; export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/llave';`;
-const INDEX = `import { fijarLlaveClarity } from '@/lib/clarity/llave'; fijarLlaveClarity({ clarity: 'activo' }); ${INDEX_SIN_LLAVE}`;
+const INDEX = `import { fijarRespuestaClarity } from '@/lib/clarity/llave'; fijarRespuestaClarity({ p: '${PROY}' }); ${INDEX_SIN_LLAVE}`;
 
-test('aislamiento: fuera de la lista no instala NADA (ni historial, ni listeners)', async () => {
+test('aislamiento: sin el techo de build no instala NADA (ni historial, ni listeners, ni consultas)', async () => {
   for (const [href, env] of [
-    ['https://indumentaria-vr.procurva.app/', ENV_OK],
-    ['https://mayoristarosario.procurva.app/', ENV_OK],
     ['https://www.rosariosportwear.com/', {}],
     ['https://www.rosariosportwear.com/', { ...ENV_OK, VITE_CLARITY_ENABLED: '0' }],
+    ['https://www.rosariosportwear.com/', { VITE_CLARITY_PROJECT_ID: 'labprueba01', VITE_CLARITY_ALLOWED: `${RSW}@www.rosariosportwear.com` }],
   ]) {
     const dom = fakeDom(href);
     consentir(dom);
     const push = dom.window.history.pushState;
     const m = await load(INDEX, env);
+    const llamadas = [];
+    m._usarConsultaClarity(servidor(llamadas));
     m.iniciarClarity();
+    m.tiendaListaParaClarity();
     m.intentarCargaClarity(RSW);
+    await tic();
     assert.equal(dom.window.history.pushState, push, href);
     assert.equal(Object.keys(dom.listeners).length, 0, href);
+    assert.equal(Object.keys(dom.docListeners).length, 0, href);
     assert.equal(dom.head.children.length, 0, href);
+    assert.equal(llamadas.length, 0, 'no consulta al servidor');
   }
+});
+
+test('aislamiento: con el techo encendido, el servidor decide por host (VR y la mayorista no cargan)', async () => {
+  for (const href of ['https://indumentaria-vr.procurva.app/', 'https://mayoristarosario.procurva.app/']) {
+    const dom = fakeDom(href);
+    consentir(dom);
+    const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+    const llamadas = [];
+    m._usarConsultaClarity(servidor(llamadas));
+    m.iniciarClarity();
+    m.tiendaListaParaClarity();
+    await tic();
+    m.intentarCargaClarity(OTRA);
+    assert.deepEqual(llamadas, [new URL(href).hostname], 'pregunta UNA vez, con el host del documento');
+    assert.equal(dom.head.children.length, 0, href);
+    assert.equal(m.clarityDisponibleEnEsteHost(), false);
+    assert.equal(dom.window.__pcClarityDiag.motivo, 'llave_cerrada');
+    // Sin llave, un clic al checkout sigue el camino normal (SPA): no hay carga completa forzada.
+    const a = { closest: () => ({ getAttribute: (k) => (k === 'href' ? '/checkout' : null), hasAttribute: () => false }) };
+    const ev = { target: a, button: 0, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, stopImmediatePropagation() {} };
+    dom.emitir('click', ev);
+    assert.equal(ev.defaultPrevented, false);
+    assert.equal(dom.nav.assign.length, 0);
+  }
+  // En RSW minorista, el mismo build sí carga (con el proyecto que dio el servidor).
+  const dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  m._usarConsultaClarity(servidor());
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  m.tiendaListaParaClarity();
+  await tic();
+  assert.equal(dom.head.children.length, 1);
+  assert.equal(dom.head.children[0].src, 'https://www.clarity.ms/tag/labprueba01');
 });
 
 test('flujo: sin consentimiento no carga; al aceptar carga; búsqueda pendiente bloquea', async () => {
@@ -363,12 +403,15 @@ test('flujo: sin consentimiento no carga; al aceptar carga; búsqueda pendiente 
   assert.equal(m.clarityDisponibleEnEsteHost(), false);
 });
 
-test('flujo: otra empresa en un host permitido no carga; automatización no carga', async () => {
+test('flujo: el servidor responde NULL (otra empresa, apagado, vencido) no carga; automatización no carga', async () => {
   let dom = fakeDom('https://www.rosariosportwear.com/');
   consentir(dom);
-  let m = await load(INDEX, ENV_OK);
+  let m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  m._usarConsultaClarity(servidor([], () => null));
   m.iniciarClarity();
-  m.intentarCargaClarity(OTRA);
+  m.tiendaListaParaClarity();
+  await tic();
+  m.intentarCargaClarity(RSW);
   assert.equal(dom.head.children.length, 0);
   dom = fakeDom('https://www.rosariosportwear.com/', { webdriver: true });
   consentir(dom);
@@ -469,7 +512,7 @@ test('aviso: "Tu elección actual" sólo con una elección vigente, con su fecha
   assert.equal(m.leerEleccion('comportamiento'), null, 'vencida: se vuelve a preguntar');
 });
 
-test('aviso: corresponde sólo en el host del piloto, fuera de checkout, reseñas y vista previa', async () => {
+test('aviso: corresponde sólo con la llave del servidor, fuera de checkout, reseñas y vista previa', async () => {
   const casos = [
     ['https://www.rosariosportwear.com/', ENV_OK, true],
     ['https://www.rosariosportwear.com/producto/1?color=rojo', ENV_OK, true],
@@ -477,13 +520,13 @@ test('aviso: corresponde sólo en el host del piloto, fuera de checkout, reseña
     ['https://www.rosariosportwear.com/Checkout/success', ENV_OK, false],
     ['https://www.rosariosportwear.com/resena', ENV_OK, false],
     ['https://www.rosariosportwear.com/?pc_preview=1', ENV_OK, false],
-    ['https://indumentaria-vr.procurva.app/', ENV_OK, false],
+    ['https://indumentaria-vr.procurva.app/', ENV_OK, false, INDEX_SIN_LLAVE],
     ['https://www.rosariosportwear.com/', {}, false],
     ['https://www.rosariosportwear.com/', { ...ENV_OK, VITE_CLARITY_BUSQUEDA_RESUELTA: '' }, false],
   ];
-  for (const [href, env, esperado] of casos) {
+  for (const [href, env, esperado, entrada = INDEX] of casos) {
     fakeDom(href);
-    const m = await load(INDEX, env);
+    const m = await load(entrada, env);
     assert.equal(m.avisoCorresponde(new URL(href).pathname), esperado, `${href} ${JSON.stringify(env).slice(0, 40)}`);
   }
 });
@@ -560,7 +603,7 @@ test('precarga del checkout: sólo con defensas activas', async () => {
   assert.equal(m.defensasActivasAhora(), true);
   dom = fakeDom('https://indumentaria-vr.procurva.app/');
   consentir(dom);
-  m = await load(INDEX, ENV_OK);
+  m = await load(INDEX_SIN_LLAVE, ENV_OK); // el servidor no dio llave para este host
   assert.equal(m.defensasActivasAhora(), false, 'otro host');
   dom = fakeDom('https://www.rosariosportwear.com/');
   consentir(dom);
@@ -653,9 +696,40 @@ test('parámetros 1C.2: atrás/adelante a una URL sensible con Clarity presente 
     m.instalarNavegacionSegura(() => true);
     m.programarCarga('labprueba01', () => true);
     dom.loc.href = `https://www.rosariosportwear.com/producto/1?${encodeURIComponent(v)}=ZQX`;
-    dom.emitir('popstate', {});
+    let frenado = 0;
+    dom.emitir('popstate', { stopImmediatePropagation: () => { frenado += 1; } });
     assert.equal(dom.nav.reload, 1, `popstate ${v}`);
+    assert.equal(frenado, 1, `el evento siguió hacia Clarity: ${v}`);
   }
+  // La recarga por URL sensible no deja que Clarity mande su último paquete (pagehide lleva
+  // location.href, que ya es la URL sensible); antes de eso, los eventos de salida pasan.
+  {
+    const dom = fakeDom('https://www.rosariosportwear.com/productos');
+    const m = await load(`export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';`);
+    m.instalarNavegacionSegura(() => true);
+    m.programarCarga('labprueba01', () => true);
+    let frenados = 0;
+    const ev = () => ({ stopImmediatePropagation: () => { frenados += 1; } });
+    dom.emitir('pagehide', ev());
+    assert.equal(frenados, 0, 'sin recarga sensible, pagehide pasa');
+    dom.loc.href = 'https://www.rosariosportwear.com/?fbclid=ZQX';
+    dom.emitir('popstate', ev());
+    assert.equal(dom.nav.reload, 1);
+    frenados = 0;
+    for (const t of ['pagehide', 'beforeunload', 'unload']) dom.emitir(t, ev());
+    dom.emitirDoc('visibilitychange', ev());
+    assert.equal(frenados, 4, 'los eventos de salida llegaron a Clarity durante la recarga sensible');
+  }
+  // URL limpia: el evento sigue normal (el router lo necesita).
+  const dom = fakeDom('https://www.rosariosportwear.com/productos');
+  const m = await load(`export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';`);
+  m.instalarNavegacionSegura(() => true);
+  m.programarCarga('labprueba01', () => true);
+  dom.loc.href = 'https://www.rosariosportwear.com/producto/1';
+  let frenado = 0;
+  dom.emitir('popstate', { stopImmediatePropagation: () => { frenado += 1; } });
+  assert.equal(frenado, 0);
+  assert.equal(dom.nav.reload, 0);
 });
 
 test('parámetros 1C.2: los 15 fuera del panel, en accesos inesperados fuera de checkout y vista previa, no cargan Clarity', async () => {
@@ -696,45 +770,67 @@ test('parámetros 1C.2: los 15 fuera del panel, en accesos inesperados fuera de 
   }
 });
 
-// ── Apagado de emergencia: llave de la tienda (CLARITY-1C.4) ────────────────
-test('llave: cerrada por defecto; sólo "activo" exacto la abre; un error sólo la cierra', async () => {
+// ── Llave del servidor (CLARITY V1: clarity_config_tienda, única fuente) ──────
+test('llave: cerrada por defecto; sólo {p: <ID válido>} la abre; un error sólo la cierra', async () => {
   fakeDom();
   const m = await load(`export * from '@/lib/clarity/llave';`);
   assert.equal(m.estadoLlaveClarity(), 'sin_respuesta');
   assert.equal(m.llaveClarityAbierta(), false);
-  for (const v of [null, undefined, {}, { clarity: true }, { clarity: 'Activo' }, { clarity: 'activo ' }, { clarity: 1 }, 'activo', []]) {
-    m.fijarLlaveClarity(v);
+  for (const v of [null, undefined, {}, { clarity: 'activo' }, { p: '' }, { p: 'ABC12345' }, { p: 'abc' }, { p: 'a'.repeat(13) }, { p: 'abc123"><s' }, { p: 12345678 }, 'labprueba01', [], [{ p: 'labprueba01' }]]) {
+    m.fijarRespuestaClarity(v);
     assert.equal(m.llaveClarityAbierta(), false, JSON.stringify(v));
+    assert.equal(m.proyectoClarity(), null);
   }
-  m.fijarLlaveClarity({ clarity: 'activo', otro: 1 });
+  m.fijarRespuestaClarity({ p: 'labprueba01', otro: 1 });
   assert.equal(m.llaveClarityAbierta(), true);
+  assert.equal(m.proyectoClarity(), 'labprueba01');
   m.cerrarLlaveClarity();
   assert.equal(m.estadoLlaveClarity(), 'cerrada');
+  assert.equal(m.proyectoClarity(), null);
   const raro = new Proxy({}, { get() { throw new Error('x'); } });
-  m.fijarLlaveClarity(raro);
-  assert.equal(m.llaveClarityAbierta(), false, 'payload que explota: cerrada');
+  m.fijarRespuestaClarity(raro);
+  assert.equal(m.llaveClarityAbierta(), false, 'respuesta que explota: cerrada');
 });
 
-test('llave: sin respuesta todavía (sólo caché) no carga; el payload fresco con "activo" carga', async () => {
+test('llave: la vieja settings.clarity="activo" del payload ya no enciende nada', async () => {
   const dom = fakeDom('https://www.rosariosportwear.com/');
   consentir(dom);
   const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  m._usarConsultaClarity(servidor([], () => null)); // el servidor dice que no
   m.iniciarClarity();
-  m.intentarCargaClarity(RSW); // status 'ready' por la caché de sessionStorage
+  m.tiendaListaParaClarity();
+  await tic();
+  m.intentarCargaClarity(RSW);
+  assert.equal(typeof m.fijarLlaveClarity, 'undefined', 'ya no existe la entrada por settings');
+  assert.equal(dom.head.children.length, 0);
+});
+
+test('llave: sin respuesta todavía no carga; la respuesta del servidor carga sin esperar otra ruta', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  let responder;
+  m._usarConsultaClarity(() => new Promise((ok) => { responder = ok; }));
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
   assert.equal(dom.head.children.length, 0);
   assert.equal(dom.window.__pcClarityDiag.motivo, 'llave_cerrada');
   assert.equal(dom.window.__pcClarityDiag.llave, 'sin_respuesta');
-  m.fijarLlaveClarity({ clarity: 'activo' }); // llega la revalidación
+  m.tiendaListaParaClarity();
+  responder({ data: { p: PROY }, error: null });
+  await tic();
   assert.equal(dom.head.children.length, 1, 'carga sin esperar otro cambio de ruta');
   assert.equal(dom.window.__pcClarityDiag.llave, 'activa');
 });
 
-test('llave: campo ausente, otro valor o RPC caída no cargan, ni al navegar ni al aceptar', async () => {
-  for (const cierre of [(m) => m.fijarLlaveClarity({}), (m) => m.fijarLlaveClarity({ clarity: 'apagado' }), (m) => m.cerrarLlaveClarity()]) {
+test('llave: NULL, otra forma o RPC caída no cargan, ni al navegar ni al aceptar', async () => {
+  for (const consulta of [servidor([], () => null), servidor([], () => ({ p: 'NO VALE' })), async () => ({ data: null, error: { message: 'caída' } }), async () => { throw new Error('red'); }]) {
     const dom = fakeDom('https://www.rosariosportwear.com/');
     const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+    m._usarConsultaClarity(consulta);
     m.iniciarClarity();
-    cierre(m);
+    m.tiendaListaParaClarity();
+    await tic();
     m.intentarCargaClarity(RSW);
     m.aceptarClarity();
     dom.loc.href = 'https://www.rosariosportwear.com/productos';
@@ -750,22 +846,104 @@ test('llave: cerrarla con Clarity presente avisa la revocación, borra cookies y
   consentir(dom);
   const m = await load(INDEX_SIN_LLAVE, ENV_OK);
   m.iniciarClarity();
-  m.fijarLlaveClarity({ clarity: 'activo' });
+  m.fijarRespuestaClarity({ p: PROY });
   m.intentarCargaClarity(RSW);
   assert.equal(dom.head.children.length, 1);
-  m.fijarLlaveClarity({ clarity: 'apagado' });
+  m.fijarRespuestaClarity(null);
   assert.equal(dom.nav.reload, 1);
   assert.ok(dom.window.clarity.q.map((a) => JSON.stringify(a)).includes(JSON.stringify(['consent', false])));
   assert.ok(dom.cookies.some((c) => c.startsWith('_clck=;')));
 });
 
-test('llave: en un host fuera de la lista la llave abierta no hace nada', async () => {
-  const dom = fakeDom('https://indumentaria-vr.procurva.app/');
+test('llave: otro proyecto con Clarity presente (cambió la conexión) corta y recarga', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/');
   consentir(dom);
   const m = await load(INDEX_SIN_LLAVE, ENV_OK);
   m.iniciarClarity();
-  m.fijarLlaveClarity({ clarity: 'activo' });
+  m.fijarRespuestaClarity({ p: PROY });
+  m.intentarCargaClarity(RSW);
+  assert.equal(dom.head.children.length, 1);
+  m.fijarRespuestaClarity({ p: 'otroproy99' });
+  assert.equal(dom.nav.reload, 1);
+});
+
+// ── Máscara global (CLARITY-6B §3) ───────────────────────────────────────────
+test('máscara: data-clarity-mask en <body> ANTES de inyectar el tag; sin <body> no inyecta', async () => {
+  let dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  let m = await load(INDEX, ENV_OK);
+  const orden = [];
+  const append = dom.head.appendChild.bind(dom.head);
+  dom.head.appendChild = (el) => { orden.push(['script', dom.body.getAttribute('data-clarity-mask')]); return append(el); };
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  assert.deepEqual(orden, [['script', 'true']], 'la máscara ya estaba al inyectar');
+  dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  dom.document.body = null;
+  m = await load(INDEX, ENV_OK);
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  assert.equal(dom.head.children.length, 0, 'sin body no hay máscara: no carga');
+  assert.equal(dom.window.__pcClarityDiag.estado, 'fallido');
+});
+
+// ── Pestañas abiertas (CLARITY V1) ───────────────────────────────────────────
+test('pestaña abierta: con Clarity presente vuelve a preguntar al navegar (máx. 1 por minuto); NULL corta y recarga', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  const llamadas = [];
+  let respuesta = { p: PROY };
+  m._usarConsultaClarity(async (h) => { llamadas.push(h); return { data: respuesta, error: null }; });
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  m.tiendaListaParaClarity();
+  await tic();
+  assert.equal(dom.head.children.length, 1);
+  assert.equal(llamadas.length, 1);
+  m.intentarCargaClarity(RSW); // navegación enseguida: no vuelve a preguntar
+  await tic();
+  assert.equal(llamadas.length, 1, 'tope de una consulta por minuto al navegar');
+  respuesta = null; // ProCurva apagó (global o la conexión)
+  dom.intervalos.forEach((fn) => fn()); // revisión periódica (cada 5 min)
+  await tic();
+  assert.equal(llamadas.length, 2);
+  assert.equal(dom.nav.reload, 1, 'apagado detectado en la pestaña abierta: corta y recarga');
+});
+
+test('pestaña abierta: volver a la pestaña pregunta; un error suelto no recarga, dos seguidos sí', async () => {
+  const dom = fakeDom('https://www.rosariosportwear.com/');
+  consentir(dom);
+  const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  let falla = false;
+  m._usarConsultaClarity(async () => (falla ? { data: null, error: { message: 'red' } } : { data: { p: PROY }, error: null }));
+  m.iniciarClarity();
+  m.intentarCargaClarity(RSW);
+  m.tiendaListaParaClarity();
+  await tic();
+  assert.equal(dom.head.children.length, 1);
+  falla = true;
+  dom.intervalos.forEach((fn) => fn());
+  await tic();
+  assert.equal(dom.nav.reload, 0, 'un corte de red pasajero no recarga la página del visitante');
+  dom.intervalos.forEach((fn) => fn());
+  await tic();
+  assert.equal(dom.nav.reload, 1, 'el segundo error seguido cierra');
+});
+
+test('pestaña abierta: sin Clarity presente no hay revisiones (ni por intervalo ni al volver a la pestaña)', async () => {
+  const dom = fakeDom('https://indumentaria-vr.procurva.app/');
+  consentir(dom);
+  const m = await load(INDEX_SIN_LLAVE, ENV_OK);
+  const llamadas = [];
+  m._usarConsultaClarity(servidor(llamadas));
+  m.iniciarClarity();
+  m.tiendaListaParaClarity();
+  await tic();
+  dom.intervalos.forEach((fn) => fn());
+  dom.emitirDoc('visibilitychange');
   m.intentarCargaClarity(OTRA);
-  assert.equal(dom.head.children.length, 0);
-  assert.equal(dom.window.__pcClarityDiag, undefined);
+  await tic();
+  assert.equal(llamadas.length, 1, 'sólo la consulta inicial');
 });

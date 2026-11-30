@@ -17,7 +17,8 @@ import { onTemplatePreviewChange, previewTemplate, requestedTemplate } from '@/l
 import { setStoreCountry } from '@/lib/regional';
 import { ALL_PRODUCTS, normalizeProductFilter, type ProductFilter } from '@/lib/productFilter';
 import { getPreviewChannel } from '@/lib/previewChannel';
-import { cerrarLlaveClarity, fijarLlaveClarity } from '@/lib/clarity/llave';
+import { cerrarLlaveClarity } from '@/lib/clarity/llave';
+import { tiendaListaParaClarity } from '@/lib/clarity';
 
 type StoreStatus =
   | 'loading'
@@ -243,8 +244,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   function unlock(resolved: ResolvedStorefront): void {
     const cacheId = cacheIdRef.current ?? (resolved.slug || '').toLowerCase();
     if (cacheId) markUnlocked(cacheId);
-    // Payload fresco de verify_storefront_password: también decide la llave de Clarity.
-    fijarLlaveClarity(resolved.settings);
+    // Payload fresco de verify_storefront_password: se le pregunta al servidor por Clarity.
+    tiendaListaParaClarity();
     setPendingStore(null);
     applyResolved(resolved);
   }
@@ -359,8 +360,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
 
         // Tienda pública (minorista o mayorista pública): aplicar config completa.
-        // La llave de Clarity sale SÓLO de este payload fresco, nunca de la caché.
-        fijarLlaveClarity(resolved.settings);
+        // Con el payload fresco (nunca la caché) se le pregunta al servidor si este host tiene Clarity.
+        tiendaListaParaClarity();
         applyResolved(resolved);
       } catch (e) {
         if (cancelled) return;

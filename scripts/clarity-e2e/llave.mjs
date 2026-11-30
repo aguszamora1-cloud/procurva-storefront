@@ -129,20 +129,19 @@ await caso('L5 la llave llega tarde (Supabase lento, caché presente): Clarity e
   return { temprano, conCache, pedidos: c2.registro.tag.length };
 });
 
-await caso('L6 llave cerrada: el aviso no aparece solo; el pie lo reabre y aceptar no carga', async () => {
-  const { ctx, registro } = await contexto(browser, { hars, llave: null });
+// V1: el pie y el aviso dependen de la respuesta del servidor. Un host sin Clarity
+// (llave cerrada) no muestra nada de Clarity: ni aviso, ni enlace en el pie, ni tag.
+await caso('L6 llave cerrada: ni aviso ni enlace de Clarity en el pie, y no carga', async () => {
+  const { ctx, registro } = await contexto(browser, { hars, llave: null, consentimiento: 'granted' });
   const page = await ctx.newPage();
   await abrir(page, url('C'));
   await page.waitForTimeout(3500);
   cierto(!(await page.locator(AVISO).isVisible().catch(() => false)), 'el aviso apareció con la llave cerrada');
-  const pie = page.locator('footer button').filter({ hasText: /Preferencias de privacidad/ });
-  await pie.scrollIntoViewIfNeeded();
-  await pie.click();
-  await page.locator(AVISO).waitFor({ state: 'visible', timeout: 10000 });
-  await page.locator(`${AVISO} button[aria-label="Aceptar Microsoft Clarity"]`).click();
-  await esperarCarga(page);
-  cierto(!(await tieneTag(page)), 'aceptar cargó Clarity con la llave cerrada');
-  cierto(registro.tag.length === 0, 'pidió el tag');
+  await page.locator('footer').first().scrollIntoViewIfNeeded().catch(() => {});
+  const pie = await page.locator('footer button').filter({ hasText: /Preferencias de privacidad/ }).count();
+  cierto(pie === 0, 'el pie ofrece preferencias de Clarity en un host sin Clarity');
+  cierto(!(await tieneTag(page)) && registro.tag.length === 0, 'pidió el tag');
+  cierto(registro.clarityRpc.length >= 1, 'no consultó al servidor');
   await ctx.close();
 });
 

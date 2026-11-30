@@ -5,7 +5,7 @@ import { instagramHref } from '@/lib/storeConfig';
 import { footerPolicyLinks, type FooterPolicyKey } from '@/lib/footerPolicies';
 import { PolicyDialog } from './PolicyDialog';
 import { whatsappLink } from '@/lib/utils';
-import { clarityDisponibleEnEsteHost } from '@/lib/clarity';
+import { useClarityDisponible } from '@/lib/clarity/useDisponible';
 import { abrirPreferenciasPrivacidad } from '@/lib/clarity/avisoPrivacidad';
 import { SILHOUETTE_CLASS, useLogoSilhouette } from '@/hooks/useLogoSilhouette';
 import { useStorePayments } from '@/hooks/useStorePayments';
@@ -58,8 +58,8 @@ export function Footer() {
   const policies = footerPolicyLinks(config);
   const [openPolicy, setOpenPolicy] = useState<FooterPolicyKey | null>(null);
   const activePolicy = policies.find((p) => p.key === openPolicy) ?? null;
-  // Piloto de Clarity: sólo en sus hosts aparece el enlace para cambiar la elección.
-  const [preferencias] = useState(() => clarityDisponibleEnEsteHost());
+  // Clarity: sólo en los hosts habilitados por el servidor aparece el enlace para cambiar la elección.
+  const preferencias = useClarityDisponible();
 
   return (
     <footer className="bg-primary text-[var(--color-on-primary)]">
