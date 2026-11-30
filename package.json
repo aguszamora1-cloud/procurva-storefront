@@ -23,6 +23,7 @@
     "test:cart-amounts": "node --test scripts/cart-amounts.test.mjs",
     "test:template-app": "node --test scripts/template-app.test.mjs",
     "test:home-order": "node --test scripts/home-order.test.mjs",
+    "test:category-layouts": "node --test scripts/category-layouts.test.mjs",
     "test:outfits-gate": "node --test scripts/outfits-gate.test.mjs",
     "test:template-fin0": "node --test scripts/template-fin0.test.mjs",
     "test:layout-plan": "node --test scripts/product-layout-plan.test.mjs",
