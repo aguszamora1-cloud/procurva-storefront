@@ -306,6 +306,11 @@ export interface CustomSectionCategoriesContent {
   items?: string[];
   columns?: 2 | 3 | 4;
   card_style?: 'overlay' | 'below' | 'full' | 'circle';
+  /**
+   * Diseño de la sección (lib/categoryLayouts). Ausente o desconocido = 'grid',
+   * la grilla de siempre; 'stripes' y 'editorial' no usan columns ni card_style.
+   */
+  layout?: 'grid' | 'stripes' | 'editorial';
   slot?: ProductDetailSlot;
 }
 

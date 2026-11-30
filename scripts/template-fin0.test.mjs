@@ -196,6 +196,15 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *    a origin/main, y en Footer, Checkout y ProductDetail el contenido es main
  *    más SÓLO los cambios aprobados de A–D (mismas líneas +/−). Los PR #33 y
  *    #34 los aprobó Agus al integrarlos a main (29/11/2026).
+ *  - Categorías editoriales (feat/categorias-editoriales): la sección
+ *    personalizada «Categorías» suma `content.layout` ('stripes' | 'editorial').
+ *    Sin layout o con un valor desconocido pinta la grilla de siempre, literal
+ *    (scripts/category-layouts.test.mjs lo compara con main). types.ts suma el
+ *    campo (+5); CustomCategoriesSection.tsx suma el desvío (+19) y los cuatro
+ *    archivos nuevos (lib/categoryLayouts.ts, CategoryFeatureTile,
+ *    CategoryStripes, CategoryEditorial) sólo se usan con un layout nuevo. La
+ *    sección fija de Categorías no cambia. Aprobado por Agus el 30/11/2026, tras
+ *    la revisión visual en Classic, Atelier, Atelier 2 y Distrito.
  */
 const CLASSIC_APPROVED = {
   'src/lib/storeConfig.ts': 'f1fc7f3f90713c9e371c964aacc582a1ba954bed2c7cf0a925c96de7d8e86879',
@@ -204,7 +213,8 @@ const CLASSIC_APPROVED = {
   'src/components/home/CustomBannerSection.tsx': '4357b7d78ea851ab71ae59108db26171ba8e515dd8acd75b2b8f7724adb6a8c9',
   'src/lib/storeLink.ts': '6f733edbdc3c21000debc1e45dbdd74b0eadb729ebe6cedef46d97c9ac227699',
   'src/hooks/useHeroOffset.ts': '3f250dfaf6340567614478b3fe192e41d3f2b1b68a4d19e53ccbc89efb279651',
-  'src/lib/types.ts': '6fbc53d5a7dba1389cf5cfc8ce1f9633b97655adeb1a5cf4af34c38b5fa079d2',
+  // Categorías editoriales (30/11/2026): main 6fbc53d5…a079d2 + `layout` (+5).
+  'src/lib/types.ts': '84bc33857f5990bfce3a2475686ca5b8da3637426692bea40e9ad125791efe16',
   'src/pages/Checkout.tsx': '319d2f12bf9432bbc73dcd25cc3a8c55f28d764b2791df80676fd157762914d8',
   'src/components/Footer.tsx': 'ed5f8514109f8623145357b7d51d51310da2e120a119550ac192bb0550e6604d',
   'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
@@ -243,6 +253,12 @@ const CLASSIC_APPROVED = {
   'src/lib/clarity/navegacionSegura.ts': '54c0ed680b2533f0d7fe190c9ad4966cfcc8837d6c1cff66d22d9553fa73aa3c',
   'src/lib/clarity/rutas.ts': 'db14fdfb1e17a0c189fac84a6650ad0a45580eeb8ef8b86b254a0f1023a7f891',
   'src/pages/ProductList.tsx': 'f8d1544ef65f1a767edb46f5b539050531539961f19830d16b2a9e302c5dbff0',
+  // Categorías editoriales (30/11/2026).
+  'src/components/home/CustomCategoriesSection.tsx': '1fe0d509ef34cf20cfe4ae11998ffac12fdf70584fdbfbfb66ca5c99ef4adba2',
+  'src/lib/categoryLayouts.ts': '1c5ec31ac45f0e7529312068f0598261343db0d3257e2a5bedeaf400ee1909ba',
+  'src/components/home/CategoryFeatureTile.tsx': '7598ef91dc0f2406baf0b652bec2619c8a99d74b56a8ddf5e85c3370feb16f66',
+  'src/components/home/CategoryStripes.tsx': '6fd27cd67bb91ddb215368bc46bb71ec70cc00d142db0b1da2f7bf42972a32b3',
+  'src/components/home/CategoryEditorial.tsx': 'b6de1119460c0ad32e332e7c1bf5633d84b677f046fe078fa90f8fb95ceaad21',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

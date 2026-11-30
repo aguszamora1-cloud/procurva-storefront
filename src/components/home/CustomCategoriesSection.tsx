@@ -1,8 +1,11 @@
 import { useMemo } from 'react';
 import { SectionHeader } from '@/components/SectionHeader';
 import { CategoryCard, CircleRow, COLS_CLASS } from '@/components/home/CategoriesSection';
+import { CategoryStripes } from '@/components/home/CategoryStripes';
+import { CategoryEditorial } from '@/components/home/CategoryEditorial';
 import { useCategories } from '@/hooks/useCategories';
 import { useProducts } from '@/hooks/useProducts';
+import { resolveCategoriesLayout } from '@/lib/categoryLayouts';
 import type { CustomSection, CustomSectionCategoriesContent } from '@/lib/types';
 
 /**
@@ -36,6 +39,22 @@ export function CustomCategoriesSection({ section }: { section: CustomSection })
   const columns = c.columns === 2 || c.columns === 3 || c.columns === 4 ? c.columns : 3;
   const style = c.card_style || 'overlay';
   const heading = (c.heading || '').trim();
+  // Sin `layout` (todas las secciones guardadas hasta hoy) o con un valor que no
+  // es exactamente uno de los nuevos → 'grid', el render de abajo sin cambios.
+  const layout = resolveCategoriesLayout(c.layout);
+
+  if (layout !== 'grid') {
+    return (
+      <section className="mx-auto max-w-none px-6 py-8 md:py-16">
+        {(heading || c.label) && <SectionHeader label={c.label} title={heading || 'Categorías'} />}
+        {layout === 'stripes' ? (
+          <CategoryStripes categories={shown} products={products} />
+        ) : (
+          <CategoryEditorial categories={shown} products={products} />
+        )}
+      </section>
+    );
+  }
 
   return (
     <section className="mx-auto max-w-none px-6 py-8 md:py-16">

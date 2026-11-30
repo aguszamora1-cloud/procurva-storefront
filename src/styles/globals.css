@@ -593,6 +593,12 @@ input[type='radio'] {
   :root[data-typography='v2'] .ty-card-title {
     font-size: calc(15px * var(--font-scale, 1));
   }
+  /* Categorías editoriales (CategoryFeatureTile): las tarjetas chicas del
+     editorial miden 500–700 px de ancho en escritorio; 15 px se perdían sobre
+     la foto. Sólo esa clase: el rol card-title del resto queda igual. */
+  :root[data-typography='v2'] .ty-card-title.category-feature-small {
+    font-size: calc(22px * var(--font-scale, 1));
+  }
 }
 /* Paso intermedio del título del hero: de 64 a 88 recién en pantallas anchas,
    para que un título largo no desborde en tablet. */
