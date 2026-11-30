@@ -701,3 +701,22 @@ input[type='radio'] {
 :root[data-typography='v2'] [data-ink='v2'] .bg-primary .opacity-80 {
   opacity: max(0.8, var(--on-primary-min-alpha, 0));
 }
+
+/* Portada de Classic en escritorio (CLASSIC-FIX-01, H5). Antes medía 100vh y
+   empezaba DEBAJO del encabezado fijo, la barra comercial y cualquier franja de
+   arriba: el texto y el botón, pegados abajo, quedaban cortados por exactamente
+   ese alto. Ahora mide el alto visible menos lo que hay arriba de ella
+   (--hero-offset, que mide Hero.tsx con useHeroOffset antes del primer pintado).
+   Sin la variable vale 0: el mismo 100vh de siempre. Celular no cambia (la
+   portada ahí es 4:5 con tope de 680px). Fuera de @layer: gana sobre las
+   utilidades de Tailwind de la misma caja. */
+@media (min-width: 768px) {
+  .hero-fill {
+    height: calc(100vh - var(--hero-offset, 0px));
+    height: calc(100svh - var(--hero-offset, 0px));
+  }
+  .hero-fit-max {
+    max-height: calc(100vh - var(--hero-offset, 0px));
+    max-height: calc(100svh - var(--hero-offset, 0px));
+  }
+}

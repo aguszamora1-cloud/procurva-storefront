@@ -1,0 +1,60 @@
+// CLASSIC-FIX-01 · ayuda para las pruebas «cobros sin cambios» de los bloques C y D.
+//
+// Compara SÓLO lo que la rama introduce respecto de main, para que un cambio que
+// llega desde main (p. ej. #34 en Checkout.tsx) no haga fallar la guarda ni la
+// tape. En los archivos protegidos exige:
+//   1) que ningún commit propio de la rama (sin contar merges) los toque, salvo
+//      los aprobados del ciclo;
+//   2) que el aporte neto de la rama sobre main (main → árbol de trabajo) sea
+//      exactamente el de esos commits aprobados. Así tampoco pasa un cambio
+//      escondido en un merge ni uno sin commitear.
+// Cuando la rama ya está en main no queda aporte que comparar: se saltea.
+import { execFileSync } from 'node:child_process';
+
+const git = (cwd, args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+
+/** Punto donde la rama se separa de main, o null si no se puede comparar. */
+export function baseMain(cwd) {
+  for (const ref of ['origin/main', 'main']) {
+    try {
+      return git(cwd, ['merge-base', 'HEAD', ref]);
+    } catch { /* probar la siguiente */ }
+  }
+  return null;
+}
+
+/** Motivo para saltear la prueba, o false si se puede correr. */
+export function motivoSalteo(cwd, commits) {
+  try {
+    for (const c of commits) git(cwd, ['rev-parse', '--verify', `${c}^{commit}`]);
+  } catch {
+    return 'sin git o sin los commits del ciclo';
+  }
+  const base = baseMain(cwd);
+  if (!base) return 'sin main para comparar';
+  if (base === git(cwd, ['rev-parse', 'HEAD'])) return 'la rama ya está integrada en main';
+  return false;
+}
+
+/** Líneas agregadas y quitadas por archivo (sin contexto ni números de línea). */
+export function cambiosPorArchivo(cwd, desde, hasta, archivos) {
+  const args = ['diff', '-U0', '--no-color', desde, ...(hasta ? [hasta] : []), '--', ...archivos];
+  const out = {};
+  let actual = null;
+  for (const l of git(cwd, args).split('\n')) {
+    const m = /^diff --git a\/(\S+) b\//.exec(l);
+    if (m) { actual = m[1]; out[actual] = []; continue; }
+    if (!actual || l.startsWith('+++') || l.startsWith('---')) continue;
+    if (l.startsWith('+') || l.startsWith('-')) out[actual].push(l.replace(/\r$/, ''));
+  }
+  return out;
+}
+
+/** Commits propios de la rama (sin merges) que tocan los archivos. Hash completo. */
+export function commitsPropios(cwd, archivos) {
+  const base = baseMain(cwd);
+  const out = git(cwd, ['log', '--no-merges', '--format=%H', `${base}..HEAD`, '--', ...archivos]);
+  return out ? out.split('\n') : [];
+}
+
+export const hashCompleto = (cwd, c) => git(cwd, ['rev-parse', c]);

@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
 import { useTypography } from '@/hooks/useTypography';
 import { useBanners } from '@/hooks/useBanners';
+import { useHeroOffset } from '@/hooks/useHeroOffset';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { transformedSrc } from '@/lib/images';
+import { storeLinkTarget } from '@/lib/storeLink';
+import { SectionLink } from './SectionLink';
 
 const ROTATE_MS = 6000;
 
@@ -96,6 +99,9 @@ export function Hero() {
   // entre entera. Se remide sola cuando el <picture> cambia de fuente al
   // cruzar los 767px, así que mobile y escritorio quedan cada uno con la suya.
   const [ratio, setRatio] = useState<number | null>(null);
+  // Alto de escritorio = alto visible menos lo que hay arriba (CLASSIC-FIX-01).
+  const sectionRef = useRef<HTMLElement>(null);
+  useHeroOffset(sectionRef, isLoading ? 'cargando' : `imagenes:${banners.length}`);
 
   /** La primera de la lista que sea renderizable (o '' si ninguna lo es). */
   const first = (...urls: (string | null | undefined)[]): string => {
@@ -168,16 +174,18 @@ export function Hero() {
   const ctaCls = ctaClass(config.heroCta);
   // El CTA puede apuntar afuera (Instagram, un formulario): las URL absolutas
   // salen por <a> en otra pestaña; las rutas internas por <Link>, sin recargar.
-  const ctaIsExternal = /^https?:\/\//i.test(config.heroCtaLink);
+  // Una URL completa de esta misma tienda también es interna (CLASSIC-FIX-01).
+  const ctaAbsolute = /^https?:\/\//i.test(config.heroCtaLink);
+  const ctaTarget = ctaAbsolute ? storeLinkTarget(config.heroCtaLink, window.location.host) : null;
   const ctaNode = hasCta
-    ? ctaIsExternal
+    ? ctaTarget && !ctaTarget.internal
       ? (
-          <a href={config.heroCtaLink} target="_blank" rel="noreferrer" className={ctaCls}>
+          <a href={ctaTarget.href} target="_blank" rel="noopener noreferrer" className={ctaCls}>
             {config.heroCtaText}
           </a>
         )
       : (
-          <Link to={config.heroCtaLink} className={ctaCls}>
+          <Link to={ctaTarget ? ctaTarget.href : config.heroCtaLink} className={ctaCls}>
             {config.heroCtaText}
           </Link>
         )
@@ -197,9 +205,12 @@ export function Hero() {
   // banner de tres pantallas de alto y la tienda no se ve. Al topearse, la
   // imagen queda con bandas al costado — que es justamente el aviso visual de
   // que esa imagen no va ahí.
+  // En escritorio el alto (o el tope, en 'contain') es el alto visible MENOS lo
+  // que hay arriba de la portada (.hero-fill / .hero-fit-max, CLASSIC-FIX-01):
+  // con 100vh el texto y el botón quedaban cortados por el alto del encabezado.
   const boxCls = fitContain
-    ? 'relative w-full max-h-screen overflow-hidden bg-primary'
-    : 'relative aspect-[4/5] max-h-[680px] w-full overflow-hidden bg-primary md:aspect-auto md:max-h-none md:h-screen';
+    ? 'relative w-full max-h-screen hero-fit-max overflow-hidden bg-primary'
+    : 'relative aspect-[4/5] max-h-[680px] w-full overflow-hidden bg-primary md:aspect-auto md:max-h-none hero-fill';
   const boxStyle = fitContain && ratio ? { aspectRatio: String(ratio) } : undefined;
   const boxFallbackCls = fitContain && !ratio ? ' aspect-[4/5] md:aspect-[2/1]' : '';
 
@@ -208,8 +219,9 @@ export function Hero() {
     // pega un salto justo cuando entra la imagen.
     return (
       <section
+        ref={sectionRef}
         className={`w-full bg-secondary ${
-          fitContain ? 'aspect-[4/5] md:aspect-[2/1]' : 'aspect-[4/5] max-h-[680px] md:aspect-auto md:max-h-none md:h-screen'
+          fitContain ? 'aspect-[4/5] md:aspect-[2/1] hero-fit-max' : 'aspect-[4/5] max-h-[680px] md:aspect-auto md:max-h-none hero-fill'
         }`}
       />
     );
@@ -313,11 +325,13 @@ export function Hero() {
   );
 
   return (
-    <section className="relative">
+    <section ref={sectionRef} className="relative">
+      {/* Link del banner: ruta de la tienda en la misma pestaña, URL de afuera
+          en otra (SectionLink, CLASSIC-FIX-01). Antes todo abría otra pestaña. */}
       {slide.link ? (
-        <a href={slide.link} target="_blank" rel="noreferrer">
+        <SectionLink to={slide.link} className="block">
           {media}
-        </a>
+        </SectionLink>
       ) : (
         media
       )}

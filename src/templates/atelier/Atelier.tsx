@@ -479,7 +479,8 @@ function AtelierHome() {
   useFirstPaintGate('tpl-home', isLoading);
   const store = useStoreHomeExtras(ATELIER_NATIVES, ATELIER_INK);
   const newTitle = useHeading('new_arrivals', 'Novedades');
-  const featTitle = useHeading('featured', 'Lo más elegido');
+  // Los destacados los elige el comercio: no son «los más elegidos» (CLASSIC-FIX-01, H10).
+  const featTitle = useHeading('featured', 'Destacados');
   const offersTitle = useHeading('offers', 'Precios especiales');
   const news = useMemo(() => newArrivals.filter((p) => mainImage(p)).slice(0, 5), [newArrivals]);
   const hero = useHero();

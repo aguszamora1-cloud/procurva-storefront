@@ -197,7 +197,10 @@ function resolveHeroFit(raw: unknown): HeroFit {
  */
 const SECTION_HEADING_DEFAULTS: Record<string, { label: string; title: string }> = {
   categories: { label: 'Explorá', title: 'Categorías' },
-  featured: { label: 'Lo más buscado', title: 'Destacados' },
+  // Sin volanta de fábrica (CLASSIC-FIX-01): «Lo más buscado» afirmaba popularidad
+  // aunque los destacados sean productos elegidos a mano o la tienda no tenga
+  // ventas. La que cargue el comercio se sigue mostrando.
+  featured: { label: '', title: 'Destacados' },
   new_arrivals: { label: 'Recién llegados', title: 'Nuevos ingresos' },
   offers: { label: 'Aprovechá', title: 'Ofertas' },
   outfits: { label: 'Combiná tu look', title: 'Outfits' },

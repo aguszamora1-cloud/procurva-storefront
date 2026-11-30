@@ -67,9 +67,32 @@ test('logoWeight: acotado y sin medidas válidas da 1', () => {
 // ── 2. Pasos de compra ────────────────────────────────────────────────────────
 test('merchantPurchaseSteps: los pasos de fábrica no se muestran', () => {
   assert.deepEqual(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: DEFAULT_PURCHASE_FLOW }), []);
-  // Una COPIA idéntica es del comercio (los guardó así): se respeta su texto.
+  // CLASSIC-FIX-01 (H9, aprobado por Agus 29/11/2026): una COPIA idéntica
+  // tampoco. El editor del ERP guarda los cuatro de fábrica en cuanto el
+  // comercio toca cualquier paso, así que guardados no quiere decir escritos.
   const copia = DEFAULT_PURCHASE_FLOW.map((s) => ({ ...s }));
-  assert.equal(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: copia }).length, copia.length);
+  assert.deepEqual(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: copia }), []);
+  // Con otro estado u orden siguen siendo los de fábrica.
+  const reordenada = [...copia].reverse().map((s) => ({ ...s, state: 'pending' }));
+  assert.deepEqual(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: reordenada }), []);
+});
+
+test('merchantPurchaseSteps: lo escrito por el comercio va tal cual; lo de fábrica, sin la promesa', () => {
+  const mezcla = [
+    { ...DEFAULT_PURCHASE_FLOW[0], detail: 'Transferencia o Mercado Pago' },
+    { ...DEFAULT_PURCHASE_FLOW[1] },
+    { ...DEFAULT_PURCHASE_FLOW[2], detail: '  envío GRATIS · 2-5 días al interior ' },
+    { name: 'Retirás en el local', detail: 'Lunes a viernes de 10 a 18', state: 'pending' },
+  ];
+  assert.deepEqual(merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: mezcla }), [
+    { ...DEFAULT_PURCHASE_FLOW[0], detail: 'Transferencia o Mercado Pago' },
+    { ...DEFAULT_PURCHASE_FLOW[1], detail: '' },
+    { ...DEFAULT_PURCHASE_FLOW[2], detail: '' },
+    { name: 'Retirás en el local', detail: 'Lunes a viernes de 10 a 18', state: 'pending' },
+  ]);
+  // Ningún detalle de fábrica sobrevive en la salida.
+  const promesas = DEFAULT_PURCHASE_FLOW.map((s) => s.detail);
+  for (const s of merchantPurchaseSteps({ purchaseFlowEnabled: true, purchaseFlowSteps: mezcla })) assert.ok(!promesas.includes(s.detail), s.detail);
 });
 
 test('merchantPurchaseSteps: apagado no muestra nada; nombres vacíos afuera', () => {
@@ -133,13 +156,93 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *    por Agus el 26/11/2026.
  *  storeConfig.ts y types.ts llevan a la vez PR #28 y los dos campos de las
  *  plantillas: su diff contra main es exactamente el de Atelier 2 (7 y 16 líneas).
+ *  - CLASSIC-FIX-01, Bloque A (medios de pago y cuotas desde una regla,
+ *    lib/payMethods.ts): Footer, Checkout, utils, shipping y los dos archivos
+ *    nuevos. El checkout ofrece la misma lista que antes en las 16
+ *    combinaciones (scripts/pay-methods.test.mjs). Aprobado por Agus el
+ *    29/11/2026, como cambio de Classic para todos los comercios.
+ *  - CLASSIC-FIX-01, Bloque B: links del comercio en la misma pestaña
+ *    (SectionLink + lib/storeLink.ts, banners y portada), alto de la portada en
+ *    escritorio (Hero + hooks/useHeroOffset.ts) y Destacados sin la volanta
+ *    «Lo más buscado» (storeConfig: sólo esa línea; installments-explicit y
+ *    shipping-promise-explicit lo comprueban). scripts/classic-fix-01-b.test.mjs
+ *    y e2e/classic-fix-01/visual.mjs. Aprobado por Agus el 29/11/2026.
+ *  - CLASSIC-FIX-01, Bloque C: sellos con respaldo (TrustBadges), precio con
+ *    tarjeta sólo con tarjeta en el checkout (utils.resolvePricePair, PriceStack,
+ *    precios por cantidad en ProductDetail) y la regla en payMethods. Sólo
+ *    presentación: los archivos de cobro no cambian (classic-fix-01-c.test.mjs).
+ *    Aprobado por Agus el 29/11/2026.
+ *  - CLASSIC-FIX-01, Bloque D: «Así funciona tu compra» con la regla de las
+ *    plantillas (PurchaseFlow → merchantPurchaseSteps), sin «Más elegido» en los
+ *    precios por cantidad (useTierPurchase: sólo el destacado) y «Compra
+ *    protegida» sólo si todo se cobra por Mercado Pago (payMethods +
+ *    useStorePayments). Cobros, pedidos y precios sin cambios
+ *    (classic-fix-01-d.test.mjs). Aprobado por Agus el 29/11/2026.
+ *  - De main, al integrar CLASSIC-FIX-01 con origin/main (617354b). Estos cambios
+ *    entraron a main sin actualizar esta lista, y la guarda ya fallaba en main
+ *    con los mismos 28 archivos. Se reconcilian uno por uno, no se regeneran:
+ *     · PR #33, Clarity apagado (commits 3e79d53, 4d605a5, c2772ed, 78f7e1c,
+ *       b93adcd y d8de86a), 27 archivos: lib/clarity/*,
+ *       AvisoPrivacidad*, ClarityLoader, App, main, StoreProvider (llave),
+ *       NewsletterPopup (espera el aviso), WholesalePurchasePanel y
+ *       ProductDetail (navegarSeguro), y data-clarity-mask en CouponChip,
+ *       ShippingCalculator, SizeFinder, VirtualTryOn, SearchPanel y
+ *       ProductList. Fuera de los hosts del piloto no instala nada y
+ *       navegarSeguro llama al navigate normal. Footer suma el enlace
+ *       «Preferencias de privacidad», sólo en esos hosts;
+ *     · PR #34 (832f44f), Checkout: «Con tu saldo de Mercado Pago» y la
+ *       aclaración de Transferencia por MP. Mismo ruteo de cobro.
+ *    Verificado al integrar: los 25 archivos que la rama no toca son idénticos
+ *    a origin/main, y en Footer, Checkout y ProductDetail el contenido es main
+ *    más SÓLO los cambios aprobados de A–D (mismas líneas +/−). Los PR #33 y
+ *    #34 los aprobó Agus al integrarlos a main (29/11/2026).
  */
 const CLASSIC_APPROVED = {
-  'src/lib/storeConfig.ts': '3d9d840f1aa37c52d4ade7ee7ec3cf33d532854190263c00622743f94da53bde',
+  'src/lib/storeConfig.ts': 'f1fc7f3f90713c9e371c964aacc582a1ba954bed2c7cf0a925c96de7d8e86879',
+  'src/components/Hero.tsx': 'a0dd94666e6f7d4900030cbfeee0e97ed15d36112a648968ab8ee80cf727e473',
+  'src/components/SectionLink.tsx': '7156247cbb512108b7f8bee531d1fbf2a01128d3a978e4f1cee12c4eefb3caa9',
+  'src/components/home/CustomBannerSection.tsx': '4357b7d78ea851ab71ae59108db26171ba8e515dd8acd75b2b8f7724adb6a8c9',
+  'src/lib/storeLink.ts': '6f733edbdc3c21000debc1e45dbdd74b0eadb729ebe6cedef46d97c9ac227699',
+  'src/hooks/useHeroOffset.ts': '3f250dfaf6340567614478b3fe192e41d3f2b1b68a4d19e53ccbc89efb279651',
   'src/lib/types.ts': '6fbc53d5a7dba1389cf5cfc8ce1f9633b97655adeb1a5cf4af34c38b5fa079d2',
-  'src/pages/Checkout.tsx': '7181a252783e2ac8d20373c222a0cc1e068d692fdca0936201c2eebbd8519324',
-  'src/pages/ProductDetail.tsx': '9dd70f91b2bf7395b3e821d52db3a604450ec8801dd766af031f1d71701a0cff',
+  'src/pages/Checkout.tsx': '319d2f12bf9432bbc73dcd25cc3a8c55f28d764b2791df80676fd157762914d8',
+  'src/components/Footer.tsx': 'ed5f8514109f8623145357b7d51d51310da2e120a119550ac192bb0550e6604d',
+  'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
+  'src/lib/utils.ts': 'f9111fcddc60fb030acda4f957fd684d5815f64ffb34e005379df253c4d21e86',
+  'src/lib/payMethods.ts': '375ca2dca824a3a8eef1781945c5008339a4dbe349e7893053631796bf57a64e',
+  'src/hooks/useStorePayments.ts': 'e58853b88d89988a93e9b03215141efb6f28274705e632f4afae17573b39233d',
+  'src/components/PurchaseFlow.tsx': '6236a4ed4498bbdc8757e4b81d68b6e8d608a8d3cb7c5e2d4d315ee17abd130c',
+  'src/hooks/useTierPurchase.ts': '632a694984076a9af213bc1c79e0a66e407fd4f5492c2bc7e3c4636dbd017187',
+  'src/pages/ProductDetail.tsx': 'e364f648878526ac90f65ca12bd3c6ff6f85531f53f2d5fd7ef8d29bd96067e6',
+  'src/components/TrustBadges.tsx': '0bba8e56b7e46a565830feb59ca727e9382d3396a4a85f373fc5cda2f8e5bc6c',
+  'src/components/PriceStack.tsx': '9b0b8e925cb2c209d99f0f76fcab71a26184e8a2e5120de61d47d3031c686fe9',
   'src/lib/productLayoutPlan.ts': '73978dd8a5bfc76a4ccc60d32bec893d4bed1d514b1271f1d5628a93ecd87617',
+  // De main (PR #33 Clarity y #34), idénticos a origin/main 617354b.
+  'src/App.tsx': '5747f11c704643373a4e6abd20647d347e7e6ae4ea98fb497e1ccaf1f9da165d',
+  'src/main.tsx': '748b669eab8ff66706b38a47641e262bd32bb6392ef02e59ba4ea296a11d8b9f',
+  'src/components/AvisoPrivacidad.tsx': '04927b94690eeb3fc92494007d08e29d5ac7464122252e9ea0c986a2dbd94298',
+  'src/components/AvisoPrivacidadGestor.tsx': 'fd3bf008d27f27d1e54490323fdca566e81c7506875083690757bc56c9d308cb',
+  'src/components/AvisoPrivacidadTarjeta.tsx': 'f0b1ee55c1d0c7180e721ad94a04d618c0a789e92ba20a15257a97482a2f6a33',
+  'src/components/ClarityLoader.tsx': '63a47474c76f9455c1ba836ba514f6956db208d3275c5e87a8ac9c0f9d060efd',
+  'src/components/CouponChip.tsx': '2b9d8cbda1f7a7fc0214904c863175987d9c57afb30ced59b57024bf4016ded3',
+  'src/components/NewsletterPopup.tsx': 'de4b51fa44fd04d141daa22ef2ed375fe24e2c1f9fdf3cb358fdffa34f2aff64',
+  'src/components/ShippingCalculator.tsx': '2a6589740df9d70e0cdc2a29404d0473a6f3167e015d767f798e091a86e1b128',
+  'src/components/SizeFinder.tsx': 'd976973b30bc5e92860083abf54374e6447ffda394022e91b88c64d4f2ec87b3',
+  'src/components/VirtualTryOn.tsx': '18a30e4d280f49e692a36f21f014d797f6494389b8a9a7310b58acfa30278c7c',
+  'src/components/WholesalePurchasePanel.tsx': 'd6e7fd6b877769c2548bc38724a7d0cbccd34a56486bc8004532a9b768890178',
+  'src/components/header/SearchPanel.tsx': 'fbf0868846ad188b91aedd37b0e68ab7753ee201153d0fec7f15cfeb0ffbf732',
+  'src/context/StoreProvider.tsx': '609d8808c5c35d8a72e29f296436dc79644db2533c8ffef6abc5f4f6d11806c5',
+  'src/lib/clarity/avisoPrivacidad.ts': 'd88af83882b8309aa2c1d04e799e7d9ecdf03ccd8184466d036e5fdf2a649e6b',
+  'src/lib/clarity/cargador.ts': 'ea2589cf4c8deb5b84df0992447489c33a5b507cb0ff1be04b97ed5ac3346a2b',
+  'src/lib/clarity/config.ts': '37738e521f6de8146b12ab4ea3268c68bdcdc0bb8c57a72218c44cdc36620bca',
+  'src/lib/clarity/consentimiento.ts': 'dd2a8da242f89ad47af89b2e88098076d4081204644ee7114389eaa26b9918f9',
+  'src/lib/clarity/elegibilidad.ts': 'acf5a58973242dd4b6d5f682fbeb3a91e235b08a9ceaf5900eb0adfd5aedd1b7',
+  'src/lib/clarity/etiquetas.ts': '1b11f6fa039c1a4c0fdf2ee36cd96ccc3881137e5d5d86877f7556a21eab9a41',
+  'src/lib/clarity/index.ts': 'd92e77b81caf9d4e9e9d2fa463c0dea38c0a0d495a25c36490239a75fcd8fef6',
+  'src/lib/clarity/llave.ts': 'ae509c96af11c73fc5db463e49996d5bfd7a0ebade6e2a8ea0d99b961705cd78',
+  'src/lib/clarity/navegacionSegura.ts': '54c0ed680b2533f0d7fe190c9ad4966cfcc8837d6c1cff66d22d9553fa73aa3c',
+  'src/lib/clarity/rutas.ts': 'db14fdfb1e17a0c189fac84a6650ad0a45580eeb8ef8b86b254a0f1023a7f891',
+  'src/pages/ProductList.tsx': 'f8d1544ef65f1a767edb46f5b539050531539961f19830d16b2a9e302c5dbff0',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

@@ -107,13 +107,17 @@ export function useTierPurchase(p: Params): TierPurchase {
   const tierCards = tierCardsFor(tierConfig);
   const hasTiers = tierCards.length > 1;
   const selectedTier = selectedTierCard(tierCards, tierUnits);
+  // Sin «Más elegido» (CLASSIC-FIX-01, H10): la estrella del comercio no es un
+  // dato de ventas, así que ningún escalón se anuncia como el más elegido. Se
+  // apaga acá, en la presentación, para Classic y las plantillas a la vez; el
+  // precio, el % OFF y el ahorro real («Ahorrás $X en total») no cambian.
   const tierOptions = buildTierOptions({
     cards: tierCards,
     activeUnits: tierUnits,
     finalPrice,
     finalCash,
     layout: config.quantityTiersLayout,
-  });
+  }).map((o) => ({ ...o, isFeatured: false }));
 
   const inTierMode = hasTiers && tierUnits > 1;
   // Filas por unidad: más de una unidad, la categoría pide variante por unidad y

@@ -38,6 +38,7 @@ import { VirtualTryOn, mapFashnCategory } from '@/components/VirtualTryOn';
 import { useProductDetailCustomSections } from '@/hooks/useProductDetailCustomSections';
 import { useProductBadges } from '@/hooks/useProductBadges';
 import { formatPrice, getPriceInfo, productImages, resolvePricePair, sortSizes } from '@/lib/utils';
+import { cardAvailable } from '@/lib/payMethods';
 import { buildWhatsappInquiry } from '@/lib/checkout';
 import { track } from '@/lib/tracking';
 import { DEFAULT_PRODUCT_LAYOUT, resolveProductLayoutOrNull, type ProductLayout } from '@/lib/productLayout';
@@ -721,7 +722,8 @@ export function ProductDetail() {
         onSelect={setTierUnits}
         layout={config.quantityTiersLayout}
         showSavings={config.quantityTiersShowSavings}
-        showCardPrice={config.quantityTiersShowCardPrice}
+        // «$X con tarjeta c/u» sólo si el checkout cobra con tarjeta (CLASSIC-FIX-01, H8).
+        showCardPrice={config.quantityTiersShowCardPrice && cardAvailable(config)}
         legible={typoVersion === 'v2'}
       />
     ) : null,
