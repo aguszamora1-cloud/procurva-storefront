@@ -478,6 +478,8 @@ function AtelierHome() {
   const { categories } = useCategories(products);
   useFirstPaintGate('tpl-home', isLoading);
   const store = useStoreHomeExtras(ATELIER_NATIVES, ATELIER_INK);
+  // Franjas / Editorial (Diseño › Categorías) reemplazan el índice propio.
+  const catFeature = store.on('categories') ? store.categoriesFeature(categories, products) : null;
   const newTitle = useHeading('new_arrivals', 'Novedades');
   // Los destacados los elige el comercio: no son «los más elegidos» (CLASSIC-FIX-01, H10).
   const featTitle = useHeading('featured', 'Destacados');
@@ -605,7 +607,8 @@ function AtelierHome() {
           )}
           {store.slot(2)}
 
-          {store.on('categories') && categories.length > 1 && (
+          {catFeature}
+          {!catFeature && store.on('categories') && categories.length > 1 && (
             <section className="at-section at-index" aria-labelledby="at-cats">
               <h2 id="at-cats" className="at-eyebrow">
                 Categorías

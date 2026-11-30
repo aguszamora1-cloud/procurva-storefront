@@ -584,6 +584,8 @@ function DistritoHome() {
   const { categories } = useCategories(products);
   useFirstPaintGate('tpl-home', isLoading);
   const store = useStoreHomeExtras(DISTRITO_NATIVES, useDistritoInk(), { testimonials: 'template' });
+  // Franjas / Editorial (Diseño › Categorías) reemplazan las tarjetas propias.
+  const catFeature = store.on('categories') ? store.categoriesFeature(categories, products) : null;
   const hero = useHero();
   const newTitle = useHeading('new_arrivals', 'Últimos ingresos');
   const featTitle = useHeading('featured', 'Destacados');
@@ -648,7 +650,8 @@ function DistritoHome() {
           {store.on('new_arrivals') && drop.length > 0 && <DropRail products={drop} title={newTitle} id="di-new" />}
           {store.slot(2)}
 
-          {store.on('categories') && categories.length > 0 && (
+          {catFeature}
+          {!catFeature && store.on('categories') && categories.length > 0 && (
             <section className="di-section" aria-labelledby="di-cats">
               <div className="di-head">
                 <h2 id="di-cats" className="di-title">

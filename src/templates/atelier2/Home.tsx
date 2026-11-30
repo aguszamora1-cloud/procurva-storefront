@@ -134,7 +134,8 @@ export function Atelier2Home() {
       case 'hero':
         return <Atelier2Hero products={products} categories={categories.length} />;
       case 'categories':
-        return categories.length > 1 ? <CategoryIndex categories={categories} products={products} total={products.length} /> : null;
+        // Franjas / Editorial (Diseño › Categorías) reemplazan el índice propio.
+        return store.categoriesFeature(categories, products) ?? (categories.length > 1 ? <CategoryIndex categories={categories} products={products} total={products.length} /> : null);
       case 'featured':
         if (isLoading) return <Atelier2CardSkeleton />;
         return feat.length > 0 ? (

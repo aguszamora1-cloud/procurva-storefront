@@ -42,7 +42,9 @@ import { customSectionNode, customSectionSkipsReveal } from '@/components/home/c
 import { customSectionKey, homeSectionEnabled, orderHomeKeys, placeAroundNatives, type FixedHomeKey } from '@/lib/homeOrder';
 import { themeVars } from '@/lib/theme';
 import { contrastRatio, minAlphaForContrast, parseHex } from '@/lib/contrast';
-import type { ButtonCornerStyle, CornerStyle, CustomSection, StoreConfig } from '@/lib/types';
+import type { ButtonCornerStyle, CornerStyle, CustomSection, Product, StoreConfig } from '@/lib/types';
+import type { CategoryInfo } from '@/hooks/useCategories';
+import { CategoriesFeatureSection } from '@/components/home/CategoriesFeatureSection';
 
 const sameColor = (a: unknown, b: unknown): boolean =>
   typeof a === 'string' && typeof b === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -194,6 +196,13 @@ export interface StoreHomeExtras {
   on: (key: FixedHomeKey) => boolean;
   /** Keys de Classic que se pintan en cada posición (para pruebas y depuración). */
   placement: string[][];
+  /**
+   * Categorías en Franjas o Editorial (Diseño › Categorías). Devuelve el bloque,
+   * con la paleta y la tipografía de la plantilla, para pintarlo EN LUGAR del
+   * bloque propio de categorías; `null` en Grilla, y la plantilla sigue con el
+   * suyo como siempre.
+   */
+  categoriesFeature: (categories: CategoryInfo[], products: Product[]) => ReactNode | null;
 }
 
 /**
@@ -272,5 +281,13 @@ export function useStoreHomeExtras(
     );
   };
 
-  return { slot, on, placement };
+  const layout = config.categoriesSection.layout;
+  const categoriesFeature = (categories: CategoryInfo[], products: Product[]): ReactNode | null =>
+    !layout || categories.length === 0 ? null : (
+      <StoreSurface ink={ink}>
+        <CategoriesFeatureSection categories={categories} products={products} layout={layout} />
+      </StoreSurface>
+    );
+
+  return { slot, on, placement, categoriesFeature };
 }

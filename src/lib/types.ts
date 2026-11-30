@@ -682,6 +682,9 @@ export interface RawCatalogSettings {
   categories_section?: {
     columns?: 2 | 3 | 4;
     card_style?: 'overlay' | 'below' | 'full' | 'circle';
+    // Franjas o Editorial reemplazan la grilla (y el bloque propio de cada
+    // plantilla). Ausente o desconocido = 'grid': todo como hasta ahora.
+    layout?: 'grid' | 'stripes' | 'editorial';
   };
   // Esquinas de toda la tienda. `corners` manda sobre cards, banners, inputs y
   // chips; `button_corners` es aparte para permitir el combo más pedido en
@@ -1146,6 +1149,9 @@ export interface StoreConfig {
   categoriesSection: {
     columns: 2 | 3 | 4;
     cardStyle: 'overlay' | 'below' | 'full' | 'circle';
+    // Sólo presente con Franjas o Editorial: en Grilla la config queda idéntica
+    // a la de siempre (el golden de store-templates lo verifica).
+    layout?: 'stripes' | 'editorial';
   };
   // Esquinas globales (ver CornerStyle). Las consume applyTheme, que las traduce
   // a las CSS variables --radius-*; ningún componente las lee directo.
