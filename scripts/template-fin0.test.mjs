@@ -205,16 +205,24 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *    CategoryStripes, CategoryEditorial) sólo se usan con un layout nuevo. La
  *    sección fija de Categorías no cambia. Aprobado por Agus el 30/11/2026, tras
  *    la revisión visual en Classic, Atelier, Atelier 2 y Distrito.
+ *  - Categorías en Diseño › Categorías (feat/categorias-fijas-diseno): la sección
+ *    FIJA suma settings.categories_section.layout. storeConfig sólo agrega la
+ *    clave con Franjas / Editorial (en grilla la config queda idéntica: golden de
+ *    store-templates); CategoriesSection desvía a CategoriesFeatureSection ANTES
+ *    de la grilla, que queda byte a byte como en main (category-layouts.test).
+ *    Aprobado por Agus el 30/11/2026, tras la revisión visual de las 5 plantillas.
  */
 const CLASSIC_APPROVED = {
-  'src/lib/storeConfig.ts': 'f1fc7f3f90713c9e371c964aacc582a1ba954bed2c7cf0a925c96de7d8e86879',
+  // Categorías en Diseño › Categorías (30/11/2026): + la clave layout sólo si no es grilla.
+  'src/lib/storeConfig.ts': '2e8a2df1e424264d5a570f7b2779688afbc4c6502dae9e32c94cb4f78c0f44a1',
   'src/components/Hero.tsx': 'a0dd94666e6f7d4900030cbfeee0e97ed15d36112a648968ab8ee80cf727e473',
   'src/components/SectionLink.tsx': '7156247cbb512108b7f8bee531d1fbf2a01128d3a978e4f1cee12c4eefb3caa9',
   'src/components/home/CustomBannerSection.tsx': '4357b7d78ea851ab71ae59108db26171ba8e515dd8acd75b2b8f7724adb6a8c9',
   'src/lib/storeLink.ts': '6f733edbdc3c21000debc1e45dbdd74b0eadb729ebe6cedef46d97c9ac227699',
   'src/hooks/useHeroOffset.ts': '3f250dfaf6340567614478b3fe192e41d3f2b1b68a4d19e53ccbc89efb279651',
-  // Categorías editoriales (30/11/2026): main 6fbc53d5…a079d2 + `layout` (+5).
-  'src/lib/types.ts': '84bc33857f5990bfce3a2475686ca5b8da3637426692bea40e9ad125791efe16',
+  // Categorías editoriales (30/11/2026): main 6fbc53d5…a079d2 + `layout` (+5) en la
+  // sección personalizada y + `layout` en categories_section / categoriesSection.
+  'src/lib/types.ts': 'd9ff88d0f3268529e72af7da0d73bfb576ad9e1f809d0e155cfce992f14de138',
   'src/pages/Checkout.tsx': '319d2f12bf9432bbc73dcd25cc3a8c55f28d764b2791df80676fd157762914d8',
   'src/components/Footer.tsx': 'ed5f8514109f8623145357b7d51d51310da2e120a119550ac192bb0550e6604d',
   'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
@@ -259,6 +267,9 @@ const CLASSIC_APPROVED = {
   'src/components/home/CategoryFeatureTile.tsx': '7598ef91dc0f2406baf0b652bec2619c8a99d74b56a8ddf5e85c3370feb16f66',
   'src/components/home/CategoryStripes.tsx': '6fd27cd67bb91ddb215368bc46bb71ec70cc00d142db0b1da2f7bf42972a32b3',
   'src/components/home/CategoryEditorial.tsx': 'b6de1119460c0ad32e332e7c1bf5633d84b677f046fe078fa90f8fb95ceaad21',
+  // Categorías en Diseño › Categorías (30/11/2026): la sección fija suma Franjas y Editorial.
+  'src/components/home/CategoriesSection.tsx': '4211106f87ad59962926fcc275cf09f97864398c3dc94f1bc6b5a77f015b3007',
+  'src/components/home/CategoriesFeatureSection.tsx': 'd37932f9a5744d295eac01398e201420c3f8dcbeb33a65a8ea4b43f72930d8e3',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

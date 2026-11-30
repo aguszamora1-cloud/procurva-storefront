@@ -13,6 +13,7 @@ import { resolveProductLayoutOrNull } from './productLayout';
 import { resolveTitleCase, savedTypographyVersion } from './typography';
 import { TYPOGRAPHY_V2_STAGE } from './typographyRollout';
 import { resolveTemplateRef } from './storeTemplates';
+import { resolveCategoriesLayout } from './categoryLayouts';
 import { resolveQuantityTiersSettings } from '../components/QuantityTierSelector';
 
 /** Pasos por defecto del flujo de compra (si el comercio no configuró los suyos). */
@@ -399,6 +400,12 @@ export function normalizeStoreConfig(resolved: ResolvedStorefront): StoreConfig 
       cardStyle: ((): 'overlay' | 'below' | 'full' | 'circle' => {
         const v = s.categories_section?.card_style;
         return v === 'below' || v === 'full' || v === 'circle' ? v : 'overlay';
+      })(),
+      // Franjas / Editorial. Sin `layout` (todas las tiendas hasta hoy) o con un
+      // valor raro = grilla, y la clave ni aparece: la config queda idéntica.
+      ...((): { layout?: 'stripes' | 'editorial' } => {
+        const l = resolveCategoriesLayout(s.categories_section?.layout);
+        return l === 'grid' ? {} : { layout: l };
       })(),
     },
 

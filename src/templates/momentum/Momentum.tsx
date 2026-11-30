@@ -626,6 +626,10 @@ function MomentumHome() {
   const { categories } = useCategories(products);
   useFirstPaintGate('tpl-home', isLoading);
   const store = useStoreHomeExtras(MOMENTUM_NATIVES, useMomentumInk());
+  // Franjas / Editorial (Diseño › Categorías) reemplazan las tarjetas propias.
+  // Se muestran también con portada de sólo imagen: el comercio las eligió (los
+  // accesos rápidos de la portada siguen siendo navegación).
+  const catFeature = store.on('categories') ? store.categoriesFeature(categories, products) : null;
   const hero = useHero();
   const bannerMode = Boolean(hero.image && !hero.hasText);
   const titles: Record<TabKey, string> = {
@@ -723,7 +727,8 @@ function MomentumHome() {
       )}
       {store.slot(1)}
 
-      {!bannerMode && store.on('categories') && categories.length > 0 && (
+      {catFeature}
+      {!catFeature && !bannerMode && store.on('categories') && categories.length > 0 && (
         <section className="mo-section" aria-labelledby="mo-cats">
           <div className="mo-head">
             <h2 id="mo-cats" className="mo-title">

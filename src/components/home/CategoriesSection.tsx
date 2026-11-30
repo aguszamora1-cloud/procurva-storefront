@@ -8,6 +8,7 @@ import { useStore } from '@/context/StoreProvider';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { SectionHeader } from '@/components/SectionHeader';
 import { CarouselRow } from '@/components/CarouselRow';
+import { CategoriesFeatureSection } from '@/components/home/CategoriesFeatureSection';
 
 export type CardStyle = 'overlay' | 'below' | 'full' | 'circle';
 
@@ -167,6 +168,11 @@ export function CategoriesSection({ products }: { products: Product[] }) {
   useFirstPaintGate('home-categories', isLoading);
 
   if (categories.length === 0) return null;
+  // Franjas / Editorial: otro diseño entero (todas las visibles, sin corte en 8).
+  // Sin layout = 'grid' y sigue todo igual que antes.
+  if (categoriesSection.layout) {
+    return <CategoriesFeatureSection categories={categories} products={products} layout={categoriesSection.layout} />;
+  }
   const shown = categories.slice(0, 8);
   const style = categoriesSection.cardStyle;
 

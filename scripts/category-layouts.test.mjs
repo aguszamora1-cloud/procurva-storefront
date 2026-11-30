@@ -9,6 +9,9 @@
 //     categoría a media fila.
 //  3. El render de la grilla en CustomCategoriesSection sigue LITERAL como en
 //     main antes de este cambio: las tiendas que no eligen diseño no se mueven.
+//  4. Sección FIJA (Diseño › Categorías): sin layout es grilla; la grilla de
+//     Classic queda byte a byte como en main y las plantillas conservan su bloque
+//     propio salvo con Franjas / Editorial.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -94,4 +97,38 @@ test('la grilla de CustomCategoriesSection queda literal', () => {
 }`;
   assert.ok(src.replace(/\r\n/g, '\n').includes(GRID), 'el bloque de la grilla cambió');
   assert.match(src, /if \(layout !== 'grid'\)/);
+});
+
+// ── Sección FIJA «Categorías» (settings.categories_section.layout) ──────────────
+const leer = (rel) => readFileSync(fileURLToPath(new URL(`../${rel}`, import.meta.url)), 'utf8').replace(/\r\n/g, '\n');
+
+test('sección fija: storeConfig resuelve el diseño con la misma regla y en Grilla no agrega la clave', () => {
+  assert.match(
+    leer('src/lib/storeConfig.ts'),
+    /const l = resolveCategoriesLayout\(s\.categories_section\?\.layout\);\n\s*return l === 'grid' \? \{\} : \{ layout: l \};/,
+  );
+});
+
+test('sección fija de Classic: en Grilla el render queda byte a byte como en main', async () => {
+  const { createHash } = await import('node:crypto');
+  const src = leer('src/components/home/CategoriesSection.tsx');
+  const i = src.indexOf('  const shown = categories.slice(0, 8);');
+  assert.ok(i > 0, 'falta el bloque de la grilla');
+  // sha256 del mismo tramo en main baa2429 (de `const shown` al final del archivo).
+  assert.equal(createHash('sha256').update(src.slice(i)).digest('hex'), 'f43e2a7b7fd21e298ccc35cd768f4589a15282a8b2741523e1300ac8bc1cecff');
+  // El desvío a Franjas / Editorial va ANTES de la grilla y sólo si hay diseño (en Grilla no hay clave).
+  const desvio = src.indexOf('if (categoriesSection.layout) {');
+  assert.ok(desvio > 0 && desvio < i, 'el desvío tiene que ir antes de la grilla');
+});
+
+test('plantillas: Franjas / Editorial reemplazan el bloque propio; en Grilla queda el de siempre', () => {
+  const sc = leer('src/templates/shared/StoreContent.tsx');
+  assert.match(sc, /!layout \|\| categories\.length === 0 \? null :/, 'en Grilla categoriesFeature devuelve null');
+  assert.match(sc, /<StoreSurface ink=\{ink\}>\s*<CategoriesFeatureSection/, 'con la paleta de la plantilla');
+  for (const f of ['atelier/Atelier.tsx', 'distrito/Distrito.tsx', 'momentum/Momentum.tsx']) {
+    const s = leer(`src/templates/${f}`);
+    assert.match(s, /const catFeature = store\.on\('categories'\) \? store\.categoriesFeature\(categories, products\) : null;/, f);
+    assert.match(s, /\{catFeature\}\n\s*\{!catFeature && /, `${f}: el bloque propio sólo sin catFeature`);
+  }
+  assert.match(leer('src/templates/atelier2/Home.tsx'), /return store\.categoriesFeature\(categories, products\) \?\? \(categories\.length > 1 \? <CategoryIndex/);
 });
