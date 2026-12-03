@@ -65,6 +65,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
               src={image}
               alt={product.name}
               transformWidth={500}
+              sizes="(min-width: 1024px) 25vw, 50vw"
               width={400}
               height={500}
               loading={priority ? 'eager' : 'lazy'}

@@ -193,6 +193,8 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
               src={active.src}
               alt={alt}
               transformWidth={1000}
+              sizes="(min-width: 1200px) 620px, (min-width: 768px) 54vw, 100vw"
+              sinVariantes={!!zoom}
               loading="eager"
               onLoad={onFirstImageReady}
               className="h-full w-full object-cover transition-transform duration-200"
