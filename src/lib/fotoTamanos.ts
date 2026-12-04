@@ -13,7 +13,6 @@ export type GrillaDeTarjetas = 'ancho-completo' | 'listado' | 'relacionados' | '
 export type ModoDeSeccion = 'grid' | 'carousel';
 
 const CEL_GRILLA = 'calc((100vw - 56px) / 2)';
-const CEL_CARRUSEL = 'calc((100vw - 48px) * 0.46)';
 
 const ESCRITORIO: Record<GrillaDeTarjetas, string> = {
   // Portada (secciones de productos), categoría y página de promoción: px-6 + 3 espacios de 20 px.
@@ -27,9 +26,13 @@ const ESCRITORIO: Record<GrillaDeTarjetas, string> = {
   'columna-ficha': '(min-width: 1200px) 230px, (min-width: 768px) calc(23vw - 47px)',
 };
 
-/** Valor de `sizes` para las tarjetas de una grilla. */
-export function tamanoDeTarjeta(grilla: GrillaDeTarjetas, modo: ModoDeSeccion = 'grid'): string {
-  return `${ESCRITORIO[grilla]}, ${modo === 'carousel' && grilla === 'ancho-completo' ? CEL_CARRUSEL : CEL_GRILLA}`;
+/**
+ * Valor de `sizes` para las tarjetas de una grilla.
+ * F2.2: en celular el carrusel declara el ancho de la grilla (unos px más que su caja de 46 %). Así una foto que está
+ * en un carrusel y en una grilla de la misma portada baja UN archivo, no dos (480 y 640).
+ */
+export function tamanoDeTarjeta(grilla: GrillaDeTarjetas, _modo: ModoDeSeccion = 'grid'): string {
+  return `${ESCRITORIO[grilla]}, ${CEL_GRILLA}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -101,10 +104,14 @@ export function factorDeCobertura(anchoFoto: number | undefined, altoFoto: numbe
 // celular y las mismas columnas desde tablet. Círculo: 72 px y 96 px desde tablet.
 export type EstiloDeCategoria = 'overlay' | 'below' | 'full' | 'circle';
 
-export function tamanoDeCategoria(estilo: EstiloDeCategoria, modo: 'grid' | 'carousel', columnas: 2 | 3 | 4): string {
-  if (estilo === 'circle') return '(min-width: 768px) 96px, 72px';
-  const md = `(min-width: 768px) calc((100vw - ${48 + 12 * (columnas - 1)}px) / ${columnas})`;
-  return `${md}, ${modo === 'carousel' ? 'calc((100vw - 48px) * 0.46)' : 'calc((100vw - 60px) / 2)'}`;
+//
+// Para no bajar la misma foto dos veces (la de la categoría es la principal de un producto, que suele estar también en
+// una tarjeta de la portada), en celular TODAS declaran el ancho de la tarjeta de la grilla; en escritorio también el
+// círculo y las de 4 columnas (6 px más anchas que la tarjeta: eligen el mismo archivo). Las de 2 y 3 columnas son
+// mucho más grandes: declaran su ancho real (con el de la tarjeta quedarían blandas).
+export function tamanoDeCategoria(estilo: EstiloDeCategoria, _modo: 'grid' | 'carousel', columnas: 2 | 3 | 4): string {
+  if (estilo === 'circle' || columnas === 4) return tamanoDeTarjeta('ancho-completo');
+  return `(min-width: 768px) calc((100vw - ${48 + 12 * (columnas - 1)}px) / ${columnas}), ${CEL_GRILLA}`;
 }
 
 // Tarjetas chicas del diseño Editorial (grilla de 2 columnas en celular y 6 desde tablet, gap-3, sección px-6).

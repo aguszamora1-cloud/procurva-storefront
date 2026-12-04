@@ -270,7 +270,9 @@ test('portada: px-6, 2 columnas con gap-2 y 4 con gap-5; en carrusel, 46 % en ce
   assert.match(s, /grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-5/);
   assert.match(s, /basis-\[46%\] lg:basis-\[calc\(\(100%_-_60px\)_\/_4\)\]/);
   assert.equal(tamanoDeTarjeta('ancho-completo'), '(min-width: 1024px) calc((100vw - 108px) / 4), calc((100vw - 56px) / 2)');
-  assert.equal(tamanoDeTarjeta('ancho-completo', 'carousel'), '(min-width: 1024px) calc((100vw - 108px) / 4), calc((100vw - 48px) * 0.46)');
+  // F2.2: el carrusel declara el ancho de la grilla (46 % de 100vw − 48 px es menor que (100vw − 56 px) / 2 a partir
+  // de 40 px de ancho: nunca queda blando) para que una foto en carrusel y en grilla baje un solo archivo.
+  assert.equal(tamanoDeTarjeta('ancho-completo', 'carousel'), tamanoDeTarjeta('ancho-completo'));
 });
 test('listado: misma grilla más la barra de filtros w-64 y gap-8', () => {
   const s = fuente('pages/ProductList.tsx');
@@ -310,9 +312,11 @@ test('tarjetas de categoría: px-6, gap-3, 2 en celular y 2/3/4 desde tablet; ca
   assert.match(s, /4: 'grid-cols-2 md:grid-cols-4'/);
   assert.match(s, /4: 'basis-\[46%\] md:basis-\[calc\(\(100%_-_36px\)_\/_4\)\]'/);
   assert.match(s, /w-\[72px\] shrink-0 flex-col items-center gap-2 md:w-24/);
-  assert.equal(tamanoDeCategoria('overlay', 'grid', 4), '(min-width: 768px) calc((100vw - 84px) / 4), calc((100vw - 60px) / 2)');
-  assert.equal(tamanoDeCategoria('below', 'carousel', 3), '(min-width: 768px) calc((100vw - 72px) / 3), calc((100vw - 48px) * 0.46)');
-  assert.equal(tamanoDeCategoria('circle', 'grid', 2), '(min-width: 768px) 96px, 72px');
+  // Mismo ancho que la tarjeta de producto de la portada (una foto, un archivo); 2 y 3 columnas, su ancho real.
+  assert.equal(tamanoDeCategoria('overlay', 'grid', 4), tamanoDeTarjeta('ancho-completo'));
+  assert.equal(tamanoDeCategoria('circle', 'grid', 2), tamanoDeTarjeta('ancho-completo'));
+  assert.equal(tamanoDeCategoria('below', 'carousel', 3), '(min-width: 768px) calc((100vw - 72px) / 3), calc((100vw - 56px) / 2)');
+  assert.equal(tamanoDeCategoria('full', 'grid', 2), '(min-width: 768px) calc((100vw - 60px) / 2), calc((100vw - 56px) / 2)');
   // La foto propia de la categoría (portada) nunca usa copias.
   assert.match(s, /const sizesFoto = cat\.imageUrl\s+\? undefined\s+: tamanoDeCategoria\(/);
   // La sección personalizada pasa sus columnas por contexto (su render queda literal, ver category-layouts.test.mjs).
