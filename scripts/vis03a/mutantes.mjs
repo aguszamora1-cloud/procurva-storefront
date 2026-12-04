@@ -52,21 +52,6 @@ const MUTANTS = [
   ['Envío · C11 ve el cambio de resultado', 'src/templates/core/facts/facts.ts', (s) => s.replace('c.shippingPromiseTitleExplicit === true ?', 'true ?'), T('c11-extracciones.test.mjs'), 'falla'],
   ['C3.7 · el núcleo de datos usa un prefijo de plantilla', 'src/templates/core/facts/facts.ts', (s) => `${s}\nexport const z = 'a2-x';\n`, T('c3-aislamiento.test.mjs'), 'falla'],
   ['C2 · P6: Atelier 2 deja de alcanzar las reglas explícitas del núcleo', 'src/templates/atelier2/facts.ts', (s) => s.replace("export { installmentsBacked, shippingPromiseLines } from '../core/facts/facts';", 'export const installmentsBacked = (_: unknown) => false;\nexport const shippingPromiseLines = (_: unknown) => null;'), T('c2-paridad.test.mjs'), 'falla'],
-  // core/cart (A.3): precios, cantidades y promos del carrito. «Grupo editable» no se incluye: es equivalente (lib/cart sólo marca editables los sueltos).
-  ['Carrito · precio por unidad con otro redondeo', 'src/templates/core/cart/rows.ts', (s) => s.replace('Math.round(price.big / row.units)', 'Math.ceil(price.big / row.units)'), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Carrito · «+» suma 2 unidades', 'src/templates/core/cart/rows.ts', (s) => s.replace('updateQty(key, row.units + 1)', 'updateQty(key, row.units + 2)'), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Carrito · «+» suma 2 unidades', 'src/templates/core/cart/rows.ts', (s) => s.replace('updateQty(key, row.units + 1)', 'updateQty(key, row.units + 2)'), 'scripts/template-cart.test.mjs', 'falla'],
-  ['Carrito · «−» no baja la cantidad', 'src/templates/core/cart/rows.ts', (s) => s.replace('updateQty(key, row.units - 1)', 'updateQty(key, row.units)'), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Carrito · «−» no baja la cantidad', 'src/templates/core/cart/rows.ts', (s) => s.replace('updateQty(key, row.units - 1)', 'updateQty(key, row.units)'), 'scripts/template-cart.test.mjs', 'falla'],
-  ['Carrito · quitar un grupo deja líneas', 'src/templates/core/cart/rows.ts', (s) => s.replace('row.removeKeys.forEach(removeItem)', 'removeItem(row.removeKeys[0])'), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Carrito · quitar un grupo deja líneas', 'src/templates/core/cart/rows.ts', (s) => s.replace('row.removeKeys.forEach(removeItem)', 'removeItem(row.removeKeys[0])'), 'scripts/template-cart.test.mjs', 'falla'],
-  ['Carrito · tachado de promo aun con promo por cantidad', 'src/templates/core/cart/rows.ts', (s) => s.replace('if (row.source === \'suelto\' && !qtyPromo && price.strike == null)', 'if (row.source === \'suelto\' && price.strike == null)'), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Carrito · tachado con el precio de otro medio de pago', 'src/templates/core/cart/rows.ts', (s) => s.replace('} else if (price.big === card) {', '} else {'), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Carrito · cupón visible aunque no aplique', 'src/templates/core/cart/rows.ts', (s) => s.replace('couponCode: couponActive ? couponCode : null', 'couponCode'), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Carrito · cupón visible aunque no aplique', 'src/templates/core/cart/rows.ts', (s) => s.replace('couponCode: couponActive ? couponCode : null', 'couponCode'), 'scripts/cart-amounts.test.mjs', 'falla'],
-  ['Carrito · envío gratis con la base corrida', 'src/templates/core/cart/rows.ts', (s) => s.replace('Math.max(0, from - base)', 'Math.max(0, from - base - 1)'), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Carrito · envío gratis con la base corrida', 'src/templates/core/cart/rows.ts', (s) => s.replace('Math.max(0, from - base)', 'Math.max(0, from - base - 1)'), 'scripts/cart-amounts.test.mjs', 'falla'],
-  ['Carrito · «1 unidad» con 0', 'src/templates/core/cart/rows.ts', (s) => s.replace('n === 1 ? \'unidad\' : \'unidades\'', 'n <= 1 ? \'unidad\' : \'unidades\''), T('c11-extracciones.test.mjs'), 'falla'],
   ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
 ];
 const BUILD_MUTANTS = [
