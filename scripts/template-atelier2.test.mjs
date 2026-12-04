@@ -21,7 +21,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -33,6 +33,9 @@ const CACHE_DIR = resolve(repoRoot, 'node_modules/.cache/template-atelier2-test'
 mkdirSync(CACHE_DIR, { recursive: true });
 const read = (p) => readFileSync(resolve(repoRoot, p), 'utf8');
 const kitFiles = readdirSync(KIT).filter((f) => /\.(tsx?|css)$/.test(f));
+// VIS-03.A: el núcleo comercial sin estilos que Atelier 2 pase a usar se revisa con las mismas reglas de código.
+const CORE = resolve(repoRoot, 'src/templates/core');
+const coreFiles = existsSync(CORE) ? readdirSync(CORE, { recursive: true }).map(String).filter((f) => /\.(tsx?|css)$/.test(f)) : [];
 
 async function load(name, contents) {
   const outfile = resolve(CACHE_DIR, `${name}-${process.pid}.mjs`);
@@ -160,7 +163,7 @@ test('avisos de la bolsa: el «%» queda pegado al número sin cambiar el texto'
 
 // ── Parte 1 · código ──────────────────────────────────────────────────────────
 test('código del kit: bolsa, escalones, color agotado, portada y sin emojis', () => {
-  const all = kitFiles.map((f) => [f, readFileSync(resolve(KIT, f), 'utf8')]);
+  const all = [...kitFiles.map((f) => [f, readFileSync(resolve(KIT, f), 'utf8')]), ...coreFiles.map((f) => [`core/${f}`, readFileSync(resolve(CORE, f), 'utf8')])];
   for (const [f, src] of all) {
     if (f.endsWith('.css')) continue;
     assert.doesNotMatch(src, /\buseCart\s*\(/, `${f}: useCart() directo`);
@@ -234,6 +237,7 @@ test('aislamiento: sólo TemplateApp monta Atelier 2 y el kit no usa otras plant
     assert.doesNotMatch(src, /from '\.\.\/(atelier|distrito|momentum)\//, `atelier2/${f} no importa otras plantillas`);
   }
   assert.match(read('src/templates/TemplateApp.tsx'), /import\('\.\/atelier2\/Atelier2'\)/, 'carga diferida desde TemplateApp');
+  for (const f of coreFiles) assert.ok(!f.endsWith('.css'), `core/${f}: el núcleo no tiene estilos`);
 });
 
 // ── Parte 2 · navegador ───────────────────────────────────────────────────────

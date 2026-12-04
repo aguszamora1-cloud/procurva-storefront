@@ -6,20 +6,26 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const dir = resolve(dirname(fileURLToPath(import.meta.url)), '../src/templates/atelier2');
-const files = readdirSync(dir).filter((f) => /\.(ts|tsx)$/.test(f));
+const kitOnly = readdirSync(dir).filter((f) => /\.(ts|tsx)$/.test(f));
+// VIS-03.A: el núcleo comercial (src/templates/core) que use Atelier 2 pasa por el mismo control.
+const coreDir = resolve(dir, '../core');
+const coreOnly = existsSync(coreDir)
+  ? readdirSync(coreDir, { recursive: true }).map(String).filter((f) => /\.(ts|tsx)$/.test(f)).map((f) => resolve(coreDir, f))
+  : [];
+const files = [...kitOnly.map((f) => resolve(dir, f)), ...coreOnly];
 
 test('Atelier 2 tiene archivos para revisar', () => {
-  assert.ok(files.length >= 5, `sólo ${files.length} archivos en ${dir}`);
+  assert.ok(kitOnly.length >= 5, `sólo ${kitOnly.length} archivos en ${dir}`);
 });
 
 test('Atelier 2 no usa el carrito directo (useCart, updateQty, removeItem, CartContext)', () => {
   for (const f of files) {
-    const src = readFileSync(resolve(dir, f), 'utf8');
+    const src = readFileSync(f, 'utf8');
     assert.doesNotMatch(src, /\buseCart\s*\(/, `${f}: usar useCartView() de shared/ui`);
     // sessionStorage/localStorage.removeItem es del navegador, no del carrito.
     assert.doesNotMatch(src, /(?<!Storage\.)\b(updateQty|removeItem)\b/, `${f}: la bolsa se edita con las acciones de cada fila (useCartView)`);
