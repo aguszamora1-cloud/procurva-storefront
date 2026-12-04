@@ -30,10 +30,15 @@ async function bundle(name, contents, resolveDir) {
     platform: 'node',
     outfile,
     alias: { '@': resolve(repoRoot, 'src') },
+    // lib/ lee import.meta.env (Vite); en node no hay entorno: el mismo valor vacío para las dos versiones.
+    define: { 'import.meta.env': '{}' },
     logLevel: 'silent',
   });
   return import(pathToFileURL(outfile).href);
 }
+
+/** Helpers de lib/ (los mismos para la base y la versión actual): arman los datos de entrada reales. */
+const libModule = (contents) => bundle(`lib-${Math.abs([...contents].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7))}`, contents, repoRoot);
 
 /** La versión del commit base de un archivo de plantillas, empaquetada con la lib actual. */
 async function baseModule(path) {
@@ -109,7 +114,102 @@ const EXTRACTIONS = [
       return out;
     },
   },
+  {
+    etapa: 'A.3',
+    archivo: 'src/templates/shared/cartRows.ts',
+    nucleo: 'src/templates/core/cart/rows.ts',
+    lib: `export { cartLineKey, priceCartItems } from './src/lib/cart.ts';
+      export { sumCartSubtotals } from './src/lib/cartAmounts.ts';
+      export { computeQuantityPromos } from './src/lib/promotions.ts';`,
+    casos(M, L) {
+      return cartCases(M, L);
+    },
+  },
 ];
+
+// ── Carritos para cartRows (A.3) ─────────────────────────────────────────────
+// Mismos tipos de línea que agrupa Classic: suelto, escalón «Lleva N», curva, pack,
+// curva surtida; con promo por cantidad (y sin), promo automática con tachado,
+// cupón (pricedItems más baratos que los ítems), cantidades distintas y las
+// configuraciones de precio de la tienda. Las acciones de cantidad se registran.
+function cartCases(M, L) {
+  const base = { name: 'Remera', image_url: null, categories: ['Remeras'] };
+  const suelto = (qty, extra = {}) => ({ ...base, product_id: 'p-suelto', variant_id: 'v-s1', size: 'M', color: 'Negro', unit_price: 10000, unit_price_cash: 9000, qty, ...extra });
+  const autoPromo = (qty) => ({ ...base, product_id: 'p-auto', variant_id: 'v-a1', size: 'L', color: 'Rojo', unit_price: 8000, unit_price_original: 10000, unit_price_cash: 7200, unit_price_cash_original: 9000, promo_id: 'pr1', qty });
+  const tier = (group, units, variant, size, color, qty = 1) => ({
+    ...base, product_id: 'p-tier', variant_id: variant, size, color,
+    unit_price: units === 2 ? 8500 : 8000, unit_price_original: 10000, unit_price_cash: units === 2 ? 7650 : 7200,
+    qty, source: 'tier', tierGroupId: group, tierLabel: units === 2 ? 'Lleva 2 — 15% OFF' : 'Lleva 3 — 20% OFF',
+  });
+  const lleva2 = [tier('g2', 2, 'v-t1', 'M', 'Negro'), tier('g2', 2, 'v-t2', 'L', 'Rojo')];
+  const lleva3 = [tier('g3', 3, 'v-t1', 'M', 'Negro', 2), tier('g3', 3, 'v-t3', 'S', 'Blanco')];
+  const curva = ['S', 'M', 'L'].map((size, i) => ({ ...base, product_id: 'p-curva', variant_id: `v-c${i}`, size, color: 'Negro', unit_price: 5000, qty: 1, source: 'curva', curves: 1 }));
+  const pack = ['S', 'M'].map((size, i) => ({ ...base, product_id: 'p-pack', variant_id: `v-p${i}`, size, color: 'Azul', unit_price: 4000, qty: 3, source: 'pack', packId: 'pk1', packLabel: 'Pack x6', packs: 1 }));
+  const surtida = { ...base, product_id: 'p-surt', variant_id: null, size: null, color: null, unit_price: 4500, qty: 6, source: 'curva_surtida', curves: 1, lineId: 'l1' };
+  const qtyPromo = {
+    id: 'q1', company_id: 'c', name: 'Llevá 2', description: null, promo_type: 'quantity', min_quantity: 2,
+    discount_type: 'percentage', discount_value_minorista: 10, discount_value_mayorista: 10, channel: 'both', scope: 'products',
+    starts_at: null, ends_at: null, stackable_with_coupons: true, min_purchase_amount: null, max_discount_amount: null,
+    badge_text: null, badge_color: null, show_countdown: null, banner_image_url: null, is_active: true,
+    ecommerce_promotion_items: [{ item_type: 'product', item_id: 'p-suelto' }, { item_type: 'product', item_id: 'p-tier' }],
+  };
+  // La misma promo por cantidad, que además alcanza a la línea con promo automática (tachado + promo por cantidad).
+  // Con 30 % le gana a la promo automática (8.000 contra 7.000): la línea con tachado propio también baja por cantidad.
+  const qtyPromoAll = { ...qtyPromo, id: 'q2', discount_value_minorista: 30, discount_value_mayorista: 30, ecommerce_promotion_items: [...qtyPromo.ecommerce_promotion_items, { item_type: 'product', item_id: 'p-auto' }, { item_type: 'product', item_id: 'p-odd' }] };
+  // Precios que no dividen exacto por la cantidad (redondeo del precio por unidad).
+  const odd = (qty) => ({ ...base, product_id: 'p-odd', variant_id: 'v-o1', size: 'XL', color: 'Verde', unit_price: 9999, unit_price_cash: 8887, qty });
+  const byLineFor = (items, promos) => L.computeQuantityPromos(
+    items.filter((it) => it.source !== 'tier').map((it) => ({
+      key: L.cartLineKey(it), productId: it.product_id, categories: it.categories ?? [], color: it.color ?? null,
+      qty: it.qty, unitPriceBase: it.unit_price, unitPriceOriginal: it.unit_price_original ?? it.unit_price,
+    })),
+    promos, 'retail');
+  const CONFIGS = [
+    { priceDisplay: 'all', cashLabel: 'en efectivo', priceEmphasis: 'cash', freeShippingFrom: 100000 },
+    { priceDisplay: 'all', cashLabel: 'por transferencia', priceEmphasis: 'card', freeShippingFrom: 50000 },
+    { priceDisplay: 'card', cashLabel: 'en efectivo', freeShippingFrom: 0 },
+    { priceDisplay: 'cash', cashLabel: 'contado', freeShippingFrom: 30000 },
+  ];
+  const CARTS = [
+    [], [suelto(1)], [suelto(2)], [suelto(5)], [autoPromo(1)], [autoPromo(3)], lleva2, lleva3, curva, pack, [surtida],
+    [suelto(2), ...lleva2, ...lleva3, ...curva, ...pack, surtida],
+    [suelto(1), autoPromo(2), ...lleva2],
+    [suelto(3, { unit_price_cash: null })],
+    [odd(1)], [odd(3)], [odd(7), autoPromo(3)],
+  ];
+  const out = [];
+  for (const items of CARTS) {
+    for (const promos of [[], [qtyPromo], [qtyPromoAll]]) {
+      const byLine = byLineFor(items, promos);
+      const priced = L.priceCartItems(items, byLine, 'retail');
+      // Cupón: el checkout baja los precios de los ítems (useCartCoupon). Se simulan un 10 % redondeado
+      // y un 13 % sin redondear (precios que no dividen exacto).
+      const pct = (f, round) => priced.map((i) => ({ ...i, unit_price: round(i.unit_price * f), ...(typeof i.unit_price_cash === 'number' ? { unit_price_cash: round(i.unit_price_cash * f) } : {}) }));
+      const coupons = [pct(0.9, Math.round), pct(0.87, (x) => x)];
+      // Caso límite: la promo baja sólo el contado (la tarjeta queda igual): qtyPromo sin tachado.
+      const cashOnly = priced.map((i, n) => ({ ...i, unit_price: items[n].unit_price }));
+      for (const pricedItems of [priced, cashOnly, ...coupons]) {
+        const withCoupon = coupons.includes(pricedItems);
+        for (const cfg of CONFIGS) {
+          const calls = [];
+          const actions = { updateQty: (k, q) => calls.push(['updateQty', k, q]), removeItem: (k) => calls.push(['removeItem', k]) };
+          const rows = M.buildCartRows(items, pricedItems, byLine, cfg, actions);
+          for (const r of rows) { r.qty?.inc(); r.qty?.dec(); r.remove(); }
+          const plain = rows.map(({ qty, remove, ...r }) => ({ ...r, qty: Boolean(qty) }));
+          // Totales: con cupón que aplica, y con un código guardado que no aplica (sin descuento).
+          for (const discount of withCoupon ? [1, 0] : [0]) {
+            const sums = { ...L.sumCartSubtotals(pricedItems), discountCash: discount, discountCard: discount };
+            out.push(M.cartTotals(sums, cfg, withCoupon ? 'CUPON10' : null), M.cartTotals(sums, cfg, null));
+          }
+          out.push(plain, calls);
+        }
+      }
+    }
+  }
+  for (const n of [0, 1, 2, 12]) out.push(M.unitsLabel(n));
+  out.push(M.autoPromoStrike(autoPromo(2), { big: 16000, small: null, smallLabel: '', strike: null, isCash: false }));
+  return out;
+}
 
 test('C11 · hay git y el commit base', () => {
   assert.ok(hasGit(), 'C11 necesita git: compara contra el commit base');
@@ -120,8 +220,9 @@ for (const x of EXTRACTIONS) {
   test(`C11 · ${x.etapa} · ${x.archivo}: mismas exportaciones y mismos resultados que en la base`, async () => {
     const [before, now] = [await baseModule(x.archivo), await currentModule(x.archivo)];
     assert.deepEqual(Object.keys(now).sort(), Object.keys(before).sort(), 'mismas exportaciones');
-    const a = x.casos(before);
-    const b = x.casos(now);
+    const L = x.lib ? await libModule(x.lib) : null;
+    const a = x.casos(before, L);
+    const b = x.casos(now, L);
     assert.equal(b.length, a.length);
     const diffs = [];
     for (let i = 0; i < a.length && diffs.length < 5; i++) if (JSON.stringify(a[i]) !== JSON.stringify(b[i])) diffs.push(`caso ${i}: ${JSON.stringify(a[i]).slice(0, 160)} ≠ ${JSON.stringify(b[i]).slice(0, 160)}`);
@@ -135,7 +236,9 @@ for (const x of EXTRACTIONS) {
   });
 }
 
-test('C11 · la lib de contraste que usan las dos versiones es la de la base', () => {
-  // Si lib/contrast o lib/theme cambian, la comparación de arriba ya no aísla la extracción.
-  assert.equal(git(['diff', '--name-only', BASE, '--', 'src/lib/contrast.ts', 'src/lib/theme.ts']).trim(), '');
+test('C11 · la lib que usan las dos versiones es la de la base (contraste, carrito, montos, promos)', () => {
+  // Si lib/ cambia, la comparación de arriba ya no aísla la extracción. Además: en A.3
+  // ninguna regla de precio, promo, cupón ni carrito puede cambiar.
+  const LIB = ['src/lib/contrast.ts', 'src/lib/theme.ts', 'src/lib/cart.ts', 'src/lib/cartAmounts.ts', 'src/lib/promotions.ts', 'src/lib/types.ts', 'src/lib/utils.ts', 'src/lib/tierPurchase.ts', 'src/lib/coupons.ts', 'src/hooks/useTierPurchase.ts', 'src/hooks/useCartPromos.ts', 'src/hooks/useCartCoupon.ts', 'src/context/CartContext.tsx', 'src/context/PromotionsContext.tsx'];
+  assert.equal(git(['diff', '--name-only', BASE, '--', ...LIB]).trim(), '');
 });
