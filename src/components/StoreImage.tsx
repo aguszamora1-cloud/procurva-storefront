@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { transformedSrc, type TransformOpts } from '@/lib/images';
 import { VARIANTES_DE_FOTOS } from '@/lib/fotoBandera';
 import { srcsetDe } from '@/lib/fotoContrato';
+import { escalarSizes, factorDeCobertura } from '@/lib/fotoTamanos';
 import { useFotoResuelta } from '@/hooks/useFotoResuelta';
 
 interface Props extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 'width' | 'height'> {
@@ -23,6 +24,12 @@ interface Props extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, 'src' | 
   sizes?: string;
   /** VIS-02 F2: forzar el original (p. ej. mientras la ficha hace zoom sobre la foto). */
   sinVariantes?: boolean;
+  /**
+   * VIS-02 F2.2: proporción ancho/alto de la caja con `object-cover` (3/4 en las tarjetas). Si la foto es más ancha
+   * que la caja, se pinta escalada por el alto y `sizes` se agranda en la misma proporción (nunca queda blanda).
+   * Si la proporción cambia según la pantalla, va la menor. Con la bandera apagada se ignora.
+   */
+  proporcionCaja?: number;
 }
 
 /**
@@ -51,6 +58,7 @@ function StoreImageClasica({
   decoding = 'async',
   sizes: _sizes,
   sinVariantes: _sinVariantes,
+  proporcionCaja: _proporcionCaja,
   ...rest
 }: Props) {
   const [failed, setFailed] = useState(false);
@@ -96,6 +104,7 @@ function StoreImageConVariantes({
   decoding = 'async',
   sizes,
   sinVariantes,
+  proporcionCaja,
   onError,
   ...rest
 }: Props) {
@@ -107,17 +116,22 @@ function StoreImageConVariantes({
 
   if (!original) return null;
   if (decidido.current?.para !== original) {
-    // Todavía conviene esperar el índice (tope 800 ms): no se pinta nada, la caja ya tiene su lugar.
-    if (sizes && foto.esperar) return null;
+    // Todavía conviene esperar el índice (tope 800 ms): no se baja nada. F2.2: en lugar de la foto va una caja
+    // invisible con las mismas clases, así las fotos cuyo tamaño lo da el propio <img> (miniaturas de 56 px, tarjetas
+    // aspect-square) no dejan el lugar vacío y la página no se corre al llegar la foto.
+    if (sizes && foto.esperar) {
+      return <span aria-hidden="true" className={rest.className} style={{ ...rest.style, display: 'inline-block', visibility: 'hidden' }} />;
+    }
     decidido.current = { para: original, srcset: sizes ? srcsetDe(foto) : undefined };
   }
   const srcset = copiaFallo || sinVariantes ? undefined : decidido.current.srcset;
+  const sizesPintado = srcset && sizes ? escalarSizes(sizes, factorDeCobertura(foto.ancho, foto.alto, proporcionCaja)) : undefined;
 
   return (
     <img
       src={original}
       srcSet={srcset}
-      sizes={srcset ? sizes : undefined}
+      sizes={sizesPintado}
       alt={alt}
       width={width}
       height={height}

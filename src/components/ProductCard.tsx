@@ -76,6 +76,7 @@ export function ProductCard({
               alt={product.name}
               transformWidth={500}
               sizes={sizes}
+              proporcionCaja={3 / 4}
               width={400}
               height={500}
               loading={priority ? 'eager' : 'lazy'}

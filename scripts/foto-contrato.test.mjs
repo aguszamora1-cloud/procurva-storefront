@@ -12,7 +12,7 @@ import { estaCubierta, leerIndice, resolverFoto, srcsetDe } from '../src/lib/fot
 import {
   ESPERA_MAXIMA_MS, REINTENTO_ERROR_MS, VIGENCIA_MS, _reiniciar, asegurarIndice, consultarIndice, resultadoDe, urlDelIndice,
 } from '../src/lib/fotoIndice.ts';
-import { tamanoDeTarjeta } from '../src/lib/fotoTamanos.ts';
+import { tamanoDeTarjeta, escalarSizes, factorDeCobertura, tamanoDeCategoria, tamanoDeEditorial, tamanoDeIndiceDeCategorias, TAMANO_MINIATURA, TAMANO_OTROS_COLORES } from '../src/lib/fotoTamanos.ts';
 
 const HUELLA = 'c524bb1afdda4515876c43bdb7587fdff6ffd3d83406f93574f551541997be02';
 const crudo = readFileSync(new URL('./contratos/imagenes-v1.casos.json', import.meta.url), 'utf8').replace(/\r/g, '');
@@ -289,4 +289,54 @@ test('relacionados y recomendados: px-6 md:px-10 lg:px-16', () => {
 test('con la bandera apagada StoreImage descarta `sizes` (las tarjetas pintan lo mismo que antes)', () => {
   const img = fuente('components/StoreImage.tsx');
   assert.match(img, /sizes: _sizes,/);
+});
+
+// ------------------------------------------------------------------ 5. F2.2: categorías, miniaturas y object-cover
+test('object-cover: una foto más ancha que su caja agranda `sizes` en la misma proporción, tramo por tramo', () => {
+  assert.equal(factorDeCobertura(900, 1200, 3 / 4), 1); // 3:4 en caja 3:4: justo
+  assert.equal(factorDeCobertura(1000, 1500, 3 / 4), 1); // más angosta que la caja: se escala por el ancho
+  assert.ok(Math.abs(factorDeCobertura(1000, 1000, 3 / 4) - 4 / 3) < 1e-9); // cuadrada en 3:4: 1,33 veces el ancho
+  assert.equal(factorDeCobertura(undefined, 1000, 3 / 4), 1);
+  assert.equal(escalarSizes('96px', 1), '96px');
+  assert.equal(escalarSizes('(min-width: 1024px) calc((100vw - 396px) / 4), calc((100vw - 56px) / 2)', 4 / 3),
+    '(min-width: 1024px) calc(calc((100vw - 396px) / 4) * 1.34), calc(calc((100vw - 56px) / 2) * 1.34)');
+  assert.equal(escalarSizes('(min-width: 1200px) 620px, (min-width: 768px) 54vw, 100vw', 1.2),
+    '(min-width: 1200px) calc(620px * 1.2), (min-width: 768px) calc(54vw * 1.2), calc(100vw * 1.2)');
+});
+test('tarjetas de categoría: px-6, gap-3, 2 en celular y 2/3/4 desde tablet; carrusel 46 %; círculo 72/96 px', () => {
+  const s = fuente('components/home/CategoriesSection.tsx');
+  assert.match(s, /<section className="mx-auto max-w-none px-6 py-8 md:py-16">/);
+  assert.match(s, /<div className=\{`grid gap-3 \$\{COLS_CLASS\[categoriesSection\.columns\]\}`\}>/);
+  assert.match(s, /4: 'grid-cols-2 md:grid-cols-4'/);
+  assert.match(s, /4: 'basis-\[46%\] md:basis-\[calc\(\(100%_-_36px\)_\/_4\)\]'/);
+  assert.match(s, /w-\[72px\] shrink-0 flex-col items-center gap-2 md:w-24/);
+  assert.equal(tamanoDeCategoria('overlay', 'grid', 4), '(min-width: 768px) calc((100vw - 84px) / 4), calc((100vw - 60px) / 2)');
+  assert.equal(tamanoDeCategoria('below', 'carousel', 3), '(min-width: 768px) calc((100vw - 72px) / 3), calc((100vw - 48px) * 0.46)');
+  assert.equal(tamanoDeCategoria('circle', 'grid', 2), '(min-width: 768px) 96px, 72px');
+  // La foto propia de la categoría (portada) nunca usa copias.
+  assert.match(s, /const sizesFoto = cat\.imageUrl\s+\? undefined\s+: tamanoDeCategoria\(/);
+  // La sección personalizada pasa sus columnas por contexto (su render queda literal, ver category-layouts.test.mjs).
+  assert.match(fuente('components/home/customSectionNode.tsx'), /<GrillaDeCategorias\.Provider value=\{\{ modo: 'grid', columnas: n === 2 \|\| n === 3 \|\| n === 4 \? n : 3 \}\}>/);
+});
+test('editorial: sólo las tarjetas chicas usan copias; franjas y grandes, el original', () => {
+  const e = fuente('components/home/CategoryEditorial.tsx');
+  assert.match(e, /<div className="grid grid-cols-2 gap-3 md:grid-cols-6">/);
+  assert.match(e, /sizes=\{grande \? undefined : tamanoDeEditorial\(slot\.mobile, slot\.desktop\)\}/);
+  assert.doesNotMatch(fuente('components/home/CategoryStripes.tsx'), /sizes=/);
+  assert.equal(tamanoDeEditorial('half', 'third'), '(min-width: 768px) calc((100vw - 72px) / 3), calc((100vw - 60px) / 2)');
+  assert.match(fuente('components/home/CategoryFeatureTile.tsx'), /const conCopias = VARIANTES_DE_FOTOS && !!sizes && !cat\.imageUrl;/);
+});
+test('página de categorías: px-6, gap-2 y gap-5 desde 1024 px', () => {
+  assert.match(fuente('pages/CategoriesIndex.tsx'), /<div className=\{`grid gap-2 lg:gap-5 \$\{categoryGridCols\(categories\.length\)\}`\}>/);
+  assert.equal(tamanoDeIndiceDeCategorias(8), '(min-width: 1024px) calc((100vw - 108px) / 4), (min-width: 768px) calc((100vw - 72px) / 4), calc((100vw - 56px) / 2)');
+});
+test('miniaturas: todas declaran el mismo ancho y la de la foto inicial de la ficha, el de la principal', () => {
+  assert.equal(TAMANO_MINIATURA, '96px');
+  for (const r of ['components/CartDrawer.tsx', 'pages/Cart.tsx', 'components/OutfitForProductBlock.tsx']) assert.match(fuente(r), /sizes=\{TAMANO_MINIATURA\}/);
+  for (const r of ['components/OtherColorsBlock.tsx', 'components/ComplementaryBlock.tsx', 'components/OrderBumpOffer.tsx']) assert.match(fuente(r), /<FotoMiniatura[\s>]/);
+  assert.match(fuente('components/ProductGallery.tsx'), /sizes=\{item\.src === primeraFoto\.current \? TAMANO_PRINCIPAL : TAMANO_MINIATURA\}/);
+  assert.match(TAMANO_OTROS_COLORES, /^\(min-width: 1200px\) 230px/);
+});
+test('con la bandera apagada FotoMiniatura es el mismo <img> de siempre', () => {
+  assert.match(fuente('components/FotoMiniatura.tsx'), /if \(!VARIANTES_DE_FOTOS\) return <img src=\{src\} alt=\{alt\} \{\.\.\.rest\} \/>;/);
 });

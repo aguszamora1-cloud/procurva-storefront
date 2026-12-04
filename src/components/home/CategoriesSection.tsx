@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Tag } from 'lucide-react';
 import type { Product } from '@/lib/types';
@@ -9,6 +9,9 @@ import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { SectionHeader } from '@/components/SectionHeader';
 import { CarouselRow } from '@/components/CarouselRow';
 import { CategoriesFeatureSection } from '@/components/home/CategoriesFeatureSection';
+import { StoreImage } from '@/components/StoreImage';
+import { VARIANTES_DE_FOTOS } from '@/lib/fotoBandera';
+import { tamanoDeCategoria } from '@/lib/fotoTamanos';
 
 export type CardStyle = 'overlay' | 'below' | 'full' | 'circle';
 
@@ -60,13 +63,29 @@ const CAROUSEL_ITEM_CLASS: Record<2 | 3 | 4, string> = {
 // Degradado del estilo "overlay": oscuro abajo, transparente arriba del 55%.
 const OVERLAY_GRADIENT = 'linear-gradient(to top, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0) 55%)';
 
-/** Imagen de la card (con hover-zoom) o placeholder si la categoría no tiene foto. */
-function CardImage({ img, name }: { img: string | null; name: string }) {
+/**
+ * Imagen de la card (con hover-zoom) o placeholder si la categoría no tiene foto.
+ * VIS-02 F2.2: con la bandera prendida y `sizes` (sólo cuando la foto es la de un producto), copias livianas; la
+ * caja es cuadrada en todos los estilos. Con la bandera apagada, el mismo <img> de siempre.
+ */
+function CardImage({ img, name, sizes }: { img: string | null; name: string; sizes?: string }) {
   if (!img) {
     return (
       <div className="absolute inset-0 flex items-center justify-center bg-secondary">
         <Tag className="h-8 w-8 text-on-surface/15" />
       </div>
+    );
+  }
+  if (VARIANTES_DE_FOTOS && sizes) {
+    return (
+      <StoreImage
+        src={img}
+        alt={name}
+        loading="lazy"
+        sizes={sizes}
+        proporcionCaja={1}
+        className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+      />
     );
   }
   return (
@@ -78,6 +97,13 @@ function CardImage({ img, name }: { img: string | null; name: string }) {
     />
   );
 }
+
+/**
+ * VIS-02 F2.2: grilla en la que está la tarjeta, para el ancho de su foto. Sin este contexto, la de la sección fija
+ * (configuración de la tienda). La sección personalizada lo provee desde afuera (customSectionNode) con sus propias
+ * columnas: así el render de las dos secciones queda igual que en main (lo exige scripts/category-layouts.test.mjs).
+ */
+export const GrillaDeCategorias = createContext<{ modo: 'grid' | 'carousel'; columnas: 2 | 3 | 4 } | null>(null);
 
 /**
  * Tarjeta de categoría. El nombre SIEMPRE sale de la categoría real (no hay
@@ -96,6 +122,16 @@ export function CategoryCard({
   className?: string;
 }) {
   const img = cat.imageUrl ?? categoryImage(products, cat.name);
+  // VIS-02 F2.2: ancho de la tarjeta. La foto propia de la categoría es una portada (F5): sin copias.
+  const { categoriesDisplayMode, categoriesSection } = useStore();
+  const grilla = useContext(GrillaDeCategorias);
+  const sizesFoto = cat.imageUrl
+    ? undefined
+    : tamanoDeCategoria(
+        style,
+        grilla?.modo ?? (categoriesDisplayMode === 'carousel' ? 'carousel' : 'grid'),
+        grilla?.columnas ?? categoriesSection.columns,
+      );
   const to = `/categoria/${encodeURIComponent(cat.name)}`;
   const base = `group block overflow-hidden rounded-xl bg-secondary ${className}`;
 
@@ -105,7 +141,7 @@ export function CategoryCard({
     return (
       <Link to={to} className="group flex w-[72px] shrink-0 flex-col items-center gap-2 md:w-24">
         <div className="relative aspect-square w-full overflow-hidden rounded-full bg-secondary">
-          <CardImage img={img} name={cat.name} />
+          <CardImage img={img} name={cat.name} sizes={sizesFoto} />
         </div>
         <span className="w-full truncate text-center font-heading text-[calc(12px_*_var(--font-scale,1))] font-medium uppercase tracking-[0.5px] text-on-surface md:text-[calc(14px_*_var(--font-scale,1))]">
           {cat.name}
@@ -119,7 +155,7 @@ export function CategoryCard({
     return (
       <Link to={to} className={`${base} border border-line`}>
         <div className="relative aspect-square overflow-hidden">
-          <CardImage img={img} name={cat.name} />
+          <CardImage img={img} name={cat.name} sizes={sizesFoto} />
         </div>
         <div className="px-3 py-2.5">
           <span className="font-heading text-[calc(13px_*_var(--font-scale,1))] font-medium uppercase tracking-[0.5px] text-on-surface md:text-[calc(15px_*_var(--font-scale,1))]">
@@ -134,7 +170,7 @@ export function CategoryCard({
   if (style === 'full') {
     return (
       <Link to={to} className={`relative aspect-square ${base}`}>
-        <CardImage img={img} name={cat.name} />
+        <CardImage img={img} name={cat.name} sizes={sizesFoto} />
         <div
           className="absolute inset-0 flex items-center justify-center p-4"
           style={{ background: 'rgba(0,0,0,0.35)' }}
@@ -150,7 +186,7 @@ export function CategoryCard({
   // Overlay (default): degradado abajo + nombre abajo-izquierda.
   return (
     <Link to={to} className={`relative aspect-square ${base}`}>
-      <CardImage img={img} name={cat.name} />
+      <CardImage img={img} name={cat.name} sizes={sizesFoto} />
       <div className="absolute inset-0" style={{ background: OVERLAY_GRADIENT }} />
       <span className="absolute bottom-3 left-3 right-3 font-heading text-[calc(14px_*_var(--font-scale,1))] font-medium uppercase tracking-[0.5px] text-white md:text-[calc(16px_*_var(--font-scale,1))]">
         {cat.name}

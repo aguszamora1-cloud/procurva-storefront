@@ -5,6 +5,7 @@ import { useCartPromos } from '@/hooks/useCartPromos';
 import { useCartCoupon } from '@/hooks/useCartCoupon';
 import { useStore, useStoreType } from '@/context/StoreProvider';
 import { StoreImage } from '@/components/StoreImage';
+import { TAMANO_MINIATURA } from '@/lib/fotoTamanos';
 import { CouponCartBox } from '@/components/CouponCartBox';
 import { FreeShippingProgress } from '@/components/FreeShippingProgress';
 import { Seo } from '@/components/Seo';
@@ -60,7 +61,7 @@ export function Cart() {
             <div key={row.key} className="flex gap-4 border-b border-line py-5">
               <div className="h-28 w-24 shrink-0 overflow-hidden bg-secondary">
                 {row.image && (
-                  <StoreImage src={row.image} alt={row.name} transformWidth={200} width={96} height={112} className="h-full w-full object-cover" />
+                  <StoreImage src={row.image} alt={row.name} transformWidth={200} width={96} height={112} sizes={TAMANO_MINIATURA} proporcionCaja={96 / 112} className="h-full w-full object-cover" />
                 )}
               </div>
               <div className="flex flex-1 flex-col">

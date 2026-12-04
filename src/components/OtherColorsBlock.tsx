@@ -1,4 +1,8 @@
 import { useMemo, useState } from 'react';
+import { FotoMiniatura } from '@/components/FotoMiniatura';
+import { StoreImage } from '@/components/StoreImage';
+import { VARIANTES_DE_FOTOS } from '@/lib/fotoBandera';
+import { TAMANO_OTROS_COLORES } from '@/lib/fotoTamanos';
 import { Check } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useWholesalePricing } from '@/context/WholesalePricingContext';
@@ -123,7 +127,7 @@ export function OtherColorsBlock({ product, selectedColor, className }: Props) {
             <div className="rounded-xl border border-line/70 p-2">
               <div className="flex items-center gap-3">
                 <div className="h-12 w-12 flex-shrink-0 overflow-hidden rounded-lg bg-secondary">
-                  {thumb && <img src={thumb} alt="" className="h-full w-full object-cover" />}
+                  {thumb && <FotoMiniatura src={thumb} alt="" className="h-full w-full object-cover" />}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium text-text">{color}</p>
@@ -162,7 +166,12 @@ export function OtherColorsBlock({ product, selectedColor, className }: Props) {
                 className={`flex flex-col gap-1.5 rounded-xl border border-line/70 p-2 ${isSelected && !ink.aa ? 'opacity-60' : ''}`}
               >
                 {thumb ? (
-                  <img src={thumb} alt="" className={`aspect-square w-full rounded-lg object-cover${isSelected && ink.aa ? ' opacity-60' : ''}`} />
+                  VARIANTES_DE_FOTOS ? (
+                    // VIS-02 F2.2: tarjeta de 2 por fila, no miniatura: su propio ancho.
+                    <StoreImage src={thumb} alt="" sizes={TAMANO_OTROS_COLORES} proporcionCaja={1} className={`aspect-square w-full rounded-lg object-cover${isSelected && ink.aa ? ' opacity-60' : ''}`} />
+                  ) : (
+                    <img src={thumb} alt="" className={`aspect-square w-full rounded-lg object-cover${isSelected && ink.aa ? ' opacity-60' : ''}`} />
+                  )
                 ) : (
                   <div className={`aspect-square w-full rounded-lg bg-secondary${isSelected && ink.aa ? ' opacity-60' : ''}`} />
                 )}
