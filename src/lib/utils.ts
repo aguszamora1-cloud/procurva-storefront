@@ -5,6 +5,7 @@ import {
   priceForSize,
   priceForSizeOrNull,
   sizePriceRange,
+  type VariantRef,
   type HasSizeAdjustments,
 } from './sizePrice';
 
@@ -183,16 +184,19 @@ export function getPriceInfo(
   > &
     HasSizeAdjustments,
   /**
-   * Talle elegido. Si el producto tiene precio por talle
+   * Variante elegida ({ size, color }). Si esa variante tiene precio propio
    * (products.size_price_adjustments), el ajuste se aplica sobre TODOS los
    * precios que salen de acá — el principal, el de tarjeta, el de contado y el
    * tachado. El tachado también: si sólo subiera el precio y no el de lista, un
    * talle con recargo mostraría un "% OFF" inflado que no existe.
    *
+   * Hay que pasar también el COLOR: el precio se carga por talle y color, y con
+   * el talle solo no se encuentra el de una variante.
+   *
    * Sin talle (las cards del listado, donde todavía no se eligió) devuelve el
    * precio de la ficha: para esos casos está sizePriceRange, que da el "Desde".
    */
-  size?: string | null,
+  variant?: VariantRef,
 ): PriceInfo {
   const base = Number(product.retail_price ?? 0);
   const cardRaw = Number(product.retail_price_card ?? 0);
@@ -215,10 +219,10 @@ export function getPriceInfo(
   // tarjeta?, ¿la transferencia es más barata?, ¿el de lista es mayor?) dan
   // igual antes que después, y así hay UN solo lugar donde se aplica —el mismo
   // que espeja storefront_size_price en SQL.
-  const mainPrice = priceForSize(mainPriceRaw, product, size);
-  const cardPrice = priceForSize(cardPriceRaw, product, size);
-  const cashPrice = priceForSizeOrNull(cashPriceRaw, product, size);
-  const comparePrice = priceForSizeOrNull(comparePriceRaw, product, size);
+  const mainPrice = priceForSize(mainPriceRaw, product, variant);
+  const cardPrice = priceForSize(cardPriceRaw, product, variant);
+  const cashPrice = priceForSizeOrNull(cashPriceRaw, product, variant);
+  const comparePrice = priceForSizeOrNull(comparePriceRaw, product, variant);
 
   const cashDiscountPct = cashPrice && cardPrice > 0 ? Math.round(((cardPrice - cashPrice) / cardPrice) * 100) : 0;
   const compareDiscountPct = comparePrice
@@ -230,18 +234,29 @@ export function getPriceInfo(
 
 /**
  * Precio a mostrar en una card del listado, donde no hay talle elegido. Con
- * precio por talle el producto no tiene UN precio: se devuelve el más barato y
- * `fromPrice` en true para que la card anteponga "Desde".
+ * precio por variante el producto no tiene UN precio: se devuelve el más barato
+ * y `fromPrice` en true para que la card anteponga "Desde".
+ *
+ * `color` (o el `variant_color` de una card separada por color) acota el
+ * rango a las variantes de ese color: el "Desde" de la card roja no puede salir
+ * del precio de la negra.
  */
 export function listPriceInfo(
   product: Pick<
     Product,
     'retail_price' | 'retail_price_card' | 'retail_price_transfer' | 'compare_at_price'
   > &
-    HasSizeAdjustments & { product_variants?: Array<{ size: string | null }> },
+    HasSizeAdjustments & {
+      product_variants?: Array<{ size: string | null; color?: string | null }>;
+      variant_color?: string | null;
+    },
+  color?: string | null,
 ): PriceInfo & { fromPrice: boolean } {
   const info = getPriceInfo(product);
-  const sizes = product.product_variants?.map((v) => v.size) ?? [];
+  const all = product.product_variants ?? [];
+  const wanted = color ?? product.variant_color ?? null;
+  const ofColor = wanted ? all.filter((v) => v.color === wanted) : [];
+  const sizes = ofColor.length ? ofColor : all;
   const main = sizePriceRange(info.mainPrice, product, sizes);
   if (!main.varies) return { ...info, fromPrice: false };
   // Todo baja al talle más barato en bloque, para que el "% OFF" y la línea de
