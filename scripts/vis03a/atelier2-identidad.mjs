@@ -39,6 +39,10 @@ let outDir = resolve(repoRoot, 'node_modules/.cache/vis03a/identidad');
 let mutant = null;
 /** --pantallas inicio,ficha,…: sólo esas (más carrito+eventos si está «ficha»). Por defecto, todas. */
 let only = null;
+const extraProducts = {};
+const colorPromos = {};
+/** Promo por color de la tienda que se está comparando (el recorrido es secuencial). */
+let currentPromo = null;
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--par') {
     const [name, urls] = argv[++i].split('=');
@@ -47,9 +51,23 @@ for (let i = 0; i < argv.length; i++) {
   } else if (argv[i] === '--salida') outDir = resolve(argv[++i]);
   else if (argv[i] === '--mutante') mutant = argv[++i];
   else if (argv[i] === '--pantallas') only = new Set(argv[++i].split(','));
+  // --producto tienda=/producto/<id>[:Color]: productos extra (escalones, promo por color) con ficha, carrito y eventos.
+  else if (argv[i] === '--producto') {
+    const [name, spec] = argv[++i].split('=');
+    const [path, color] = spec.split(':');
+    (extraProducts[name] ||= []).push({ path, color: color ?? null });
+  }
+  // --promo-color tienda=<productId>|<Color>|<pct>: promo por color SINTÉTICA, sólo en la lectura del
+  // navegador (no escribe nada), idéntica en control, candidato y Classic. Para probar la promo por
+  // color cuando la tienda real no tiene ninguna.
+  else if (argv[i] === '--promo-color') {
+    const [name, spec] = argv[++i].split('=');
+    const [productId, color, pct] = spec.split('|');
+    colorPromos[name] = { productId, color, pct: Number(pct) };
+  }
 }
 if (!pairs.length) {
-  console.error('Uso: --par tienda=http://control,http://candidato [--par …] [--salida dir] [--mutante css|texto]');
+  console.error('Uso: --par tienda=http://control,http://candidato [--par …] [--producto tienda=/producto/id[:Color]] [--promo-color tienda=id|Color|pct] [--salida dir] [--mutante css|texto|precio]');
   process.exit(2);
 }
 mkdirSync(outDir, { recursive: true });
@@ -75,8 +93,16 @@ const PIXEL_ATTEMPTS = 3;
 
 const stats = { blocked: 0, thirdParty: 0 };
 
-async function newContext(browser, vp, { isCandidate = false } = {}) {
+async function newContext(browser, vp, { isCandidate = false, seedCart = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.mobile, hasTouch: vp.mobile, deviceScaleFactor: 1, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
+  if (seedCart) {
+    // El MISMO carrito en el control y en el candidato, cargado una sola vez antes del código de la tienda.
+    await ctx.addInitScript((cart) => {
+      if (sessionStorage.getItem('__vis03aSeeded')) return;
+      sessionStorage.setItem('__vis03aSeeded', '1');
+      localStorage.setItem('procurva_storefront_cart_v1', JSON.stringify(cart));
+    }, seedCart);
+  }
   await ctx.route('**/*', (r) => {
     const q = r.request();
     const u = new URL(q.url());
@@ -84,6 +110,7 @@ async function newContext(browser, vp, { isCandidate = false } = {}) {
     const supabase = u.hostname.endsWith('.supabase.co');
     if (!local && !supabase && !/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) { stats.thirdParty++; return r.abort(); }
     if (supabase && (/\/functions\/v1\//.test(u.pathname) || (!['GET', 'HEAD', 'OPTIONS'].includes(q.method()) && !READ_RPC.test(u.pathname)))) { stats.blocked++; return r.abort(); }
+    if (supabase && currentPromo && q.method() === 'GET' && u.pathname.endsWith('/rest/v1/ecommerce_promotions')) return injectPromo(r, isCandidate);
     return r.continue();
   });
   await ctx.addInitScript(({ mutant, isCandidate }) => {
@@ -109,6 +136,26 @@ async function newContext(browser, vp, { isCandidate = false } = {}) {
     }
   }, { mutant, isCandidate });
   return ctx;
+}
+
+/** Agrega la promo por color sintética a la lectura real de promociones (sólo en el navegador). */
+async function injectPromo(route, isCandidate) {
+  const res = await route.fetch();
+  let list = [];
+  try { list = await res.json(); } catch { list = []; }
+  if (!Array.isArray(list)) return route.fulfill({ response: res });
+  const p = currentPromo;
+  // --mutante precio: el candidato recibe 5 puntos más de descuento (tiene que verse en precio y carrito).
+  const pct = mutant === 'precio' && isCandidate ? p.pct + 5 : p.pct;
+  list.push({
+    id: 'vis03a-promo-color', company_id: list[0]?.company_id ?? null, name: 'VIS03A color', description: null,
+    promo_type: 'automatic', discount_type: 'percentage', discount_value_minorista: pct, discount_value_mayorista: pct,
+    channel: 'both', scope: 'products', starts_at: null, ends_at: null, stackable_with_coupons: true,
+    min_purchase_amount: null, max_discount_amount: null, badge_text: null, badge_color: null, show_countdown: null,
+    banner_image_url: null, is_active: true, min_quantity: null, quantity_message: null,
+    ecommerce_promotion_items: [{ item_type: 'product_color', item_id: `${p.productId}|${p.color}` }],
+  });
+  return route.fulfill({ response: res, json: list });
 }
 
 async function settle(page) {
@@ -171,17 +218,32 @@ async function pixelDiff(browser, a, b) {
   return r;
 }
 
-async function capture(browser, url, vp, isCandidate) {
-  const ctx = await newContext(browser, vp, { isCandidate });
+/**
+ * Captura de una pantalla. `seed`: carrito precargado (idéntico en los dos lados).
+ * `action`: 'bolsa' abre la bolsa lateral; 'mas' toca «+» en la primera fila editable
+ * de la bolsa (cambio de cantidad). Devuelve además el carrito guardado al final.
+ */
+async function capture(browser, url, vp, isCandidate, { seed = null, action = null } = {}) {
+  const ctx = await newContext(browser, vp, { isCandidate, seedCart: seed });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message.slice(0, 120)));
   await page.goto(url, { waitUntil: 'domcontentloaded' });
   await settle(page);
+  if (action === 'bolsa' || action === 'mas') {
+    await page.locator('.a2-hd__bag').first().click();
+    await page.waitForSelector('.a2-bag', { timeout: 10000 }).catch(() => errors.push('no abrió la bolsa'));
+    await page.waitForTimeout(500);
+    if (action === 'mas') {
+      const plus = page.locator('.a2-bag button[aria-label^="Sumar"], .a2-bag button[aria-label*="más" i]').first();
+      if (await plus.count()) { await plus.click(); await page.waitForTimeout(600); } else errors.push('sin botón «+» en la bolsa');
+    }
+  }
   const snap = await snapshot(page);
-  const png = await page.screenshot({ fullPage: true });
+  const png = await page.screenshot({ fullPage: !action });
+  const cart = await page.evaluate(() => localStorage.getItem('procurva_storefront_cart_v1'));
   await ctx.close();
-  return { ...snap, png, errors };
+  return { ...snap, png, errors, cart };
 }
 
 /** Datos de prueba de la tienda, tomados del control: una categoría y un producto con stock. */
@@ -197,27 +259,53 @@ async function discover(browser, base) {
   // Primer producto con un talle disponible en la ficha de Atelier 2.
   let pick = null;
   for (const path of products.slice(0, 12)) {
-    await page.goto(`${base}${withQ(path)}`, { waitUntil: 'domcontentloaded' });
-    await settle(page);
-    const opt = await page.evaluate(() => {
-      const free = (sel) => [...document.querySelectorAll(sel)].filter((b) => !b.disabled && !/sin stock/.test(b.getAttribute('aria-label') || ''));
-      const colors = free('.a2-pdp button[aria-pressed]:not([aria-label^="Talle"])');
-      const color = colors[0]?.getAttribute('aria-label') ?? null;
-      return { color, hasTier: !!document.querySelector('.a2-pdp [class*="tier"]') };
-    });
-    if (opt.hasTier) continue; // los escalones se comparan aparte (C4 estático)
-    if (opt.color) await page.click(`.a2-pdp button[aria-label="${opt.color.replace(/"/g, '\\"')}"]`);
-    const size = await page.evaluate(() => {
-      const b = [...document.querySelectorAll('.a2-pdp button[aria-label^="Talle "]')].find((x) => !x.disabled && !/sin stock/.test(x.getAttribute('aria-label')));
-      return b ? b.getAttribute('aria-label').replace(/^Talle /, '') : null;
-    });
-    const anySize = await page.$('.a2-pdp button[aria-label^="Talle "]');
-    if (anySize && !size) continue;
-    pick = { path, color: opt.color, size };
+    const opt = await pickFor(page, base, path);
+    if (!opt || opt.hasTier) continue; // los escalones van como producto extra (--producto)
+    pick = opt;
     break;
   }
   await ctx.close();
   return { category, product: pick };
+}
+
+/**
+ * En la ficha de Atelier 2: un color (el pedido, o el primero disponible) y un talle con
+ * stock. null si no hay talle disponible para ese color.
+ */
+async function pickFor(page, base, path, wantColor = null) {
+  await page.goto(`${base}${withQ(path)}`, { waitUntil: 'domcontentloaded' });
+  await settle(page);
+  const opt = await page.evaluate((want) => {
+    const free = (sel) => [...document.querySelectorAll(sel)].filter((b) => !b.disabled && !/sin stock/.test(b.getAttribute('aria-label') || ''));
+    const colors = free('.a2-pdp button[aria-pressed]:not([aria-label^="Talle"])').map((b) => b.getAttribute('aria-label'));
+    return { color: want && colors.includes(want) ? want : colors[0] ?? null, hasTier: !!document.querySelector('.a2-pdp [class*="tier"]') };
+  }, wantColor);
+  if (wantColor && opt.color !== wantColor) return null;
+  if (opt.color) await page.click(`.a2-pdp button[aria-label="${opt.color.replace(/"/g, '\\"')}"]`);
+  const size = await page.evaluate(() => {
+    const b = [...document.querySelectorAll('.a2-pdp button[aria-label^="Talle "]')].find((x) => !x.disabled && !/sin stock/.test(x.getAttribute('aria-label')));
+    return b ? b.getAttribute('aria-label').replace(/^Talle /, '') : null;
+  });
+  const anySize = await page.$('.a2-pdp button[aria-label^="Talle "]');
+  if (anySize && !size) return null;
+  return { path, color: opt.color, size, hasTier: opt.hasTier };
+}
+
+/**
+ * Carrito de prueba para la bolsa: la línea real que agregó Atelier 2 más un escalón,
+ * una curva y un pack del mismo producto (mismas formas que agrupa Classic). Es la
+ * MISMA entrada en el control y en el candidato.
+ */
+function seedCartFrom(line) {
+  if (!line) return null;
+  const g = { ...line, qty: 1, promo_id: undefined };
+  const tier = (v, n) => ({ ...g, variant_id: `${line.variant_id}-t${n}`, unit_price: Math.round(line.unit_price * 0.85), unit_price_original: line.unit_price, source: 'tier', tierGroupId: 'vis03a-g', tierLabel: 'Lleva 2 — 15% OFF', size: v });
+  return [
+    { ...line, qty: 2 },
+    tier(line.size ?? 'M', 1), tier(line.size ?? 'L', 2),
+    ...['S', 'M', 'L'].map((s, i) => ({ ...g, variant_id: `${line.variant_id}-c${i}`, size: s, source: 'curva', curves: 1 })),
+    ...['S', 'M'].map((s, i) => ({ ...g, variant_id: `${line.variant_id}-p${i}`, size: s, qty: 3, source: 'pack', packId: 'vis03a-pk', packLabel: 'Pack x6', packs: 1 })),
+  ];
 }
 
 /** Agrega desde la ficha y devuelve la línea del carrito y las llamadas al píxel. */
@@ -244,55 +332,97 @@ async function addFrom(browser, base, prod, kind) {
 
 const results = [];
 const fail = [];
+
+/** Una pantalla en el control y en el candidato: texto, estructura, píxeles (con reintentos) y, si hay carrito precargado, el carrito final. */
+async function compareScreen(pair, id, path, vp, opts = {}) {
+  let a, b, px;
+  const tries = [];
+  for (let attempt = 0; attempt < PIXEL_ATTEMPTS; attempt++) {
+    a = await capture(browser, `${pair.base}${withQ(path)}`, vp, false, opts);
+    b = await capture(browser, `${pair.cand}${withQ(path)}`, vp, true, opts);
+    px = await pixelDiff(browser, a.png, b.png);
+    tries.push(px.distintos);
+    if (px.distintos === 0 || a.text !== b.text || a.structure !== b.structure) break;
+  }
+  const sameCart = !opts.seed || a.cart === b.cart;
+  const row = { tienda: pair.name, pantalla: id, ancho: vp.id, texto: a.text === b.text ? 'igual' : 'DISTINTO', estructura: a.structure === b.structure ? 'igual' : 'DISTINTA', pixeles: px.distintos === -1 ? `tamaño ${px.tam}` : px.distintos, carrito: opts.seed ? (sameCart ? 'igual' : 'DISTINTO') : '', intentos: tries.join('/'), errores: [...a.errors, ...b.errors].length };
+  results.push(row);
+  const tag = `${pair.name}-${id}-${vp.id}`;
+  writeFileSync(resolve(outDir, `${tag}-control.png`), a.png);
+  writeFileSync(resolve(outDir, `${tag}-candidato.png`), b.png);
+  // Diagnóstico: con texto, estructura o carrito distintos se guardan los dos lados.
+  if (a.text !== b.text || a.structure !== b.structure || !sameCart) {
+    for (const [side, c] of [['control', a], ['candidato', b]]) {
+      writeFileSync(resolve(outDir, `${tag}-${side}-estructura.txt`), c.structure.split('>').join('\n'));
+      writeFileSync(resolve(outDir, `${tag}-${side}-texto.txt`), c.text);
+      if (opts.seed) writeFileSync(resolve(outDir, `${tag}-${side}-carrito.json`), c.cart ?? 'null');
+    }
+  }
+  if (row.texto !== 'igual' || row.estructura !== 'igual' || px.distintos !== 0 || !sameCart) fail.push(`${tag}: texto ${row.texto}, estructura ${row.estructura}, píxeles ${row.pixeles}${opts.seed ? `, carrito ${row.carrito}` : ''}`);
+  if (row.errores) fail.push(`${tag}: ${row.errores} error(es) de página: ${[...a.errors, ...b.errors].join(' | ')}`);
+  console.log(`  ${id.padEnd(14)} ${vp.id.padEnd(10)} texto ${row.texto} · estructura ${row.estructura} · píxeles ${row.pixeles}${opts.seed ? ` · carrito ${row.carrito}` : ''}${tries.length > 1 ? ` (intentos ${row.intentos})` : ''}${row.errores ? ` · ${row.errores} errores` : ''}`);
+}
+
+/**
+ * Línea del carrito y eventos: Atelier 2 en el CONTROL, Atelier 2 en el CANDIDATO y Classic
+ * tienen que dar exactamente lo mismo. Devuelve la línea (para la bolsa precargada).
+ */
+async function cartParity(pair, prod, label) {
+  const tplBase = await addFrom(browser, pair.base, prod, 'atelier2');
+  const tplCand = await addFrom(browser, pair.cand, prod, 'atelier2');
+  const classic = await addFrom(browser, pair.cand, prod, 'classic');
+  const j = (x) => JSON.stringify(x);
+  const sameCart = j(tplCand.cart) === j(classic.cart) && j(tplCand.cart) === j(tplBase.cart) && tplCand.cart.length === 1;
+  const sameEvents = j(tplCand.events) === j(classic.events) && j(tplCand.events) === j(tplBase.events) && tplCand.events.length === 2;
+  const prices = [tplBase, tplCand, classic].map((x) => x.cart[0]?.unit_price ?? '—').join(' / ');
+  console.log(`  ${label.padEnd(14)} carrito control A2 / candidato A2 / Classic: ${sameCart ? 'MISMA línea' : 'DISTINTA'} (unit_price ${prices})`);
+  console.log(`  ${''.padEnd(14)} eventos: ${sameEvents ? 'iguales' : 'DISTINTOS'} (${tplCand.events.map((e) => e.evento).join(', ') || 'ninguno'})`);
+  writeFileSync(resolve(outDir, `${pair.name}-${label}-carrito-eventos.json`), JSON.stringify({ atelier2Control: tplBase, atelier2Candidato: tplCand, classic }, null, 2));
+  if (!sameCart) fail.push(`${pair.name} ${label}: la línea del carrito difiere (control A2 / candidato A2 / Classic)`);
+  if (!sameEvents) fail.push(`${pair.name} ${label}: los eventos del píxel difieren (control A2 / candidato A2 / Classic)`);
+  results.push({ tienda: pair.name, pantalla: `${label} carrito+eventos`, ancho: 'escritorio', texto: sameCart ? 'igual' : 'DISTINTO', estructura: sameEvents ? 'igual' : 'DISTINTA', pixeles: '', errores: 0 });
+  return tplBase.cart[0] ?? null;
+}
+
+const want = (id) => !only || only.has(id) || (id.startsWith('ficha') && only.has('ficha')) || (id.startsWith('bolsa') && only.has('bolsa'));
 const browser = await chromium.launch();
 try {
   for (const pair of pairs) {
+    currentPromo = colorPromos[pair.name] ?? null;
+    if (currentPromo) console.log(`\n${pair.name}: promo por color SINTÉTICA (sólo lectura del navegador) ${currentPromo.pct}% en ${currentPromo.productId} · ${currentPromo.color}`);
     const data = await discover(browser, pair.base);
+    // Productos extra (escalones, promo por color): color y talle elegidos en el control.
+    const extras = [];
+    if (extraProducts[pair.name]?.length) {
+      const ctx = await newContext(browser, VIEWPORTS[0]);
+      const page = await ctx.newPage();
+      for (const [n, spec] of extraProducts[pair.name].entries()) {
+        const opt = await pickFor(page, pair.base, spec.path, spec.color);
+        if (opt) extras.push({ ...opt, label: `ficha-extra${n + 1}` });
+        else fail.push(`${pair.name}: el producto extra ${spec.path}${spec.color ? ` (${spec.color})` : ''} no tiene un talle disponible`);
+      }
+      await ctx.close();
+    }
+    console.log(`\n${pair.name}: control ${pair.base} · candidato ${pair.cand} · producto ${data.product ? `${data.product.path} (${data.product.color ?? 'sin color'} / ${data.product.size ?? 'sin talle'})` : 'NINGUNO'}`);
+    for (const x of extras) console.log(`  extra ${x.label}: ${x.path} (${x.color ?? 'sin color'} / ${x.size ?? 'sin talle'}${x.hasTier ? ', con escalones' : ''})`);
+
+    // 1) Carrito y eventos: primero, porque la línea real arma la bolsa precargada.
+    let line = null;
+    if (data.product && want('ficha')) line = await cartParity(pair, data.product, 'ficha');
+    else if (!data.product) fail.push(`${pair.name}: no encontré un producto con stock para comparar el carrito`);
+    for (const x of extras) if (want(x.label)) await cartParity(pair, x, x.label);
+    const seed = seedCartFrom(line);
+
+    // 2) Pantallas.
     const pages = [['inicio', '/'], ['catalogo', '/productos']];
     if (data.category) pages.push(['categoria', data.category]);
     if (data.product) pages.push(['ficha', data.product.path]);
+    for (const x of extras) pages.push([x.label, x.color ? `${x.path}?color=${encodeURIComponent(x.color)}` : x.path]);
     pages.push(['carrito', '/carrito']);
-    console.log(`\n${pair.name}: control ${pair.base} · candidato ${pair.cand} · producto ${data.product ? `${data.product.path} (${data.product.color ?? 'sin color'} / ${data.product.size ?? 'sin talle'})` : 'NINGUNO'}`);
+    if (seed) pages.push(['bolsa', '/carrito', { seed }], ['bolsa-lateral', '/', { seed, action: 'bolsa' }], ['bolsa-mas', '/', { seed, action: 'mas' }]);
     for (const vp of VIEWPORTS) {
-      for (const [id, path] of pages.filter(([pid]) => !only || only.has(pid))) {
-        let a, b, px;
-        const tries = [];
-        for (let attempt = 0; attempt < PIXEL_ATTEMPTS; attempt++) {
-          a = await capture(browser, `${pair.base}${withQ(path)}`, vp, false);
-          b = await capture(browser, `${pair.cand}${withQ(path)}`, vp, true);
-          px = await pixelDiff(browser, a.png, b.png);
-          tries.push(px.distintos);
-          if (px.distintos === 0 || a.text !== b.text || a.structure !== b.structure) break;
-        }
-        const row = { tienda: pair.name, pantalla: id, ancho: vp.id, texto: a.text === b.text ? 'igual' : 'DISTINTO', estructura: a.structure === b.structure ? 'igual' : 'DISTINTA', pixeles: px.distintos === -1 ? `tamaño ${px.tam}` : px.distintos, intentos: tries.join('/'), errores: [...a.errors, ...b.errors].length };
-        results.push(row);
-        const tag = `${pair.name}-${id}-${vp.id}`;
-        writeFileSync(resolve(outDir, `${tag}-control.png`), a.png);
-        writeFileSync(resolve(outDir, `${tag}-candidato.png`), b.png);
-        // Diagnóstico: con texto o estructura distintos se guardan los dos lados (un elemento por línea).
-        if (a.text !== b.text || a.structure !== b.structure) {
-          for (const [side, c] of [['control', a], ['candidato', b]]) {
-            writeFileSync(resolve(outDir, `${tag}-${side}-estructura.txt`), c.structure.split('>').join('\n'));
-            writeFileSync(resolve(outDir, `${tag}-${side}-texto.txt`), c.text);
-          }
-        }
-        if (row.texto !== 'igual' || row.estructura !== 'igual' || px.distintos !== 0) fail.push(`${tag}: texto ${row.texto}, estructura ${row.estructura}, píxeles ${row.pixeles}`);
-        if (row.errores) fail.push(`${tag}: ${row.errores} error(es) de página: ${[...a.errors, ...b.errors].join(' | ')}`);
-        console.log(`  ${id.padEnd(10)} ${vp.id.padEnd(10)} texto ${row.texto} · estructura ${row.estructura} · píxeles ${row.pixeles}${tries.length > 1 ? ` (intentos ${row.intentos})` : ''}${row.errores ? ` · ${row.errores} errores` : ''}`);
-      }
+      for (const [id, path, opts] of pages.filter(([pid]) => want(pid))) await compareScreen(pair, id, path, vp, opts);
     }
-    if (data.product && (!only || only.has('ficha'))) {
-      const tpl = await addFrom(browser, pair.cand, data.product, 'atelier2');
-      const classic = await addFrom(browser, pair.cand, data.product, 'classic');
-      const sameCart = JSON.stringify(tpl.cart) === JSON.stringify(classic.cart) && tpl.cart.length === 1;
-      const sameEvents = JSON.stringify(tpl.events) === JSON.stringify(classic.events) && tpl.events.length === 2;
-      console.log(`  carrito    Classic vs Atelier 2: ${sameCart ? 'MISMA línea' : 'DISTINTA'} (unit_price ${tpl.cart[0]?.unit_price ?? '—'} / ${classic.cart[0]?.unit_price ?? '—'})`);
-      console.log(`  eventos    Classic vs Atelier 2: ${sameEvents ? 'iguales' : 'DISTINTOS'} (${tpl.events.map((e) => e.evento).join(', ') || 'ninguno'})`);
-      writeFileSync(resolve(outDir, `${pair.name}-carrito-eventos.json`), JSON.stringify({ atelier2: tpl, classic }, null, 2));
-      if (!sameCart) fail.push(`${pair.name}: la línea del carrito difiere entre Classic y Atelier 2`);
-      if (!sameEvents) fail.push(`${pair.name}: los eventos del píxel difieren entre Classic y Atelier 2`);
-      results.push({ tienda: pair.name, pantalla: 'carrito+eventos', ancho: 'escritorio', texto: sameCart ? 'igual' : 'DISTINTO', estructura: sameEvents ? 'igual' : 'DISTINTA', pixeles: '', errores: 0 });
-    } else if (!data.product) fail.push(`${pair.name}: no encontré un producto con stock para comparar el carrito`);
   }
 } finally {
   await browser.close();
