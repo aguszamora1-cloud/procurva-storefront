@@ -16,10 +16,13 @@
  *  6. El CSS de cada kit está acotado a su prefijo (.at- .a2 .di- .mo- .tpl-):
  *     ningún selector de primer nivel alcanza a Classic ni a otra plantilla.
  *     (Atelier 2 además tiene su propia prueba, más fina.)
+ *  7. El núcleo (core/) no tiene CSS, no depende de kits, piezas, recetas ni hosts,
+ *     y no usa nombres ni prefijos de ninguna plantilla.
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { files, importsOf, read, report, stripComments, table } from './lib.mjs';
+import { dirname, resolve } from 'node:path';
+import { files, importsOf, read, rel, repoRoot, report, stripComments, table } from './lib.mjs';
 
 const TPL_FILES = files('src/templates', /\.tsx?$/);
 
@@ -109,4 +112,20 @@ test('C3 · informe: alcance del CSS por kit', () => {
   report('C3 · alcance del CSS (selectores de primer nivel sin el prefijo del kit)', table(rows, ['archivo', 'selectores', 'sin_prefijo', 'ejemplo']));
   // Al 03/12/2026 todos los CSS de plantillas están acotados: queda como regla estricta.
   assert.deepEqual(rows.filter((r) => r.sin_prefijo > 0).map((r) => `${r.archivo}: ${r.ejemplo}`), []);
+});
+
+test('C3.7 · el núcleo (core/) no tiene estilos ni decisiones de una plantilla', () => {
+  const bad = [];
+  for (const f of files('src/templates/core', /./)) {
+    if (!/\.tsx?$/.test(f)) { bad.push(`${f}: el núcleo sólo tiene .ts/.tsx (sin CSS ni recursos)`); continue; }
+    const src = stripComments(read(f));
+    for (const spec of importsOf(src)) {
+      if (/\.css$/.test(spec)) bad.push(`${f} → ${spec} (CSS)`);
+      // Ruta real del import (aunque el archivo todavía no exista): sólo puede quedar en core/ o shared/.
+      const target = spec.startsWith('.') ? rel(resolve(repoRoot, dirname(f), spec)) : spec.startsWith('@/') ? `src/${spec.slice(2)}` : null;
+      if (target?.startsWith('src/templates/') && !/^src\/templates\/(core|shared)\//.test(target)) bad.push(`${f} → ${spec} (el núcleo no depende de kits, piezas, recetas ni hosts)`);
+    }
+    if (/--a2-|['"`.\s]a2-[a-z]|['"`.\s](at|di|mo)-[a-z]|tpl-(atelier|distrito|momentum)/.test(src)) bad.push(`${f}: nombre o prefijo de una plantilla`);
+  }
+  assert.deepEqual(bad, []);
 });

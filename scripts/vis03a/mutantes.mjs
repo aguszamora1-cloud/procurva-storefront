@@ -33,6 +33,12 @@ const MUTANTS = [
   ['C5.1 · una plantilla dispara un evento', 'src/templates/atelier2/Product.tsx', (s) => `${s}\nexport const w = () => fbq('track', 'Lead');\ndeclare function fbq(...a: unknown[]): void;\n`, T('c5-eventos.test.mjs'), 'falla'],
   ['C2 · aparece una función y el manifiesto no se actualiza', 'src/templates/atelier2/Home.tsx', (s) => `${s}\nexport const v = 'sectionMaxItems';\n`, T('c2-paridad.test.mjs'), 'falla'],
   ['C6.2 · las secciones extra dejan de ser seleccionables', 'src/templates/shared/StoreContent.tsx', (s) => s.replaceAll('<PreviewSection', '<Section'), T('c6-editor.test.mjs'), 'falla'],
+  ['C11 · el núcleo cambia un resultado de la paleta', 'src/templates/core/palette/colors.ts', (s) => s.replace('export const SOFT_MIN = 1.08;', 'export const SOFT_MIN = 1.09;'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · el núcleo cambia el orden de las variables', 'src/templates/core/palette/colors.ts', (s) => s.replace(/(\n\s+)bg,(\r?\n\s+)text,/, '$1text,$2bg,'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C3.7 · el núcleo usa un prefijo de plantilla', 'src/templates/core/palette/colors.ts', (s) => `${s}\nexport const z = 'a2-x';\n`, T('c3-aislamiento.test.mjs'), 'falla'],
+  ['C3.7 · el núcleo importa CSS', 'src/templates/core/palette/colors.ts', (s) => `import './x.css';\n${s}`, T('c3-aislamiento.test.mjs'), 'falla'],
+  ['C3.7 · el núcleo importa un kit', 'src/templates/core/palette/colors.ts', (s) => `import '../../atelier2/facts';\n${s}`, T('c3-aislamiento.test.mjs'), 'falla'],
+  ['Aislamiento A2 · el núcleo usa el carrito directo', 'src/templates/core/palette/colors.ts', (s) => `${s}\nexport function q() { return useCart(); }\ndeclare function useCart(): unknown;\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
   ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
 ];
 const BUILD_MUTANTS = [
