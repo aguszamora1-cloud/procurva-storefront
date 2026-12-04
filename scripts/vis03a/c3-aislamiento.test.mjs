@@ -1,0 +1,112 @@
+/**
+ * VIS-03.A · C3 · Aislamiento de las plantillas.
+ *
+ * ESTRICTO (vale hoy y tiene que seguir valiendo con el núcleo y las recetas):
+ *  1. Classic sólo toca src/templates por dos puntos conocidos: la carga diferida
+ *     de TemplateApp (App.tsx) y la función pura merchantPurchaseSteps
+ *     (components/PurchaseFlow.tsx → templates/shared/storeFacts). Nunca importa
+ *     core/, parts/ ni recipes/ (así el build de Classic no los arrastra).
+ *  2. El carrito directo (useCart( / CartContext) sólo en shared/commerce.ts
+ *     (usePdp.add), shared/ui.tsx (useCartView) y el montaje TemplateApp (proveedor).
+ *     parts/ y recipes/ no pueden ni importar contextos.
+ *  3. Ninguna plantilla importa el cliente de Supabase ni escribe datos.
+ *  4. No hay imports entre kits ni entre recetas.
+ *  5. Plantillas sin emojis en la interfaz (regla del proyecto).
+ *
+ *  6. El CSS de cada kit está acotado a su prefijo (.at- .a2 .di- .mo- .tpl-):
+ *     ningún selector de primer nivel alcanza a Classic ni a otra plantilla.
+ *     (Atelier 2 además tiene su propia prueba, más fina.)
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { files, importsOf, read, report, stripComments, table } from './lib.mjs';
+
+const TPL_FILES = files('src/templates', /\.tsx?$/);
+
+test('C3.1 · Classic sólo entra a src/templates por TemplateApp (diferido) y storeFacts (puro)', () => {
+  const found = [];
+  for (const f of files('src', /\.tsx?$/)) {
+    if (f.startsWith('src/templates/')) continue;
+    for (const spec of importsOf(read(f))) if (/^@\/templates\/|^(\.\.?\/)+templates\//.test(spec)) found.push(`${f} → ${spec}`);
+  }
+  assert.deepEqual(found.sort(), ['src/App.tsx → @/templates/TemplateApp', 'src/components/PurchaseFlow.tsx → @/templates/shared/storeFacts']);
+  assert.match(read('src/App.tsx'), /lazy\(\(\) => import\('@\/templates\/TemplateApp'\)/, 'TemplateApp sólo con carga diferida');
+});
+
+test('C3.2 · el carrito directo sólo en commerce.ts, ui.tsx y el montaje', () => {
+  const allowed = new Set(['src/templates/shared/commerce.ts', 'src/templates/shared/ui.tsx', 'src/templates/TemplateApp.tsx']);
+  const bad = [];
+  for (const f of TPL_FILES) {
+    const src = stripComments(read(f));
+    const uses = /\buseCart\s*\(/.test(src) || importsOf(src).includes('@/context/CartContext');
+    if (uses && !allowed.has(f)) bad.push(f);
+    if (/^src\/templates\/(parts|recipes)\//.test(f) && importsOf(src).some((s) => s.startsWith('@/context/'))) bad.push(`${f} (piezas y recetas no importan contextos)`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('C3.3 · ninguna plantilla importa Supabase ni escribe datos', () => {
+  const bad = [];
+  for (const f of TPL_FILES) {
+    const src = stripComments(read(f));
+    if (importsOf(src).some((s) => s === '@/lib/supabase' || s.startsWith('@supabase/'))) bad.push(`${f}: importa Supabase`);
+    if (/\.from\(\s*['"][\w_]+['"]\s*\)\s*\.(insert|upsert|update|delete)\s*\(|\.rpc\s*\(/.test(src)) bad.push(`${f}: escritura o rpc`);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('C3.4 · sin imports entre kits ni entre recetas', () => {
+  const kitOf = (p) => (p.match(/^src\/templates\/([^/]+)\//) || [])[1];
+  const neutral = new Set(['shared', 'core', 'parts', undefined]);
+  const bad = [];
+  for (const f of TPL_FILES) {
+    const own = kitOf(f);
+    if (neutral.has(own) || f === 'src/templates/TemplateApp.tsx') continue;
+    for (const spec of importsOf(read(f))) {
+      const m = spec.match(/^\.\.\/([^/]+)\//) || spec.match(/^@\/templates\/([^/]+)\//);
+      if (m && !neutral.has(m[1]) && m[1] !== own && !/^TemplateApp/.test(m[1])) bad.push(`${f} → ${spec}`);
+    }
+    if (f.startsWith('src/templates/recipes/')) {
+      for (const spec of importsOf(read(f))) if (/recipes\/(?!.*\/definition$)/.test(spec) && !spec.startsWith('./')) bad.push(`${f} → ${spec}`);
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('C3.5 · plantillas sin emojis en la interfaz', () => {
+  const bad = [];
+  for (const f of TPL_FILES) {
+    const src = stripComments(read(f)).replace(/[©®™]/g, '');
+    if (/\p{Extended_Pictographic}/u.test(src)) bad.push(f);
+  }
+  assert.deepEqual(bad, []);
+});
+
+/** Selectores de nivel superior (sin entrar a @media/@supports) de un CSS. */
+function topSelectors(css) {
+  css = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  const out = [];
+  const re = /([^{};]*)\{/g;
+  let m;
+  while ((m = re.exec(css))) {
+    const head = m[1].trim();
+    if (!head || head.startsWith('@') || /^(from|to|\d+%)$/.test(head)) continue;
+    out.push(...head.split(/,(?![^(]*\))/).map((s) => s.trim()).filter(Boolean));
+  }
+  return out;
+}
+
+test('C3 · informe: alcance del CSS por kit', () => {
+  const prefixes = { atelier: /\.at-|\.tpl-atelier\b/, atelier2: /\.a2(?![\w-])|\.a2-|\.tpl-atelier2\b/, distrito: /\.di-|\.tpl-distrito\b/, momentum: /\.mo-|\.tpl-momentum\b/, shared: /\.tpl-/ };
+  const rows = [];
+  for (const [kit, re] of Object.entries(prefixes)) {
+    for (const f of files(`src/templates/${kit}`, /\.css$/)) {
+      const sels = topSelectors(read(f));
+      const loose = sels.filter((s) => !re.test(s) && !/^:root|^html|^body/.test(s));
+      rows.push({ archivo: f, selectores: sels.length, sin_prefijo: loose.length, ejemplo: loose[0] ?? '' });
+    }
+  }
+  report('C3 · alcance del CSS (selectores de primer nivel sin el prefijo del kit)', table(rows, ['archivo', 'selectores', 'sin_prefijo', 'ejemplo']));
+  // Al 03/12/2026 todos los CSS de plantillas están acotados: queda como regla estricta.
+  assert.deepEqual(rows.filter((r) => r.sin_prefijo > 0).map((r) => `${r.archivo}: ${r.ejemplo}`), []);
+});

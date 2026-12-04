@@ -1,0 +1,74 @@
+/**
+ * VIS-03.A · Mutantes: demuestra que cada contrato ESTRICTO detecta lo que dice
+ * detectar. Aplica un cambio chico y temporal a un archivo, corre la prueba que
+ * lo tiene que atrapar y restaura el archivo (siempre, aunque algo falle). Al
+ * final verifica con git que el árbol quedó como estaba.
+ *
+ *   node scripts/vis03a/mutantes.mjs            pruebas rápidas (node --test)
+ *   node scripts/vis03a/mutantes.mjs --build    además los mutantes de C8 (vite build, ~1 min)
+ *
+ * No correr con un servidor de desarrollo sirviendo este árbol: vería los cambios.
+ */
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { git, repoRoot } from './lib.mjs';
+
+const withBuild = process.argv.includes('--build');
+const T = (f) => `scripts/vis03a/${f}`;
+
+/** [nombre, archivo, (texto) => texto mutado, prueba, se espera: 'falla' | 'pasa'] */
+const MUTANTS = [
+  ['C9 · un comentario en TemplateApp', 'src/templates/TemplateApp.tsx', (s) => `// vis03a\n${s}`, T('v1-congeladas.test.mjs'), 'falla'],
+  ['C9 · un cambio en Distrito v1', 'src/templates/distrito/distrito.css', (s) => `${s}\n.di-x { color: red; }\n`, T('v1-congeladas.test.mjs'), 'falla'],
+  ['C9 · una versión v1 del lock', 'scripts/store-templates.lock.json', (s) => s.replace(/"atelier@1": "21/, '"atelier@1": "22'), T('v1-congeladas.test.mjs'), 'falla'],
+  ['P3.1 · Clarity sin aviso en el montaje', 'src/templates/TemplateApp.tsx', (s) => s.replace('<ScrollToTop />', '<ScrollToTop /><ClarityLoader />'), T('privacidad.test.mjs'), 'falla'],
+  ['P3.3 · una plantilla carga Clarity', 'src/templates/atelier2/Home.tsx', (s) => `import { intentarCargaClarity } from '@/lib/clarity';\n${s}`, T('privacidad.test.mjs'), 'falla'],
+  ['C4.1 · una plantilla agrega al carrito por su cuenta', 'src/templates/atelier2/Card.tsx', (s) => `${s}\nexport const x = (c: { addItem: (i: unknown) => void }) => c.addItem({});\n`, T('c4-precio.test.mjs'), 'falla'],
+  ['C4.2 · la plantilla ignora el color en la promo', 'src/templates/shared/commerce.ts', (s) => s.replace('priceFor(mainPrice, product, color).finalPrice', 'priceFor(mainPrice, product, null).finalPrice'), T('c4-precio.test.mjs'), 'falla'],
+  ['C4.5 · una plantilla calcula un precio', 'src/templates/atelier2/Card.tsx', (s) => `${s}\nexport const y = (f: (a: number) => number) => getPriceInfo(1);\ndeclare function getPriceInfo(a: number): number;\n`, T('c4-precio.test.mjs'), 'falla'],
+  ['C3.2 · useCart() en una plantilla', 'src/templates/atelier2/Home.tsx', (s) => `${s}\nexport function Z() { return useCart(); }\ndeclare function useCart(): unknown;\n`, T('c3-aislamiento.test.mjs'), 'falla'],
+  ['C3.3 · una plantilla importa Supabase', 'src/templates/atelier2/Home.tsx', (s) => `import { supabase } from '@/lib/supabase';\n${s}`, T('c3-aislamiento.test.mjs'), 'falla'],
+  ['C3.6 · CSS de un kit que alcanza a Classic', 'src/templates/atelier2/atelier2.css', (s) => `${s}\nbutton { outline: 0; }\n`, T('c3-aislamiento.test.mjs'), 'falla'],
+  ['C5.1 · una plantilla dispara un evento', 'src/templates/atelier2/Product.tsx', (s) => `${s}\nexport const w = () => fbq('track', 'Lead');\ndeclare function fbq(...a: unknown[]): void;\n`, T('c5-eventos.test.mjs'), 'falla'],
+  ['C2 · aparece una función y el manifiesto no se actualiza', 'src/templates/atelier2/Home.tsx', (s) => `${s}\nexport const v = 'sectionMaxItems';\n`, T('c2-paridad.test.mjs'), 'falla'],
+  ['C6.2 · las secciones extra dejan de ser seleccionables', 'src/templates/shared/StoreContent.tsx', (s) => s.replaceAll('<PreviewSection', '<Section'), T('c6-editor.test.mjs'), 'falla'],
+  ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
+];
+const BUILD_MUTANTS = [
+  ['C8 · cambia un texto de Classic (pie)', 'src/components/Footer.tsx', (s) => s.replace('Preferencias de privacidad', 'Preferencias de privacidad.'), 'node scripts/vis03a/classic-bundle.mjs', 'falla'],
+  ['C8 · cambia sólo código de plantillas (no puede tocar el build apagado)', 'src/templates/shared/storeFacts.ts', (s) => `${s}\nexport const VIS03A_SOLO_PLANTILLAS = 1;\n`, 'node scripts/vis03a/classic-bundle.mjs', 'pasa'],
+];
+
+function run(cmd) {
+  const [bin, ...args] = cmd.includes(' ') ? cmd.split(' ') : ['node', '--test', cmd];
+  const r = spawnSync(bin === 'node' ? process.execPath : bin, args, { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, VIS03A_SILENCIO: '1' } });
+  return { ok: r.status === 0, out: `${r.stdout}\n${r.stderr}` };
+}
+
+const before = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs']);
+const rows = [];
+for (const [name, file, mutate, test, expect] of [...MUTANTS, ...(withBuild ? BUILD_MUTANTS : [])]) {
+  const abs = resolve(repoRoot, file);
+  const original = readFileSync(abs);
+  const mutated = mutate(original.toString('utf8'));
+  if (mutated === original.toString('utf8')) {
+    rows.push([name, 'MUTANTE NO APLICADO']);
+    continue;
+  }
+  let res;
+  try {
+    writeFileSync(abs, mutated);
+    res = run(test.startsWith('node ') ? test : test);
+  } finally {
+    writeFileSync(abs, original);
+  }
+  const got = res.ok ? 'pasa' : 'falla';
+  rows.push([name, got === expect ? `OK (${got}, se esperaba ${expect})` : `MAL (${got}, se esperaba ${expect})`]);
+}
+const after = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs']);
+for (const [n, r] of rows) console.log(`${r.startsWith('OK') ? '✔' : '✖'} ${n}: ${r}`);
+console.log(after === before ? 'Árbol restaurado: igual que antes de los mutantes.' : `ATENCIÓN: el árbol quedó distinto:\n${after}`);
+const bad = rows.filter(([, r]) => !r.startsWith('OK')).length;
+console.log(`${rows.length - bad}/${rows.length} mutantes con el resultado esperado`);
+process.exit(bad || after !== before ? 1 : 0);

@@ -1,0 +1,1185 @@
+{
+  "_comment": "VIS-03.A · Matriz de paridad obligatoria (03/12/2026). Categorías: O obligatoria (toda receta la cubre con el núcleo), C capacidad (la receta puede declararla no soportada; entonces no se puede aplicar a una tienda que la use), L libre (decisión de diseño, siempre con datos del comercio), X prohibida. 'classic' = evidencia de que Classic la tiene (se verifica). 'atelier2' = estado ACTUAL declarado de Atelier 2 (cumple | parcial | falta | a-proposito | capacidad-no) y, cuando se puede, un detector estático que lo confirma: si el código cambia y el manifiesto no, scripts/vis03a/c2-paridad.test.mjs falla. Ámbitos: kit = src/templates/atelier2; kit+shared = kit + lo que importa de src/templates; host = src/templates/TemplateApp.tsx.",
+  "version": 1,
+  "items": [
+    {
+      "id": "P1.rutas",
+      "area": "rutas",
+      "nombre": "Rutas de Classic: inicio, productos, categoría, ficha, carrito, página propia, promo, checkout y resultados, reseña, 404",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "path=\"/checkout/pending\""
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "path=\"/resena/:token\"",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P1.categorias-indice",
+      "area": "rutas",
+      "nombre": "Página índice de /categorias",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "CategoriesIndex"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "nota": "TemplateApp lleva /categorias al catálogo",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "CategoriesIndex",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P2.error-reintento",
+      "area": "estados",
+      "nombre": "Error de catálogo/categoría con «Reintentar»",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductList.tsx",
+        "patron": "onRetry=\\{reload\\}"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "onRetry|Reintentar|InlineError",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P2.vacio-404",
+      "area": "estados",
+      "nombre": "Vacío, 404 y producto inexistente",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "RouteNotFound"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "No encontramos esta página",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P2.primer-pintado",
+      "area": "estados",
+      "nombre": "Retener el primer pintado hasta que las secciones estén (RouteGate)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "<RouteGate>"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "nota": "sólo FirstPaintProvider; los gates de Home/Catalog nadie los retiene",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "RouteGate",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P2.preview-banner",
+      "area": "estados",
+      "nombre": "Banner de vista previa del onboarding (PreviewBanner)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Layout.tsx",
+        "patron": "<PreviewBanner"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "PreviewBanner",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P3.privacidad",
+      "area": "privacidad",
+      "nombre": "Aviso de privacidad + «Preferencias de privacidad» en el pie, juntos con Clarity (o Clarity apagado)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "<AvisoPrivacidad"
+      },
+      "atelier2": {
+        "estado": "parcial",
+        "nota": "Clarity apagado de forma coherente (sin ClarityLoader ni aviso); lo verifica privacidad.test.mjs. Falta el acceso a preferencias si alguna vez se monta Clarity",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "<AvisoPrivacidad|<ClarityLoader",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P4.analitica",
+      "area": "analitica",
+      "nombre": "Píxel + CAPI + embudo propio montados una vez por el montaje",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "<StorefrontAnalytics"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "con la vista previa de desarrollo no se monta (a propósito)",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "<StorefrontAnalytics",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P4.clarity",
+      "area": "analitica",
+      "nombre": "Clarity cuando la tienda lo tiene habilitado",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "<ClarityLoader"
+      },
+      "atelier2": {
+        "estado": "capacidad-no",
+        "nota": "apagado; atado a P3",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "ClarityLoader",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P5.precio-linea",
+      "area": "precio",
+      "nombre": "La línea del carrito sale de buildSingleCartItem / useTierPurchase (mismo camino que Classic)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "buildSingleCartItem\\("
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "lo verifica c4-precio.test.mjs",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "\\baddItem\\s*\\(",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P6.explicitos",
+      "area": "precio",
+      "nombre": "Cuotas y promesa de envío sólo si son explícitas del comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/lib/storeConfig.ts",
+        "patron": "installmentsExplicit"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "installmentsExplicit[\\s\\S]*shippingPromiseTitleExplicit|shippingPromiseTitleExplicit[\\s\\S]*installmentsExplicit",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P7.buscador",
+      "area": "encabezado",
+      "nombre": "Buscador",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/SearchPanel.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "useSearchSubmit",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P7.carrito-contador",
+      "area": "encabezado",
+      "nombre": "Carrito con contador",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/HeaderControls.tsx",
+        "patron": "itemCount|count"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "itemCount",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P7.seguimiento",
+      "area": "encabezado",
+      "nombre": "Seguimiento de pedido (TrackingForm)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/navEntries.ts",
+        "patron": "kind: 'tracking'"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "nota": "useMenuLinks descarta kind:'tracking'",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "TrackingForm",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P7.menu-promociones",
+      "area": "encabezado",
+      "nombre": "Menú: Promociones",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/navEntries.ts",
+        "patron": "'promociones'"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "promociones",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P7.menu-newtab",
+      "area": "encabezado",
+      "nombre": "Menú: respetar «abrir en pestaña nueva» del comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/navEntries.ts",
+        "patron": "newTab"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "nota": "los externos siempre abren _blank",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "newTab",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P8.barras-popup",
+      "area": "encabezado",
+      "nombre": "Franja promo + cuenta regresiva, barra de anuncios y popup de newsletter",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Layout.tsx",
+        "patron": "AnnouncementBar"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "TemplateTopBars[\\s\\S]*TemplateNewsletterPopup",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P9.orden-secciones",
+      "area": "portada",
+      "nombre": "sections_order, visibilidad y las 16 secciones propias",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "customSectionNode|orderHomeKeys"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "useStoreHomeExtras",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P9.max-items",
+      "area": "portada",
+      "nombre": "Cantidad por sección (section_max_items)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "maxItems=\\{config\\.sectionMaxItems\\}"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "nota": "cortes fijos 4/8, 3/5 y 4",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "sectionMaxItems",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P9.ver-todo-seccion",
+      "area": "portada",
+      "nombre": "«Ver todo» de cada sección con ?seccion=",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "sectionListPath\\("
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "sectionListPath|seccion",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P9.modo-carrusel",
+      "area": "portada",
+      "nombre": "Modo de visualización grilla/carrusel por sección",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "sectionDisplayModes"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "sectionDisplayModes",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P9.titulos-completos",
+      "area": "portada",
+      "nombre": "Etiqueta, título y subtítulo de sección (section_titles)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/home/ProductsSection.tsx",
+        "patron": "subtitle"
+      },
+      "atelier2": {
+        "estado": "parcial",
+        "nota": "sólo el título (useHeading)",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Home.tsx",
+          "patron": "subtitle|.label\b",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P9.trust-badges",
+      "area": "portada",
+      "nombre": "Insignias de confianza",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "TrustBadges|trust_badges"
+      },
+      "atelier2": {
+        "estado": "a-proposito",
+        "nota": "ocultas por decisión de Agus (26/11)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "hideTrustBadges",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P10.categorias-layout",
+      "area": "portada",
+      "nombre": "Categorías: grilla, franjas o editorial según el comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/home/CategoriesSection.tsx",
+        "patron": "CategoriesFeatureSection|layout"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "grilla = índice propio (ignora columnas)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "categoriesFeature",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P11.busqueda",
+      "area": "catalogo",
+      "nombre": "Búsqueda ?q",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductList.tsx",
+        "patron": "get\\('q'\\)"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "get\\('q'\\)",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P11.param-categoria",
+      "area": "catalogo",
+      "nombre": "Filtro por ?categoria=",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductList.tsx",
+        "patron": "categoria"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "nota": "usa /categoria/:name o ?cat=",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "get\\('categoria'\\)",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P11.filtro-talle",
+      "area": "catalogo",
+      "nombre": "Filtro por talle",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductFilters.tsx",
+        "patron": "talle|size"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "get\\('talle'\\)",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P11.filtro-color",
+      "area": "catalogo",
+      "nombre": "Filtro por color",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductFilters.tsx",
+        "patron": "color"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Catalog.tsx",
+          "patron": "[Cc]olor",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P11.filtro-precio",
+      "area": "catalogo",
+      "nombre": "Filtro por precio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductFilters.tsx",
+        "patron": "precio|price"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "priceRange|precioMin|minPrice",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P11.orden-az",
+      "area": "catalogo",
+      "nombre": "Orden: las 5 opciones de Classic (incluye A-Z)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductList.tsx",
+        "patron": "'az'"
+      },
+      "atelier2": {
+        "estado": "parcial",
+        "nota": "4 opciones, sin A-Z ni orden de sección",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "'az'",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P11.paginacion",
+      "area": "catalogo",
+      "nombre": "Paginación con restauración al volver",
+      "cat": "L",
+      "classic": {
+        "archivo": "src/pages/ProductList.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "extra de Atelier 2 («Mostrar más» de a 24)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "sessionStorage",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P12.filtro-marca-segmento",
+      "area": "catalogo",
+      "nombre": "Filtros de marca y segmento",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/components/ProductFilters.tsx",
+        "patron": "brand|marca"
+      },
+      "atelier2": {
+        "estado": "capacidad-no",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "get\\('marca'\\)|segment",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P13.precio-tarjeta",
+      "area": "tarjeta",
+      "nombre": "Precio contado/tarjeta, énfasis y tachado",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductCard.tsx",
+        "patron": "PriceStack|PriceHierarchy"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "PriceView",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P13.etiquetas-comercio",
+      "area": "tarjeta",
+      "nombre": "Etiquetas configurables del comercio (badges)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductCard.tsx",
+        "patron": "CardBadge"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "nota": "sólo «Agotado»",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "CardBadge",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P14.colores-hermanos",
+      "area": "tarjeta",
+      "nombre": "Colores hermanos en la tarjeta",
+      "cat": "L",
+      "classic": {
+        "archivo": "src/components/ProductCard.tsx",
+        "patron": "siblingColors"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "sibling_colors|siblingColors",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P14.rating",
+      "area": "tarjeta",
+      "nombre": "Calificación en la tarjeta (RatingLine)",
+      "cat": "L",
+      "classic": {
+        "archivo": "src/components/ProductCard.tsx",
+        "patron": "RatingLine"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Card.tsx",
+          "patron": "RatingLine",
+          "espera": false
+        },
+        "nota": "en la tarjeta no; en la ficha sí (RatingLine variant detail)"
+      }
+    },
+    {
+      "id": "P15.plan-ficha",
+      "area": "ficha",
+      "nombre": "Orden de la ficha del editor (productLayoutPlan)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "productLayoutPlan"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "planRightColumn[\\s\\S]*planBelowProduct|planBelowProduct[\\s\\S]*planRightColumn",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.escalones",
+      "area": "ficha",
+      "nombre": "Escalones y filas por unidad",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "QuantityTierSelector"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "<TierPicker[\\s\\S]*<TierUnits",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.cupon-ficha",
+      "area": "ficha",
+      "nombre": "Cupón en la ficha",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "CouponPdpChip"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "CouponPdpChip",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.calculadora",
+      "area": "ficha",
+      "nombre": "Calculadora de envío",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ShippingCalculator"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ShippingCalculator",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.guia-talles",
+      "area": "ficha",
+      "nombre": "Guía de talles (SizeFinder)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "SizeFinder"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "SizeFinder",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.complementarios",
+      "area": "ficha",
+      "nombre": "Complementarios",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ComplementaryBlock"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ComplementaryBlock",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.slots",
+      "area": "ficha",
+      "nombre": "Secciones propias de la ficha (slots)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ProductDetailCustomSlot"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ProductDetailCustomSlot",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.json-ld",
+      "area": "ficha",
+      "nombre": "SEO y JSON-LD del producto",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ProductJsonLd"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ProductJsonLd",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.resenas",
+      "area": "ficha",
+      "nombre": "Reseñas del producto",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ProductReviews"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "sólo verificadas (más estricto que Classic)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "TemplatePdpReviews",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.comprar-ahora",
+      "area": "ficha",
+      "nombre": "Comprar ahora",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "/checkout"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "Comprar ahora",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.barra-fija-movil",
+      "area": "ficha",
+      "nombre": "Barra de compra fija en el celular",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "md:hidden"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "IntersectionObserver",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P16.lightbox",
+      "area": "ficha",
+      "nombre": "Ver fotos a pantalla completa con zoom (lightbox)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductGallery.tsx",
+        "patron": "ImageLightbox"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "ImageLightbox|[Ll]ightbox",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P17.probador",
+      "area": "ficha",
+      "nombre": "Probador virtual",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "VirtualTryOn"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "VirtualTryOn",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P17.reels",
+      "area": "ficha",
+      "nombre": "Reels en la ficha",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ProductReels"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ProductReels",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P18.outfits",
+      "area": "outfits",
+      "nombre": "Outfits (portada, menú, bloque de la ficha)",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "OutfitsSection|outfits"
+      },
+      "atelier2": {
+        "estado": "capacidad-no",
+        "nota": "el montaje no pinta plantillas con outfits activos (lib/templateApp); el bloque de la ficha está, pero no se ve",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "OutfitsSection",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P19.mayorista",
+      "area": "mayorista",
+      "nombre": "Mayorista: ficha, tarjeta con tabla y mínimo en el carrito",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/Cart.tsx",
+        "patron": "minimum|minimo|mínimo"
+      },
+      "atelier2": {
+        "estado": "capacidad-no",
+        "nota": "la ficha mayorista es la de Classic; el montaje no pinta plantillas en mayorista",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "isWholesale",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P20.carrito-base",
+      "area": "carrito",
+      "nombre": "Carrito lateral + página, cantidades y eliminar",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/CartDrawer.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "useCartView",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P20.envio-gratis",
+      "area": "carrito",
+      "nombre": "Progreso de envío gratis",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/CartDrawer.tsx",
+        "patron": "FreeShippingProgress"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "FreeShippingProgress",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P20.cupon-carrito",
+      "area": "carrito",
+      "nombre": "Cargar cupón en el carrito",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/CartDrawer.tsx",
+        "patron": "CouponCartBox"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "CouponCartBox",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P20.vaciar",
+      "area": "carrito",
+      "nombre": "Vaciar carrito",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Cart.tsx",
+        "patron": "Vaciar carrito"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "Vaciar|clearCart",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P21.pie-politicas-redes",
+      "area": "pie",
+      "nombre": "Pie: políticas, contacto y redes",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Footer.tsx",
+        "patron": "PolicyDialog"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "usePolicies[\\s\\S]*useContact|useContact[\\s\\S]*usePolicies",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P21.medios-de-pago",
+      "area": "pie",
+      "nombre": "Pie: medios de pago reales del comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Footer.tsx",
+        "patron": "useStorePayments"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "useStorePayments",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P21.footer-text",
+      "area": "pie",
+      "nombre": "Pie: texto propio del comercio (footerText)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Footer.tsx",
+        "patron": "footerText"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "footerText",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P21.powered-by",
+      "area": "pie",
+      "nombre": "Pie: «Powered by» según el comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Footer.tsx",
+        "patron": "showPoweredBy"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "showPoweredBy",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P23.editor-bloques-propios",
+      "area": "editor",
+      "nombre": "Bloques propios seleccionables en el diseñador (data-pc-section)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "PreviewSection"
+      },
+      "atelier2": {
+        "estado": "falta",
+        "nota": "sólo las secciones extra del comercio lo emiten (vía useStoreHomeExtras)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "PreviewSection|data-pc-section|NativeBlock",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P24.a11y",
+      "area": "accesibilidad",
+      "nombre": "AA de contraste, 44 px en celular y foco visible",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ContrastScope.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "scripts/template-atelier2.test.mjs (611 paletas, 44 px)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "min-height: 44px|min-width: 44px",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "X1.carrito-directo",
+      "area": "prohibido",
+      "nombre": "useCart(, updateQty/removeItem directos o importar CartContext",
+      "cat": "X",
+      "classic": {
+        "archivo": "src/context/CartContext.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "cumple = no lo hace",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "\\buseCart\\s*\\(|@/context/CartContext",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "X3.escrituras",
+      "area": "prohibido",
+      "nombre": "Escribir datos o leer tablas que Classic no lee",
+      "cat": "X",
+      "classic": {
+        "archivo": "src/lib/supabase.ts",
+        "patron": "createClient"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "cumple = no lo hace",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "@/lib/supabase|\\.insert\\(|\\.upsert\\(|\\.rpc\\(",
+          "espera": false
+        }
+      }
+    }
+  ]
+}
