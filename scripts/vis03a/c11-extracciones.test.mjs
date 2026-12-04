@@ -89,6 +89,26 @@ const EXTRACTIONS = [
       return out;
     },
   },
+  {
+    etapa: 'A.2',
+    archivo: 'src/templates/atelier2/facts.ts',
+    nucleo: 'src/templates/core/facts/facts.ts',
+    casos(M) {
+      const out = [M.trustBadgesBacked()];
+      // Cuotas: todas las combinaciones de número, explícito y texto de tarjeta.
+      for (const installmentsCount of [-1, 0, 1, 2, 3, 6, 12, NaN])
+        for (const installmentsExplicit of [true, false, undefined])
+          for (const cardPaymentText of ['', '   ', 'Hasta 6 cuotas', undefined])
+            out.push(M.installmentsBacked({ installmentsCount, installmentsExplicit, cardPaymentText }));
+      // Promesa de envío: prendida/apagada, título explícito o de fábrica, espacios.
+      for (const shippingPromiseEnabled of [true, false, undefined])
+        for (const shippingPromiseTitle of ['', '  ', 'Envío rápido', '  Llega mañana  '])
+          for (const shippingPromiseTitleExplicit of [true, false, undefined])
+            for (const shippingPromiseSubtitle of ['', '   ', 'A todo el país', '  CABA en 24 h '])
+              out.push(M.shippingPromiseLines({ shippingPromiseEnabled, shippingPromiseTitle, shippingPromiseTitleExplicit, shippingPromiseSubtitle }));
+      return out;
+    },
+  },
 ];
 
 test('C11 · hay git y el commit base', () => {

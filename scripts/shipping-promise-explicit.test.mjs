@@ -121,7 +121,13 @@ test('insignias: ocultas en Atelier 2, en la ficha y en el inicio; las otras pla
   assert.match(read('src/templates/atelier2/Home.tsx'), /hideTrustBadges: !trustBadgesBacked\(\)/);
   assert.match(read('src/templates/shared/StoreContent.tsx'), /if \(on\('trust_badges'\) && !opts\.hideTrustBadges\) nodes\.trust_badges =/);
   // Sin comparaciones con listas por defecto.
-  assert.doesNotMatch(read('src/templates/atelier2/facts.ts'), /Abonás al recibir|Compra protegida|Envío rápido'/);
+  // VIS-03.A.2 (autorizado por Agus el 04/12): la implementación de
+  // shippingPromiseLines está en el núcleo; se revisan la implementación y el kit.
+  for (const f of ['src/templates/core/facts/facts.ts', 'src/templates/atelier2/facts.ts']) {
+    assert.doesNotMatch(read(f), /Abonás al recibir|Compra protegida|Envío rápido'/, f);
+  }
+  assert.match(read('src/templates/core/facts/facts.ts'), /export function shippingPromiseLines\(/, 'la implementación real está en el núcleo');
+  assert.match(read('src/templates/atelier2/facts.ts'), /export \{[^}]*\bshippingPromiseLines\b[^}]*\} from '\.\.\/core\/facts\/facts';/, 'Atelier 2 usa la del núcleo');
   for (const dir of readdirSync(resolve(repoRoot, 'src/templates'), { withFileTypes: true })) {
     if (!dir.isDirectory() || dir.name === 'atelier2') continue;
     for (const f of readdirSync(resolve(repoRoot, 'src/templates', dir.name))) {
