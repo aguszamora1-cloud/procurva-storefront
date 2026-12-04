@@ -309,8 +309,8 @@ function seedCartFrom(line) {
 }
 
 /** Agrega desde la ficha y devuelve la línea del carrito y las llamadas al píxel. */
-async function addFrom(browser, base, prod, kind) {
-  const ctx = await newContext(browser, VIEWPORTS[0]);
+async function addFrom(browser, base, prod, kind, isCandidate = false) {
+  const ctx = await newContext(browser, VIEWPORTS[0], { isCandidate });
   const page = await ctx.newPage();
   const colorQ = prod.color ? `?color=${encodeURIComponent(prod.color)}` : '';
   const url = kind === 'atelier2' ? `${base}${withQ(prod.path + colorQ)}` : `${base}${prod.path}${colorQ}`;
@@ -369,8 +369,8 @@ async function compareScreen(pair, id, path, vp, opts = {}) {
  */
 async function cartParity(pair, prod, label) {
   const tplBase = await addFrom(browser, pair.base, prod, 'atelier2');
-  const tplCand = await addFrom(browser, pair.cand, prod, 'atelier2');
-  const classic = await addFrom(browser, pair.cand, prod, 'classic');
+  const tplCand = await addFrom(browser, pair.cand, prod, 'atelier2', true);
+  const classic = await addFrom(browser, pair.cand, prod, 'classic', true);
   const j = (x) => JSON.stringify(x);
   const sameCart = j(tplCand.cart) === j(classic.cart) && j(tplCand.cart) === j(tplBase.cart) && tplCand.cart.length === 1;
   const sameEvents = j(tplCand.events) === j(classic.events) && j(tplCand.events) === j(tplBase.events) && tplCand.events.length === 2;
