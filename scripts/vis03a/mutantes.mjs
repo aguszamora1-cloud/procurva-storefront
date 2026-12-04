@@ -39,6 +39,17 @@ const MUTANTS = [
   ['C3.7 · el núcleo importa CSS', 'src/templates/core/palette/colors.ts', (s) => `import './x.css';\n${s}`, T('c3-aislamiento.test.mjs'), 'falla'],
   ['C3.7 · el núcleo importa un kit', 'src/templates/core/palette/colors.ts', (s) => `import '../../atelier2/facts';\n${s}`, T('c3-aislamiento.test.mjs'), 'falla'],
   ['Aislamiento A2 · el núcleo usa el carrito directo', 'src/templates/core/palette/colors.ts', (s) => `${s}\nexport function q() { return useCart(); }\ndeclare function useCart(): unknown;\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  // A.3 (D1): en core/ la guarda mira dependencias reales, no nombres de parámetros.
+  ['Aislamiento A2 · el núcleo importa useCart de CartContext', 'src/templates/core/palette/colors.ts', (s) => `import { useCart } from '@/context/CartContext';\n${s}`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Aislamiento A2 · el núcleo usa estado de React', 'src/templates/core/palette/colors.ts', (s) => `import { useState } from 'react';\n${s}\nexport const st = () => useState(0);\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Aislamiento A2 · el núcleo llama a un hook sin importarlo', 'src/templates/core/palette/colors.ts', (s) => `${s}\nexport const hv = () => useCartView();\ndeclare function useCartView(): unknown;\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Aislamiento A2 · el núcleo importa un hook de la tienda', 'src/templates/core/palette/colors.ts', (s) => `import { useCartCoupon } from '@/hooks/useCartCoupon';\n${s}`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Aislamiento A2 · el núcleo importa un context por ruta relativa', 'src/templates/core/palette/colors.ts', (s) => `import { usePromotions } from '../../../context/PromotionsContext';\n${s}`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Aislamiento A2 · el núcleo arma JSX', 'src/templates/core/palette/colors.ts', (s) => `import { jsx } from 'react/jsx-runtime';\n${s}`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Aislamiento A2 · el núcleo usa el navegador', 'src/templates/core/palette/colors.ts', (s) => `${s}\nexport const nv = () => window.localStorage;\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Aislamiento A2 · el núcleo importa CSS', 'src/templates/core/palette/colors.ts', (s) => `import './x.css';\n${s}`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Aislamiento A2 · el kit sigue sin poder llamar a updateQty', 'src/templates/atelier2/Card.tsx', (s) => `${s}\nexport const uq = (c: { updateQty: (k: string, q: number) => void }) => c.updateQty('a', 1);\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Aislamiento A2 · control: acciones inyectadas con nombres del carrito en el núcleo', 'src/templates/core/palette/colors.ts', (s) => `${s}\nexport interface Acc { updateQty: (k: string, q: number) => void; removeItem: (k: string) => void }\nexport const acc = ({ updateQty, removeItem }: Acc) => { updateQty('a', 1); removeItem('a'); };\n`, 'scripts/atelier2-guards.test.mjs', 'pasa'],
   // core/facts (A.2): cuotas y promesa de envío. Cada uno contra la protección que lo vigila.
   ['Cuotas · el núcleo anuncia cuotas con 0', 'src/templates/core/facts/facts.ts', (s) => s.replace('c.installmentsCount <= 0', 'c.installmentsCount < 0'), 'scripts/installments-explicit.test.mjs', 'falla'],
   ['Cuotas · el núcleo anuncia el 3 de fábrica', 'src/templates/core/facts/facts.ts', (s) => s.replace('return c.installmentsExplicit === true || Boolean(c.cardPaymentText);', 'return true;'), 'scripts/installments-explicit.test.mjs', 'falla'],
