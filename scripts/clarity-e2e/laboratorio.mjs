@@ -117,6 +117,8 @@ export function reglasHosts({ tienda = ['www.rosariosportwear.com', 'rosariospor
   for (const h of ['*.supabase.co', '*.google-analytics.com', '*.googletagmanager.com', '*.doubleclick.net', '*.googleadservices.com', '*.facebook.com', '*.facebook.net', 'fonts.googleapis.com', 'fonts.gstatic.com', '*.tiktok.com'])
     r.push(`MAP ${h} ~NOTFOUND`);
   if (dobleClarity) r.push('MAP www.clarity.ms 127.0.0.1', 'MAP *.clarity.ms 127.0.0.1', 'MAP c.bing.com 127.0.0.1');
+  // Versión forzada del script (tag-forzado.mjs): sólo el tag pasa por el servidor local.
+  else if (process.env.CLARITY_E2E_TAG_FORZADO) r.push('MAP www.clarity.ms 127.0.0.1');
   return r.join(', ');
 }
 
