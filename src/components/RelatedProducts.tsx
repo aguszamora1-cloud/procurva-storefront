@@ -3,6 +3,7 @@ import { ProductCard } from '@/components/ProductCard';
 import { SectionHeader } from '@/components/SectionHeader';
 import { useRelatedProducts } from '@/hooks/useRelatedProducts';
 import { useTypography } from '@/hooks/useTypography';
+import { tamanoDeTarjeta } from '@/lib/fotoTamanos';
 
 /**
  * "Productos relacionados" en el detalle de producto (sección upsell del admin).
@@ -26,7 +27,7 @@ export function RelatedProducts({ product, variant = 'section' }: { product: Pro
         <p className={ty('mb-3 text-[calc(13px_*_var(--font-scale,1))] font-semibold text-muted', 'block-title', 'mb-3 text-text')}>También te puede gustar</p>
         <div className="grid grid-cols-2 gap-2">
           {related.map((p) => (
-            <ProductCard key={p.id} product={p} />
+            <ProductCard key={p.id} product={p} sizes={tamanoDeTarjeta('columna-ficha')} />
           ))}
         </div>
       </section>
@@ -38,7 +39,7 @@ export function RelatedProducts({ product, variant = 'section' }: { product: Pro
       <SectionHeader label="Productos relacionados" title="También te puede gustar" />
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-5">
         {related.map((p) => (
-          <ProductCard key={p.id} product={p} />
+          <ProductCard key={p.id} product={p} sizes={tamanoDeTarjeta('relacionados')} />
         ))}
       </div>
     </section>

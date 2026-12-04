@@ -6,8 +6,10 @@
 //
 // Reglas del contrato que implementa este archivo:
 //  - en memoria por empresa; se vuelve a pedir si pasaron más de 5 minutos, sin bloquear la pantalla;
-//  - un 404 (o cualquier respuesta que no sirve) se recuerda igual, 5 minutos;
-//  - si el pedido falla y ya había un índice, se conserva el anterior;
+//  - «sin índice» se recuerda igual, 5 minutos. Storage responde a un archivo inexistente con HTTP 400 y cuerpo
+//    {"statusCode":"404","code":"NoSuchKey"} (verificado el 04/12/2026); eso, o un 404, es «sin índice» y no se avisa;
+//  - cualquier otra respuesta es un ERROR real (permisos, bucket inexistente, servidor, JSON roto, índice de otra
+//    empresa, red): se conserva el índice anterior si había, se reintenta en 60 s y se avisa una vez en la consola;
 //  - hasta 800 ms de espera por el primer índice; pasado ese tope, originales.
 //
 // Sin React: el componente se suscribe con useSyncExternalStore (ver hooks/useFotoResuelta.ts).
@@ -16,6 +18,14 @@ import { leerIndice, origenDe, type IndiceDeFotos } from './fotoContrato.ts';
 
 export const VIGENCIA_MS = 5 * 60 * 1000;
 export const ESPERA_MAXIMA_MS = 800;
+/** Tras un error real (no «sin índice») se vuelve a intentar antes que la vigencia normal. */
+export const REINTENTO_ERROR_MS = 60 * 1000;
+
+/** Qué pasó con el último pedido de una empresa (para avisos y pruebas). */
+export type Resultado =
+  | { tipo: 'indice' }
+  | { tipo: 'sin-indice' }
+  | { tipo: 'error'; motivo: 'estado' | 'json' | 'contenido' | 'red'; estado?: number; codigo?: string };
 
 type Estado = {
   /** null = se sabe que no hay índice útil. undefined = todavía no se sabe. */
@@ -25,6 +35,10 @@ type Estado = {
   /** Venció la espera del primer índice: lo que se pinte desde ahora usa originales si no llegó. */
   vencido: boolean;
   pidiendo: boolean;
+  /** Resultado del último pedido resuelto. */
+  resultado?: Resultado;
+  /** Avisos ya dados para esta empresa (uno por clase de error). */
+  avisados?: Set<string>;
 };
 
 const estados = new Map<string, Estado>();
@@ -48,8 +62,25 @@ export const urlDelIndice = (origen: string, empresa: string) =>
 
 type Pedir = (url: string) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
 
+/** Lee el código del cuerpo de error de Storage, sin lanzar. */
+async function codigoDeError(r: { json: () => Promise<unknown> }): Promise<string | undefined> {
+  try {
+    const j = (await r.json()) as Record<string, unknown> | null;
+    const c = j && typeof j === 'object' ? (j.code ?? j.error) : undefined;
+    return typeof c === 'string' ? c.slice(0, 40) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** «Sin índice»: 404, o el 400 de Storage para un objeto que no existe. Nada más cuenta como tal. */
+const esInexistente = (estado: number, codigo: string | undefined) =>
+  estado === 404 || (estado === 400 && codigo === 'NoSuchKey');
+
+type Desenlace = { indice: IndiceDeFotos | null; resultado: Resultado };
+
 /**
- * Pide el índice si no está o venció. Nunca lanza: cualquier problema es «sin índice».
+ * Pide el índice si no está o venció. Nunca lanza: ante cualquier problema las fotos quedan en el original.
  * `pedir` y `ahora` se pueden reemplazar en las pruebas.
  */
 export function asegurarIndice(
@@ -62,7 +93,8 @@ export function asegurarIndice(
   if (!origen || typeof empresa !== 'string' || empresa.length === 0) return;
   const clave = empresa.toLowerCase();
   const previo = estados.get(clave);
-  if (previo && (previo.pidiendo || (previo.indice !== undefined && ahora() - previo.hasta < VIGENCIA_MS))) return;
+  const vigencia = previo?.resultado?.tipo === 'error' ? REINTENTO_ERROR_MS : VIGENCIA_MS;
+  if (previo && (previo.pidiendo || (previo.indice !== undefined && ahora() - previo.hasta < vigencia))) return;
 
   const e: Estado = previo ?? { indice: undefined, hasta: 0, vencido: false, pidiendo: false };
   e.pidiendo = true;
@@ -78,21 +110,44 @@ export function asegurarIndice(
   }
 
   pedir(urlDelIndice(origen, clave))
-    .then(async (r) => {
-      if (!r.ok) return null;
-      try {
-        return leerIndice(await r.json(), clave);
-      } catch {
-        return null;
+    .then(async (r): Promise<Desenlace> => {
+      if (!r.ok) {
+        const codigo = await codigoDeError(r);
+        if (esInexistente(r.status, codigo)) return { indice: null, resultado: { tipo: 'sin-indice' } };
+        return { indice: null, resultado: { tipo: 'error', motivo: 'estado', estado: r.status, codigo } };
       }
+      let json: unknown;
+      try {
+        json = await r.json();
+      } catch {
+        return { indice: null, resultado: { tipo: 'error', motivo: 'json', estado: r.status } };
+      }
+      const indice = leerIndice(json, clave);
+      return indice
+        ? { indice, resultado: { tipo: 'indice' } }
+        : { indice: null, resultado: { tipo: 'error', motivo: 'contenido', estado: r.status } };
     })
-    .catch(() => undefined as IndiceDeFotos | null | undefined)
-    .then((nuevo) => {
+    .catch((): Desenlace => ({ indice: null, resultado: { tipo: 'error', motivo: 'red' } }))
+    .then(({ indice, resultado }) => {
       e.pidiendo = false;
       e.hasta = ahora();
-      // Falla de red: si ya había uno, se conserva; si no, «sin índice».
-      if (nuevo === undefined) e.indice = e.indice ?? null;
-      else e.indice = nuevo;
+      e.resultado = resultado;
+      if (resultado.tipo === 'error') {
+        // Error real: se conserva el índice anterior si había; si no, originales. Un aviso por clase de error.
+        e.indice = e.indice ?? null;
+        const clase = `${resultado.motivo}:${resultado.estado ?? ''}:${resultado.codigo ?? ''}`;
+        e.avisados ??= new Set();
+        if (!e.avisados.has(clase)) {
+          e.avisados.add(clase);
+          console.warn('[fotos] No se pudo leer el índice de fotos; se muestran los originales.', {
+            motivo: resultado.motivo,
+            estado: resultado.estado,
+            codigo: resultado.codigo,
+          });
+        }
+      } else {
+        e.indice = indice;
+      }
       avisar();
     });
 }
@@ -105,6 +160,9 @@ export function consultarIndice(empresa: string | null | undefined): { indice: I
   if (e.indice !== undefined) return { indice: e.indice, esperar: false };
   return { indice: null, esperar: !e.vencido };
 }
+
+/** Resultado del último pedido de una empresa (diagnóstico y pruebas). */
+export const resultadoDe = (empresa: string): Resultado | undefined => estados.get(empresa.toLowerCase())?.resultado;
 
 /** Sólo para las pruebas. */
 export function _reiniciar() {

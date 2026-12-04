@@ -13,6 +13,7 @@ import { RatingLine } from './RatingLine';
 import { colorToHex, mainImage } from '@/lib/utils';
 import { useTypography } from '@/hooks/useTypography';
 import { useCustomColorsVersion } from '@/hooks/useCompanyColors';
+import { tamanoDeTarjeta } from '@/lib/fotoTamanos';
 
 // Clases del contenedor de badges según la esquina elegida. En las esquinas
 // inferiores se apila hacia arriba (flex-col-reverse) para no desbordar la card.
@@ -24,7 +25,16 @@ const BADGE_POSITION_CLASSES: Record<'top-left' | 'top-right' | 'bottom-left' | 
   'bottom-right': 'right-2 bottom-2 md:right-3 md:bottom-3 items-end flex-col-reverse',
 };
 
-export function ProductCard({ product, priority = false }: { product: Product; priority?: boolean }) {
+export function ProductCard({
+  product,
+  priority = false,
+  sizes = tamanoDeTarjeta('ancho-completo'),
+}: {
+  product: Product;
+  priority?: boolean;
+  /** VIS-02 F2.1: ancho real de la foto en la grilla que la muestra (ver lib/fotoTamanos.ts). */
+  sizes?: string;
+}) {
   const { ty, version: typoVersion } = useTypography();
   useCustomColorsVersion(); // repinta cuando llegan los colores propios del comercio
   const image = mainImage(product);
@@ -65,7 +75,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
               src={image}
               alt={product.name}
               transformWidth={500}
-              sizes="(min-width: 1024px) 25vw, 50vw"
+              sizes={sizes}
               width={400}
               height={500}
               loading={priority ? 'eager' : 'lazy'}
