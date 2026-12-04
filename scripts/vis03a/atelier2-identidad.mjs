@@ -269,6 +269,13 @@ try {
         const tag = `${pair.name}-${id}-${vp.id}`;
         writeFileSync(resolve(outDir, `${tag}-control.png`), a.png);
         writeFileSync(resolve(outDir, `${tag}-candidato.png`), b.png);
+        // Diagnóstico: con texto o estructura distintos se guardan los dos lados (un elemento por línea).
+        if (a.text !== b.text || a.structure !== b.structure) {
+          for (const [side, c] of [['control', a], ['candidato', b]]) {
+            writeFileSync(resolve(outDir, `${tag}-${side}-estructura.txt`), c.structure.split('>').join('\n'));
+            writeFileSync(resolve(outDir, `${tag}-${side}-texto.txt`), c.text);
+          }
+        }
         if (row.texto !== 'igual' || row.estructura !== 'igual' || px.distintos !== 0) fail.push(`${tag}: texto ${row.texto}, estructura ${row.estructura}, píxeles ${row.pixeles}`);
         if (row.errores) fail.push(`${tag}: ${row.errores} error(es) de página: ${[...a.errors, ...b.errors].join(' | ')}`);
         console.log(`  ${id.padEnd(10)} ${vp.id.padEnd(10)} texto ${row.texto} · estructura ${row.estructura} · píxeles ${row.pixeles}${tries.length > 1 ? ` (intentos ${row.intentos})` : ''}${row.errores ? ` · ${row.errores} errores` : ''}`);
