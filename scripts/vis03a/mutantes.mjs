@@ -39,6 +39,19 @@ const MUTANTS = [
   ['C3.7 · el núcleo importa CSS', 'src/templates/core/palette/colors.ts', (s) => `import './x.css';\n${s}`, T('c3-aislamiento.test.mjs'), 'falla'],
   ['C3.7 · el núcleo importa un kit', 'src/templates/core/palette/colors.ts', (s) => `import '../../atelier2/facts';\n${s}`, T('c3-aislamiento.test.mjs'), 'falla'],
   ['Aislamiento A2 · el núcleo usa el carrito directo', 'src/templates/core/palette/colors.ts', (s) => `${s}\nexport function q() { return useCart(); }\ndeclare function useCart(): unknown;\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  // core/facts (A.2): cuotas y promesa de envío. Cada uno contra la protección que lo vigila.
+  ['Cuotas · el núcleo anuncia cuotas con 0', 'src/templates/core/facts/facts.ts', (s) => s.replace('c.installmentsCount <= 0', 'c.installmentsCount < 0'), 'scripts/installments-explicit.test.mjs', 'falla'],
+  ['Cuotas · el núcleo anuncia el 3 de fábrica', 'src/templates/core/facts/facts.ts', (s) => s.replace('return c.installmentsExplicit === true || Boolean(c.cardPaymentText);', 'return true;'), 'scripts/installments-explicit.test.mjs', 'falla'],
+  ['Cuotas · C11 ve el cambio de resultado', 'src/templates/core/facts/facts.ts', (s) => s.replace('c.installmentsCount <= 0', 'c.installmentsCount < 0'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Cuotas 3b · otra plantilla usa installmentsCount', 'src/templates/atelier2/Card.tsx', (s) => `${s}\nexport const n = (c: { installmentsCount: number }) => c.installmentsCount;\n`, 'node --test --test-name-pattern=3b scripts/classic-fix-01-d.test.mjs', 'falla'],
+  ['Cuotas 3b · Atelier 2 deja la regla del núcleo por una copia', 'src/templates/atelier2/facts.ts', (s) => s.replace('export { installmentsBacked, shippingPromiseLines }', 'export function installmentsBacked(c: { installmentsExplicit?: boolean }) { return c.installmentsExplicit === true; }\nexport { shippingPromiseLines }'), 'node --test --test-name-pattern=3b scripts/classic-fix-01-d.test.mjs', 'falla'],
+  ['Cuotas 3b · control: un comentario en el núcleo no la rompe', 'src/templates/core/facts/facts.ts', (s) => `${s}\n// vis03a control\n`, 'node --test --test-name-pattern=3b scripts/classic-fix-01-d.test.mjs', 'pasa'],
+  ['Envío · el núcleo muestra el título de fábrica', 'src/templates/core/facts/facts.ts', (s) => s.replace('c.shippingPromiseTitleExplicit === true ?', 'true ?'), 'scripts/shipping-promise-explicit.test.mjs', 'falla'],
+  ['Envío · el núcleo compara con el texto de fábrica', 'src/templates/core/facts/facts.ts', (s) => `${s}\nexport const w = (t: string) => t === 'Envío rápido';\n`, 'scripts/shipping-promise-explicit.test.mjs', 'falla'],
+  ['Envío · Atelier 2 deja la del núcleo por una copia', 'src/templates/atelier2/facts.ts', (s) => s.replace('export { installmentsBacked, shippingPromiseLines }', 'export { installmentsBacked }\nexport function shippingPromiseLines() { return null; }'), 'scripts/shipping-promise-explicit.test.mjs', 'falla'],
+  ['Envío · C11 ve el cambio de resultado', 'src/templates/core/facts/facts.ts', (s) => s.replace('c.shippingPromiseTitleExplicit === true ?', 'true ?'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C3.7 · el núcleo de datos usa un prefijo de plantilla', 'src/templates/core/facts/facts.ts', (s) => `${s}\nexport const z = 'a2-x';\n`, T('c3-aislamiento.test.mjs'), 'falla'],
+  ['C2 · P6: Atelier 2 deja de alcanzar las reglas explícitas del núcleo', 'src/templates/atelier2/facts.ts', (s) => s.replace("export { installmentsBacked, shippingPromiseLines } from '../core/facts/facts';", 'export const installmentsBacked = (_: unknown) => false;\nexport const shippingPromiseLines = (_: unknown) => null;'), T('c2-paridad.test.mjs'), 'falla'],
   ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
 ];
 const BUILD_MUTANTS = [

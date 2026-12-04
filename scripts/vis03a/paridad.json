@@ -200,7 +200,7 @@
       "atelier2": {
         "estado": "cumple",
         "deteccion": {
-          "ambito": "kit",
+          "ambito": "kit+shared",
           "patron": "installmentsExplicit[\\s\\S]*shippingPromiseTitleExplicit|shippingPromiseTitleExplicit[\\s\\S]*installmentsExplicit",
           "espera": true
         }
