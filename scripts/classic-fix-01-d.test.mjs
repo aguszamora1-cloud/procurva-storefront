@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { baseMain, cambiosPorArchivo, commitsPropios, hashCompleto, motivoSalteo } from './classic-fix-01-cobros.mjs';
+import { cicloAprobado, baseMain, cambiosPorArchivo, commitsPropios, hashCompleto, motivoSalteo } from './classic-fix-01-cobros.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE_DIR = resolve(repoRoot, 'node_modules/.cache/classic-fix-01-d-test');
@@ -196,6 +196,12 @@ test('4. la lógica de cobros, pedidos, descuentos y precios no cambió en el Bl
     'src/lib/categoryTiers.ts', 'src/lib/tierPurchase.ts', 'src/lib/sizePrice.ts', 'src/lib/utils.ts',
     'src/context/CartContext.tsx', 'src/context/PromotionsContext.tsx', 'src/components/QuantityTierSelector.tsx',
   ];
+  // Otro ciclo aprobado (classic-fix-01-cobros.mjs, CICLOS_APROBADOS): su aporte exacto ya se comprobó, y no toca
+  // useTierPurchase.
+  if (cicloAprobado(repoRoot, archivos)) {
+    assert.deepEqual(cambiosPorArchivo(repoRoot, baseMain(repoRoot), null, ['src/hooks/useTierPurchase.ts']), {});
+    return;
+  }
   const permitidos = ['25ff01a', 'bd6af7e'].map((c) => hashCompleto(repoRoot, c));
   const propios = commitsPropios(repoRoot, archivos).filter((c) => !permitidos.includes(c));
   assert.deepEqual(propios, [], `commits de la rama que tocan archivos protegidos: ${propios.join(', ')}`);
