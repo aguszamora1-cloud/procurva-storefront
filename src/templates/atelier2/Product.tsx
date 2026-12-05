@@ -6,7 +6,9 @@
  * Classic:
  *  - variantes, stock, fotos por color y agregar 1: usePdp;
  *  - escalones «Lleva N» y talle por unidad: useTplTiers (= useTierPurchase de
- *    Classic), TierPicker, TierUnits, tierBuyAction y tierStockNotice;
+ *    Classic), TierPicker, TierUnits y tierStockNotice;
+ *  - botón de compra: useBuy (VIS-03.A.4; decide core/pdp/buy.ts y el destino
+ *    del «elegí lo que falta» se busca sólo dentro de esta ficha);
  *  - precio: PriceView (useTplPrice → getPriceInfo, priceFor, resolvePricePair);
  *  - promoción por cantidad: el mismo texto que Classic (useQtyPromoMessage); el
  *    descuento lo aplica el carrito común;
@@ -61,9 +63,7 @@ import { DEFAULT_PRODUCT_LAYOUT, resolveProductLayoutOrNull, type ProductLayout 
 import { planBelowProduct, planRightColumn, type RightAnchor, type RightStep } from '@/lib/productLayoutPlan';
 import type { CustomSection, Product, ProductDetailSlot, StoreConfig } from '@/lib/types';
 import {
-  buyAction,
   categoryHref,
-  tierBuyAction,
   tierStockNotice,
   useQtyPromoMessage,
   usePdp,
@@ -73,6 +73,7 @@ import {
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
 import { TierPicker, TierUnits } from '../shared/TierPicker';
+import { useBuy } from '../shared/useBuy';
 import { TemplatePdpReviews } from '../shared/ClassicExtras';
 import { merchantPurchaseSteps } from '../shared/storeFacts';
 import { StoreSurface, type TemplateInk } from '../shared/StoreContent';
@@ -81,8 +82,6 @@ import { Atelier2Choices } from './Choices';
 import { installmentsBacked, shippingPromiseLines, trustBadgesBacked } from './facts';
 import { useAtelier2Palette } from './palette';
 import { navegarSeguro } from '@/lib/clarity/navegacionSegura';
-
-const ROOT = '.a2-pdp';
 
 /** Pieza de Classic con la paleta y la tipografía de Atelier 2. */
 function Surface({ ink, children }: { ink: TemplateInk; children: ReactNode }) {
@@ -330,7 +329,9 @@ function ProductView({ product }: { product: Product }) {
             ? 'Elegí tu talle'
             : 'Sin stock';
   const tierCta = tier.tierValid ? `Agregar ${tier.tierUnits} a la bolsa` : notice ? 'Sin stock suficiente' : 'Elegí las variantes';
-  const primary = tier.inTierMode ? tierBuyAction(tier, ROOT) : buyAction(pdp, ROOT);
+  // Botón de compra (y el de la barra fija, que está fuera de la ficha): el destino se busca en rootRef.
+  const { rootRef, buy, tierBuy } = useBuy();
+  const primary = tier.inTierMode ? tierBuy(tier) : buy(pdp);
   const primaryDisabled = tier.inTierMode ? !tier.tierValid && tier.tierIssue?.kind !== 'unit' : pdp.soldOut || (!pdp.canAdd && !pdp.missing);
   const ready = tier.inTierMode ? tier.tierValid : pdp.canAdd;
   // «Comprar ahora» (Classic, handleBuyNow): la misma acción de agregar, cerrar la bolsa e ir al checkout.
@@ -612,7 +613,7 @@ function ProductView({ product }: { product: Product }) {
       />
       <ProductJsonLd product={product} images={pdp.images} />
 
-      <div className="a2-wrap a2-pdp">
+      <div ref={rootRef} className="a2-wrap a2-pdp">
         <div className="a2-pdp__g">
           <Gallery images={pdp.images} videos={videos} name={product.name} />
           <Surface ink={ink}>

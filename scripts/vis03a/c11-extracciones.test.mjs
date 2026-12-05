@@ -242,3 +242,140 @@ test('C11 · la lib que usan las dos versiones es la de la base (contraste, carr
   const LIB = ['src/lib/contrast.ts', 'src/lib/theme.ts', 'src/lib/cart.ts', 'src/lib/cartAmounts.ts', 'src/lib/promotions.ts', 'src/lib/types.ts', 'src/lib/utils.ts', 'src/lib/tierPurchase.ts', 'src/lib/coupons.ts', 'src/hooks/useTierPurchase.ts', 'src/hooks/useCartPromos.ts', 'src/hooks/useCartCoupon.ts', 'src/context/CartContext.tsx', 'src/context/PromotionsContext.tsx'];
   assert.equal(git(['diff', '--name-only', BASE, '--', ...LIB]).trim(), '');
 });
+
+// ── A.4 · Compra desde la ficha (core/pdp/buy.ts + shared/useBuy.ts) ─────────────
+// La base es buyAction / tierBuyAction de shared/commerce.ts en BASE (siguen ahí, sin
+// cambios, para las v1). Se toman sólo esas dos funciones (el resto del archivo arrastra
+// contextos y Supabase) y se corren contra un DOM simulado que registra qué se agrega,
+// a qué elemento se lleva el scroll y cuál recibe el foco, con qué opciones.
+
+/** DOM simulado: fichas (`roots`) con fieldsets y unidades, más formularios fuera de toda ficha. */
+function fakeDom(spec) {
+  const log = [];
+  const el = (n) => ({
+    scrollIntoView: (o) => log.push(['scroll', n.id, o]),
+    focus: (o) => log.push(['focus', n.id, o]),
+    querySelector: (sel) => {
+      if (sel !== 'button:not([disabled])') throw new Error(`selector inesperado en ${n.id}: ${sel}`);
+      const b = (n.buttons || []).find((x) => !x.disabled);
+      return b ? el(b) : null;
+    },
+  });
+  const root = (r) => ({
+    querySelector: (sel) => {
+      if (sel === 'fieldset') return r.fieldsets?.[0] ? el(r.fieldsets[0]) : null;
+      const m = /^\[data-unit="(.*)"\]$/.exec(sel);
+      if (m) return r.units?.[m[1]] ? el(r.units[m[1]]) : null;
+      throw new Error(`selector inesperado en la ficha ${r.cls}: ${sel}`);
+    },
+  });
+  // document.querySelector('.<clase> <selector>'): la PRIMERA ficha con esa clase (como el navegador).
+  const document = {
+    querySelector: (sel) => {
+      const m = /^\.(\S+) (.+)$/.exec(sel);
+      if (!m) throw new Error(`selector inesperado en document: ${sel}`);
+      const r = spec.roots.find((x) => x.cls === m[1]);
+      return r ? root(r).querySelector(m[2]) : null;
+    },
+  };
+  return { log, document, rootOf: (i) => (spec.roots[i] ? root(spec.roots[i]) : null) };
+}
+
+const btn = (id, disabled = false) => ({ id, disabled });
+const fs = (id, buttons) => ({ id, buttons });
+/** Fichas posibles: con dos selectores (el primero con un botón deshabilitado), sin botones habilitados, sin selectores, con unidades. */
+const DOMS = {
+  completa: { cls: 'a2-pdp', fieldsets: [fs('f-color', [btn('c-off', true), btn('c-on')]), fs('f-talle', [btn('t-on')])] },
+  sinHabilitados: { cls: 'a2-pdp', fieldsets: [fs('f-x', [btn('x-off', true)])] },
+  sinSelectores: { cls: 'a2-pdp', fieldsets: [] },
+  unidades: { cls: 'a2-pdp', fieldsets: [fs('f-tiers', [btn('tier-on')])], units: { 0: fs('u0', [btn('u0-off', true), btn('u0-on')]), 1: fs('u1', [btn('u1-on')]) } },
+  unidadesSinBotones: { cls: 'a2-pdp', fieldsets: [], units: { 0: fs('u0', []) } },
+};
+const ISSUES = [null, { kind: 'unit', unit: 0 }, { kind: 'unit', unit: 1 }, { kind: 'unit', unit: 7 }, { kind: 'stock', variant: { color: 'Negro', size: 'M' }, requested: 3 }];
+
+async function buyModules() {
+  const src = gitShow(BASE, 'src/templates/shared/commerce.ts');
+  const grab = (name) => {
+    const i = src.indexOf(`export function ${name}(`);
+    const j = src.indexOf('\n}\n', i);
+    assert.ok(i >= 0 && j > i, `${name} en la base`);
+    return src.slice(i, j + 3);
+  };
+  const base = await bundle('base-buy', `${grab('buyAction')}\n${grab('tierBuyAction')}`, repoRoot);
+  const now = await currentModule('src/templates/shared/useBuy.ts');
+  return { base, now };
+}
+
+/** Corre un clic con la base (document global, selector de clase) o con useBuy (raíz de la ficha). */
+function click(kind, which, { base, now }, spec, state, rootIndex = 0) {
+  const dom = fakeDom(spec);
+  const prev = globalThis.document;
+  globalThis.document = dom.document;
+  try {
+    const pdp = { canAdd: state.canAdd, add: () => dom.log.push(['add']) };
+    const tier = { tierValid: state.tierValid, tierIssue: state.tierIssue, handleAddTier: () => dom.log.push(['addTier']) };
+    const handlers = kind === 'base' ? null : now.buyHandlers(() => dom.rootOf(rootIndex));
+    if (which === 'buy') (kind === 'base' ? base.buyAction(pdp, '.a2-pdp') : handlers.buy(pdp))();
+    else (kind === 'base' ? base.tierBuyAction(tier, '.a2-pdp') : handlers.tierBuy(tier))();
+  } finally {
+    globalThis.document = prev;
+  }
+  return dom.log;
+}
+
+test('C11 · A.4 · useBuy decide y lleva al mismo destino que buyAction / tierBuyAction de la base (matriz completa)', async () => {
+  const mods = await buyModules();
+  const diffs = [];
+  let n = 0;
+  const pages = [...Object.entries(DOMS).map(([k, r]) => [k, { roots: [r] }]), ['sinFicha', { roots: [] }]];
+  for (const [page, spec] of pages) {
+    for (const canAdd of [true, false]) {
+      n++;
+      const a = click('base', 'buy', mods, spec, { canAdd });
+      const b = click('now', 'buy', mods, spec, { canAdd });
+      if (JSON.stringify(a) !== JSON.stringify(b)) diffs.push(`suelto ${page} canAdd=${canAdd}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
+    }
+    for (const tierValid of [true, false]) {
+      for (const tierIssue of ISSUES) {
+        n++;
+        const a = click('base', 'tier', mods, spec, { tierValid, tierIssue });
+        const b = click('now', 'tier', mods, spec, { tierValid, tierIssue });
+        if (JSON.stringify(a) !== JSON.stringify(b)) diffs.push(`escalón ${page} valid=${tierValid} issue=${JSON.stringify(tierIssue)}: ${JSON.stringify(a)} ≠ ${JSON.stringify(b)}`);
+      }
+    }
+  }
+  assert.ok(n >= 70, `${n} casos`);
+  assert.deepEqual(diffs.slice(0, 5), [], `${n} casos`);
+});
+
+test('C11 · A.4 · el destino se busca sólo dentro de la ficha propia (no otra ficha ni formularios de la página)', async () => {
+  const mods = await buyModules();
+  // Primero otra ficha con la misma clase (p. ej. una vista previa) y un formulario ajeno; la propia es la segunda.
+  const otra = { cls: 'a2-pdp', fieldsets: [fs('otra-f', [btn('otra-b')])], units: { 0: fs('otra-u0', [btn('otra-u0-b')]) } };
+  const propia = { cls: 'a2-pdp', fieldsets: [fs('propia-f', [btn('propia-b')])], units: { 0: fs('propia-u0', [btn('propia-u0-b')]) } };
+  const newsletter = { cls: 'nl-form', fieldsets: [fs('nl-f', [btn('nl-b')])] };
+  const spec = { roots: [otra, newsletter, propia] };
+  const ids = (log) => log.map((x) => x[1]).filter(Boolean);
+  const suelto = ids(click('now', 'buy', mods, spec, { canAdd: false }, 2));
+  const unidad = ids(click('now', 'tier', mods, spec, { tierValid: false, tierIssue: { kind: 'unit', unit: 0 } }, 2));
+  const sinUnidad = ids(click('now', 'tier', mods, spec, { tierValid: false, tierIssue: { kind: 'unit', unit: 9 } }, 2));
+  assert.deepEqual(suelto, ['propia-f', 'propia-b']);
+  assert.deepEqual(unidad, ['propia-u0', 'propia-u0-b']);
+  assert.deepEqual(sinUnidad, ['propia-f', 'propia-b']);
+  for (const x of [...suelto, ...unidad, ...sinUnidad]) assert.ok(x.startsWith('propia-'), `${x} está fuera de la ficha propia`);
+  // Sin la ficha montada no se toca nada ni se agrega nada.
+  assert.deepEqual(click('now', 'buy', mods, spec, { canAdd: false }, 5), []);
+  assert.deepEqual(click('now', 'tier', mods, spec, { tierValid: false, tierIssue: { kind: 'unit', unit: 0 } }, 5), []);
+});
+
+test('C11 · A.4 · Atelier 2 compra con useBuy (raíz en .a2-pdp); las v1 y lo comercial quedan como en la base', async () => {
+  const { read } = await import('./lib.mjs');
+  const product = read('src/templates/atelier2/Product.tsx');
+  assert.match(product, /import \{ useBuy \} from '\.\.\/shared\/useBuy';/);
+  assert.doesNotMatch(product, /\b(buyAction|tierBuyAction)\b/, 'Atelier 2 ya no usa los selectores globales');
+  assert.match(product, /<div ref=\{rootRef\} className="a2-wrap a2-pdp">/, 'la raíz de la búsqueda es la ficha');
+  assert.match(read('src/templates/shared/useBuy.ts'), /from '\.\.\/core\/pdp\/buy'/, 'la decisión es la del núcleo');
+  // buyAction / tierBuyAction de las v1, el plan de la ficha y la capa comercial: idénticos a la base.
+  const SAME = ['src/templates/shared/commerce.ts', 'src/templates/shared/TierPicker.tsx', 'src/lib/productLayoutPlan.ts', 'src/lib/productLayout.ts', 'src/pages/ProductDetail.tsx', 'src/pages/Checkout.tsx', 'src/hooks/useTierPurchase.ts', 'src/lib/tierPurchase.ts', 'src/context/CartContext.tsx'];
+  assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
+});

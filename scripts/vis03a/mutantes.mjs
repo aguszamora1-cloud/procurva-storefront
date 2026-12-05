@@ -78,6 +78,18 @@ const MUTANTS = [
   ['Carrito · envío gratis con la base corrida', 'src/templates/core/cart/rows.ts', (s) => s.replace('Math.max(0, from - base)', 'Math.max(0, from - base - 1)'), T('c11-extracciones.test.mjs'), 'falla'],
   ['Carrito · envío gratis con la base corrida', 'src/templates/core/cart/rows.ts', (s) => s.replace('Math.max(0, from - base)', 'Math.max(0, from - base - 1)'), 'scripts/cart-amounts.test.mjs', 'falla'],
   ['Carrito · «1 unidad» con 0', 'src/templates/core/cart/rows.ts', (s) => s.replace('n === 1 ? \'unidad\' : \'unidades\'', 'n <= 1 ? \'unidad\' : \'unidades\''), T('c11-extracciones.test.mjs'), 'falla'],
+  // A.4: compra desde la ficha (core/pdp/buy.ts + shared/useBuy.ts), contra C11 y la guarda del núcleo.
+  ['Compra · el núcleo agrega aunque falte elegir', 'src/templates/core/pdp/buy.ts', (s) => s.replace("return state.canAdd ? 'add' : 'choose';", "return 'add';"), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Compra · el núcleo agrega el escalón incompleto', 'src/templates/core/pdp/buy.ts', (s) => s.replace("if (state.tierValid) return { kind: 'add' };", "if (state.tierValid || state.tierIssue) return { kind: 'add' };"), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Compra · el núcleo lleva a otra unidad', 'src/templates/core/pdp/buy.ts', (s) => s.replace("{ kind: 'unit', unit: issue.unit }", "{ kind: 'unit', unit: issue.unit + 1 }"), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Compra · el núcleo trata la falta de stock como una unidad', 'src/templates/core/pdp/buy.ts', (s) => s.replace("issue?.kind === 'unit' ?", 'issue ?'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Compra · el adaptador no enfoca el selector', 'src/templates/shared/useBuy.ts', (s) => s.replace("target.querySelector<HTMLElement>('button:not([disabled])')?.focus({ preventScroll: true });", ''), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Compra · el adaptador no cae al primer selector', 'src/templates/shared/useBuy.ts', (s) => s.replace(" ?? root?.querySelector<HTMLElement>('fieldset')", ''), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Compra · el adaptador busca en todo el documento', 'src/templates/shared/useBuy.ts', (s) => s.replace("goTo(getRoot()?.querySelector<HTMLElement>('fieldset'));", "goTo(document.querySelector<HTMLElement>('.a2-pdp fieldset'));"), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Compra · Atelier 2 pierde la raíz de la ficha', 'src/templates/atelier2/Product.tsx', (s) => s.replace('<div ref={rootRef} className="a2-wrap a2-pdp">', '<div className="a2-wrap a2-pdp">'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Compra · el núcleo usa el DOM', 'src/templates/core/pdp/buy.ts', (s) => `${s}\nexport const d = () => document.title;\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Compra · el núcleo usa un hook de React', 'src/templates/core/pdp/buy.ts', (s) => `import { useRef } from 'react';\n${s}\nexport const r = () => useRef(0);\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['Compra · control: un comentario en el núcleo no rompe C11', 'src/templates/core/pdp/buy.ts', (s) => `${s}\n// vis03a control\n`, T('c11-extracciones.test.mjs'), 'pasa'],
   ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
 ];
 const BUILD_MUTANTS = [
