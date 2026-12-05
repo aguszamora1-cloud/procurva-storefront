@@ -10,7 +10,7 @@
  *   node scripts/vis03a/atelier2-identidad.mjs \
  *     --par rosario=http://localhost:5491,http://localhost:5491 \
  *     --par desdeabajo=http://localhost:5492,http://localhost:5492 \
- *     [--salida <carpeta>] [--mutante css|texto|precio|estructura|eventos|tardio]
+ *     [--salida <carpeta>] [--mutante css|texto|precio|estructura|eventos|tardio|foco|orden]
  *
  * Por cada tienda y en 1440×900 y 390×844 (táctil):
  *  1. identidad control/candidato de inicio, catálogo, una categoría, una ficha y
@@ -67,7 +67,7 @@ for (let i = 0; i < argv.length; i++) {
   }
 }
 if (!pairs.length) {
-  console.error('Uso: --par tienda=http://control,http://candidato [--par …] [--producto tienda=/producto/id[:Color]] [--promo-color tienda=id|Color|pct] [--salida dir] [--mutante css|texto|precio|estructura|eventos|tardio]');
+  console.error('Uso: --par tienda=http://control,http://candidato [--par …] [--producto tienda=/producto/id[:Color]] [--promo-color tienda=id|Color|pct] [--salida dir] [--mutante css|texto|precio|estructura|eventos|tardio|foco|orden]');
   process.exit(2);
 }
 mkdirSync(outDir, { recursive: true });
@@ -151,6 +151,23 @@ async function newContext(browser, vp, { isCandidate = false, seedCart = null } 
         d.textContent = 'VIS03A bloque tardío';
         (document.getElementById('root') || document.body).appendChild(d);
       }, 30_000);
+    }
+    // --mutante foco (A.4): al enfocar un botón de un selector de la ficha, el candidato enfoca el ÚLTIMO
+    // botón habilitado de ese selector (simula un destino de compra equivocado).
+    if (isCandidate && mutant === 'foco') {
+      const focus = HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus = function (opts) {
+        const fs = this.closest?.('.a2-pdp fieldset');
+        const all = fs ? [...fs.querySelectorAll('button:not([disabled])')] : [];
+        return focus.call(all.length > 1 && all[0] === this ? all[all.length - 1] : this, opts);
+      };
+    }
+    // --mutante orden (A.4): el candidato invierte los dos primeros bloques de la columna de compra.
+    if (isCandidate && mutant === 'orden') {
+      new MutationObserver(() => {
+        const col = document.querySelector('.a2-buy');
+        if (col && !col.dataset.vis03a && col.children.length > 2) { col.dataset.vis03a = '1'; col.insertBefore(col.children[1], col.children[0]); }
+      }).observe(document, { childList: true, subtree: true });
     }
     // Sin animaciones ni transiciones; los carruseles automáticos no avanzan durante la captura.
     const style = () => {
@@ -422,6 +439,137 @@ async function cartParity(pair, prod, label) {
   return tplBase.cart[0] ?? null;
 }
 
+// ── A.4 · Recorridos de compra desde la ficha (control contra candidato) ──────────────
+// Cada recorrido abre la ficha, hace la misma interacción en los dos lados y compara lo que
+// queda: elemento con foco (y su selector/unidad), posición del scroll ya quieta, URL, carrito
+// y eventos del píxel. (f) compara el orden de los bloques de la columna y de debajo del producto.
+//
+// Hora fija durante la interacción (la MISMA en los dos lados): el carrito guarda datos con la
+// hora del clic (p. ej. tierGroupId = tier-<producto>-<unidades>-<Date.now()>). Con la hora fija
+// esos datos salen iguales si el código es el mismo; no se ignora ningún campo. Los temporizadores
+// siguen corriendo (Playwright clock.setFixedTime).
+const JOURNEY_TIME = Date.now();
+
+/** Espera a que el scroll (suave) deje de moverse. */
+async function scrollStill(page) {
+  let last = -1;
+  for (let i = 0, still = 0; i < 40 && still < 3; i++) {
+    const y = await page.evaluate(() => window.scrollY);
+    still = y === last ? still + 1 : 0;
+    last = y;
+    await page.waitForTimeout(100);
+  }
+}
+
+async function observe(page) {
+  return page.evaluate(() => {
+    const e = document.activeElement;
+    const where = (x) => {
+      const fs = x.closest('fieldset');
+      const unit = x.closest('[data-unit]');
+      return `${fs ? (fs.querySelector('legend')?.textContent?.trim() || fs.className) : 'fuera de selectores'}${unit ? ` · unidad ${unit.dataset.unit}` : ''}${x.closest('.a2-bar') ? ' · barra fija' : ''}`;
+    };
+    const foco = !e || e === document.body ? 'body' : `${e.tagName.toLowerCase()}[${e.getAttribute('aria-label') ?? e.textContent?.trim().slice(0, 40) ?? ''}] en ${where(e)}`;
+    const order = (sel) => [...document.querySelectorAll(sel)].map((x) => x.className.split(' ')[0] || x.tagName.toLowerCase());
+    return {
+      foco,
+      scrollY: Math.round(window.scrollY),
+      url: location.pathname + location.search,
+      carrito: JSON.parse(localStorage.getItem('procurva_storefront_cart_v1') || '[]'),
+      eventos: (window.__vis03aFbq || []).filter((c) => c[0] === 'track').map((c) => [c[1], c[2] ?? null]),
+      orden: { columna: order('.a2-buy > *'), debajo: order('.a2-below > *') },
+      barra: !!document.querySelector('.a2-bar[data-on]'),
+    };
+  });
+}
+
+const S = {
+  comprar: async (page) => { await page.locator('.a2-btn--buy').first().click(); },
+  talle: (size) => async (page) => { if (size) await page.click(`.a2-pdp button[aria-label="Talle ${size}"]`); },
+  barra: async (page) => {
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(700);
+    await page.locator('.a2-bar button').first().click();
+  },
+  /** Elige el primer escalón de 2 o más unidades. */
+  escalon: async (page) => {
+    const i = await page.evaluate(() => [...document.querySelectorAll('.a2-tier')].findIndex((l) => Number(/\d+/.exec(l.querySelector('[class*="__units"]')?.textContent ?? '')?.[0]) >= 2));
+    if (i < 0) throw new Error('la ficha no tiene un escalón de 2 o más unidades');
+    await page.locator('.a2-tier').nth(i).click();
+    await page.waitForTimeout(300);
+  },
+  /** Completa cada unidad con el primer color y el primer talle disponibles. */
+  unidades: async (page) => {
+    const n = await page.locator('.a2-unit').count();
+    for (let u = 0; u < n; u++) {
+      const unit = page.locator(`.a2-unit[data-unit="${u}"]`);
+      const color = unit.locator('button[aria-pressed]:not([disabled]):not([aria-label^="Talle"])').first();
+      if (await color.count()) { await color.click(); await page.waitForTimeout(150); }
+      const size = unit.locator('button[aria-label^="Talle "]:not([disabled])').filter({ hasNotText: /sin stock/i }).first();
+      if (await size.count()) { await size.click(); await page.waitForTimeout(150); }
+    }
+  },
+};
+
+async function journey(base, prod, vp, isCandidate, steps) {
+  const ctx = await newContext(browser, vp, { isCandidate });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message.slice(0, 120)));
+  const colorQ = prod.color ? `?color=${encodeURIComponent(prod.color)}` : '';
+  await page.goto(`${base}${withQ(prod.path + colorQ)}`, { waitUntil: 'domcontentloaded' });
+  await settle(page);
+  await page.clock.setFixedTime(JOURNEY_TIME);
+  const before = await observe(page);
+  try {
+    for (const step of steps) await step(page);
+  } catch (e) {
+    errors.push(`recorrido: ${e.message.split('\n')[0]}`);
+  }
+  await page.waitForTimeout(600);
+  await scrollStill(page);
+  const after = await observe(page);
+  await ctx.close();
+  return { ...after, agrego: after.carrito.length - before.carrito.length, errors };
+}
+
+async function purchaseJourneys(pair, prod, tierProd) {
+  const list = [];
+  if (prod) {
+    list.push(['compra-a sin talle', prod, [S.comprar], VIEWPORTS]);
+    list.push(['compra-b con talle', prod, [S.talle(prod.size), S.comprar], VIEWPORTS]);
+    list.push(['compra-e barra sin talle', prod, [S.barra], VIEWPORTS.filter((v) => v.mobile)]);
+    list.push(['compra-e barra con talle', prod, [S.talle(prod.size), S.barra], VIEWPORTS.filter((v) => v.mobile)]);
+    list.push(['compra-f orden', prod, [], VIEWPORTS]);
+  }
+  if (tierProd) {
+    list.push(['compra-c escalón incompleto', tierProd, [S.escalon, S.comprar], VIEWPORTS]);
+    list.push(['compra-d escalón completo', tierProd, [S.escalon, S.unidades, S.comprar], VIEWPORTS]);
+    list.push(['compra-f orden (escalones)', tierProd, [], VIEWPORTS]);
+  } else {
+    // Sin producto con escalones declarado (--producto): c y d NO se corren en esta tienda. Queda a la
+    // vista en el informe como «no aplica» (no cuenta como pasado). Si se pidió un producto extra con
+    // escalones y no se lo encontró, eso sí es una falla (ver el aviso de productos extra).
+    console.log(`  compra-c/d escalones          no aplica: sin producto con escalones declarado para ${pair.name}`);
+    results.push({ tienda: pair.name, pantalla: 'compra-c/d escalones', ancho: '-', texto: 'no aplica', estructura: 'no aplica', pixeles: '', errores: 0 });
+  }
+  for (const [id, p, steps, vps] of list) {
+    for (const vp of vps) {
+      const a = await journey(pair.base, p, vp, false, steps);
+      const b = await journey(pair.cand, p, vp, true, steps);
+      const keys = ['foco', 'scrollY', 'url', 'carrito', 'eventos', 'orden', 'barra'];
+      const distintos = keys.filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k]));
+      const tag = `${pair.name}-${id.replace(/\W+/g, '-')}-${vp.id}`;
+      writeFileSync(resolve(outDir, `${tag}-recorrido.json`), JSON.stringify({ control: a, candidato: b }, null, 2));
+      const resumen = id.startsWith('compra-f') ? `${a.orden.columna.length} bloques en la columna, ${a.orden.debajo.length} debajo` : `foco ${a.foco} · scroll ${a.scrollY} · ${a.agrego ? `agregó ${a.agrego} línea(s)` : 'carrito sin cambios'} · ${a.eventos.length} eventos${a.barra ? ' · barra visible' : ''}`;
+      console.log(`  ${id.padEnd(28)} ${vp.id.padEnd(10)} ${distintos.length ? `DISTINTO (${distintos.join(', ')})` : 'igual'} · ${resumen}`);
+      results.push({ tienda: pair.name, pantalla: id, ancho: vp.id, texto: distintos.length ? 'DISTINTO' : 'igual', estructura: distintos.join(',') || 'igual', pixeles: '', errores: a.errors.length + b.errors.length });
+      if (distintos.length) fail.push(`${tag}: ${distintos.join(', ')} distinto(s) entre control y candidato`);
+      if (a.errors.length || b.errors.length) fail.push(`${tag}: ${[...a.errors, ...b.errors].join(' | ')}`);
+    }
+  }
+}
+
 const want = (id) => !only || only.has(id) || (id.startsWith('ficha') && only.has('ficha')) || (id.startsWith('bolsa') && only.has('bolsa'));
 const browser = await chromium.launch();
 try {
@@ -450,6 +598,9 @@ try {
     else if (!data.product) fail.push(`${pair.name}: no encontré un producto con stock para comparar el carrito`);
     for (const x of extras) if (want(x.label)) await cartParity(pair, x, x.label);
     const seed = seedCartFrom(line);
+
+    // 1b) A.4: recorridos de compra desde la ficha (--pantallas compra).
+    if (want('compra')) await purchaseJourneys(pair, data.product, extras.find((x) => x.hasTier) ?? null);
 
     // 2) Pantallas.
     const pages = [['inicio', '/'], ['catalogo', '/productos']];
