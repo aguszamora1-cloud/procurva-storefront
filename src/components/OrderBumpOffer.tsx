@@ -57,7 +57,7 @@ export function OrderBumpOffer({ productId, price, quantity, isWholesale, cartPr
     ? 0
     : isWholesale
       ? Number(product.wholesale_price) || 0
-      : getPriceInfo(product, variant?.size ?? null).mainPrice;
+      : getPriceInfo(product, variant).mainPrice;
 
   useEffect(() => {
     if (hidden || !checked || !product || !variant || !variantOk) {

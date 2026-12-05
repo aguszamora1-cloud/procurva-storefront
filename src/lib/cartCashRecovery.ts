@@ -51,7 +51,7 @@ export function recoverCashOriginal(
   if ((variant.size ?? null) !== (line.size ?? null) || (variant.color ?? null) !== (line.color ?? null)) return null;
 
   // Exactamente lo que hace la ficha (pages/ProductDetail.tsx y las plantillas).
-  const { mainPrice, cashPrice } = getPriceInfo(product, variant.size);
+  const { mainPrice, cashPrice } = getPriceInfo(product, variant);
   const promo = bestPromoForProduct(product, promotions, 'retail', variant.color);
   const finalPrice = getPromotionalPrice(mainPrice, product, promotions, 'retail', variant.color).finalPrice;
   const finalCash = cashPrice != null ? getPromotionalPrice(cashPrice, product, promotions, 'retail', variant.color).finalPrice : null;

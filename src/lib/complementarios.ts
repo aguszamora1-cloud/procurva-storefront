@@ -51,7 +51,7 @@ export function retailUnitLine(p: Product, variant: Variant, fallbackImg: string
   // de verdad, así que si el producto tiene precio por talle (lib/sizePrice) el
   // complementario tiene que entrar al precio de SU talle. Sin esto la línea
   // viajaba al precio de la ficha y el detector del checkout la marcaba.
-  const info = getPriceInfo(p, variant.size);
+  const info = getPriceInfo(p, variant);
   const cash = info.cashPrice != null && info.cashPrice < info.mainPrice ? info.cashPrice : undefined;
   return {
     product_id: p.id,

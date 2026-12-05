@@ -53,7 +53,9 @@ type PriceInput = Parameters<typeof listPriceInfo>[0] &
 export function useTplPrice(product: PriceInput, opts: { color?: string | null; size?: string | null } = {}): TplPrice | null {
   const config = useStore();
   const { priceFor } = usePromotions();
-  const info = opts.size ? { ...getPriceInfo(product, opts.size), fromPrice: false } : listPriceInfo(product);
+  const info = opts.size
+    ? { ...getPriceInfo(product, { size: opts.size, color: opts.color ?? product.variant_color }), fromPrice: false }
+    : listPriceInfo(product, opts.color);
   if (info.mainPrice <= 0) return null;
   const promo = priceFor(info.mainPrice, product as Product, opts.color);
   const onPromo = Boolean(promo.promo);
@@ -270,7 +272,7 @@ export function usePdp(product: Product): PdpState {
     : [];
   const images = Array.from(new Set([...colorImages, ...baseImages]));
 
-  const { mainPrice, cashPrice } = getPriceInfo(product, size);
+  const { mainPrice, cashPrice } = getPriceInfo(product, { size, color });
   const finalPrice = priceFor(mainPrice, product, color).finalPrice;
   const finalCash = cashPrice != null ? priceFor(cashPrice, product, color).finalPrice : null;
   const soldOut = variants.length > 0 && variants.every((v) => (v.stock ?? 0) <= 0);
