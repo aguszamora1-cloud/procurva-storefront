@@ -10,7 +10,7 @@
  *   node scripts/vis03a/atelier2-identidad.mjs \
  *     --par rosario=http://localhost:5491,http://localhost:5491 \
  *     --par desdeabajo=http://localhost:5492,http://localhost:5492 \
- *     [--salida <carpeta>] [--mutante css|texto]
+ *     [--salida <carpeta>] [--mutante css|texto|precio|estructura|eventos|tardio]
  *
  * Por cada tienda y en 1440×900 y 390×844 (táctil):
  *  1. identidad control/candidato de inicio, catálogo, una categoría, una ficha y
@@ -67,7 +67,7 @@ for (let i = 0; i < argv.length; i++) {
   }
 }
 if (!pairs.length) {
-  console.error('Uso: --par tienda=http://control,http://candidato [--par …] [--producto tienda=/producto/id[:Color]] [--promo-color tienda=id|Color|pct] [--salida dir] [--mutante css|texto|precio]');
+  console.error('Uso: --par tienda=http://control,http://candidato [--par …] [--producto tienda=/producto/id[:Color]] [--promo-color tienda=id|Color|pct] [--salida dir] [--mutante css|texto|precio|estructura|eventos|tardio]');
   process.exit(2);
 }
 mkdirSync(outDir, { recursive: true });
@@ -90,11 +90,23 @@ const VIEWPORTS = [
  */
 const PIXEL_DELTA = 2;
 const PIXEL_ATTEMPTS = 3;
+/**
+ * R16 (VIS-03.A.3): bloques que aparecen tarde por un temporizador (el popup del newsletter,
+ * con `delaySeconds` configurable por tienda) entraban a veces antes y a veces después de la
+ * captura, de un lado o del otro. El reloj de la página es controlado (Playwright clock, mismo
+ * en control y candidato) y, antes de capturar, se ADELANTA esta ventana: todo temporizador que
+ * venza dentro de ella se dispara una vez en los dos lados. Así el bloque tardío aparece siempre
+ * antes de la captura y se compara (no se oculta). Un temporizador más largo que la ventana
+ * queda fuera de la comparación: límite documentado. `--mutante tardio` lo prueba.
+ */
+const LATE_MS = 120_000;
 
 const stats = { blocked: 0, thirdParty: 0 };
 
 async function newContext(browser, vp, { isCandidate = false, seedCart = null } = {}) {
   const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.mobile, hasTouch: vp.mobile, deviceScaleFactor: 1, locale: 'es-AR', timezoneId: 'America/Argentina/Buenos_Aires' });
+  // R16: reloj controlado (corre a velocidad real; settle lo adelanta LATE_MS antes de capturar).
+  await ctx.clock.install();
   if (seedCart) {
     // El MISMO carrito en el control y en el candidato, cargado una sola vez antes del código de la tienda.
     await ctx.addInitScript((cart) => {
@@ -117,7 +129,29 @@ async function newContext(browser, vp, { isCandidate = false, seedCart = null } 
     // Píxel simulado ANTES del código de la tienda: el fragmento de Meta ve fbq y no se instala.
     const calls = [];
     Object.defineProperty(window, '__vis03aFbq', { value: calls });
-    Object.defineProperty(window, 'fbq', { value: (...a) => calls.push(JSON.parse(JSON.stringify(a))), writable: false, configurable: false });
+    // --mutante eventos: el candidato registra un AddToCart con otro valor (tiene que verse como eventos distintos).
+    const record = (a) => {
+      const c = JSON.parse(JSON.stringify(a));
+      if (mutant === 'eventos' && isCandidate && c[0] === 'track' && c[1] === 'AddToCart' && c[2] && typeof c[2].value === 'number') c[2].value += 1;
+      return c;
+    };
+    Object.defineProperty(window, 'fbq', { value: (...a) => calls.push(record(a)), writable: false, configurable: false });
+    // --mutante estructura: un elemento vacío más en Atelier 2 (sin texto ni tamaño: sólo cambia la estructura).
+    // --mutante tardio: un bloque con texto que aparece a los 30 s, SÓLO en el candidato (R16: la sincronización
+    // tiene que hacerlo visible en la comparación, no taparlo).
+    if (isCandidate && mutant === 'estructura') {
+      new MutationObserver(() => {
+        const host = document.querySelector('.a2-hd');
+        if (host && !host.querySelector('.a2-vis03a')) { const s = document.createElement('span'); s.className = 'a2-vis03a'; host.appendChild(s); }
+      }).observe(document, { childList: true, subtree: true });
+    }
+    if (isCandidate && mutant === 'tardio') {
+      setTimeout(() => {
+        const d = document.createElement('div');
+        d.textContent = 'VIS03A bloque tardío';
+        (document.getElementById('root') || document.body).appendChild(d);
+      }, 30_000);
+    }
     // Sin animaciones ni transiciones; los carruseles automáticos no avanzan durante la captura.
     const style = () => {
       const s = document.createElement('style');
@@ -186,6 +220,10 @@ async function settle(page) {
     }
   });
   await page.waitForTimeout(150);
+  // R16: los temporizadores que vencen dentro de LATE_MS se disparan ahora, igual en los dos lados.
+  await page.clock.fastForward(LATE_MS);
+  await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(300);
   await page.evaluate(() => document.querySelectorAll('[role="dialog"]').forEach((d) => d.remove()));
 }
 
