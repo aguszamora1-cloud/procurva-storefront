@@ -243,7 +243,6 @@ const CLASSIC_APPROVED = {
   // Categorías editoriales (30/11/2026): main 6fbc53d5…a079d2 + `layout` (+5) en la
   // sección personalizada y + `layout` en categories_section / categoriesSection.
   'src/lib/types.ts': 'd9ff88d0f3268529e72af7da0d73bfb576ad9e1f809d0e155cfce992f14de138',
-  'src/pages/Checkout.tsx': '06f2fc5c76965b94a10226f0c49316d0b2cb03776c4b271e10a7b2b13cb47625',
   'src/components/Footer.tsx': '87d8bf64a84d82178ff78c7bfa129d50a91fa179709bb055b0af3570e44def59', // 05/12: a110134 + a4fa5f5 (#38)
   'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
   'src/lib/utils.ts': 'd82119300e704d85b4401175e370de35ce384aecbef4f64d14da716758c64025', // 05/12: bd6af7e + c9e7c8c (#40)
@@ -324,6 +323,15 @@ const CLASSIC_APPROVED = {
   'src/lib/fotoTamanos.ts': 'dc31380e53019c30dd33b3974777b7b7413079e3a01a403641b76cd0e833f940',
   'src/pages/Cart.tsx': 'ca69a9ba470a134fefb57ce4ea021442d49201a5202c47cc1de08b7b809acdab',
   'src/pages/CategoriesIndex.tsx': '9aa5a2627d0114380327076c4241bee6c90d1b2f9d56f69d12e7e45982dc6bf7',
+  // LEG A1 (aprobado por Agus el 06/12/2026): datos del comprador en el navegador sólo
+  // con «Recordar mis datos» (casilla desmarcada), copia de la pestaña para la compra en
+  // curso y limpieza del formato anterior. Checkout = main d2ba6e9 + la casilla y el
+  // guardado condicionado (antes 06f2fc5c…cb47625); CartContext = + limpieza diferida.
+  // Pruebas: test:datos-recordados (9/9) y e2e/leg-a1/datos.mjs (62/62).
+  'src/pages/Checkout.tsx': 'b39d68555dc556b5590bfcbde5c5ee153a38e2833ed96d981f72719940d69b01',
+  'src/context/CartContext.tsx': '9fb6017dfe56466326dadb427895f38d995c999771ee7e713313653e8e9f904a',
+  'src/components/RecordarDatos.tsx': '7afffb74363007a2ce970dfc2247c6723ca98aee1d7ffe31c38036b8f61e56f0',
+  'src/lib/datosRecordados.ts': 'a1940cb83a44a79651ea6f8f4f0be4dfa343628553384c769d10dfc4d87d00d7',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

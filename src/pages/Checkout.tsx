@@ -31,6 +31,8 @@ import { installmentsOffer, storePayMethods } from '@/lib/payMethods';
 import { useFreeShippingProducts } from '@/hooks/useFreeShippingProducts';
 import { carrierWithAgency, correoPostalCode, type CorreoAgency } from '@/lib/micorreo';
 import { PREVIEW_BLOCKED_MESSAGES, usePreviewProtected } from '@/lib/previewGuard';
+import { borrarDatos, guardarAlComprar, leerDatos } from '@/lib/datosRecordados';
+import { RecordarDatos } from '@/components/RecordarDatos';
 
 /**
  * Mensaje en español para cada código de error de cupón que puede lanzar la RPC.
@@ -75,34 +77,10 @@ const emptyForm: CustomerInfo = {
   deliveryTime: '',
 };
 
-// Prefill local por dispositivo (sin backend, cero PII expuesta): guardamos los
-// datos REUTILIZABLES del cliente en localStorage tras una compra y autocompletamos
-// el checkout al volver (mismo navegador). NO se guardan notas ni horario (son por
-// pedido), ni la dirección con el piso ya fusionado. Clave por empresa.
-interface SavedCustomer {
-  name?: string; phone?: string; email?: string;
-  address?: string; city?: string; province?: string; zip?: string; floor?: string;
-}
-const savedCustomerKey = (companyId: string) => `procurva_checkout_customer:${companyId}`;
-
-function loadSavedCustomer(companyId: string): SavedCustomer | null {
-  try {
-    const raw = localStorage.getItem(savedCustomerKey(companyId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === 'object' ? (parsed as SavedCustomer) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveCustomer(companyId: string, data: SavedCustomer): void {
-  try {
-    localStorage.setItem(savedCustomerKey(companyId), JSON.stringify(data));
-  } catch {
-    /* localStorage lleno o no disponible: ignorar (es solo conveniencia) */
-  }
-}
+// Autocompletar por dispositivo: LEG A1 (lib/datosRecordados). Persistente sólo si
+// el comprador marca «Recordar mis datos»; si no, sólo la copia de la pestaña para
+// la compra en curso. NO se guardan notas ni horario (son por pedido), ni la
+// dirección con el piso ya fusionado. Clave por empresa.
 
 // Método por defecto si el negocio no configuró ninguno (envío «a coordinar»,
 // con efectivo). Vive en lib/shipping.ts porque el pie lo necesita igual para
@@ -230,15 +208,27 @@ export function Checkout() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, subtotal, itemCount]);
 
-  // Prefill desde localStorage (cliente que ya compró en este dispositivo). Notas y
-  // horario quedan vacíos siempre (son por pedido).
+  // Prefill (LEG A1): recuerdo elegido y vigente, o la copia de esta pestaña (compra
+  // en curso). Se lee UNA vez. Notas y horario quedan vacíos siempre (son por pedido).
+  const [datosIniciales] = useState(() => leerDatos(config.companyId));
   const [form, setForm] = useState<CustomerInfo>(() => {
-    const saved = loadSavedCustomer(config.companyId);
+    const saved = datosIniciales.datos;
     if (!saved) return emptyForm;
     const { floor: _floor, ...rest } = saved;
     return { ...emptyForm, ...rest, notes: '', deliveryTime: '' };
   });
-  const [floor, setFloor] = useState(() => loadSavedCustomer(config.companyId)?.floor ?? ''); // Piso / Depto (opcional)
+  const [floor, setFloor] = useState(() => datosIniciales.datos?.floor ?? ''); // Piso / Depto (opcional)
+  // «Recordar mis datos en este dispositivo»: desmarcada salvo que el comprador ya
+  // lo haya elegido antes (y siga vigente).
+  const [recordar, setRecordar] = useState(datosIniciales.recordado);
+  const [hayRecuerdo, setHayRecuerdo] = useState(datosIniciales.recordado);
+  const [datosBorrados, setDatosBorrados] = useState(false);
+  const borrarDatosGuardados = () => {
+    borrarDatos(config.companyId);
+    setRecordar(false);
+    setHayRecuerdo(false);
+    setDatosBorrados(true);
+  };
   const [showNotes, setShowNotes] = useState(false); // Sección "Notas" colapsada por defecto
   const [giftWrapOn, setGiftWrapOn] = useState(false); // Packaging de regalo (opt-in del cliente)
   const [showCoupon, setShowCoupon] = useState(false); // Input de cupón colapsado tras "¿Tenés un cupón?"
@@ -250,7 +240,7 @@ export function Checkout() {
   // se mantiene mientras lo borra para corregirlo. Antes se filtraba con cada tecla:
   // con "3" ningún envío cubría la zona, desaparecía el bloque de dirección con el
   // campo que tenía el foco y la pantalla saltaba para arriba (iOS).
-  const [appliedCp, setAppliedCp] = useState(() => correoPostalCode(loadSavedCustomer(config.companyId)?.zip) ?? '');
+  const [appliedCp, setAppliedCp] = useState(() => correoPostalCode(datosIniciales.datos?.zip) ?? '');
   // En mobile la barra fija inferior se esconde mientras hay un campo de texto con
   // foco: con el teclado abierto iOS la deja flotando en el medio de la pantalla,
   // tapando el formulario.
@@ -893,14 +883,15 @@ export function Checkout() {
         },
       );
 
-      // Prefill local: guardamos los datos reutilizables para autocompletar la
-      // próxima compra desde este dispositivo (guardamos form.address SIN el piso
-      // fusionado, y el piso aparte, para no duplicarlo al recargar).
-      saveCustomer(config.companyId, {
+      // LEG A1: copia de la pestaña siempre (reintentar el pago en esta compra) y
+      // recuerdo persistente sólo si el comprador lo eligió. form.address va SIN el
+      // piso fusionado, y el piso aparte, para no duplicarlo al recargar. Va
+      // DESPUÉS de crear el pedido: no interviene en el pedido ni en el pago.
+      guardarAlComprar(config.companyId, {
         name: form.name, phone: form.phone, email: form.email,
         address: form.address, city: form.city, province: form.province, zip: form.zip,
         floor,
-      });
+      }, recordar);
 
       // El uso del cupón (incrementar current_uses + fila de tracking en
       // ecommerce_coupon_uses) ahora lo hace la RPC create_catalog_order_dedup
@@ -1246,6 +1237,15 @@ export function Checkout() {
               <input className={inputCls} value={form.email} onChange={set('email')} type="email" name="email" autoComplete="email" inputMode="email" placeholder="tu@email.com" />
             </label>
           </div>
+
+          {/* LEG A1: guardar en este navegador sólo si el comprador lo elige. */}
+          <RecordarDatos
+            recordar={recordar}
+            onRecordar={setRecordar}
+            hayRecuerdo={hayRecuerdo}
+            borrado={datosBorrados}
+            onBorrar={borrarDatosGuardados}
+          />
 
           {/* 2. Entrega — retiro en el local + envío a domicilio (gateado por CP) */}
           <div className="mt-9">
