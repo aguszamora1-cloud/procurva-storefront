@@ -379,3 +379,182 @@ test('C11 · A.4 · Atelier 2 compra con useBuy (raíz en .a2-pdp); las v1 y lo 
   const SAME = ['src/templates/shared/commerce.ts', 'src/templates/shared/TierPicker.tsx', 'src/lib/productLayoutPlan.ts', 'src/lib/productLayout.ts', 'src/pages/ProductDetail.tsx', 'src/pages/Checkout.tsx', 'src/hooks/useTierPurchase.ts', 'src/lib/tierPurchase.ts', 'src/context/CartContext.tsx'];
   assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
 });
+
+// ── A.5a · Catálogo (core/catalog/view.ts + shared/useCatalogView.ts, core/catalog/paged.ts) ─
+// La base es useCatalog (y sizesInStock) de shared/commerce.ts en BASE, que siguen ahí sin
+// cambios para las v1. Las dos versiones corren como hooks de verdad (react-dom/server) con
+// el router, los productos y las categorías simulados: mismos productos, mismo orden, mismo
+// conteo, mismos talles y la misma URL nueva al cambiar orden o talle.
+
+/** Router, productos y categorías simulados: los lee cada render desde globalThis.__cat. */
+const catalogFakes = {
+  name: 'catalogo-simulado',
+  setup(b) {
+    const mods = {
+      'react-router-dom': `export const useParams = () => globalThis.__cat.params;
+        export const useSearchParams = () => [new URLSearchParams(globalThis.__cat.search), (next, opts) => globalThis.__cat.log.push([String(next), opts])];`,
+      '@/hooks/useProducts': `export const useProducts = () => ({ products: globalThis.__cat.products, isLoading: globalThis.__cat.isLoading });`,
+      '@/hooks/useCategories': `export const useCategories = (raw) => ({ categories: [{ name: 'de', n: raw.length }] });`,
+      // El resto de shared/commerce.ts (lo arrastra shared/Price.tsx) no se usa acá: sin cliente real.
+      '@/lib/supabase': `export const supabase = {};`,
+    };
+    b.onResolve({ filter: /^(react-router-dom|@\/hooks\/useProducts|@\/hooks\/useCategories|@\/lib\/supabase)$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
+    b.onLoad({ filter: /.*/, namespace: 'fake' }, (a) => ({ contents: mods[a.path], loader: 'js', resolveDir: repoRoot }));
+  },
+};
+
+async function bundleCatalog(name, hookImport) {
+  const outfile = resolve(WORK, `${name}.mjs`);
+  await build({
+    stdin: {
+      contents: `import { createElement } from 'react';
+        import { renderToString } from 'react-dom/server.node';
+        ${hookImport}
+        export function run() { let out; const C = () => { out = HOOK(); return null; }; renderToString(createElement(C)); return out; }`,
+      resolveDir: repoRoot,
+      loader: 'ts',
+    },
+    bundle: true, format: 'esm', platform: 'node', outfile,
+    alias: { '@': resolve(repoRoot, 'src') },
+    define: { 'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"' },
+    plugins: [catalogFakes],
+    // La versión de la base vive en una carpeta temporal: react se resuelve desde el repo.
+    nodePaths: [resolve(repoRoot, 'node_modules')],
+    // react-dom/server de node es CommonJS y pide módulos de node (util, stream): require real.
+    // (La versión del navegador deja un MessageChannel abierto y el proceso no termina.)
+    banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+    logLevel: 'silent',
+  });
+  return import(pathToFileURL(outfile).href);
+}
+
+async function catalogModules() {
+  const src = gitShow(BASE, 'src/templates/shared/commerce.ts');
+  const grab = (name) => {
+    const i = src.indexOf(`export function ${name}(`);
+    const j = src.indexOf('\n}\n', i);
+    assert.ok(i >= 0 && j > i, `${name} en la base`);
+    return src.slice(i, j + 3);
+  };
+  const dest = resolve(WORK, 'base-catalog.ts');
+  writeFileSync(dest, `import { useMemo } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { useProducts } from '@/hooks/useProducts';
+import { useCategories } from '@/hooks/useCategories';
+import { listPriceInfo, productCategories, sortSizes, toCatalogCards } from '@/lib/utils';
+${grab('sizesInStock')}
+${grab('useCatalog')}`);
+  const base = await bundleCatalog('base-catalog', `import { useCatalog as HOOK } from ${JSON.stringify(dest.split('\\').join('/'))};`);
+  const now = await bundleCatalog('now-catalog', `import { useCatalogView as HOOK } from './src/templates/shared/useCatalogView';`);
+  return { base, now };
+}
+
+// Catálogo sintético: categorías, marcas, tildes y mayúsculas, talles con y sin stock, tarjetas
+// por color, precios iguales (empates) y por talle, fechas iguales, sin fecha y agotados.
+const v = (color, size, stock) => ({ color, size, stock, image_url: null });
+const CAT_PRODUCTS = [
+  { id: 'p01', name: 'Remera Básica', brand: 'Norte', categories: ['Remeras'], created_at: '2026-11-03T10:00:00+00:00', retail_price: 20000, product_variants: [v('Negro', 'S', 2), v('Negro', 'M', 0), v('Blanco', 'L', 1)] },
+  { id: 'p02', name: 'Jean Mom', brand: 'Índigo', categories: ['Pantalones'], created_at: '2026-11-03T10:00:00+00:00', retail_price: 45000, retail_price_card: 52000, product_variants: [v('Azul', '38', 3), v('Azul', '40', 1)] },
+  { id: 'p03', name: 'BUZO CANGURO', brand: null, categories: ['Buzos', 'Remeras'], created_at: '2026-10-01T09:00:00+00:00', retail_price: 20000, product_variants: [v('Gris', 'XL', 0)] },
+  { id: 'p04', name: 'Campera Ñandú', brand: 'norte', categories: ['Camperas'], created_at: null, retail_price: 90000, compare_at_price: 120000, product_variants: [v('Verde', 'M', 1), v('Verde', 'XXL', 2)] },
+  { id: 'p05', name: 'Remera Estampada', brand: 'Sur', categories: ['Remeras'], created_at: '2026-11-04T10:00:00+00:00', retail_price: 25000, display_variants_separately: true, product_variants: [v('Rojo', 'S', 1), v('Rojo', 'M', 1), v('Azul', 'S', 0), v('Azul', 'L', 4)] },
+  { id: 'p06', name: 'Short Playa', brand: 'Sur', categories: [], created_at: '2026-09-15T00:00:00+00:00', retail_price: 18000, size_price_adjustments: { XL: { type: 'amount', value: -3000 } }, product_variants: [v(null, 'L', 1), v(null, 'XL', 1)] },
+  { id: 'p07', name: 'Medias x3', brand: 'Norte', categories: ['Accesorios'], created_at: '2026-11-03T10:00:00+00:00', retail_price: 20000, product_variants: [v('Negro', 'Único', 5)] },
+  { id: 'p08', name: 'Pantalón Cargo', brand: 'Índigo', categories: ['Pantalones'], created_at: '2026-08-01T00:00:00+00:00', retail_price: 45000, product_variants: [v('Beige', '42', 1), v('Beige', '44', 1), v('Beige', '46', 1), v('Beige', '48', 1)] },
+  { id: 'p09', name: 'Gorra', brand: 'Sur', categories: 'Accesorios', created_at: '2026-07-01T00:00:00+00:00', retail_price: 0, product_variants: [] },
+];
+// Muchos talles (más de 12 en el catálogo entero: sin filtro fuera de una categoría).
+const MANY = Array.from({ length: 14 }, (_, i) => ({ id: `m${i}`, name: `Calza ${i}`, brand: 'Norte', categories: ['Calzas'], created_at: `2026-06-${String(10 + i).padStart(2, '0')}T00:00:00+00:00`, retail_price: 15000 + (i % 3) * 1000, product_variants: [v('Negro', `T${i}`, 1)] }));
+
+const CAT_SCENES = [];
+for (const [catalogo, products] of [['chico', CAT_PRODUCTS], ['con muchos talles', [...CAT_PRODUCTS, ...MANY]], ['vacío', []]])
+  for (const [ruta, params] of [['sin categoría', {}], ['ruta Remeras', { name: 'Remeras' }], ['ruta codificada', { name: encodeURIComponent('Ñandú Camperas') }], ['ruta Calzas', { name: 'Calzas' }]])
+    for (const q of ['', 'cat=Pantalones', 'cat=Accesorios', 'q=remera', 'q=%20NORTE%20', 'q=%C3%B1and%C3%BA', 'q=nada', 'cat=Remeras&q=b%C3%A1sica'])
+      for (const t of ['', 'talle=S', 'talle=XL', 'talle=T3', 'talle=Z'])
+        for (const o of ['', 'orden=nuevos', 'orden=menor', 'orden=mayor', 'orden=cualquiera'])
+          CAT_SCENES.push({ catalogo, products, ruta, params, search: [q, t, o].filter(Boolean).join('&'), isLoading: catalogo === 'vacío' });
+
+function runCatalog(mod, scene) {
+  globalThis.__cat = { params: scene.params, search: scene.search, products: scene.products, isLoading: scene.isLoading, log: [] };
+  const view = mod.run();
+  // Cambios de orden y talle: la URL nueva que pide cada versión.
+  for (const s of ['relevancia', 'nuevos', 'menor', 'mayor']) view.setSort(s);
+  for (const s of [null, 'M', ...view.sizes.slice(0, 2)]) view.setSize(s);
+  const { products, all, categories, setSort, setSize, ...rest } = view;
+  return {
+    ...rest,
+    tarjetas: products.map((p) => `${p.card_key ?? p.id}|${p.name}`),
+    all: all === scene.products,
+    categories,
+    url: globalThis.__cat.log,
+  };
+}
+
+test('C11 · A.5a · useCatalogView da lo mismo que useCatalog de la base (productos, orden, conteo, talles y URL)', async () => {
+  const mods = await catalogModules();
+  const diffs = [];
+  for (const scene of CAT_SCENES) {
+    const a = JSON.stringify(runCatalog(mods.base, scene));
+    const b = JSON.stringify(runCatalog(mods.now, scene));
+    if (a !== b && diffs.length < 5) diffs.push(`${scene.catalogo} · ${scene.ruta} · ?${scene.search}: ${a.slice(0, 200)} ≠ ${b.slice(0, 200)}`);
+  }
+  assert.deepEqual(diffs, [], `${CAT_SCENES.length} casos`);
+  // La matriz no es trivial: hay vistas con y sin resultados, con y sin filtro de talle y con orden.
+  const seen = CAT_SCENES.map((s) => runCatalog(mods.now, s));
+  assert.ok(seen.some((x) => x.tarjetas.length === 0) && seen.some((x) => x.tarjetas.length > 5));
+  assert.ok(seen.some((x) => x.sizes.length === 0) && seen.some((x) => x.sizes.length > 12));
+  assert.ok(new Set(seen.map((x) => x.sort)).size === 4);
+});
+
+test('C11 · A.5a · tandas y lo guardado para volver: el núcleo hace lo mismo que Atelier 2 en la base', async () => {
+  const src = gitShow(BASE, 'src/templates/atelier2/Catalog.tsx');
+  // Las reglas de la base, tal cual (si cambian en la base, esta prueba se actualiza a conciencia).
+  for (const line of [
+    'const PAGE = 24;',
+    "const saved = navType === 'POP' ? readSaved(viewKey) : null;",
+    'return { key: viewKey, shown: saved ? Math.max(PAGE, saved.shown) : PAGE };',
+    'const shown = paging.key === viewKey ? paging.shown : PAGE;',
+    'const more = () => setPaging({ key: viewKey, shown: shown + PAGE });',
+    'const viewKey = `${pathname}?${search}`;',
+  ]) assert.ok(src.includes(line), `base: ${line}`);
+  const i = src.indexOf('function readSaved(');
+  const j = src.indexOf('\n}\n', i);
+  const store = new Map();
+  globalThis.sessionStorage = { getItem: (k) => (store.has(k) ? store.get(k) : null) };
+  const base = await bundle('base-readsaved', `const RESTORE_PREFIX = 'a2-catalogo:';\nexport ${src.slice(i, j + 3)}`, repoRoot);
+  const core = await currentModule('src/templates/core/catalog/paged.ts');
+  const RAWS = [null, '', 'null', '0', '[]', '{}', '{"shown":48}', '{"y":10}', '{"shown":"48","y":1}', '{"shown":48,"y":0}', '{"shown":0,"y":-5}', '{"shown":12.5,"y":1e9,"extra":1}', '{bad json', '"texto"', '{"shown":null,"y":3}'];
+  for (const raw of RAWS) {
+    store.clear();
+    if (raw !== null) store.set('a2-catalogo:/productos?', raw);
+    assert.deepEqual(core.parsePagedSaved(raw), base.readSaved('/productos?'), `guardado ${raw}`);
+  }
+  delete globalThis.sessionStorage;
+  // Transiciones: arranque (con y sin guardado, POP o no), cambio de vista y una tanda más.
+  assert.equal(core.CATALOG_PAGE, 24);
+  assert.equal(core.pagedViewKey('/categoria/Remeras', 'talle=M&orden=menor'), '/categoria/Remeras?talle=M&orden=menor');
+  for (const nav of ['POP', 'PUSH', 'REPLACE']) assert.equal(core.pagedRestores(nav), nav === 'POP');
+  for (const saved of [null, { shown: 0, y: 1 }, { shown: 24, y: 1 }, { shown: 72, y: 900 }, { shown: 30, y: 0 }]) {
+    const start = core.pagedStart('/a?', saved);
+    assert.deepEqual(start, { key: '/a?', shown: saved ? Math.max(24, saved.shown) : 24 });
+    assert.equal(core.pagedShown(start, '/a?'), start.shown);
+    assert.equal(core.pagedShown(start, '/b?'), 24, 'otra vista empieza de cero');
+    assert.deepEqual(core.pagedMore('/a?', start.shown), { key: '/a?', shown: start.shown + 24 });
+  }
+});
+
+test('C11 · A.5a · Atelier 2 usa el núcleo del catálogo; las v1, el precio y Classic quedan como en la base', async () => {
+  const { read } = await import('./lib.mjs');
+  const cat = read('src/templates/atelier2/Catalog.tsx');
+  assert.match(cat, /import \{ useCatalogView \} from '\.\.\/shared\/useCatalogView';/);
+  assert.match(cat, /import \{ usePaged \} from '\.\.\/shared\/usePaged';/);
+  const code = cat.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /\buseCatalog\(|sessionStorage|const PAGE\b/, 'la lógica ya no está en el kit');
+  assert.match(cat, /const RESTORE_PREFIX = 'a2-catalogo:';/, 'misma clave de la sessionStorage');
+  assert.match(read('src/templates/shared/useCatalogView.ts'), /from '\.\.\/core\/catalog\/view'/);
+  assert.match(read('src/templates/shared/usePaged.ts'), /from '\.\.\/core\/catalog\/paged'/);
+  // El precio para ordenar es el principal de la lista (el mismo de useCatalog).
+  assert.match(read('src/templates/shared/Price.tsx'), /export function catalogSortPrice\(p: Product\): number \{\r?\n\s*return listPriceInfo\(p\)\.mainPrice;\r?\n\}/);
+  const SAME = ['src/templates/shared/commerce.ts', 'src/hooks/useProducts.ts', 'src/hooks/useCategories.ts', 'src/lib/utils.ts', 'src/pages/ProductList.tsx', 'src/pages/Category.tsx', 'src/pages/Checkout.tsx', 'src/context/CartContext.tsx'];
+  assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
+});

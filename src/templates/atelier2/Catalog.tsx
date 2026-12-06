@@ -1,12 +1,14 @@
 /**
  * Atelier 2 · A3: catálogo (todos los productos, categoría y búsqueda).
  *
- * Datos y filtros: useCatalog, sin cambios. Los mismos parámetros de URL que
+ * Datos y filtros: useCatalogView (reglas en core/catalog/view, las mismas que
+ * useCatalog de las v1). Los mismos parámetros de URL que
  * Atelier 1 y Classic (`?q=`, `?talle=`, `?orden=`, `/categoria/:name`), así que
  * los enlaces existentes siguen funcionando. Sólo los filtros que useCatalog
  * ofrece (talle y orden): ni precio ni color.
  *
- * «Mostrar más»: se dibujan las tarjetas de a tandas (PAGE). Las que no se
+ * «Mostrar más» (usePaged, reglas en core/catalog/paged): se dibujan las
+ * tarjetas de a tandas de 24. Las que no se
  * dibujan no existen en la página, así que tampoco se descargan sus fotos. La
  * lista, el orden y los filtros son los de useCatalog: la tanda sólo corta lo
  * que se ve. Al cambiar categoría, búsqueda, talle u orden se vuelve a la
@@ -18,43 +20,20 @@
  * no afecta a otras plantillas ni a Classic.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { useStore } from '@/context/StoreProvider';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { Seo } from '@/components/Seo';
-import { SORT_LABELS, categoryHref, useCatalog, type SortKey } from '../shared/commerce';
+import { SORT_LABELS, categoryHref, type SortKey } from '../shared/commerce';
+import { useCatalogView } from '../shared/useCatalogView';
+import { usePaged } from '../shared/usePaged';
+import { pagedViewKey } from '../core/catalog/paged';
 import { useOverlay } from '../shared/ui';
 import { Atelier2Card, Atelier2CardSkeleton } from './Card';
 
-const PAGE = 24;
 const RESTORE_PREFIX = 'a2-catalogo:';
-
-interface Saved {
-  shown: number;
-  y: number;
-}
-
-function readSaved(key: string): Saved | null {
-  try {
-    const raw = sessionStorage.getItem(RESTORE_PREFIX + key);
-    if (!raw) return null;
-    const v = JSON.parse(raw) as Partial<Saved>;
-    return typeof v.shown === 'number' && typeof v.y === 'number' ? { shown: v.shown, y: v.y } : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeSaved(key: string, v: Saved | null) {
-  try {
-    if (v) sessionStorage.setItem(RESTORE_PREFIX + key, JSON.stringify(v));
-    else sessionStorage.removeItem(RESTORE_PREFIX + key);
-  } catch {
-    /* sin sessionStorage: no se restaura, nada más */
-  }
-}
 
 function SizeSheet({ open, close, sizes, size, setSize, count }: { open: boolean; close: () => void; sizes: string[]; size: string | null; setSize: (s: string | null) => void; count: number }) {
   const ref = useRef<HTMLElement>(null);
@@ -99,7 +78,7 @@ function SizeSheet({ open, close, sizes, size, setSize, count }: { open: boolean
 
 export function Atelier2Catalog() {
   const config = useStore();
-  const view = useCatalog();
+  const view = useCatalogView();
   const { pathname, search } = useLocation();
   const navType = useNavigationType();
   const [filters, setFilters] = useState(false);
@@ -107,32 +86,12 @@ export function Atelier2Catalog() {
   useFirstPaintGate('tpl-catalog', view.isLoading);
 
   // La tanda depende de la vista: otra categoría, búsqueda, talle u orden empieza de cero.
-  const viewKey = `${pathname}?${search}`;
-  const [paging, setPaging] = useState<{ key: string; shown: number }>(() => {
-    const saved = navType === 'POP' ? readSaved(viewKey) : null;
-    return { key: viewKey, shown: saved ? Math.max(PAGE, saved.shown) : PAGE };
+  const { visible, shown, total, more, remember } = usePaged(view.products, {
+    prefix: RESTORE_PREFIX,
+    viewKey: pagedViewKey(pathname, search),
+    navType,
+    isLoading: view.isLoading,
   });
-  const shown = paging.key === viewKey ? paging.shown : PAGE;
-  const total = view.products.length;
-  const visible = useMemo(() => view.products.slice(0, shown), [view.products, shown]);
-
-  // Volver con «atrás»: una sola vez, cuando ya están los productos.
-  const restored = useRef(false);
-  useEffect(() => {
-    if (restored.current || view.isLoading) return;
-    restored.current = true;
-    const saved = navType === 'POP' ? readSaved(viewKey) : null;
-    writeSaved(viewKey, null);
-    if (saved) requestAnimationFrame(() => window.scrollTo({ top: saved.y, left: 0, behavior: 'auto' }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.isLoading]);
-
-  // Al abrir una ficha desde la grilla, se recuerda dónde estaba.
-  const remember = (e: MouseEvent) => {
-    if ((e.target as HTMLElement).closest('a')) writeSaved(viewKey, { shown, y: window.scrollY });
-  };
-
-  const more = () => setPaging({ key: viewKey, shown: shown + PAGE });
 
   const title = view.query ? `Resultados para «${view.query}»` : view.category ?? 'Todos los productos';
   const filtersOn = view.sizes.length > 1;
