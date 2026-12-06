@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { FotoMiniatura } from '@/components/FotoMiniatura';
 import { Link } from 'react-router-dom';
 import { Check, ChevronUp } from 'lucide-react';
 import { useStore, useStoreType } from '@/context/StoreProvider';
@@ -251,7 +252,7 @@ function ComplementRow({ card, base, variants, storeType, preferredSize }: RowPr
       <div className="flex items-center gap-3">
         <Link to={`/producto/${full.id}`} className="flex min-w-0 flex-1 items-center gap-3">
           {img ? (
-            <img src={img} alt="" className="h-12 w-12 flex-shrink-0 rounded-lg object-cover" />
+            <FotoMiniatura src={img} alt="" className="h-12 w-12 flex-shrink-0 rounded-lg object-cover" />
           ) : (
             <div className="h-12 w-12 flex-shrink-0 rounded-lg bg-secondary" />
           )}

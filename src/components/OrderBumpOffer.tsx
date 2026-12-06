@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { FotoMiniatura } from '@/components/FotoMiniatura';
 import { useProduct } from '@/hooks/useProduct';
 import { colorsOf, findVariant, retailUnitLine, sizesOf, variantsOf } from '@/lib/complementarios';
 import { formatPrice, getPriceInfo } from '@/lib/utils';
@@ -95,7 +96,7 @@ export function OrderBumpOffer({ productId, price, quantity, isWholesale, cartPr
             className="mt-1 h-4 w-4 flex-none accent-[var(--color-accent)]"
           />
           {product.image_url && (
-            <img src={product.image_url} alt="" className="h-14 w-14 flex-none rounded-md object-cover" loading="lazy" />
+            <FotoMiniatura src={product.image_url} alt="" className="h-14 w-14 flex-none rounded-md object-cover" loading="lazy" />
           )}
           <span className="min-w-0 flex-1">
             <span className="block text-[calc(12px_*_var(--font-scale,1))] font-semibold uppercase tracking-wide text-muted">
