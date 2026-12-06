@@ -6,8 +6,10 @@
  *  1. Por defecto no queda nada persistente: sin «Recordar» sólo la copia de la pestaña.
  *  2. Con «Recordar»: se guarda con vencimiento, se autocompleta y vence.
  *  3. Desmarcar o «Borrar» elimina lo persistente; lo de la pestaña sólo con «Borrar».
- *  4. Formato anterior: sale de localStorage y pasa a la copia de la pestaña
- *     (una compra en curso no pierde el autocompletado), sin pisar una copia existente.
+ *  4. Formato anterior: sale SIEMPRE de localStorage. Sólo con una compra en curso
+ *     comprobable en la pestaña pasa a su copia (sin pisar una existente); si no, se
+ *     descarta sin usarse.
+ *  2c. Leer o visitar nunca renueva el vencimiento; vencido no autocompleta y se borra.
  *  5. Nunca toca otras claves (carrito, cupón, compra pendiente del píxel, consentimiento).
  *  6. Datos rotos, extraños o almacenamiento bloqueado no rompen nada.
  *  7. Guardas estáticas: nadie más escribe la clave vieja y el checkout no la usa.
@@ -92,6 +94,25 @@ test('2b. comprar de nuevo con «Recordar» renueva el vencimiento', () => {
   assert.equal(rec.venceEn, T0 + 50 * DIA + M.VIGENCIA_DIAS * DIA);
 });
 
+test('2c. leer o visitar nunca renueva; vencido no autocompleta y se borra al volver', () => {
+  const local = new Mem();
+  M.guardarAlComprar(CIA, DATOS, true, entorno(local));
+  const crudo = local.getItem(M.PREFIJO_RECORDADO + CIA);
+  for (const d of [1, 30, 89]) {
+    M.leerDatos(CIA, entorno(local, new Mem(), T0 + d * DIA));
+    M.limpiarAlIniciar(entorno(local, new Mem(), T0 + d * DIA));
+  }
+  assert.equal(local.getItem(M.PREFIJO_RECORDADO + CIA), crudo, 'el recuerdo no cambió');
+  // Vencido: la limpieza al abrir la tienda lo borra sin pasar por el checkout.
+  const despues = T0 + M.VIGENCIA_DIAS * DIA + 1;
+  M.limpiarAlIniciar(entorno(local, new Mem(), despues));
+  assert.equal(local.getItem(M.PREFIJO_RECORDADO + CIA), null);
+  // Y si llegara al checkout antes de la limpieza, tampoco autocompleta.
+  const local2 = new Mem({ [M.PREFIJO_RECORDADO + CIA]: crudo });
+  assert.deepEqual(M.leerDatos(CIA, entorno(local2, new Mem(), despues)), { datos: null, recordado: false, venceEn: null });
+  assert.equal(local2.getItem(M.PREFIJO_RECORDADO + CIA), null);
+});
+
 test('3. desmarcar al comprar borra el recuerdo; «Borrar» borra todo lo de la tienda', () => {
   const e = entorno();
   M.guardarAlComprar(CIA, DATOS, true, e);
@@ -104,9 +125,29 @@ test('3. desmarcar al comprar borra el recuerdo; «Borrar» borra todo lo de la 
   assert.deepEqual(e.session.keys(), []);
 });
 
-test('4. formato anterior: sale de localStorage y queda sólo en la pestaña', () => {
+test('4. formato anterior SIN compra en curso: se descarta sin usarse', () => {
   const local = new Mem({ ...OTRAS, [M.PREFIJO_ANTERIOR + CIA]: JSON.stringify(DATOS) });
-  const e = entorno(local);
+  const session = new Mem({ [`procurva_saved_x`]: '1' });
+  const e = entorno(local, session);
+  assert.deepEqual(M.leerDatos(CIA, e), { datos: null, recordado: false, venceEn: null });
+  assert.equal(local.getItem(M.PREFIJO_ANTERIOR + CIA), null);
+  assert.equal(session.getItem(M.PREFIJO_PESTANA + CIA), null);
+  assert.deepEqual(local.keys(), Object.keys(OTRAS).sort());
+});
+
+test('4a. qué cuenta como compra en curso comprobable', () => {
+  for (const k of ['procurva_meta_pending_purchase', 'order_number_abc', 'wa_order_abc']) {
+    assert.equal(M.compraEnCurso(entorno(new Mem(), new Mem({ [k]: 'x' }))), true, k);
+  }
+  for (const k of ['procurva_store_config_v24:x', 'pc_sid', 'procurva_products_v5:x']) {
+    assert.equal(M.compraEnCurso(entorno(new Mem(), new Mem({ [k]: 'x' }))), false, k);
+  }
+  assert.equal(M.compraEnCurso({ local: null, session: null, ahora: () => T0 }), false);
+});
+
+test('4c. formato anterior CON compra en curso: autocompleta esa compra y sale de localStorage', () => {
+  const local = new Mem({ ...OTRAS, [M.PREFIJO_ANTERIOR + CIA]: JSON.stringify(DATOS) });
+  const e = entorno(local, new Mem({ 'order_number_abc': '57' }));
   const l = M.leerDatos(CIA, e);
   assert.equal(l.recordado, false);
   assert.deepEqual(l.datos, DATOS);
@@ -128,11 +169,18 @@ test('4b. al iniciar la tienda: migra todas las tiendas y borra vencidos; no pis
     [M.PREFIJO_RECORDADO + 'cia-5']: '{roto',
   });
   const session = new Mem({ [M.PREFIJO_PESTANA + CIA]: JSON.stringify(pestanaPrevia), procurva_meta_pending_purchase: '{"x":1}' });
+  const sinCompra = new Mem();
   M.limpiarAlIniciar(entorno(local, session));
   assert.deepEqual(local.keys(), [...Object.keys(OTRAS), M.PREFIJO_RECORDADO + 'cia-4'].sort());
   assert.deepEqual(JSON.parse(session.getItem(M.PREFIJO_PESTANA + CIA)), pestanaPrevia);
+  // Con compra en curso (pending purchase): cia-2 pasa a la pestaña.
   assert.deepEqual(JSON.parse(session.getItem(M.PREFIJO_PESTANA + 'cia-2')), DATOS);
   assert.equal(session.getItem('procurva_meta_pending_purchase'), '{"x":1}');
+  // Sin compra en curso: se descarta sin copia.
+  const local2 = new Mem({ [M.PREFIJO_ANTERIOR + 'cia-2']: JSON.stringify(DATOS) });
+  M.limpiarAlIniciar(entorno(local2, sinCompra));
+  assert.deepEqual(local2.keys(), []);
+  assert.deepEqual(sinCompra.keys(), []);
   // Idempotente.
   M.limpiarAlIniciar(entorno(local, session));
   assert.deepEqual(local.keys(), [...Object.keys(OTRAS), M.PREFIJO_RECORDADO + 'cia-4'].sort());

@@ -14,8 +14,10 @@
  *     pestaña nueva, formulario vacío. El pedido sale con los mismos datos.
  *  E2 «Recordar»: compra → recuerdo con vencimiento; pestaña nueva autocompleta con
  *     la casilla marcada; «Borrar» lo elimina y deja el formulario como estaba.
- *  E3 datos del formato anterior: autocompleta una vez (compra en curso), salen de
- *     localStorage y el carrito, el cupón y el consentimiento quedan intactos.
+ *  E3 datos del formato anterior: salen de localStorage; sin compra en curso
+ *     comprobable se descartan sin usarse, con compra en curso autocompletan esa
+ *     compra. Carrito, cupón y consentimiento intactos.
+ *  E4 recuerdo vencido: no autocompleta y se borra al volver; visitar no renueva.
  * Sin red real: Supabase simulado, todo lo externo cortado.
  */
 import fs from 'node:fs';
@@ -224,39 +226,82 @@ try {
     }
 
     // ── E3 · datos guardados con el formato anterior ──────────────────────────
+    const VIEJOS = JSON.stringify({ ...COMPRADOR, address: 'Calle 1 234', city: 'Rosario', province: 'Santa Fe', zip: '2000', floor: '3B' });
+    const otras = { [`procurva_saved_coupon:${COMPANY}`]: '{"code":"VERANO","applied":false}', pc_consent: '{"v":1,"c":{}}' };
+    for (const conCompra of [false, true]) {
+      const ctx = await browser.newContext(opts);
+      await installMock(ctx, datos, { base: BASE });
+      const page = await ctx.newPage();
+      const errores = [];
+      page.on('pageerror', (e) => errores.push(e.message));
+      const tag = `[E3${conCompra ? 'b con compra en curso' : 'a sin compra en curso'} · ${vista}]`;
+      await agregarAlCarrito(page);
+      await page.evaluate(([k, v, otras, conCompra]) => {
+        localStorage.setItem(k, v);
+        for (const [a, b] of Object.entries(otras)) localStorage.setItem(a, b);
+        // Rastro de un pedido ya creado en esta pestaña (pantalla de éxito).
+        if (conCompra) sessionStorage.setItem('order_number_99999999-9999-4999-8999-999999999999', '57');
+      }, [K_ANT, VIEJOS, otras, conCompra]);
+      const carritoAntes = await page.evaluate((k) => localStorage.getItem(k), K_CART);
+      await abrirCheckout(page);
+      const v = await valores(page);
+      if (conCompra) check(`${tag} autocompleta para terminar esa compra`, v.name === COMPRADOR.name && v.email === COMPRADOR.email, JSON.stringify(v));
+      else check(`${tag} NO autocompleta: se descartan sin usarse`, !v.name && !v.phone && !v.email, JSON.stringify(v));
+      check(`${tag} casilla desmarcada (nunca lo eligió)`, !(await casilla(page).isChecked()));
+      const a = await almacen(page);
+      check(`${tag} sale de localStorage`, !(K_ANT in a.local) && !(K_REC in a.local));
+      check(`${tag} copia de la pestaña ${conCompra ? 'presente' : 'ausente'}`, conCompra ? a.session[K_TAB]?.includes(COMPRADOR.email) : !(K_TAB in a.session));
+      check(`${tag} carrito intacto`, a.local[K_CART] === carritoAntes, `antes=${carritoAntes?.length} después=${a.local[K_CART]?.length}`);
+      check(`${tag} consentimiento intacto`, a.local.pc_consent === otras.pc_consent, String(a.local.pc_consent));
+      check(`${tag} cupón guardado intacto`, a.local[`procurva_saved_coupon:${COMPANY}`] === otras[`procurva_saved_coupon:${COMPANY}`], String(a.local[`procurva_saved_coupon:${COMPANY}`]));
+      if (!conCompra) {
+        // Pestaña que no pasa por el checkout: la limpieza al abrir la tienda los descarta.
+        await page.evaluate(([k, v]) => localStorage.setItem(k, v), [K_ANT, VIEJOS]);
+        const p2 = await ctx.newPage();
+        p2.on('pageerror', (e) => errores.push(e.message));
+        await p2.goto(`${BASE}/`);
+        await p2.waitForLoadState('networkidle').catch(() => {});
+        await p2.waitForTimeout(2000);
+        const b = await almacen(p2);
+        check(`${tag} al abrir la tienda: se descartan sin copia`, !(K_ANT in b.local) && !(K_TAB in b.session));
+      }
+      check(`${tag} sin errores de página`, errores.length === 0, errores.join(' | ').slice(0, 200));
+      await ctx.close();
+    }
+
+    // ── E4 · recuerdo vencido ────────────────────────────────────────────────
     {
       const ctx = await browser.newContext(opts);
       await installMock(ctx, datos, { base: BASE });
       const page = await ctx.newPage();
       const errores = [];
       page.on('pageerror', (e) => errores.push(e.message));
-      const tag = `[E3 · ${vista}]`;
+      const tag = `[E4 · ${vista}]`;
+      const ahora = Date.now();
+      const vencido = JSON.stringify({ v: 1, guardadoEn: ahora - 91 * 86400000, venceEn: ahora - 86400000, datos: COMPRADOR });
+      const vigente = JSON.stringify({ v: 1, guardadoEn: ahora - 10 * 86400000, venceEn: ahora + 80 * 86400000, datos: COMPRADOR });
+      // Al volver a la tienda (portada): la limpieza lo borra sin pasar por el checkout.
+      await page.goto(`${BASE}/`);
+      await page.evaluate(([k, v]) => localStorage.setItem(k, v), [K_REC, vencido]);
+      await page.goto(`${BASE}/`);
+      await page.waitForLoadState('networkidle').catch(() => {});
+      await page.waitForTimeout(2000);
+      check(`${tag} vencido: se borra al volver a la tienda`, !(K_REC in (await almacen(page)).local));
+      // Si llega directo al checkout: no autocompleta y se borra.
       await agregarAlCarrito(page);
-      const otras = { [`procurva_saved_coupon:${COMPANY}`]: '{"code":"VERANO","applied":false}', pc_consent: '{"v":1,"c":{}}' };
-      await page.evaluate(([k, v, otras]) => {
-        localStorage.setItem(k, v);
-        for (const [a, b] of Object.entries(otras)) localStorage.setItem(a, b);
-      }, [K_ANT, JSON.stringify({ ...COMPRADOR, address: 'Calle 1 234', city: 'Rosario', province: 'Santa Fe', zip: '2000', floor: '3B' }), otras]);
-      const carritoAntes = await page.evaluate((k) => localStorage.getItem(k), K_CART);
+      await page.evaluate(([k, v]) => localStorage.setItem(k, v), [K_REC, vencido]);
       await abrirCheckout(page);
       const v = await valores(page);
-      check(`${tag} compra en curso: autocompleta con lo guardado antes`, v.name === COMPRADOR.name && v.email === COMPRADOR.email, JSON.stringify(v));
-      check(`${tag} casilla desmarcada (nunca lo eligió)`, !(await casilla(page).isChecked()));
-      const a = await almacen(page);
-      check(`${tag} sale de localStorage`, !(K_ANT in a.local) && !(K_REC in a.local));
-      check(`${tag} queda sólo en la pestaña`, a.session[K_TAB]?.includes(COMPRADOR.email));
-      check(`${tag} carrito intacto`, a.local[K_CART] === carritoAntes, `antes=${carritoAntes?.length} después=${a.local[K_CART]?.length}`);
-      check(`${tag} consentimiento intacto`, a.local.pc_consent === otras.pc_consent, String(a.local.pc_consent));
-      check(`${tag} cupón guardado intacto`, a.local[`procurva_saved_coupon:${COMPANY}`] === otras[`procurva_saved_coupon:${COMPANY}`], String(a.local[`procurva_saved_coupon:${COMPANY}`]));
-      // Otra pestaña que no pasa por el checkout: la limpieza al iniciar también migra.
-      await page.evaluate(([k, v]) => localStorage.setItem(k, v), [K_ANT, JSON.stringify(COMPRADOR)]);
-      const p2 = await ctx.newPage();
-      p2.on('pageerror', (e) => errores.push(e.message));
-      await p2.goto(`${BASE}/`);
-      await p2.waitForLoadState('networkidle').catch(() => {});
-      await p2.waitForTimeout(2000);
-      const b = await almacen(p2);
-      check(`${tag} al abrir la tienda: sale de localStorage`, !(K_ANT in b.local));
+      check(`${tag} vencido: no autocompleta`, !v.name && !v.phone && !v.email, JSON.stringify(v));
+      check(`${tag} vencido: casilla desmarcada y sin botón de borrar`, !(await casilla(page).isChecked()) && !(await page.getByRole('button', { name: /borrar mis datos/i }).count()));
+      check(`${tag} vencido: borrado desde el checkout`, !(K_REC in (await almacen(page)).local));
+      // Vigente: visitar no renueva el vencimiento.
+      await page.evaluate(([k, v]) => localStorage.setItem(k, v), [K_REC, vigente]);
+      await page.goto(`${BASE}/`);
+      await page.waitForLoadState('networkidle').catch(() => {});
+      await page.waitForTimeout(1500);
+      await abrirCheckout(page);
+      check(`${tag} vigente: visitar no renueva el vencimiento`, (await almacen(page)).local[K_REC] === vigente);
       check(`${tag} sin errores de página`, errores.length === 0, errores.join(' | ').slice(0, 200));
       await ctx.close();
     }

@@ -13,9 +13,13 @@
  *    es lo que necesita una compra EN CURSO (volver de Mercado Pago o GoCuotas
  *    con el pago rechazado y reintentar). sessionStorage es por pestaña y el
  *    navegador lo borra al cerrarla.
- *  - Datos guardados con el formato anterior (sin elección del comprador): no se
- *    conservan en localStorage. Se pasan a la copia de la pestaña, para que una
- *    compra en curso no pierda el autocompletado, y se borran de localStorage.
+ *  - Datos guardados con el formato anterior (sin elección del comprador): se
+ *    borran de localStorage siempre. Sólo con una compra en curso comprobable en
+ *    la pestaña (compraEnCurso) pasan a su copia para terminarla; si no, se
+ *    descartan sin usarse.
+ *  - El vencimiento sólo se fija al comprar con la casilla marcada: leer o
+ *    visitar la tienda nunca lo renueva. Un recuerdo vencido no autocompleta y se
+ *    borra en la próxima visita (checkout o limpieza al abrir la tienda).
  *
  * VIGENCIA_DIAS es una decisión de producto (comodidad de autocompletar), no un
  * plazo legal de conservación.
@@ -140,13 +144,35 @@ function recuerdoValido(x: unknown, ahora: number): Recuerdo | null {
 }
 
 /**
- * Pasa los datos del formato anterior a la copia de la pestaña (si la pestaña
- * todavía no tiene una) y los borra de localStorage.
+ * ¿Hay una compra en curso COMPROBABLE en esta pestaña? Sólo cuenta un pedido ya
+ * creado en ella: la compra pendiente del píxel (antes de ir a Mercado Pago o
+ * GoCuotas), el N° de venta de la pantalla de éxito o el link de WhatsApp del
+ * pedido. Un carrito con productos no alcanza.
+ */
+export function compraEnCurso(e: Entorno): boolean {
+  const s = e.session;
+  if (!s) return false;
+  try {
+    for (let i = 0; i < s.length; i++) {
+      const k = s.key(i) ?? '';
+      if (k === 'procurva_meta_pending_purchase' || k.startsWith('order_number_') || k.startsWith('wa_order_')) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Datos del formato anterior (guardados sin elección del comprador): se borran de
+ * localStorage SIEMPRE. Sólo si hay una compra en curso comprobable en esta
+ * pestaña (y la pestaña no tiene ya su copia) pasan a la copia de la pestaña para
+ * terminar esa compra; si no, se descartan sin usarse.
  */
 function migrarAnterior(companyId: string, e: Entorno): void {
   const kAnt = PREFIJO_ANTERIOR + companyId;
   const datos = limpiarDatos(leerJson(e.local, kAnt));
-  if (datos && !limpiarDatos(leerJson(e.session, PREFIJO_PESTANA + companyId))) {
+  if (datos && compraEnCurso(e) && !limpiarDatos(leerJson(e.session, PREFIJO_PESTANA + companyId))) {
     poner(e.session, PREFIJO_PESTANA + companyId, JSON.stringify(datos));
   }
   quitar(e.local, kAnt);

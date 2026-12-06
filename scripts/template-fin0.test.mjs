@@ -327,11 +327,12 @@ const CLASSIC_APPROVED = {
   // con «Recordar mis datos» (casilla desmarcada), copia de la pestaña para la compra en
   // curso y limpieza del formato anterior. Checkout = main d2ba6e9 + la casilla y el
   // guardado condicionado (antes 06f2fc5c…cb47625); CartContext = + limpieza diferida.
-  // Pruebas: test:datos-recordados (9/9) y e2e/leg-a1/datos.mjs (62/62).
+  // Revisión de Agus (06/12): datos viejos sólo con compra en curso comprobable, vencidos
+  // fuera, visitar no renueva. Pruebas: test:datos-recordados (12/12), e2e/leg-a1 (90/90).
   'src/pages/Checkout.tsx': 'b39d68555dc556b5590bfcbde5c5ee153a38e2833ed96d981f72719940d69b01',
-  'src/context/CartContext.tsx': '9fb6017dfe56466326dadb427895f38d995c999771ee7e713313653e8e9f904a',
+  'src/context/CartContext.tsx': '174e8d650d7b815c2f79222a9f17699a3e66ced77a01d69b2b7851d4e901ab0e',
   'src/components/RecordarDatos.tsx': '7afffb74363007a2ce970dfc2247c6723ca98aee1d7ffe31c38036b8f61e56f0',
-  'src/lib/datosRecordados.ts': 'a1940cb83a44a79651ea6f8f4f0be4dfa343628553384c769d10dfc4d87d00d7',
+  'src/lib/datosRecordados.ts': '957b8c475b6aa961217609c71d6b29f58d5acec8d8c35190ae2b8b8e224b6e5d',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
