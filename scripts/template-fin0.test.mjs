@@ -224,6 +224,13 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *       vieja por talle sigue valiendo. Checkout, cobros y pedidos no cambian.
  *    PR #41 no toca Classic. Los PR #38 y #40 los integró Agus a main; la regularización la autorizó el
  *    05/12/2026 con la condición de auditar cada diferencia y no regenerar los hashes.
+ *  - De main, regularización del 06/12/2026 (fix/pruebas-main-clarity43-contraste), autorizada por Agus con la
+ *    misma condición. PR #43, Clarity: el aviso de privacidad y el enlace del pie esperan al primer pintado
+ *    (un solo commit, ef66fe0). Toca 2 archivos de Classic:
+ *     · lib/clarity/useDisponible.ts: la versión anterior es EXACTAMENTE la aprobada en #38 (8243c774…) y la de
+ *       main es la de ef66fe0, sin cambios agregados en los merges (#43 ni #44).
+ *     · lib/clarity/primerPintado.ts: nuevo en ef66fe0. Sólo demora lo que se ve (aviso y enlace del pie); no
+ *       decide si Clarity carga, no toca el consentimiento y en una tienda sin Clarity no instala nada.
  */
 const CLASSIC_APPROVED = {
   // Categorías en Diseño › Categorías (30/11/2026): + la clave layout sólo si no es grilla.
@@ -285,7 +292,8 @@ const CLASSIC_APPROVED = {
   'src/components/home/CategoriesFeatureSection.tsx': 'd37932f9a5744d295eac01398e201420c3f8dcbeb33a65a8ea4b43f72930d8e3',
   // De main (PR #38 Clarity V1 y PR #40 precio por variante), regularizados el 05/12/2026: cada archivo es su
   // versión aprobada más SÓLO los commits indicados (auditado blob por blob contra main 38e8be1).
-  'src/lib/clarity/useDisponible.ts': '8243c7749fcce470b902ed0d4783c182e54b4e0e190b337eb82ce60da0bc1c52', // nuevo en a4fa5f5 (#38)
+  'src/lib/clarity/useDisponible.ts': '9711aefa23ff143ea8c11072afa6ae25179a7181ce252253d6dd259448162879', // a4fa5f5 (#38) + ef66fe0 (#43)
+  'src/lib/clarity/primerPintado.ts': 'b864668ba7b84d0c75ba5f0b4d936eaf5a99f0df1d1d987371be06ed9b58b83f', // nuevo en ef66fe0 (#43)
   'src/components/home/OutfitsSection.tsx': 'f0d62d4aedce15561283e09ed9b8927f1237fd4bf26be3c20444a576709d5eb5', // 6feaeac + c9e7c8c (#40)
   'src/lib/cartCashRecovery.ts': 'd9c9b6b268e9e0719a719330659d8f60bdbb0955abeb51612644723e82f9ae92', // 6feaeac + c9e7c8c (#40)
   'src/lib/complementarios.ts': '2822463644154ed9a298008496246af17182f62fa603d67b118c06800af7fcf1', // 6feaeac + c9e7c8c (#40)
