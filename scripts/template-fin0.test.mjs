@@ -324,6 +324,9 @@ const CLASSIC_APPROVED = {
   'src/lib/fotoTamanos.ts': 'dc31380e53019c30dd33b3974777b7b7413079e3a01a403641b76cd0e833f940',
   'src/pages/Cart.tsx': 'ca69a9ba470a134fefb57ce4ea021442d49201a5202c47cc1de08b7b809acdab',
   'src/pages/CategoriesIndex.tsx': '9aa5a2627d0114380327076c4241bee6c90d1b2f9d56f69d12e7e45982dc6bf7',
+  // R16-b (05/12/2026): única diferencia con la base, desempate .order('id') después
+  // de created_at descendente (scripts/products-order.test.mjs). Aprobado por Agus.
+  'src/hooks/useProducts.ts': 'e0338be91da93dbd1d79241b6b772156aa81d4d4d9f01f92e060ee1acc362bd6',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
