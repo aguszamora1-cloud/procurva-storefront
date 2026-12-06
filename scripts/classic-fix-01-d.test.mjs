@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { baseMain, cambiosPorArchivo, commitsPropios, hashCompleto, motivoSalteo } from './classic-fix-01-cobros.mjs';
+import { baseMain, cambiosPorArchivo, commitsPropios, hashCompleto, motivoSalteo, sinCambiosEnProtegidos } from './classic-fix-01-cobros.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE_DIR = resolve(repoRoot, 'node_modules/.cache/classic-fix-01-d-test');
@@ -189,13 +189,16 @@ test('3e. transferViaMercadoPago sigue el ruteo del checkout', () => {
 // Sólo lo que CLASSIC-FIX-01 introduce respecto de main (ver classic-fix-01-cobros.mjs):
 // los únicos commits propios que tocan estos 17 archivos son A (25ff01a) y C
 // (bd6af7e), y el aporte neto de la rama sobre main es exactamente el de A–C.
-test('4. la lógica de cobros, pedidos, descuentos y precios no cambió en el Bloque D', { skip: motivoSalteo(repoRoot, ['d5d53aa', '25ff01a', 'bd6af7e', '75b23ce']) }, () => {
+test('4. la lógica de cobros, pedidos, descuentos y precios no cambió en el Bloque D', { skip: motivoSalteo(repoRoot, ['d5d53aa', '25ff01a', 'bd6af7e', '75b23ce']) }, (t) => {
   const archivos = [
     'src/pages/Checkout.tsx', 'src/lib/cart.ts', 'src/lib/cartAmounts.ts', 'src/lib/cartCashLine.ts', 'src/lib/cartCashRecovery.ts',
     'src/lib/orders.ts', 'src/lib/checkout.ts', 'src/lib/coupons.ts', 'src/lib/shipping.ts', 'src/lib/promotions.ts',
     'src/lib/categoryTiers.ts', 'src/lib/tierPurchase.ts', 'src/lib/sizePrice.ts', 'src/lib/utils.ts',
     'src/context/CartContext.tsx', 'src/context/PromotionsContext.tsx', 'src/components/QuantityTierSelector.tsx',
   ];
+  // Rama que no toca ninguno de los 17 ni useTierPurchase (historial y resultado): no hay aporte que comparar.
+  const tier = 'src/hooks/useTierPurchase.ts';
+  if (sinCambiosEnProtegidos(repoRoot, [...archivos, tier])) return t.diagnostic('la rama no toca los archivos protegidos');
   const permitidos = ['25ff01a', 'bd6af7e'].map((c) => hashCompleto(repoRoot, c));
   const propios = commitsPropios(repoRoot, archivos).filter((c) => !permitidos.includes(c));
   assert.deepEqual(propios, [], `commits de la rama que tocan archivos protegidos: ${propios.join(', ')}`);
@@ -205,7 +208,6 @@ test('4. la lógica de cobros, pedidos, descuentos y precios no cambió en el Bl
     'el aporte de la rama a los archivos protegidos no es el aprobado en A–C',
   );
   // useTierPurchase: sólo D lo toca y el único cambio es el destacado; precios y carrito, iguales.
-  const tier = 'src/hooks/useTierPurchase.ts';
   assert.deepEqual(commitsPropios(repoRoot, [tier]), [hashCompleto(repoRoot, '75b23ce')]);
   const cambios = (cambiosPorArchivo(repoRoot, baseMain(repoRoot), null, [tier])[tier] ?? [])
     .map((l) => l.slice(1).trim()).filter((l) => l && !l.startsWith('//'));
