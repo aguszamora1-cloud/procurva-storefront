@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { cicloAprobado, baseMain, cambiosPorArchivo, commitsPropios, hashCompleto, motivoSalteo } from './classic-fix-01-cobros.mjs';
+import { baseMain, cambiosPorArchivo, cicloAprobado, commitsPropios, hashCompleto, motivoSalteo, sinCambiosEnProtegidos } from './classic-fix-01-cobros.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const CACHE_DIR = resolve(repoRoot, 'node_modules/.cache/classic-fix-01-c-test');
@@ -160,9 +160,12 @@ test('2d. guardas: Classic, plantillas y precios por cantidad usan la regla', ()
 // el único commit propio que toca estos archivos es el Bloque A (25ff01a), y el
 // aporte neto de la rama sobre main es exactamente el de A + B (d5d53aa → dbad8ec).
 const COBRO_C = ['src/pages/Checkout.tsx', 'src/lib/cart.ts', 'src/lib/cartAmounts.ts', 'src/lib/orders.ts', 'src/lib/checkout.ts', 'src/lib/tierPurchase.ts', 'src/lib/coupons.ts', 'src/lib/shipping.ts'];
-test('3. la lógica de cobro no cambió en el Bloque C', { skip: motivoSalteo(repoRoot, ['d5d53aa', '25ff01a', 'dbad8ec']) }, () => {
+test('3. la lógica de cobro no cambió en el Bloque C', { skip: motivoSalteo(repoRoot, ['d5d53aa', '25ff01a', 'dbad8ec']) }, (t) => {
+  // Rama que no toca cobros (ni en su historial ni en el resultado): no hay aporte que comparar con A + B.
+  if (sinCambiosEnProtegidos(repoRoot, COBRO_C)) return t.diagnostic('la rama no toca los archivos de cobro');
   // Otro ciclo aprobado (classic-fix-01-cobros.mjs, CICLOS_APROBADOS): su aporte exacto ya se comprobó.
-  if (cicloAprobado(repoRoot, COBRO_C)) return;
+  const ciclo = cicloAprobado(repoRoot, COBRO_C);
+  if (ciclo) return t.diagnostic(`ciclo aprobado: ${ciclo}`);
   const permitidos = [hashCompleto(repoRoot, '25ff01a')];
   const propios = commitsPropios(repoRoot, COBRO_C).filter((c) => !permitidos.includes(c));
   assert.deepEqual(propios, [], `commits de la rama que tocan archivos de cobro: ${propios.join(', ')}`);

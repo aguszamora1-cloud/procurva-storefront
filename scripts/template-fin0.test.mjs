@@ -211,6 +211,19 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *    store-templates); CategoriesSection desvía a CategoriesFeatureSection ANTES
  *    de la grilla, que queda byte a byte como en main (category-layouts.test).
  *    Aprobado por Agus el 30/11/2026, tras la revisión visual de las 5 plantillas.
+ *  - De main, regularización del 05/12/2026 (fix/classic-guardia-regularizar). Entraron a main sin
+ *    actualizar esta lista y la guarda ya fallaba en main (38e8be1) con 21 archivos. Se auditaron uno por
+ *    uno, no se regeneraron: la versión anterior a cada commit es EXACTAMENTE la aprobada acá y la
+ *    posterior es la de main, sin cambios agregados en los merges.
+ *     · PR #38, Clarity V1 multiempresa (a4fa5f5 y 7fc1a58), 10 archivos: lib/clarity/{cargador, config,
+ *       elegibilidad, index, llave, navegacionSegura, useDisponible}, AvisoPrivacidad, Footer y
+ *       StoreProvider. Sólo decide por host si se carga Clarity; sin VITE_CLARITY_ENABLED no consulta nada.
+ *     · PR #40, precio por variante (c9e7c8c), 11 archivos: sizePrice, utils.getPriceInfo/listPriceInfo y
+ *       quienes los llaman (CouponChip, OrderBumpOffer, PriceStack, OutfitsSection, useTierPurchase,
+ *       cartCashRecovery, complementarios, tierPurchase, ProductDetail) pasan { size, color }. La clave
+ *       vieja por talle sigue valiendo. Checkout, cobros y pedidos no cambian.
+ *    PR #41 no toca Classic. Los PR #38 y #40 los integró Agus a main; la regularización la autorizó el
+ *    05/12/2026 con la condición de auditar cada diferencia y no regenerar los hashes.
  */
 const CLASSIC_APPROVED = {
   // Categorías en Diseño › Categorías (30/11/2026): + la clave layout sólo si no es grilla.
@@ -224,25 +237,25 @@ const CLASSIC_APPROVED = {
   // sección personalizada y + `layout` en categories_section / categoriesSection.
   'src/lib/types.ts': 'd9ff88d0f3268529e72af7da0d73bfb576ad9e1f809d0e155cfce992f14de138',
   'src/pages/Checkout.tsx': '06f2fc5c76965b94a10226f0c49316d0b2cb03776c4b271e10a7b2b13cb47625',
-  'src/components/Footer.tsx': 'ed5f8514109f8623145357b7d51d51310da2e120a119550ac192bb0550e6604d',
+  'src/components/Footer.tsx': '87d8bf64a84d82178ff78c7bfa129d50a91fa179709bb055b0af3570e44def59', // 05/12: a110134 + a4fa5f5 (#38)
   'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
-  'src/lib/utils.ts': 'f9111fcddc60fb030acda4f957fd684d5815f64ffb34e005379df253c4d21e86',
+  'src/lib/utils.ts': 'd82119300e704d85b4401175e370de35ce384aecbef4f64d14da716758c64025', // 05/12: bd6af7e + c9e7c8c (#40)
   'src/lib/payMethods.ts': '375ca2dca824a3a8eef1781945c5008339a4dbe349e7893053631796bf57a64e',
   'src/hooks/useStorePayments.ts': 'e58853b88d89988a93e9b03215141efb6f28274705e632f4afae17573b39233d',
   'src/components/PurchaseFlow.tsx': '6236a4ed4498bbdc8757e4b81d68b6e8d608a8d3cb7c5e2d4d315ee17abd130c',
-  'src/hooks/useTierPurchase.ts': '632a694984076a9af213bc1c79e0a66e407fd4f5492c2bc7e3c4636dbd017187',
-  'src/pages/ProductDetail.tsx': 'e364f648878526ac90f65ca12bd3c6ff6f85531f53f2d5fd7ef8d29bd96067e6',
+  'src/hooks/useTierPurchase.ts': '3dcb410a9350160ddd8f28b9a9cd7927dc794cfde510d7617d1de5552a894638', // 05/12: 75b23ce + c9e7c8c (#40)
+  'src/pages/ProductDetail.tsx': '50812144ad514810a27bfcc64002e80ffbe48673b4a2b74f5655e23b609355bc', // 05/12: a110134 + c9e7c8c (#40)
   'src/components/TrustBadges.tsx': '0bba8e56b7e46a565830feb59ca727e9382d3396a4a85f373fc5cda2f8e5bc6c',
-  'src/components/PriceStack.tsx': '9b0b8e925cb2c209d99f0f76fcab71a26184e8a2e5120de61d47d3031c686fe9',
+  'src/components/PriceStack.tsx': '8f795069fd3f88ee1826a1a60288179aaac26edc127bbb60a7ee9f6f04322e79', // 05/12: bd6af7e + c9e7c8c (#40)
   'src/lib/productLayoutPlan.ts': '73978dd8a5bfc76a4ccc60d32bec893d4bed1d514b1271f1d5628a93ecd87617',
   // De main (PR #33 Clarity y #34), idénticos a origin/main 617354b.
   'src/App.tsx': '5747f11c704643373a4e6abd20647d347e7e6ae4ea98fb497e1ccaf1f9da165d',
   'src/main.tsx': '748b669eab8ff66706b38a47641e262bd32bb6392ef02e59ba4ea296a11d8b9f',
-  'src/components/AvisoPrivacidad.tsx': '04927b94690eeb3fc92494007d08e29d5ac7464122252e9ea0c986a2dbd94298',
+  'src/components/AvisoPrivacidad.tsx': '09c161c99db219ab5012eaf36e3e270b5f5193d11cd9bdc011321799a8ed2b43', // 05/12: 78f7e1c + a4fa5f5 (#38)
   'src/components/AvisoPrivacidadGestor.tsx': 'fd3bf008d27f27d1e54490323fdca566e81c7506875083690757bc56c9d308cb',
   'src/components/AvisoPrivacidadTarjeta.tsx': 'f0b1ee55c1d0c7180e721ad94a04d618c0a789e92ba20a15257a97482a2f6a33',
   'src/components/ClarityLoader.tsx': '63a47474c76f9455c1ba836ba514f6956db208d3275c5e87a8ac9c0f9d060efd',
-  'src/components/CouponChip.tsx': '2b9d8cbda1f7a7fc0214904c863175987d9c57afb30ced59b57024bf4016ded3',
+  'src/components/CouponChip.tsx': '9cf98c251b0c7951f865024b4c17e1585994519bc319acaba0a17a76d79b7e17', // 05/12: 3e79d53 + c9e7c8c (#40)
   'src/components/NewsletterPopup.tsx': 'de4b51fa44fd04d141daa22ef2ed375fe24e2c1f9fdf3cb358fdffa34f2aff64',
   'src/components/ShippingCalculator.tsx': '2a6589740df9d70e0cdc2a29404d0473a6f3167e015d767f798e091a86e1b128',
   'src/components/SizeFinder.tsx': 'd976973b30bc5e92860083abf54374e6447ffda394022e91b88c64d4f2ec87b3',
@@ -251,14 +264,14 @@ const CLASSIC_APPROVED = {
   'src/components/header/SearchPanel.tsx': 'fbf0868846ad188b91aedd37b0e68ab7753ee201153d0fec7f15cfeb0ffbf732',
   'src/context/StoreProvider.tsx': '08161c6cdb2519244b848f7931006db5855553c5db5f11c8155d7daf135e0e31',
   'src/lib/clarity/avisoPrivacidad.ts': 'd88af83882b8309aa2c1d04e799e7d9ecdf03ccd8184466d036e5fdf2a649e6b',
-  'src/lib/clarity/cargador.ts': 'ea2589cf4c8deb5b84df0992447489c33a5b507cb0ff1be04b97ed5ac3346a2b',
-  'src/lib/clarity/config.ts': '37738e521f6de8146b12ab4ea3268c68bdcdc0bb8c57a72218c44cdc36620bca',
+  'src/lib/clarity/cargador.ts': '6955938d7441d517a77693939e8b1b07e3a70423d16ef17d988ec4e5e69e9682', // 05/12: 4d605a5 + a4fa5f5 (#38)
+  'src/lib/clarity/config.ts': '25d0cef9f938effb1adac83493c221a4b5c3feb39ac2f9df61a011c61b87be1a', // 05/12: 3e79d53 + a4fa5f5 (#38)
   'src/lib/clarity/consentimiento.ts': 'dd2a8da242f89ad47af89b2e88098076d4081204644ee7114389eaa26b9918f9',
-  'src/lib/clarity/elegibilidad.ts': 'acf5a58973242dd4b6d5f682fbeb3a91e235b08a9ceaf5900eb0adfd5aedd1b7',
+  'src/lib/clarity/elegibilidad.ts': 'a21f7146b4c7bc9d259b741143457140808452edb3c9a3a8ab05f03937a812d1', // 05/12: 3e79d53 + a4fa5f5 (#38)
   'src/lib/clarity/etiquetas.ts': '1b11f6fa039c1a4c0fdf2ee36cd96ccc3881137e5d5d86877f7556a21eab9a41',
-  'src/lib/clarity/index.ts': 'd92e77b81caf9d4e9e9d2fa463c0dea38c0a0d495a25c36490239a75fcd8fef6',
-  'src/lib/clarity/llave.ts': 'ae509c96af11c73fc5db463e49996d5bfd7a0ebade6e2a8ea0d99b961705cd78',
-  'src/lib/clarity/navegacionSegura.ts': '54c0ed680b2533f0d7fe190c9ad4966cfcc8837d6c1cff66d22d9553fa73aa3c',
+  'src/lib/clarity/index.ts': '651e73c2a1ab0c2dffbc23d200cdcaa6d49b4f6ed03959f0f6ca64ca9dfb0863', // 05/12: d8de86a + a4fa5f5 (#38)
+  'src/lib/clarity/llave.ts': 'cbebc0303c22a2d5a61f122d01665797f1af78c4c11f335dd401bbdc4e167ca6', // 05/12: d8de86a + a4fa5f5 (#38)
+  'src/lib/clarity/navegacionSegura.ts': '0019c6da8631088c911692f9a5df5556f293089370a21c7618e08fdf1e85ff67', // 05/12: c2772ed + a4fa5f5 + 7fc1a58 (#38)
   'src/lib/clarity/rutas.ts': 'db14fdfb1e17a0c189fac84a6650ad0a45580eeb8ef8b86b254a0f1023a7f891',
   'src/pages/ProductList.tsx': 'e1629db5bdd2d60d84520b29c729dd5177019a62e6c0362f7535b5267490d483',
   // Categorías editoriales (30/11/2026).
@@ -270,6 +283,14 @@ const CLASSIC_APPROVED = {
   // Categorías en Diseño › Categorías (30/11/2026): la sección fija suma Franjas y Editorial.
   'src/components/home/CategoriesSection.tsx': 'b234d97e17acb3acd72ea7862cf412e763cafcecf3fa1157c40076aa2527e938',
   'src/components/home/CategoriesFeatureSection.tsx': 'd37932f9a5744d295eac01398e201420c3f8dcbeb33a65a8ea4b43f72930d8e3',
+  // De main (PR #38 Clarity V1 y PR #40 precio por variante), regularizados el 05/12/2026: cada archivo es su
+  // versión aprobada más SÓLO los commits indicados (auditado blob por blob contra main 38e8be1).
+  'src/lib/clarity/useDisponible.ts': '8243c7749fcce470b902ed0d4783c182e54b4e0e190b337eb82ce60da0bc1c52', // nuevo en a4fa5f5 (#38)
+  'src/components/home/OutfitsSection.tsx': 'f0d62d4aedce15561283e09ed9b8927f1237fd4bf26be3c20444a576709d5eb5', // 6feaeac + c9e7c8c (#40)
+  'src/lib/cartCashRecovery.ts': 'd9c9b6b268e9e0719a719330659d8f60bdbb0955abeb51612644723e82f9ae92', // 6feaeac + c9e7c8c (#40)
+  'src/lib/complementarios.ts': '2822463644154ed9a298008496246af17182f62fa603d67b118c06800af7fcf1', // 6feaeac + c9e7c8c (#40)
+  'src/lib/sizePrice.ts': 'f32832756a066e524d3e2b30fb3eceae8a499d359617aa02b1b864932233728f', // 6feaeac + c9e7c8c (#40)
+  'src/lib/tierPurchase.ts': 'bcb80901a14828dc233ef4ab332ea4ecdc1e767ced9725d496da6e0c30ac4513', // 6feaeac + c9e7c8c (#40)
   // VIS-02 F2 a F2.2, lector de copias livianas de fotos con la bandera VITE_IMG_VARIANTS apagada por omisión
   // (aprobado por Agus el 05/12/2026). Apagada, cada vista es idéntica a lo publicado (f2-validacion: 32 de 32 y
   // checkout 6 de 6). Los que ya estaban arriba (categorías, ProductList, StoreProvider, Checkout) se actualizaron
