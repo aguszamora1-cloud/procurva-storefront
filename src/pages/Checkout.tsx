@@ -25,6 +25,7 @@ import { useCorreoLiveRates } from '@/hooks/useCorreoLiveRates';
 import { useCorreoAgencies } from '@/hooks/useCorreoAgencies';
 import { FeaturedShippingTag } from '@/components/FeaturedShippingTag';
 import { OrderBumpOffer } from '@/components/OrderBumpOffer';
+import { FotoMiniatura } from '@/components/FotoMiniatura';
 import type { CartItem, CheckoutPayMethod } from '@/lib/types';
 import { installmentsOffer, storePayMethods } from '@/lib/payMethods';
 import { useFreeShippingProducts } from '@/hooks/useFreeShippingProducts';
@@ -1597,7 +1598,7 @@ export function Checkout() {
                   <div key={row.key} className="flex items-start justify-between gap-3 text-[calc(13px_*_var(--font-scale,1))]">
                     <div className="flex min-w-0 items-start gap-3">
                       {row.image ? (
-                        <img
+                        <FotoMiniatura
                           src={row.image}
                           alt={row.name}
                           loading="lazy"

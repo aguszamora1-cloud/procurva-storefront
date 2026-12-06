@@ -9,6 +9,7 @@ import { ProductGridSkeleton } from '@/components/ProductGrid';
 import { InlineError } from '@/components/ErrorScreen';
 import { Seo } from '@/components/Seo';
 import { StoreImage } from '@/components/StoreImage';
+import { tamanoDeIndiceDeCategorias } from '@/lib/fotoTamanos';
 import { useTypography } from '@/hooks/useTypography';
 
 export function CategoriesIndex() {
@@ -68,6 +69,9 @@ export function CategoriesIndex() {
                     transformWidth={600}
                     width={600}
                     height={600}
+                    // VIS-02 F2.2: copias sólo para la foto de un producto; la propia de la categoría es portada.
+                    sizes={cat.imageUrl ? undefined : tamanoDeIndiceDeCategorias(categories.length)}
+                    proporcionCaja={1}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                 ) : (

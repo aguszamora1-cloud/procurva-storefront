@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { StoreImage } from './StoreImage';
+import { TAMANO_MINIATURA } from '@/lib/fotoTamanos';
+
+/** Ancho de la foto principal (atributo `sizes`). */
+const TAMANO_PRINCIPAL = '(min-width: 1200px) 620px, (min-width: 768px) 54vw, 100vw';
 import { ImageLightbox } from './ImageLightbox';
 
 /** Ítem de la galería: imagen o video (con poster). */
@@ -48,6 +52,13 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
   const touchRef = useRef<{ x: number; y: number } | null>(null);
   /** Momento del último swipe: el click que viene atrás no tiene que abrir el visor. */
   const lastSwipe = useRef(0);
+  /**
+   * VIS-02 F2.2: la foto que se ve al abrir la ficha. Su miniatura declara el mismo ancho que la principal, así el
+   * navegador elige el MISMO archivo y no la baja dos veces (como copia chica y como copia grande). Fija desde el
+   * primer render: cambiar `sizes` después movería el `srcset` de una foto ya pintada.
+   */
+  const primeraFoto = useRef<string | undefined>(undefined);
+  if (primeraFoto.current === undefined) primeraFoto.current = items[activeIndex ?? 0]?.src ?? items[0]?.src ?? '';
 
   useEffect(() => {
     if (typeof activeIndex === 'number') setIdx(activeIndex);
@@ -140,7 +151,16 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
       ) : item.kind === 'video' ? (
         <span className="flex h-full w-full items-center justify-center bg-secondary" />
       ) : (
-        <StoreImage src={item.src} alt="" transformWidth={160} width={80} height={96} className="h-full w-full object-cover" />
+        <StoreImage
+          src={item.src}
+          alt=""
+          transformWidth={160}
+          width={80}
+          height={96}
+          sizes={item.src === primeraFoto.current ? TAMANO_PRINCIPAL : TAMANO_MINIATURA}
+          proporcionCaja={item.src === primeraFoto.current ? 3 / 4 : 80 / 96}
+          className="h-full w-full object-cover"
+        />
       )}
       {item.kind === 'video' && (
         <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
@@ -193,6 +213,9 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
               src={active.src}
               alt={alt}
               transformWidth={1000}
+              sizes={TAMANO_PRINCIPAL}
+              proporcionCaja={3 / 4}
+              sinVariantes={!!zoom}
               loading="eager"
               onLoad={onFirstImageReady}
               className="h-full w-full object-cover transition-transform duration-200"

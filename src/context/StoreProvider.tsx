@@ -19,6 +19,8 @@ import { ALL_PRODUCTS, normalizeProductFilter, type ProductFilter } from '@/lib/
 import { getPreviewChannel } from '@/lib/previewChannel';
 import { cerrarLlaveClarity } from '@/lib/clarity/llave';
 import { tiendaListaParaClarity } from '@/lib/clarity';
+import { asegurarIndice } from '@/lib/fotoIndice';
+import { VARIANTES_DE_FOTOS } from '@/lib/fotoBandera';
 
 type StoreStatus =
   | 'loading'
@@ -406,6 +408,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     );
   }, [previewCompanyId, storeKey, slug]);
 
+  // VIS-02 F2: pide el índice público de fotos apenas se sabe la empresa, en paralelo con los productos, para que
+  // las fotos no lo esperen. Con la bandera apagada no sale ningún pedido.
+  useEffect(() => {
+    if (VARIANTES_DE_FOTOS) asegurarIndice(import.meta.env.VITE_SUPABASE_URL, previewCompanyId);
+  }, [previewCompanyId]);
+
   return (
     <StoreContext.Provider
       value={{
@@ -424,6 +432,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       {children}
     </StoreContext.Provider>
   );
+}
+
+/** Empresa de la tienda, o null fuera de una tienda (no lanza). Lo usan las fotos (VIS-02 F2). */
+export function useEmpresaDeLaTienda(): string | null {
+  return useContext(StoreContext)?.companyId ?? null;
 }
 
 /** Config del tenant. Lanza si se usa fuera de una tienda cargada. */

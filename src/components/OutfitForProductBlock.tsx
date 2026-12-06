@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
 import { useOutfits } from '@/hooks/useOutfits';
 import { StoreImage } from './StoreImage';
+import { TAMANO_MINIATURA } from '@/lib/fotoTamanos';
 import { formatPrice, mainImage, resolvePricePair } from '@/lib/utils';
 import { outfitImages, outfitPricing, outfitsContaining } from '@/lib/outfits';
 import type { Product } from '@/lib/types';
@@ -75,7 +76,7 @@ export function OutfitForProductBlock({ product, className }: Props) {
             className={`relative overflow-hidden rounded-lg border ${isCurrent ? 'border-accent' : 'border-line'} ${dim} bg-secondary`}
             title={isCurrent ? `${p.name} (este producto)` : p.name}
           >
-            {thumbSrc && <StoreImage src={thumbSrc} alt={p.name} transformWidth={120} className="h-full w-full object-cover" />}
+            {thumbSrc && <StoreImage src={thumbSrc} alt={p.name} transformWidth={120} sizes={TAMANO_MINIATURA} proporcionCaja={1} className="h-full w-full object-cover" />}
             {isCurrent && <span className="absolute inset-0 ring-2 ring-inset ring-accent" />}
           </div>
         );
@@ -96,7 +97,7 @@ export function OutfitForProductBlock({ product, className }: Props) {
       <section className={`rounded-2xl border border-line p-3 ${className ?? ''}`}>
         <div className="flex items-center gap-3">
           {hero ? (
-            <StoreImage src={hero} alt={outfit.name} transformWidth={160} className="h-16 w-14 flex-shrink-0 rounded-lg object-cover" />
+            <StoreImage src={hero} alt={outfit.name} transformWidth={160} sizes={TAMANO_MINIATURA} proporcionCaja={56 / 64} className="h-16 w-14 flex-shrink-0 rounded-lg object-cover" />
           ) : (
             <div className="h-16 w-14 flex-shrink-0 rounded-lg bg-secondary" />
           )}

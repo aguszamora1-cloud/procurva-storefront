@@ -11,6 +11,8 @@ import { CustomVideoSection } from '@/components/home/CustomVideoSection';
 import { CustomFaqSection } from '@/components/home/CustomFaqSection';
 import { CustomDividerSection } from '@/components/home/CustomDividerSection';
 import { CustomCategoriesSection } from '@/components/home/CustomCategoriesSection';
+import { GrillaDeCategorias } from '@/components/home/CategoriesSection';
+import type { CustomSectionCategoriesContent } from '@/lib/types';
 import { CustomLocationsSection } from '@/components/home/CustomLocationsSection';
 import { CustomFeaturesSection } from '@/components/home/CustomFeaturesSection';
 import { CustomTableSection } from '@/components/home/CustomTableSection';
@@ -48,8 +50,15 @@ export function customSectionNode(cs: CustomSection): ReactNode {
       return <CustomFaqSection section={cs} />;
     case 'divider':
       return <CustomDividerSection section={cs} />;
-    case 'categories':
-      return <CustomCategoriesSection section={cs} />;
+    case 'categories': {
+      // VIS-02 F2.2: las columnas de la sección (mismo criterio que CustomCategoriesSection), para el ancho de las fotos.
+      const n = (cs.content as CustomSectionCategoriesContent).columns;
+      return (
+        <GrillaDeCategorias.Provider value={{ modo: 'grid', columnas: n === 2 || n === 3 || n === 4 ? n : 3 }}>
+          <CustomCategoriesSection section={cs} />
+        </GrillaDeCategorias.Provider>
+      );
+    }
     case 'locations':
       return <CustomLocationsSection section={cs} />;
     case 'features':

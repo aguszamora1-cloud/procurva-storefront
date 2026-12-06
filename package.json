@@ -37,6 +37,7 @@
     "test:atelier2-guards": "node --test scripts/atelier2-guards.test.mjs",
     "test:template-atelier2": "node --test scripts/template-atelier2.test.mjs",
     "test:clarity": "node --test scripts/clarity.test.mjs",
+    "test:foto-contrato": "node --test scripts/foto-contrato.test.mjs",
     "check:clarity": "node scripts/check-clarity-rutas.mjs",
     "check": "npm run check:mirrors && npm run check:opacity && npm run check:radius && npm run check:clarity",
     "prebuild": "npm run check",
