@@ -96,3 +96,42 @@ test('R16-b · control: sin el desempate, el orden de los empatados depende de c
   const outs = new Set(permutations(ROWS).map((p) => pgOrder(p, [{ column: 'created_at', ascending: false }]).map((r) => r.id).join(',')));
   assert.ok(outs.size > 1);
 });
+
+// Catálogo de más de 1000 productos: la consulta no pide límite ni rango (el corte
+// lo pone la API en 1000 filas) y hay 8 productos con la misma fecha justo en el corte.
+const API_CAP = 1000;
+const hex = (n) => n.toString(16).padStart(12, '0');
+const BIG = [
+  ...Array.from({ length: 995 }, (_, i) => ({ id: `aaaaaaaa-0000-4000-8000-${hex(i)}`, created_at: new Date(Date.UTC(2026, 10, 1) + (995 - i) * 60000).toISOString() })),
+  ...Array.from({ length: 8 }, (_, i) => ({ id: `${(0xf0 - i * 0x11).toString(16)}000000-0000-4000-8000-${hex(i)}`, created_at: '2026-10-31T12:00:00.000Z' })),
+];
+function shuffled(list, seed) {
+  const out = [...list];
+  let s = seed;
+  for (let i = out.length - 1; i > 0; i--) {
+    s = (s * 1103515245 + 12345) % 2147483648;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+const cut = (spec, seed) => pgOrder(shuffled(BIG, seed), spec).slice(0, API_CAP);
+
+test('R16-b · más de 1000 productos: la consulta no pide límite ni rango, y el corte de la API es siempre el mismo', () => {
+  assert.doesNotMatch(catalogQuery(), /\.(limit|range)\(/, 'la consulta del catálogo no cambia el límite');
+  const spec = orderSpec();
+  const sets = new Set();
+  for (let seed = 1; seed <= 40; seed++) {
+    const rows = cut(spec, seed);
+    // Las fechas distintas mantienen su prioridad: los 995 más nuevos entran siempre y primero.
+    assert.deepEqual(rows.slice(0, 995).map((r) => r.id), BIG.slice(0, 995).map((r) => r.id));
+    sets.add(rows.map((r) => r.id).join(','));
+  }
+  assert.equal(sets.size, 1, 'qué empatados entran en el corte cambia según cómo lleguen las filas');
+});
+
+test('R16-b · control: sin el desempate, el corte de 1000 deja entrar empatados distintos', () => {
+  const sets = new Set();
+  for (let seed = 1; seed <= 40; seed++) sets.add(cut([{ column: 'created_at', ascending: false }], seed).slice(995).map((r) => r.id).sort().join(','));
+  assert.ok(sets.size > 1);
+});

@@ -270,6 +270,9 @@ const CLASSIC_APPROVED = {
   // Categorías en Diseño › Categorías (30/11/2026): la sección fija suma Franjas y Editorial.
   'src/components/home/CategoriesSection.tsx': '4211106f87ad59962926fcc275cf09f97864398c3dc94f1bc6b5a77f015b3007',
   'src/components/home/CategoriesFeatureSection.tsx': 'd37932f9a5744d295eac01398e201420c3f8dcbeb33a65a8ea4b43f72930d8e3',
+  // R16-b (05/12/2026): única diferencia con la base, desempate .order('id') después
+  // de created_at descendente (scripts/products-order.test.mjs). Aprobado por Agus.
+  'src/hooks/useProducts.ts': 'e0338be91da93dbd1d79241b6b772156aa81d4d4d9f01f92e060ee1acc362bd6',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
