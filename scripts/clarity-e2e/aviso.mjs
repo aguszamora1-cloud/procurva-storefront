@@ -355,6 +355,86 @@ for (const disp of ['iPhone 13', 'iPhone SE (3rd gen)', 'iPhone SE']) {
   });
 }
 
+// ── Primer pintado: el aviso y el enlace del pie no lo atrasan ───────────────
+// La respuesta del servidor llega antes de que la tienda pinte. El aviso (y su chunk) y el
+// enlace «Preferencias de privacidad» se montan recién después del primer pintado.
+const ENLACE_PIE = 'footer button:has-text("Preferencias de privacidad")';
+const tiemposPintado = (page) => page.evaluate(() => {
+  const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? null;
+  const chunk = performance.getEntriesByType('resource').find((r) => /AvisoPrivacidadGestor/.test(r.name));
+  return { fcp: fcp === null ? null : Math.round(fcp), chunk: chunk ? Math.round(chunk.startTime) : null };
+});
+for (const [nombre, device, cpu] of [['escritorio', null, 1], ['celular (Pixel 7, CPU x4)', devices['Pixel 7'], 4]]) {
+  await caso(`primer pintado, ${nombre}: el aviso se baja y aparece después de pintar; sin elección no sale nada a Clarity`, async () => {
+    const { ctx, registro } = await contexto(browser, { hars, ...(device ? { device } : {}) });
+    const page = await ctx.newPage();
+    if (cpu > 1) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpu }); }
+    await page.bringToFront();
+    await abrir(page, url('C', WWW, producto));
+    await esperarAviso(page);
+    const t = await tiemposPintado(page);
+    cierto(t.fcp !== null && t.chunk !== null, `sin medición: ${JSON.stringify(t)}`);
+    cierto(t.chunk >= t.fcp, `el aviso se bajó antes del primer pintado: ${JSON.stringify(t)}`);
+    cierto(registro.clarityRpc.length >= 1, 'el servidor no fue consultado');
+    cierto((await page.locator(ENLACE_PIE).count()) === 1, 'falta el enlace del pie');
+    await esperarCarga(page);
+    cierto(registro.tag.length === 0 && registro.collect.length === 0 && !(await tieneTag(page)), 'salió algo a Clarity sin elección');
+    cierto(await visible(page), 'el aviso se fue solo');
+    await ctx.close();
+    return t;
+  });
+}
+
+await caso('red lenta en celular (la base responde con 1,5 s de demora, CPU x4): el aviso aparece igual y Aceptar carga Clarity', async () => {
+  const { ctx, registro } = await contexto(browser, { hars, device: devices['Pixel 7'] });
+  await ctx.route(/supabase\.co\//, async (r) => { await new Promise((ok) => setTimeout(ok, 1500)); await r.fallback(); });
+  const page = await ctx.newPage();
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  await page.bringToFront();
+  await abrir(page, url('C', WWW));
+  await esperarAviso(page);
+  const t = await tiemposPintado(page);
+  cierto(registro.tag.length === 0, 'Clarity cargó antes de elegir');
+  await page.locator(`${AVISO} .pcp-btn`).filter({ hasText: /acept/i }).first().click();
+  await page.waitForTimeout(8000);
+  cierto((await consentimiento(page)) === 'granted', 'no guardó la elección');
+  cierto(registro.tag.length === 1, `Clarity debía cargar una vez tras aceptar: ${registro.tag.length}`);
+  cierto(!(await visible(page)), 'el aviso no se cerró');
+  await ctx.close();
+  return t;
+});
+
+await caso('pie a la vista desde la carga (pantalla alta): el enlace aparece después del pintado y no mueve nada (CLS 0)', async () => {
+  const { ctx } = await contexto(browser, { hars, consentimiento: 'denied', device: { viewport: { width: 1366, height: 6000 } } });
+  await ctx.addInitScript(() => {
+    window.__cls = 0;
+    window.__movidos = [];
+    new PerformanceObserver((l) => {
+      for (const e of l.getEntries()) {
+        if (e.hadRecentInput) continue;
+        window.__cls += e.value;
+        for (const f of e.sources || []) window.__movidos.push(`${f.node?.nodeName || '?'} ${(f.node?.textContent || '').trim().slice(0, 40)}`);
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  const page = await ctx.newPage();
+  await page.bringToFront();
+  await abrir(page, url('C', WWW, producto));
+  await page.locator(ENLACE_PIE).waitFor({ state: 'visible', timeout: 15000 });
+  await page.waitForTimeout(3000);
+  const r = await page.evaluate(() => {
+    const pie = document.querySelector('footer').getBoundingClientRect();
+    return { cls: Math.round(window.__cls * 10000) / 10000, movidos: window.__movidos.slice(0, 6), pieALaVista: pie.top < innerHeight && pie.bottom > 0 };
+  });
+  cierto(r.pieALaVista, 'el pie no quedó a la vista: la prueba no mide lo que dice');
+  cierto(r.cls === 0, `el enlace del pie movió contenido: ${JSON.stringify(r)}`);
+  cierto(!(await visible(page)), 'con rechazo vigente el aviso no debe abrirse solo');
+  await captura(page, 'pie-a-la-vista');
+  await ctx.close();
+  return r;
+});
+
 await browser.close();
 for (const s of servidores) s.close();
 const ok = resultados.filter((r) => r.ok).length;
