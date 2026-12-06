@@ -10,7 +10,7 @@
  *   node scripts/vis03a/atelier2-identidad.mjs \
  *     --par rosario=http://localhost:5491,http://localhost:5491 \
  *     --par desdeabajo=http://localhost:5492,http://localhost:5492 \
- *     [--salida <carpeta>] [--mutante css|texto|precio|estructura|eventos|tardio|foco|orden]
+ *     [--salida <carpeta>] [--mutante css|texto|precio|estructura|eventos|tardio|foco|orden|tanda|volver|lista]
  *
  * Por cada tienda y en 1440×900 y 390×844 (táctil):
  *  1. identidad control/candidato de inicio, catálogo, una categoría, una ficha y
@@ -67,7 +67,7 @@ for (let i = 0; i < argv.length; i++) {
   }
 }
 if (!pairs.length) {
-  console.error('Uso: --par tienda=http://control,http://candidato [--par …] [--producto tienda=/producto/id[:Color]] [--promo-color tienda=id|Color|pct] [--salida dir] [--mutante css|texto|precio|estructura|eventos|tardio|foco|orden]');
+  console.error('Uso: --par tienda=http://control,http://candidato [--par …] [--producto tienda=/producto/id[:Color]] [--promo-color tienda=id|Color|pct] [--salida dir] [--mutante css|texto|precio|estructura|eventos|tardio|foco|orden|tanda|volver|lista]');
   process.exit(2);
 }
 mkdirSync(outDir, { recursive: true });
@@ -167,6 +167,26 @@ async function newContext(browser, vp, { isCandidate = false, seedCart = null } 
       new MutationObserver(() => {
         const col = document.querySelector('.a2-buy');
         if (col && !col.dataset.vis03a && col.children.length > 2) { col.dataset.vis03a = '1'; col.insertBefore(col.children[1], col.children[0]); }
+      }).observe(document, { childList: true, subtree: true });
+    }
+    // --mutante tanda (A.5a): «Mostrar más» del candidato suma dos tandas en vez de una.
+    if (isCandidate && mutant === 'tanda') {
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest?.('.a2-more button') || window.__vis03aTanda) return;
+        window.__vis03aTanda = 1;
+        setTimeout(() => { document.querySelector('.a2-more button')?.click(); window.__vis03aTanda = 0; }, 50);
+      }, true);
+    }
+    // --mutante volver (A.5a): el candidato no guarda dónde estaba el catálogo (no hay restauración).
+    if (isCandidate && mutant === 'volver') {
+      const set = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (k, v) { return String(k).startsWith('a2-catalogo:') ? undefined : set.call(this, k, v); };
+    }
+    // --mutante lista (A.5a): el candidato invierte las dos primeras tarjetas del catálogo.
+    if (isCandidate && mutant === 'lista') {
+      new MutationObserver(() => {
+        const g = document.querySelector('.a2-grid--cat');
+        if (g && !g.dataset.vis03a && g.children.length > 2) { g.dataset.vis03a = '1'; g.insertBefore(g.children[1], g.children[0]); }
       }).observe(document, { childList: true, subtree: true });
     }
     // Sin animaciones ni transiciones; los carruseles automáticos no avanzan durante la captura.
@@ -570,6 +590,123 @@ async function purchaseJourneys(pair, prod, tierProd) {
   }
 }
 
+// ── A.5a · Recorridos del catálogo (control contra candidato, --pantallas listado) ─────
+// Cada recorrido abre el catálogo, hace la misma secuencia en los dos lados y, después de cada
+// paso, compara: URL, tarjetas visibles y su orden, conteo, título, «Mostrar más», orden elegido,
+// chip de categoría y de talle, mensaje sin resultados, foco, scroll ya quieto, lo guardado en la
+// sessionStorage para volver, carrito y eventos.
+async function observeCat(page) {
+  return page.evaluate(() => {
+    const e = document.activeElement;
+    const hrefs = [...document.querySelectorAll('.a2-grid--cat a[href*="/producto/"]')].map((a) => a.getAttribute('href'));
+    const tarjetas = hrefs.filter((h, i) => hrefs.indexOf(h) === i);
+    const t = (sel) => document.querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? null;
+    return {
+      url: location.pathname + location.search,
+      tarjetas,
+      conteo: t('.a2-cat__h .a2-muted'),
+      titulo: t('.a2-cat__h h1'),
+      mas: !!document.querySelector('.a2-more button'),
+      orden: document.querySelector('.a2-tools__s select')?.value ?? null,
+      categoria: t('.a2-catchips [aria-current]'),
+      talle: t('.a2-chip--x'),
+      filtro: !!document.querySelector('.a2-tools__f'),
+      vacio: t('.a2-empty p'),
+      foco: !e || e === document.body ? 'body' : `${e.tagName.toLowerCase()}[${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 40)}]`,
+      scrollY: Math.round(window.scrollY),
+      guardado: Object.keys(sessionStorage).filter((k) => k.startsWith('a2-catalogo:')).sort().map((k) => [k, sessionStorage.getItem(k)]),
+      carrito: JSON.parse(localStorage.getItem('procurva_storefront_cart_v1') || '[]'),
+      eventos: (window.__vis03aFbq || []).filter((c) => c[0] === 'track').map((c) => [c[1], c[2] ?? null]),
+    };
+  });
+}
+
+const L = {
+  categoria: async (page) => { await page.locator('.a2-catchips a:not([aria-current])').first().click(); },
+  talle: async (page) => {
+    if (!(await page.locator('.a2-tools__f').count())) throw new Error('la vista no ofrece filtro de talle');
+    await page.click('.a2-tools__f');
+    await page.locator('.a2-flt .a2-opt').first().click();
+    await page.locator('.a2-sheet__f .a2-btn:not(.a2-btn--line)').click();
+  },
+  quitarTalle: async (page) => { await page.click('.a2-chip--x'); },
+  orden: (k) => async (page) => { await page.selectOption('.a2-tools__s select', k); },
+  mas: async (page) => { await page.click('.a2-more button'); },
+  /** Abre la tarjeta 31 (segunda tanda) por su nombre (la foto la tapa la segunda imagen) y vuelve con «atrás». */
+  abrirYVolver: async (page) => {
+    const card = page.locator('.a2-grid--cat > *').nth(30).locator('a.a2-card__n');
+    await card.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    await card.click();
+    await page.waitForSelector('.a2-pdp', { timeout: 20000 });
+    await page.waitForTimeout(800);
+    await page.goBack();
+    await page.waitForSelector('.a2-grid--cat', { timeout: 20000 });
+    await page.waitForTimeout(800);
+  },
+};
+
+async function catJourney(base, start, vp, isCandidate, steps) {
+  const ctx = await newContext(browser, vp, { isCandidate });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message.slice(0, 120)));
+  await page.goto(`${base}${withQ(start)}`, { waitUntil: 'domcontentloaded' });
+  await settle(page);
+  const snaps = [await observeCat(page)];
+  for (const step of steps) {
+    try {
+      await step(page);
+    } catch (e) {
+      errors.push(`recorrido: ${e.message.split('\n')[0]}`);
+      break;
+    }
+    await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
+    await page.waitForTimeout(500);
+    await scrollStill(page);
+    snaps.push(await observeCat(page));
+  }
+  await ctx.close();
+  return { snaps, errors };
+}
+
+async function catalogJourneys(pair, data) {
+  // Término de búsqueda: la primera palabra (4+ letras) del primer producto del catálogo del control.
+  const ctx = await newContext(browser, VIEWPORTS[0]);
+  const page = await ctx.newPage();
+  await page.goto(`${pair.base}${withQ('/productos')}`, { waitUntil: 'domcontentloaded' });
+  await settle(page);
+  const term = await page.evaluate(() => (document.querySelector('.a2-card__n')?.textContent ?? '').split(/\s+/).find((w) => w.length >= 4)?.toLowerCase() ?? 'remera');
+  await ctx.close();
+  const list = [
+    ['listado-a buscar', `/productos?q=${encodeURIComponent(term)}`, []],
+    ['listado-b categoría', '/productos', [L.categoria]],
+    ['listado-c talle', data.category ?? '/productos', [L.talle, L.quitarTalle]],
+    ['listado-d orden', '/productos', [L.orden('nuevos'), L.orden('menor'), L.orden('mayor'), L.orden('relevancia')]],
+    ['listado-e mostrar más', '/productos', [L.mas, L.mas]],
+    ['listado-f volver', '/productos', [L.mas, L.abrirYVolver]],
+    ['listado-g cambio de vista', '/productos', [L.mas, L.orden('menor')]],
+    ['listado-h sin resultados', '/productos?q=zzvis03a', []],
+  ];
+  for (const [id, start, steps] of list) {
+    for (const vp of VIEWPORTS) {
+      const a = await catJourney(pair.base, start, vp, false, steps);
+      const b = await catJourney(pair.cand, start, vp, true, steps);
+      const keys = Object.keys(a.snaps[0] ?? {});
+      const distintos = [...new Set(a.snaps.flatMap((x, i) => keys.filter((k) => JSON.stringify(x[k]) !== JSON.stringify(b.snaps[i]?.[k]))))];
+      if (a.snaps.length !== b.snaps.length) distintos.push('pasos');
+      const tag = `${pair.name}-${id.replace(/\W+/g, '-')}-${vp.id}`;
+      writeFileSync(resolve(outDir, `${tag}-recorrido.json`), JSON.stringify({ control: a, candidato: b }, null, 2));
+      const last = a.snaps[a.snaps.length - 1] ?? {};
+      const resumen = `${a.snaps.length - 1} pasos · ${last.tarjetas?.length ?? 0} tarjetas · ${last.conteo ?? ''} · scroll ${last.scrollY}${last.guardado?.length ? ' · guardado' : ''}`;
+      console.log(`  ${id.padEnd(28)} ${vp.id.padEnd(10)} ${distintos.length ? `DISTINTO (${distintos.join(', ')})` : 'igual'} · ${resumen}`);
+      results.push({ tienda: pair.name, pantalla: id, ancho: vp.id, texto: distintos.length ? 'DISTINTO' : 'igual', estructura: distintos.join(',') || 'igual', pixeles: '', errores: a.errors.length + b.errors.length });
+      if (distintos.length) fail.push(`${tag}: ${distintos.join(', ')} distinto(s) entre control y candidato`);
+      if (a.errors.length || b.errors.length) fail.push(`${tag}: ${[...a.errors, ...b.errors].join(' | ')}`);
+    }
+  }
+}
+
 const want = (id) => !only || only.has(id) || (id.startsWith('ficha') && only.has('ficha')) || (id.startsWith('bolsa') && only.has('bolsa'));
 const browser = await chromium.launch();
 try {
@@ -601,6 +738,9 @@ try {
 
     // 1b) A.4: recorridos de compra desde la ficha (--pantallas compra).
     if (want('compra')) await purchaseJourneys(pair, data.product, extras.find((x) => x.hasTier) ?? null);
+
+    // 1c) A.5a: recorridos del catálogo (--pantallas listado).
+    if (want('listado')) await catalogJourneys(pair, data);
 
     // 2) Pantallas.
     const pages = [['inicio', '/'], ['catalogo', '/productos']];
