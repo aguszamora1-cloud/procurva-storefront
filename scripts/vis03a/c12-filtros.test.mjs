@@ -257,3 +257,106 @@ test('C12 · rendimiento: 1.000 productos con 12 variantes, opciones y conteos e
   assert.ok(ms < 150, `${ms.toFixed(1)} ms`);
   console.log(`# C12 rendimiento: ${ms.toFixed(1)} ms (1.000 productos, 180 colores)`);
 });
+
+// ── A.5b.2 · Adaptador (shared/useCatalogFilters.ts) y opción del kit ─────────
+// El hook corre de verdad (react-dom/server) con el router y los productos simulados, como en C11.
+const fakes = {
+  name: 'filtros-simulado',
+  setup(b) {
+    const mods = {
+      'react-router-dom': `export const useParams = () => globalThis.__flt.params;
+        export const useSearchParams = () => [new URLSearchParams(globalThis.__flt.search), (next, opts) => globalThis.__flt.log.push([String(next), opts])];`,
+      '@/hooks/useProducts': `export const useProducts = () => ({ products: globalThis.__flt.products, isLoading: false });`,
+      '@/hooks/useCategories': `export const useCategories = () => ({ categories: [] });`,
+      '@/lib/supabase': `export const supabase = {};`,
+    };
+    b.onResolve({ filter: /^(react-router-dom|@\/hooks\/useProducts|@\/hooks\/useCategories|@\/lib\/supabase)$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
+    b.onLoad({ filter: /.*/, namespace: 'fake' }, (a) => ({ contents: mods[a.path], loader: 'js', resolveDir: repoRoot }));
+  },
+};
+async function hookModule() {
+  const outfile = resolve(WORK, 'hook.mjs');
+  await build({
+    stdin: {
+      contents: `import { createElement } from 'react';
+        import { renderToString } from 'react-dom/server.node';
+        import { useCatalogView } from './src/templates/shared/useCatalogView';
+        import { useCatalogFilters } from './src/templates/shared/useCatalogFilters';
+        export function run(enabled, open) { let out; const C = () => { const view = useCatalogView(); out = { view, flt: useCatalogFilters(view, enabled, open) }; return null; }; renderToString(createElement(C)); return out; }`,
+      resolveDir: repoRoot,
+      loader: 'ts',
+    },
+    bundle: true, format: 'esm', platform: 'node', outfile,
+    alias: { '@': resolve(repoRoot, 'src') },
+    define: { 'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"' },
+    plugins: [fakes],
+    banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+    logLevel: 'silent',
+  });
+  return import(pathToFileURL(outfile).href);
+}
+const H = await hookModule();
+const LIVE = [
+  P('a', { brand: 'Norte', segment: 'Masculino', retail_price: 10000, created_at: '2026-11-01', product_variants: [v('Negro', 'S', 2), v('Rojo', 'M', 1)] }),
+  P('b', { brand: 'Sur', segment: 'Femenino', retail_price: 25000, created_at: '2026-11-02', product_variants: [v('Negro', 'M', 1)] }),
+  P('c', { brand: 'Sur', segment: 'Femenino', retail_price: 40000, created_at: '2026-11-03', product_variants: [v('Azul', 'S', 1)] }),
+];
+const hook = (search, enabled = true, open = false) => {
+  globalThis.__flt = { params: {}, search, products: LIVE, log: [] };
+  return { ...H.run(enabled, open), log: globalThis.__flt.log };
+};
+
+test('C12 · adaptador apagado: devuelve null y no escribe la URL', () => {
+  const r = hook('color=negro&marca=sur&talle=M', false, true);
+  assert.equal(r.flt, null);
+  assert.deepEqual(r.log, []);
+  assert.deepEqual(r.view.products.map((p) => p.id), ['a', 'b'], 'sólo el talle filtra; color y marca se ignoran');
+});
+
+test('C12 · adaptador: lee la URL, filtra, ordena y escribe con replace', () => {
+  let r = hook('color=negro&orden=mayor&q=');
+  assert.deepEqual(r.flt.products.map((p) => p.id), ['b', 'a'], 'Negro, de mayor a menor precio');
+  assert.equal(r.flt.count, 2);
+  assert.equal(r.flt.active, 1);
+  assert.equal(r.flt.offered, true);
+  assert.equal(r.flt.counts, null, 'sin hoja abierta no se cuentan opciones');
+  r.flt.toggleColor('azul');
+  r.flt.toggleBrand('sur');
+  r.flt.setSegment('femenino');
+  r.flt.setPrice({ min: 20000, max: null });
+  r.flt.setPrice({ min: null, max: null });
+  r.flt.clear();
+  assert.deepEqual(r.log.map(([u]) => u), [
+    'orden=mayor&q=&color=azul&color=negro',
+    'orden=mayor&q=&color=negro&marca=sur',
+    'orden=mayor&q=&color=negro&segmento=femenino',
+    'orden=mayor&q=&color=negro&precio=20000-',
+    'orden=mayor&q=&color=negro',
+    'orden=mayor&q=',
+  ]);
+  for (const [, opts] of r.log) assert.deepEqual(opts, { replace: true }, 'nunca push');
+  r = hook('talle=M&color=negro&marca=sur');
+  assert.deepEqual(r.flt.products.map((p) => p.id), ['b'], 'talle M + Negro + Sur');
+  r.flt.clear();
+  assert.equal(r.log[0][0], '', '«Quitar filtros» también quita el talle');
+});
+
+test('C12 · adaptador: valores que no aplican se ignoran; conteos con la hoja abierta', () => {
+  const r = hook('color=violeta&segmento=ninos&precio=50-10', true, true);
+  assert.deepEqual(r.flt.selection, { colors: [], brands: [], segment: null, price: null });
+  assert.equal(r.flt.products.length, 3);
+  assert.deepEqual(Object.fromEntries(r.flt.counts.brands), { norte: 1, sur: 2 });
+  assert.deepEqual(r.log, []);
+});
+
+test('C12 · la opción del kit está apagada fuera de la receta DEV y el catálogo la respeta', () => {
+  const opt = stripComments(read('src/templates/atelier2/options.ts'));
+  assert.match(opt, /filters: import\.meta\.env\.DEV \? readDevFilters\(\) : false,/);
+  assert.match(opt, /\.get\(PARAM\) === '1'/);
+  // Sin almacenamiento: si no, el kit aparecería en el detector de P11.paginacion (C2) aunque usePaged dejara de guardar.
+  assert.doesNotMatch(opt, /sessionStorage|localStorage/);
+  assert.doesNotMatch(opt, /filters: true/);
+  const cat = stripComments(read('src/templates/atelier2/Catalog.tsx'));
+  assert.match(cat, /useCatalogFilters\(view, atelier2Options\.filters, filters\)/);
+  assert.match(cat, /usePaged\(flt \? flt\.products : view\.products,/);
+});

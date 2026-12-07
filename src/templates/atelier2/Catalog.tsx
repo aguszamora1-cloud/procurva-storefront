@@ -28,10 +28,12 @@ import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { Seo } from '@/components/Seo';
 import { SORT_LABELS, categoryHref, type SortKey } from '../shared/commerce';
 import { useCatalogView } from '../shared/useCatalogView';
+import { useCatalogFilters } from '../shared/useCatalogFilters';
 import { usePaged } from '../shared/usePaged';
 import { pagedViewKey } from '../core/catalog/paged';
 import { useOverlay } from '../shared/ui';
 import { Atelier2Card, Atelier2CardSkeleton } from './Card';
+import { atelier2Options } from './options';
 
 const RESTORE_PREFIX = 'a2-catalogo:';
 
@@ -83,10 +85,13 @@ export function Atelier2Catalog() {
   const navType = useNavigationType();
   const [filters, setFilters] = useState(false);
   const closeFilters = useCallback(() => setFilters(false), []);
+  // A.5b: filtros de color, marca, segmento y precio (apagados salvo en la receta DEV; ver options.ts).
+  const flt = useCatalogFilters(view, atelier2Options.filters, filters);
+  const count = flt ? flt.count : view.count;
   useFirstPaintGate('tpl-catalog', view.isLoading);
 
   // La tanda depende de la vista: otra categoría, búsqueda, talle u orden empieza de cero.
-  const { visible, shown, total, more, remember } = usePaged(view.products, {
+  const { visible, shown, total, more, remember } = usePaged(flt ? flt.products : view.products, {
     prefix: RESTORE_PREFIX,
     viewKey: pagedViewKey(pathname, search),
     navType,
@@ -121,7 +126,7 @@ export function Atelier2Catalog() {
         </nav>
         <h1>{title}</h1>
         <p className="a2-muted" aria-live="polite">
-          {view.isLoading ? ' ' : `${view.count} ${view.count === 1 ? 'producto' : 'productos'}`}
+          {view.isLoading ? ' ' : `${count} ${count === 1 ? 'producto' : 'productos'}`}
         </p>
       </section>
 
@@ -205,7 +210,7 @@ export function Atelier2Catalog() {
         )}
       </section>
 
-      {filtersOn && <SizeSheet open={filters} close={closeFilters} sizes={view.sizes} size={view.size} setSize={view.setSize} count={view.count} />}
+      {filtersOn && <SizeSheet open={filters} close={closeFilters} sizes={view.sizes} size={view.size} setSize={view.setSize} count={count} />}
     </div>
   );
 }

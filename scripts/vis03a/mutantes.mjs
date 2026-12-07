@@ -130,6 +130,13 @@ export const z = () => sessionStorage.length;
   ['C12 · control: un comentario en el núcleo de filtros', 'src/templates/core/catalog/filters.ts', (s) => `${s}
 // vis03a control
 `, T('c12-filtros.test.mjs'), 'pasa'],
+  // A.5b.2 · adaptador de URL y opción del kit (C12).
+  ['C12 · el adaptador escribe la URL con push', 'src/templates/shared/useCatalogFilters.ts', (s) => s.replace('setParams(out, { replace: true });', 'setParams(out);'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · «Quitar filtros» deja el talle', 'src/templates/shared/useCatalogFilters.ts', (s) => s.replace("if (dropSize) out.delete('talle');", 'void dropSize;'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · el adaptador ignora el interruptor (siempre prendido)', 'src/templates/shared/useCatalogFilters.ts', (s) => s.replace('(enabled ? catalogBase(', '(true ? catalogBase('), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · los conteos se calculan con la hoja cerrada', 'src/templates/shared/useCatalogFilters.ts', (s) => s.replace('base && facets && sheetOpen ?', 'base && facets ?'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · la opción del kit queda prendida por defecto', 'src/templates/atelier2/options.ts', (s) => s.replace('? readDevFilters() : false,', '? readDevFilters() : true,'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · el catálogo ignora los filtros', 'src/templates/atelier2/Catalog.tsx', (s) => s.replace('usePaged(flt ? flt.products : view.products,', 'usePaged(view.products,'), T('c12-filtros.test.mjs'), 'falla'],
   ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
 ];
 const BUILD_MUTANTS = [

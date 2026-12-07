@@ -587,11 +587,12 @@
         "patron": "brand|marca"
       },
       "atelier2": {
-        "estado": "capacidad-no",
+        "estado": "parcial",
+        "nota": "A.5b.2: lógica en core/catalog/filters.ts y URL en shared/useCatalogFilters.ts, apagados por defecto (atelier2/options.ts); falta la hoja (A.5b.3)",
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "get\\('marca'\\)|segment",
-          "espera": false
+          "espera": true
         }
       }
     },
