@@ -112,6 +112,24 @@ const MUTANTS = [
   ['C2 · P11.paginacion: usePaged deja de guardar y recuperar (sin sessionStorage)', 'src/templates/shared/usePaged.ts', (s) => s.replace('return parsePagedSaved(sessionStorage.getItem(prefix + key));', 'return parsePagedSaved(null);').replace('if (v) sessionStorage.setItem(prefix + key, JSON.stringify(v));', 'void v;').replace('else sessionStorage.removeItem(prefix + key);', 'void key;'), T('c2-paridad.test.mjs'), 'falla'],
   ['C2 · P11.paginacion: Atelier 2 deja de usar usePaged', 'src/templates/atelier2/Catalog.tsx', (s) => s.replace("import { usePaged } from '../shared/usePaged';", 'const usePaged = <T,>(items: T[], _o: unknown) => ({ visible: items, shown: items.length, total: items.length, more: () => {}, remember: (_e: unknown) => {} });'), T('c2-paridad.test.mjs'), 'falla'],
   ['C2 · control: un comentario en usePaged no rompe C2', 'src/templates/shared/usePaged.ts', (s) => `${s}\n// vis03a control\n`, T('c2-paridad.test.mjs'), 'pasa'],
+  // A.5b.1 · núcleo de filtros (C12).
+  ['C12 · color y talle evaluados por separado', 'src/templates/core/catalog/filters.ts', (s) => s.replace('const keys = productColors(p, size).map(filterKey);', 'const keys = productColors(p).map(filterKey);'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · color sin agrupar (grafía cruda)', 'src/templates/core/catalog/filters.ts', (s) => s.replace('const keys = productColors(p, size).map(filterKey);', 'const keys = productColors(p, size);'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · color ignora el color de la tarjeta', 'src/templates/core/catalog/filters.ts', (s) => s.replace("(v.stock ?? 0) > 0 && (!p.variant_color || v.color === p.variant_color) && (!size", "(v.stock ?? 0) > 0 && (!size"), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · marca tomada del proveedor', 'src/templates/core/catalog/filters.ts', (s) => s.replace('!sel.brands.includes(filterKey(p.brand))', '!sel.brands.includes(filterKey((p as { supplier_name?: string }).supplier_name ?? p.brand))'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · el rango deja pasar un precio por debajo del mínimo', 'src/templates/core/catalog/filters.ts', (s) => s.replace('x < sel.price.min) return false;', 'x < sel.price.min - 1) return false;'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · se acepta mínimo mayor que el máximo', 'src/templates/core/catalog/filters.ts', (s) => s.replace('if (min !== null && max !== null && min > max) return null;', ''), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · un filtro con una sola opción se ofrece', 'src/templates/core/catalog/filters.ts', (s) => s.replace('export const FILTER_MIN_OPTIONS = 2;', 'export const FILTER_MIN_OPTIONS = 1;'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · tope de colores en 23', 'src/templates/core/catalog/filters.ts', (s) => s.replace('export const FILTER_TOP_COLORS = 24;', 'export const FILTER_TOP_COLORS = 23;'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · conteo sin cruzar con los demás filtros', 'src/templates/core/catalog/filters.ts', (s) => s.replace('inSize(p) && matchesFilters(p, sel, size, price, facet)', 'inSize(p)'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · un parámetro que no es opción de la vista filtra igual', 'src/templates/core/catalog/filters.ts', (s) => s.replace('colors: keep(sel.colors, facets.colors),', 'colors: sel.colors,'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · sin filtros se arma otra lista', 'src/templates/core/catalog/filters.ts', (s) => s.replace('return activeFilterCount(sel) ? base.filter((p) => matchesFilters(p, sel, size, price)) : base;', 'return base.filter((p) => matchesFilters(p, sel, size, price));'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · el núcleo de filtros usa la sessionStorage', 'src/templates/core/catalog/filters.ts', (s) => `${s}
+export const z = () => sessionStorage.length;
+`, T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · control: un comentario en el núcleo de filtros', 'src/templates/core/catalog/filters.ts', (s) => `${s}
+// vis03a control
+`, T('c12-filtros.test.mjs'), 'pasa'],
   ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
 ];
 const BUILD_MUTANTS = [
