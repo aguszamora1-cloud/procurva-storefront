@@ -108,6 +108,10 @@ const MUTANTS = [
   ['Catálogo · el núcleo usa la sessionStorage', 'src/templates/core/catalog/paged.ts', (s) => `${s}\nexport const ss = () => sessionStorage.getItem('x');\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
   ['Catálogo · el núcleo usa estado de React', 'src/templates/core/catalog/paged.ts', (s) => `import { useState } from 'react';\n${s}\nexport const us = () => useState(0);\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
   ['Catálogo · control: un comentario en el núcleo no rompe C11', 'src/templates/core/catalog/view.ts', (s) => `${s}\n// vis03a control\n`, T('c11-extracciones.test.mjs'), 'pasa'],
+  // A.5a, cierre D1: C2 P11.paginacion mira el kit y shared/ (ámbito kit+shared); la restauración vive en shared/usePaged.ts.
+  ['C2 · P11.paginacion: usePaged deja de guardar y recuperar (sin sessionStorage)', 'src/templates/shared/usePaged.ts', (s) => s.replace('return parsePagedSaved(sessionStorage.getItem(prefix + key));', 'return parsePagedSaved(null);').replace('if (v) sessionStorage.setItem(prefix + key, JSON.stringify(v));', 'void v;').replace('else sessionStorage.removeItem(prefix + key);', 'void key;'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · P11.paginacion: Atelier 2 deja de usar usePaged', 'src/templates/atelier2/Catalog.tsx', (s) => s.replace("import { usePaged } from '../shared/usePaged';", 'const usePaged = <T,>(items: T[], _o: unknown) => ({ visible: items, shown: items.length, total: items.length, more: () => {}, remember: (_e: unknown) => {} });'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · control: un comentario en usePaged no rompe C2', 'src/templates/shared/usePaged.ts', (s) => `${s}\n// vis03a control\n`, T('c2-paridad.test.mjs'), 'pasa'],
   ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
 ];
 const BUILD_MUTANTS = [

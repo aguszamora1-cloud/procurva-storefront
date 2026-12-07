@@ -569,9 +569,9 @@
       },
       "atelier2": {
         "estado": "cumple",
-        "nota": "extra de Atelier 2 («Mostrar más» de a 24)",
+        "nota": "extra de Atelier 2 («Mostrar más» de a 24); desde A.5a la restauración vive en shared/usePaged.ts",
         "deteccion": {
-          "ambito": "kit",
+          "ambito": "kit+shared",
           "patron": "sessionStorage",
           "espera": true
         }
