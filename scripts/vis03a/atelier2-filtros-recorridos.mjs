@@ -71,6 +71,10 @@ async function newContext(browser, vp) {
     const calls = [];
     Object.defineProperty(window, '__vis03aFbq', { value: calls });
     Object.defineProperty(window, 'fbq', { value: (...a) => calls.push(JSON.parse(JSON.stringify(a))), writable: false, configurable: false });
+    // R17 (08/12): el scroll en el instante real del clic (Playwright puede volver a desplazar
+    // el elemento entre la medición previa y el clic). Es lo que la tienda guarda para volver.
+    window.__vis03aClickY = null;
+    addEventListener('pointerdown', () => { window.__vis03aClickY = Math.round(scrollY); }, true);
   });
   return ctx;
 }
@@ -274,18 +278,20 @@ async function runStore(browser, store, vp) {
       const card = page.locator('.a2-grid--cat .a2-card').nth(Math.min(n1 - 1, 27));
       const name = (await card.locator('.a2-card__n').textContent()).trim();
       await card.locator('.a2-card__n').scrollIntoViewIfNeeded();
-      const y0 = await page.evaluate(() => Math.round(scrollY));
+      const yAntes = await page.evaluate(() => Math.round(scrollY));
       const u0 = page.url();
       await card.locator('.a2-card__n').click();
       await page.waitForURL((u) => u.pathname.startsWith('/producto/'));
+      // Referencia: el scroll en el instante del clic (R17), no el medido antes de clickear.
+      const y0 = await page.evaluate(() => window.__vis03aClickY);
       await page.waitForTimeout(400);
       await page.goBack();
       await ready(page);
       await page.waitForTimeout(600);
       const n2 = await cardCount(page);
       const y1 = await page.evaluate(() => Math.round(scrollY));
-      const ok = page.url() === u0 && n2 === n1 && Math.abs(y1 - y0) < 80;
-      record(S, V, 6, 'filtro + «Mostrar más» + atrás', ok ? 'OK' : 'FALLA', `«${big.label}» ${big.n}: ${n1} tarjetas, abre «${name}», vuelve con ${n2}, scroll ${y0}→${y1}, URL igual ${page.url() === u0}`);
+      const ok = page.url() === u0 && n2 === n1 && typeof y0 === 'number' && Math.abs(y1 - y0) < 80;
+      record(S, V, 6, 'filtro + «Mostrar más» + atrás', ok ? 'OK' : 'FALLA', `«${big.label}» ${big.n}: ${n1} tarjetas, abre «${name}», vuelve con ${n2}, scroll en el clic ${y0}${y0 !== yAntes ? ` (antes de clickear ${yAntes})` : ''}→${y1}, URL igual ${page.url() === u0}`);
     }
 
     // 7 · URL vieja con un valor que no existe

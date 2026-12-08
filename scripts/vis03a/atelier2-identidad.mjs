@@ -43,6 +43,20 @@ const extraProducts = {};
 const colorPromos = {};
 /** Promo por color de la tienda que se está comparando (el recorrido es secuencial). */
 let currentPromo = null;
+/**
+ * A.6c · portada: orden de secciones y visibilidad SINTÉTICOS, sólo en la lectura del navegador
+ * (la respuesta de get_storefront_by_slug se modifica en memoria; no se escribe nada), idénticos
+ * en control y candidato. null = la configuración real de la tienda.
+ */
+let currentHome = null;
+/**
+ * D-H2 · R16-c: get_top_selling_products no desempata y «Destacados» puede cambiar de orden entre
+ * cargas. El comparador guarda la PRIMERA respuesta real (por cuerpo del pedido) y la sirve igual a
+ * todos los contextos de la corrida. No cambia la RPC ni los datos: sólo esta prueba.
+ */
+const frozenTop = new Map();
+const topErrors = [];
+const homeInjections = { aplicadas: 0, sinConfig: 0 };
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--par') {
     const [name, urls] = argv[++i].split('=');
@@ -123,6 +137,8 @@ async function newContext(browser, vp, { isCandidate = false, seedCart = null } 
     if (!local && !supabase && !/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) { stats.thirdParty++; return r.abort(); }
     if (supabase && (/\/functions\/v1\//.test(u.pathname) || (!['GET', 'HEAD', 'OPTIONS'].includes(q.method()) && !READ_RPC.test(u.pathname)))) { stats.blocked++; return r.abort(); }
     if (supabase && currentPromo && q.method() === 'GET' && u.pathname.endsWith('/rest/v1/ecommerce_promotions')) return injectPromo(r, isCandidate);
+    if (supabase && u.pathname.endsWith('/rest/v1/rpc/get_top_selling_products')) return freezeTop(r);
+    if (supabase && currentHome && /\/rest\/v1\/rpc\/get_storefront_by_(slug|custom_domain)$/.test(u.pathname)) return injectHome(r);
     return r.continue();
   });
   await ctx.addInitScript(({ mutant, isCandidate }) => {
@@ -229,6 +245,47 @@ async function injectPromo(route, isCandidate) {
   return route.fulfill({ response: res, json: list });
 }
 
+/** D-H2: la primera respuesta real de los más vendidos, idéntica para todos los contextos. */
+async function freezeTop(route) {
+  const key = route.request().postData() ?? '';
+  // Una sola consulta real por clave, aunque control y candidato pidan a la vez.
+  if (!frozenTop.has(key)) {
+    frozenTop.set(key, route.fetch().then(async (res) => {
+      const body = await res.text();
+      const n = (() => { try { const j = JSON.parse(body); return Array.isArray(j) ? j.length : -1; } catch { return -1; } })();
+      return { status: res.status(), body, n };
+    }));
+  }
+  const fz = await frozenTop.get(key);
+  // Sólo se congela una respuesta válida; si no, la clave se descarta y la pantalla falla a la vista.
+  if (fz.status !== 200 || fz.n < 0) { frozenTop.delete(key); topErrors.push(`${fz.status} ${fz.body.slice(0, 80)}`); }
+  // Sin los encabezados originales: content-encoding/length de la respuesta comprimida no valen
+  // para el cuerpo ya descomprimido.
+  return route.fulfill({ status: fz.status, contentType: 'application/json; charset=utf-8', headers: { 'access-control-allow-origin': '*' }, body: fz.body });
+}
+
+/** A.6c: aplica currentHome (orden y visibilidad) al objeto de ajustes de la respuesta de la tienda. */
+async function injectHome(route) {
+  const res = await route.fetch();
+  let json;
+  try { json = await res.json(); } catch { homeInjections.sinConfig++; return route.fulfill({ response: res }); }
+  // Los ajustes son el objeto que tiene sections_order o claves section_*: se busca sin suponer la forma.
+  const seen = new Set();
+  const find = (o) => {
+    if (!o || typeof o !== 'object' || seen.has(o)) return null;
+    seen.add(o);
+    if (!Array.isArray(o) && Object.keys(o).some((k) => k === 'sections_order' || k.startsWith('section_'))) return o;
+    for (const v of Object.values(o)) { const f = find(v); if (f) return f; }
+    return null;
+  };
+  const s = find(json);
+  if (!s) { homeInjections.sinConfig++; return route.fulfill({ response: res }); }
+  if (currentHome.order) s.sections_order = currentHome.order;
+  Object.assign(s, currentHome.flags ?? {});
+  homeInjections.aplicadas++;
+  return route.fulfill({ response: res, json });
+}
+
 async function settle(page) {
   await page.waitForLoadState('networkidle', { timeout: 20000 }).catch(() => {});
   // Recorrer la página para cargar las fotos diferidas y volver arriba.
@@ -269,7 +326,12 @@ async function snapshot(page) {
     const root = document.getElementById('root') || document.body;
     const text = root.innerText.replace(/\s+/g, ' ').trim();
     const structure = [...root.querySelectorAll('*')].map((e) => `${e.tagName.toLowerCase()}${[...e.classList].filter((c) => /^a2/.test(c)).sort().map((c) => `.${c}`).join('')}`).join('>');
-    return { text, structure, height: document.documentElement.scrollHeight };
+    // A.6c: destinos de los enlaces de la portada («Ver todo», categorías, tarjetas), en orden.
+    const hrefs = [...document.querySelectorAll('.a2-home a[href]')].map((a) => a.getAttribute('href')).join(' ');
+    // Orden de los bloques propios en pantalla (para ver que la portada sintética se aplicó).
+    // Pintado: algún hijo que no sea la ranura del comercio; se marca con * los que no se pintan.
+    const natives = [...document.querySelectorAll('.a2-home .a2-native')].map((n) => `${n.getAttribute('data-native')}${[...n.children].some((c) => !/(^|s)tpl-store/.test(c.className)) ? '' : '*'}`).join(',');
+    return { text, structure, hrefs, natives, height: document.documentElement.scrollHeight };
   });
 }
 
@@ -433,9 +495,17 @@ async function compareScreen(pair, id, path, vp, opts = {}) {
       if (opts.seed) writeFileSync(resolve(outDir, `${tag}-${side}-carrito.json`), c.cart ?? 'null');
     }
   }
+  // A.6c: los destinos de los enlaces de la portada también tienen que ser los mismos.
+  if (a.hrefs !== b.hrefs) {
+    row.enlaces = 'DISTINTOS';
+    fail.push(`${tag}: enlaces de la portada distintos`);
+    writeFileSync(resolve(outDir, `${tag}-enlaces.json`), JSON.stringify({ control: a.hrefs.split(' '), candidato: b.hrefs.split(' ') }, null, 2));
+  }
   if (row.texto !== 'igual' || row.estructura !== 'igual' || px.distintos !== 0 || !sameCart) fail.push(`${tag}: texto ${row.texto}, estructura ${row.estructura}, píxeles ${row.pixeles}${opts.seed ? `, carrito ${row.carrito}` : ''}`);
   if (row.errores) fail.push(`${tag}: ${row.errores} error(es) de página: ${[...a.errors, ...b.errors].join(' | ')}`);
-  console.log(`  ${id.padEnd(14)} ${vp.id.padEnd(10)} texto ${row.texto} · estructura ${row.estructura} · píxeles ${row.pixeles}${opts.seed ? ` · carrito ${row.carrito}` : ''}${tries.length > 1 ? ` (intentos ${row.intentos})` : ''}${row.errores ? ` · ${row.errores} errores` : ''}`);
+  if (a.natives !== b.natives && !fail.some((f) => f.startsWith(tag))) fail.push(`${tag}: bloques propios en otro orden (${a.natives} ≠ ${b.natives})`);
+  row.bloques = a.natives;
+  console.log(`  ${id.padEnd(14)} ${vp.id.padEnd(10)} texto ${row.texto} · estructura ${row.estructura} · píxeles ${row.pixeles}${opts.seed ? ` · carrito ${row.carrito}` : ''}${a.hrefs ? ` · enlaces ${a.hrefs === b.hrefs ? 'iguales' : 'DISTINTOS'}` : ''}${a.natives ? ` · bloques ${a.natives}${a.natives.includes('*') ? ' (* sin pintar)' : ''}` : ''}${tries.length > 1 ? ` (intentos ${row.intentos})` : ''}${row.errores ? ` · ${row.errores} errores` : ''}`);
 }
 
 /**
@@ -752,10 +822,32 @@ try {
     for (const vp of VIEWPORTS) {
       for (const [id, path, opts] of pages.filter(([pid]) => want(pid))) await compareScreen(pair, id, path, vp, opts);
     }
+
+    // 3) A.6c: portada con otros órdenes y visibilidades (sintéticos, en memoria; --pantallas portada).
+    if (want('portada')) {
+      const HOME_CONFIGS = [
+        ['portada-orden-inverso', { order: ['offers', 'new_arrivals', 'featured', 'categories', 'hero'] }],
+        ['portada-ofertas-arriba', { order: ['offers', 'hero', 'newsletter', 'featured'] }],
+        ['portada-sin-propios', { order: ['newsletter', 'social_proof'] }],
+        ['portada-ocultas', { flags: { section_featured: false, section_new_arrivals: false } }],
+        ['portada-solo-portada', { flags: { section_categories: false, section_featured: false, section_new_arrivals: false, section_offers: false } }],
+      ];
+      for (const [id, cfg] of HOME_CONFIGS) {
+        currentHome = cfg;
+        for (const vp of VIEWPORTS) await compareScreen(pair, id, '/', vp);
+        currentHome = null;
+      }
+    }
   }
 } finally {
   await browser.close();
 }
+const frozenList = await Promise.all([...frozenTop.values()]);
+console.log(`
+Más vendidos: respuesta fija de la corrida (D-H2), ${frozenTop.size} respuesta(s) en memoria (${frozenList.map((x) => `${x.status}/${x.n} filas`).join(', ')})${topErrors.length ? `; respuestas no válidas: ${topErrors.join(' | ')}` : ''}.`);
+if (topErrors.length) process.exitCode = 1;
+if (homeInjections.aplicadas || homeInjections.sinConfig) console.log(`Portada sintética: ${homeInjections.aplicadas} respuestas modificadas, ${homeInjections.sinConfig} sin ajustes encontrados.`);
+if (homeInjections.sinConfig) fail.push(`portada: ${homeInjections.sinConfig} respuesta(s) de la tienda sin ajustes para modificar (la prueba no habría probado nada)`);
 writeFileSync(resolve(outDir, 'resultado.json'), JSON.stringify({ mutante: mutant, results, fail, red: stats }, null, 2));
 console.log(`\nRed: ${stats.blocked} escrituras/funciones cortadas, ${stats.thirdParty} pedidos a terceros cortados.`);
 console.log(fail.length ? `\nDIFERENCIAS (${fail.length}):\n  ${fail.join('\n  ')}` : '\nSIN DIFERENCIAS');
