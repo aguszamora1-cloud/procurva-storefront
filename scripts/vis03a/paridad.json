@@ -512,12 +512,12 @@
         "patron": "color"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "cumple",
+        "nota": "A.5b: núcleo core/catalog/filters.ts, hoja atelier2/Filters.tsx (24 colores + «Ver todos» con búsqueda, conteos); apagado por defecto: sólo con la opción `filters` del kit (atelier2/options.ts, receta DEV)",
         "deteccion": {
           "ambito": "kit",
-          "archivo": "src/templates/atelier2/Catalog.tsx",
-          "patron": "[Cc]olor",
-          "espera": false
+          "patron": "toggle\\('colors'",
+          "espera": true
         }
       }
     },
@@ -531,11 +531,12 @@
         "patron": "precio|price"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "cumple",
+        "nota": "A.5b: rango ?precio=min-max, se aplica al confirmar (PriceForm en atelier2/Filters.tsx); precio de la lista, el mismo del orden; apagado por defecto: sólo con la opción `filters` del kit (atelier2/options.ts, receta DEV)",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "priceRange|precioMin|minPrice",
-          "espera": false
+          "ambito": "kit",
+          "patron": "<PriceForm",
+          "espera": true
         }
       }
     },
@@ -587,11 +588,11 @@
         "patron": "brand|marca"
       },
       "atelier2": {
-        "estado": "parcial",
-        "nota": "A.5b.2: lógica en core/catalog/filters.ts y URL en shared/useCatalogFilters.ts, apagados por defecto (atelier2/options.ts); falta la hoja (A.5b.3)",
+        "estado": "cumple",
+        "nota": "A.5b: marca varias y segmento una (atelier2/Filters.tsx); apagado por defecto: sólo con la opción `filters` del kit (atelier2/options.ts, receta DEV)",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "get\\('marca'\\)|segment",
+          "ambito": "kit",
+          "patron": "facets\\.brands|facets\\.segments",
           "espera": true
         }
       }

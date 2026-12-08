@@ -137,6 +137,20 @@ export const z = () => sessionStorage.length;
   ['C12 · los conteos se calculan con la hoja cerrada', 'src/templates/shared/useCatalogFilters.ts', (s) => s.replace('base && facets && sheetOpen ?', 'base && facets ?'), T('c12-filtros.test.mjs'), 'falla'],
   ['C12 · la opción del kit queda prendida por defecto', 'src/templates/atelier2/options.ts', (s) => s.replace('? readDevFilters() : false,', '? readDevFilters() : true,'), T('c12-filtros.test.mjs'), 'falla'],
   ['C12 · el catálogo ignora los filtros', 'src/templates/atelier2/Catalog.tsx', (s) => s.replace('usePaged(flt ? flt.products : view.products,', 'usePaged(view.products,'), T('c12-filtros.test.mjs'), 'falla'],
+  // A.5b.3 · hoja de filtros (C2 y C12).
+  ['C2 · P11.filtro-color: la hoja pierde el color', 'src/templates/atelier2/Filters.tsx', (s) => s.replaceAll("toggle('colors', k)", "toggle('brands', k)"), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · P11.filtro-precio: la hoja pierde el precio', 'src/templates/atelier2/Filters.tsx', (s) => s.replace('<PriceForm flt={flt} />', 'null'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · P12: la hoja pierde marca y segmento', 'src/templates/atelier2/Filters.tsx', (s) => s.replaceAll('facets.brands', 'facets.colors').replaceAll('facets.segments', 'facets.colors'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C12 · el precio se aplica al tipear', 'src/templates/atelier2/Filters.tsx', (s) => s.replace('<input name="min" type="number"', '<input onChange={(e) => flt.setPrice({ min: Number(e.target.value), max: null })} name="min" type="number"'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · muestra de color con gris de relleno', 'src/templates/atelier2/Filters.tsx', (s) => s.replace("import { resolveColorHex } from '@/lib/colorHelper';", "import { colorToHex as resolveColorHex } from '@/lib/colorHelper';"), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · opciones en 0 habilitadas', 'src/templates/atelier2/Filters.tsx', (s) => s.replace('disabled={!on && n === 0}', 'disabled={false}'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · «Ver todos» oculto con más de 24 colores', 'src/templates/atelier2/Filters.tsx', (s) => s.replace('(allColors || top.length < facets.colors.length)', 'allColors'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · el CSS de A.5b pisa el precio de la tarjeta (.a2-price)', 'src/templates/atelier2/atelier2.css', (s) => s.replace('.a2-pf { display: grid;', '.a2-price { display: grid;'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · el CSS de A.5b pisa el selector de color de la ficha (.a2-sw)', 'src/templates/atelier2/atelier2.css', (s) => s.replace('.a2-opt__sw { width: 14px;', '.a2-sw { width: 14px;'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · la opción se lee también fuera de DEV', 'src/templates/atelier2/options.ts', (s) => s.replace('filters: import.meta.env.DEV ? readDevFilters() : false,', 'filters: readDevFilters(),'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · control: un comentario en la hoja', 'src/templates/atelier2/Filters.tsx', (s) => `${s}
+// vis03a control
+`, T('c12-filtros.test.mjs'), 'pasa'],
   ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
 ];
 const BUILD_MUTANTS = [

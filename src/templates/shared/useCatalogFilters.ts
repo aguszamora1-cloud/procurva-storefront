@@ -44,8 +44,8 @@ export interface CatalogFiltersView {
   offered: boolean;
   /** Conteos cruzados; null mientras la hoja está cerrada. */
   counts: ReturnType<typeof facetCounts> | null;
-  toggleColor: (key: string) => void;
-  toggleBrand: (key: string) => void;
+  /** Agrega o quita un color o una marca. */
+  toggle: (facet: 'colors' | 'brands', key: string) => void;
   setSegment: (key: string | null) => void;
   setPrice: (range: PriceRange | null) => void;
   /** Quita todos los filtros, incluido el talle. */
@@ -84,10 +84,10 @@ export function useCatalogFilters(view: CatalogView, enabled: boolean, sheetOpen
     active: activeFilterCount(selection),
     offered: facets.colors.length > 0 || facets.brands.length > 0 || facets.segments.length > 0 || facets.price !== null,
     counts,
-    toggleColor: (key) => write({ ...selection, colors: toggleKey(selection.colors, key) }),
-    toggleBrand: (key) => write({ ...selection, brands: toggleKey(selection.brands, key) }),
+    toggle: (facet, key) => write({ ...selection, [facet]: toggleKey(selection[facet], key) }),
     setSegment: (key) => write({ ...selection, segment: key }),
-    setPrice: (range) => write({ ...selection, price: range && (range.min !== null || range.max !== null) ? range : null }),
+    // Sin extremos, writeFilters no escribe el precio.
+    setPrice: (range) => write({ ...selection, price: range }),
     clear: () => write(EMPTY_FILTERS, true),
   };
 }

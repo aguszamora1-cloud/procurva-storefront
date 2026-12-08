@@ -78,7 +78,8 @@ export function filterKey(s: string | null | undefined): string {
 }
 
 const cleanText = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
-const byLabel = (a: FilterOption, b: FilterOption) => a.label.localeCompare(b.label, 'es') || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
+// Dos claves distintas nunca tienen la misma etiqueta: el orden alfabético alcanza para que sea estable.
+const byLabel = (a: FilterOption, b: FilterOption) => a.label.localeCompare(b.label, 'es');
 
 /**
  * Agrupa valores de texto libre. `perProduct`: los valores de cada producto (uno

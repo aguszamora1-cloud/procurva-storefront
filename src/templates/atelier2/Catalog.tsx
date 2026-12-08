@@ -20,7 +20,7 @@
  * no afecta a otras plantillas ni a Classic.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { useStore } from '@/context/StoreProvider';
@@ -34,10 +34,15 @@ import { pagedViewKey } from '../core/catalog/paged';
 import { useOverlay } from '../shared/ui';
 import { Atelier2Card, Atelier2CardSkeleton } from './Card';
 import { atelier2Options } from './options';
+import { Atelier2FilterChips, Atelier2FilterSections } from './Filters';
 
 const RESTORE_PREFIX = 'a2-catalogo:';
 
-function SizeSheet({ open, close, sizes, size, setSize, count }: { open: boolean; close: () => void; sizes: string[]; size: string | null; setSize: (s: string | null) => void; count: number }) {
+/**
+ * Hoja «Filtrar». Con los filtros de A.5b prendidos recibe sus secciones (`extra`) y
+ * «Quitar filtros» (`clear`; null = no hay nada elegido). Sin ellos es la de siempre.
+ */
+function SizeSheet({ open, close, sizes, size, setSize, count, extra, clear }: { open: boolean; close: () => void; sizes: string[]; size: string | null; setSize: (s: string | null) => void; count: number; extra?: ReactNode; clear?: (() => void) | null }) {
   const ref = useRef<HTMLElement>(null);
   useOverlay(open, close, ref);
   if (!open) return null;
@@ -52,6 +57,7 @@ function SizeSheet({ open, close, sizes, size, setSize, count }: { open: boolean
           </button>
         </div>
         <div className="a2-sheet__b">
+          {sizes.length > 1 && (
           <fieldset className="a2-flt__g">
             <legend>Talle</legend>
             <div className="a2-opts">
@@ -62,9 +68,17 @@ function SizeSheet({ open, close, sizes, size, setSize, count }: { open: boolean
               ))}
             </div>
           </fieldset>
+          )}
+          {extra}
         </div>
         <div className="a2-sheet__f">
-          {size && (
+          {clear !== undefined ? (
+            clear && (
+              <button type="button" className="a2-btn a2-btn--line" onClick={clear}>
+                Quitar filtros
+              </button>
+            )
+          ) : size && (
             <button type="button" className="a2-btn a2-btn--line" onClick={() => setSize(null)}>
               Quitar talle
             </button>
@@ -99,7 +113,9 @@ export function Atelier2Catalog() {
   });
 
   const title = view.query ? `Resultados para «${view.query}»` : view.category ?? 'Todos los productos';
-  const filtersOn = view.sizes.length > 1;
+  const filtersOn = view.sizes.length > 1 || !!flt?.offered;
+  // Con filtros: valores elegidos más el talle.
+  const nActive = flt ? flt.active + (view.size ? 1 : 0) : 0;
 
   return (
     <div className="a2-cat">
@@ -143,14 +159,14 @@ export function Atelier2Catalog() {
         </nav>
       )}
 
-      {(view.isLoading || total > 0 || view.size) && (
+      {(view.isLoading || total > 0 || view.size || nActive > 0) && (
       <div className="a2-tools">
         <div className="a2-wrap a2-tools__in">
           {filtersOn && (
             <button type="button" className="a2-tools__f" onClick={() => setFilters(true)}>
               <SlidersHorizontal aria-hidden="true" />
               Filtrar
-              {view.size && <b aria-label="1 filtro activo">1</b>}
+              {flt ? nActive > 0 && <b aria-label={`${nActive} ${nActive === 1 ? 'filtro activo' : 'filtros activos'}`}>{nActive}</b> : view.size && <b aria-label="1 filtro activo">1</b>}
             </button>
           )}
           <div className="a2-tools__a">
@@ -158,6 +174,12 @@ export function Atelier2Catalog() {
               <button type="button" className="a2-chip a2-chip--x" onClick={() => view.setSize(null)} aria-label={`Quitar talle ${view.size}`}>
                 Talle {view.size}
                 <X aria-hidden="true" />
+              </button>
+            )}
+            {flt && <Atelier2FilterChips flt={flt} />}
+            {flt && nActive > 1 && (
+              <button type="button" className="a2-chip" onClick={flt.clear}>
+                Limpiar filtros
               </button>
             )}
           </div>
@@ -181,8 +203,12 @@ export function Atelier2Catalog() {
           <Atelier2CardSkeleton n={8} />
         ) : total === 0 ? (
           <div className="a2-empty">
-            <p>{view.query ? `No encontramos productos para «${view.query}».` : view.size ? `No hay productos en talle ${view.size} en esta selección.` : 'Todavía no hay productos en esta selección.'}</p>
-            {view.size ? (
+            <p>{flt && flt.active > 0 ? 'No hay productos con estos filtros.' : view.query ? `No encontramos productos para «${view.query}».` : view.size ? `No hay productos en talle ${view.size} en esta selección.` : 'Todavía no hay productos en esta selección.'}</p>
+            {flt && flt.active > 0 ? (
+              <button type="button" className="a2-btn a2-btn--line" onClick={flt.clear}>
+                Quitar filtros
+              </button>
+            ) : view.size ? (
               <button type="button" className="a2-btn a2-btn--line" onClick={() => view.setSize(null)}>
                 Quitar el filtro de talle
               </button>
@@ -210,7 +236,17 @@ export function Atelier2Catalog() {
         )}
       </section>
 
-      {filtersOn && <SizeSheet open={filters} close={closeFilters} sizes={view.sizes} size={view.size} setSize={view.setSize} count={count} />}
+      {filtersOn && (
+        <SizeSheet
+          open={filters}
+          close={closeFilters}
+          sizes={view.sizes}
+          size={view.size}
+          setSize={view.setSize}
+          count={count}
+          {...(flt ? { extra: <Atelier2FilterSections flt={flt} />, clear: nActive > 0 ? flt.clear : null } : {})}
+        />
+      )}
     </div>
   );
 }

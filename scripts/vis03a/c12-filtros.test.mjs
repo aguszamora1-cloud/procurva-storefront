@@ -14,7 +14,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -320,8 +320,8 @@ test('C12 · adaptador: lee la URL, filtra, ordena y escribe con replace', () =>
   assert.equal(r.flt.active, 1);
   assert.equal(r.flt.offered, true);
   assert.equal(r.flt.counts, null, 'sin hoja abierta no se cuentan opciones');
-  r.flt.toggleColor('azul');
-  r.flt.toggleBrand('sur');
+  r.flt.toggle('colors', 'azul');
+  r.flt.toggle('brands', 'sur');
   r.flt.setSegment('femenino');
   r.flt.setPrice({ min: 20000, max: null });
   r.flt.setPrice({ min: null, max: null });
@@ -359,4 +359,113 @@ test('C12 · la opción del kit está apagada fuera de la receta DEV y el catál
   const cat = stripComments(read('src/templates/atelier2/Catalog.tsx'));
   assert.match(cat, /useCatalogFilters\(view, atelier2Options\.filters, filters\)/);
   assert.match(cat, /usePaged\(flt \? flt\.products : view\.products,/);
+});
+
+// ── A.5b.3 · Hoja (atelier2/Filters.tsx) ─────────────────────────────────────
+// Render real (react-dom/server) con una vista de filtros armada a mano.
+async function sheetModule() {
+  const outfile = resolve(WORK, 'sheet.mjs');
+  await build({
+    stdin: {
+      contents: `import { createElement } from 'react';
+        import { renderToString } from 'react-dom/server.node';
+        import { Atelier2FilterSections, Atelier2FilterChips } from './src/templates/atelier2/Filters';
+        export const sections = (flt) => renderToString(createElement(Atelier2FilterSections, { flt }));
+        export const chips = (flt) => renderToString(createElement(Atelier2FilterChips, { flt }));`,
+      resolveDir: repoRoot,
+      loader: 'ts',
+    },
+    bundle: true, format: 'esm', platform: 'node', outfile,
+    alias: { '@': resolve(repoRoot, 'src') },
+    define: { 'import.meta.env': '{}', 'process.env.NODE_ENV': '"production"' },
+    plugins: [fakes],
+    loader: { '.css': 'empty' },
+    banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
+    logLevel: 'silent',
+  });
+  return import(pathToFileURL(outfile).href);
+}
+const S = await sheetModule();
+const opt = (key, label, n = 1) => ({ key, label, n });
+const COLORS = [opt('negro', 'Negro', 40), opt('zzz', 'Zzz', 30), ...Array.from({ length: 28 }, (_, i) => opt(`c${String(i).padStart(2, '0')}`, `Tono ${i}`, 20 - (i % 5)))];
+const fltView = (o = {}) => ({
+  facets: { colors: COLORS, brands: [opt('norte', 'Norte'), opt('sur', 'Sur')], segments: [], price: { min: 1000, max: 90000 } },
+  selection: { colors: ['c27'], brands: [], segment: null, price: null },
+  counts: { colors: new Map(COLORS.map((c, i) => [c.key, i === 3 ? 0 : 2])), brands: new Map([['norte', 0], ['sur', 3]]), segments: new Map() },
+  active: 1, offered: true,
+  toggle: () => {}, setSegment: () => {}, setPrice: () => {}, clear: () => {},
+  ...o,
+});
+const count = (html, re) => (html.match(re) ?? []).length;
+
+test('C12 · hoja: 24 colores más los elegidos, «Ver todos», muestra sólo de colores conocidos', () => {
+  const html = S.sections(fltView());
+  const colorBlock = html.slice(html.indexOf('<legend>Color</legend>'), html.indexOf('<legend>Marca</legend>'));
+  assert.equal(count(colorBlock, /class="a2-opt a2-opt--f"/g), 25, '24 + el elegido fuera del tope');
+  assert.match(colorBlock, /Ver todos \(<!-- -->30<!-- -->\)|Ver todos \(30\)/);
+  assert.match(colorBlock, /aria-pressed="true"[^>]*>Tono 27/);
+  assert.equal(count(colorBlock, /class="a2-opt__sw"/g), 1, 'sólo «Negro» tiene muestra; «Zzz» y los «Tono» no (sin gris de relleno)');
+});
+
+test('C12 · hoja: conteos, opciones en 0 deshabilitadas salvo elegidas, filtros vacíos ocultos', () => {
+  const html = S.sections(fltView());
+  assert.equal(count(html, /disabled=""/g), 2, 'un color y una marca en 0');
+  assert.doesNotMatch(html, /<legend>Segmento<\/legend>/, 'sin segmentos no hay sección');
+  assert.match(html, /<legend>Precio<\/legend>/);
+  assert.match(html, /<input name="min" type="number" inputMode="numeric"|inputmode="numeric"/i);
+  assert.match(html, /<span>Mínimo<\/span>/);
+  const sel = S.sections(fltView({ selection: { colors: ['c27'], brands: ['norte'], segment: null, price: null } }));
+  assert.equal(count(sel, /disabled=""/g), 1, 'la marca elegida en 0 se puede quitar');
+  const none = S.sections(fltView({ facets: { colors: [], brands: [], segments: [], price: null } }));
+  assert.doesNotMatch(none, /<legend>/, 'sin opciones no se dibuja nada');
+  const closed = S.sections(fltView({ counts: null }));
+  assert.doesNotMatch(closed, /a2-opt__n/, 'sin conteos (hoja recién abierta) no se muestran números');
+});
+
+test('C12 · chips: uno por valor elegido, con su texto para quitarlo', () => {
+  const html = S.chips(fltView({ selection: { colors: ['negro', 'c27'], brands: ['sur'], segment: null, price: { min: null, max: 25000 } } }));
+  assert.equal(count(html, /class="a2-chip a2-chip--x"/g), 4);
+  for (const label of ['Quitar color Negro', 'Quitar color Tono 27', 'Quitar marca Sur', 'Quitar precio Hasta']) assert.ok(html.includes(label), label);
+});
+
+test('C12 · precio al confirmar, swatch sin relleno y opción sólo en DEV', () => {
+  const src = stripComments(read('src/templates/atelier2/Filters.tsx'));
+  assert.equal(count(src, /setPrice\(\{/g), 1, 'un rango se escribe en un solo lugar (el envío); el chip sólo lo quita con null');
+  assert.match(src, /if \(!bad\) flt\.setPrice\(\{ min, max \}\);/);
+  assert.match(src, /onSubmit=\{submit\}/);
+  assert.doesNotMatch(src, /onChange=\{[^}]*setPrice|onInput=/, 'nunca al tipear');
+  assert.match(src, /resolveColorHex\(o\.label\)/);
+  assert.doesNotMatch(src, /colorToHex/, 'sin gris de relleno');
+  const opt = stripComments(read('src/templates/atelier2/options.ts'));
+  assert.match(opt, /filters: import\.meta\.env\.DEV \? readDevFilters\(\) : false/);
+  assert.equal(count(opt, /(?<!function )readDevFilters\(\)/g), 1,'la URL se lee sólo detrás de import.meta.env.DEV');
+});
+
+test('C12 · las clases de A.5b no pisan las del kit (tarjetas, ficha y hoja de siempre)', () => {
+  // El CSS del kit se carga aunque los filtros estén apagados: una regla nueva sobre una clase
+  // existente (p. ej. `.a2-price` del precio de la tarjeta o `.a2-sw` del selector de color de
+  // la ficha) cambiaría la tienda de siempre. Cada clase del bloque A.5b es nueva y sólo la usa
+  // Filters.tsx; la única excepción es el estado deshabilitado de `.a2-opt` (talles del catálogo,
+  // que nunca se deshabilitan) y su modificador `--f`.
+  const css = read('src/templates/atelier2/atelier2.css').replace(/\r\n/g, '\n');
+  const at = css.indexOf('/* A.5b:');
+  assert.ok(at > 0, 'bloque A.5b presente');
+  const before = css.slice(0, at);
+  const block = css.slice(at);
+  const classes = new Set([...block.matchAll(/\.(a2-[a-z0-9_-]+)/g)].map((m) => m[1]));
+  const allowed = new Set(['a2-opt', 'a2-btn']);
+  const others = readdirSync(resolve(repoRoot, 'src/templates/atelier2'))
+    .filter((f) => f.endsWith('.tsx') && f !== 'Filters.tsx')
+    .map((f) => read(`src/templates/atelier2/${f}`))
+    .join('\n');
+  assert.ok(others.includes('a2-card'), 'se leyeron los componentes del kit');
+  const filters = read('src/templates/atelier2/Filters.tsx');
+  // Los nombres de clase sólo tienen letras, números, «-» y «_»: no hace falta escaparlos.
+  for (const c of classes) {
+    if (allowed.has(c)) continue;
+    assert.doesNotMatch(before, new RegExp(`[.]${c}(?![a-z0-9_-])`), `.${c} ya existía en el CSS del kit`);
+    assert.doesNotMatch(others, new RegExp(`["' ]${c}["' ]`), `.${c} lo usa otro componente del kit`);
+    assert.match(filters, new RegExp(`["' ]${c}["' ]`), `.${c} sin uso en Filters.tsx`);
+  }
+  assert.ok(classes.has('a2-pf') && classes.has('a2-opt__sw'));
 });

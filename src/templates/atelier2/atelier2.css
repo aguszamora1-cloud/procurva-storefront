@@ -650,3 +650,16 @@ span.a2-logo__mark { font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
 @media (max-width: 899px), (pointer: coarse) {
   .a2-sum__classic button.inline-flex.text-accent { min-height: 44px; }
 }
+
+/* A.5b: filtros de color, marca, segmento y precio (sólo con la opción filters). */
+.a2-opt--f { display: inline-flex; align-items: center; gap: 8px; }
+.a2-opt:disabled { opacity: 0.4; cursor: not-allowed; }
+.a2-opt__n { font-size: 12px; opacity: 0.7; }
+.a2-opt__sw { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--a2-line); }
+.a2-flt__more { min-height: 44px; margin-top: 4px; font-size: 14px; text-decoration: underline; }
+.a2-flt__q { display: block; margin-bottom: 12px; }
+.a2-flt__q input, .a2-pf input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--a2-line); border-radius: var(--a2-r); background: var(--a2-bg); color: var(--a2-text); font: inherit; }
+.a2-pf { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.a2-pf span { display: block; margin-bottom: 6px; font-size: 13px; }
+.a2-pf .a2-btn, .a2-pf__e { grid-column: 1 / -1; }
+.a2-pf__e { margin: 0; font-size: 13px; }
