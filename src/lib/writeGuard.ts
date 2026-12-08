@@ -34,6 +34,12 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   'tryon_available',
   'storefront_coupon_lookup',
   'catalog_cart_stock_shortfalls',
+  // LEG B1: información legal de la tienda (sólo lectura). Crear, verificar o
+  // consultar una solicitud NO está acá: en una vista previa quedan cortadas.
+  'leg_datos_tienda',
+  'leg_documentos_tienda',
+  'leg_documento_tienda',
+  'leg_solicitudes_tienda',
 ]);
 
 /** Motivo por el que se corta un pedido, o null si es una lectura permitida. Pura. */

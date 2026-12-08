@@ -650,3 +650,25 @@ span.a2-logo__mark { font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
 @media (max-width: 899px), (pointer: coarse) {
   .a2-sum__classic button.inline-flex.text-accent { min-height: 44px; }
 }
+
+/* LEG B0 + B1 · Pieza legal común (components/legal/PieLegal): acá sólo se viste.
+   Las listas del pie de Atelier 2 son grillas de enlaces altos; estas no. */
+.a2-ft .pc-legal--atelier2 {
+  --pcl-tinta: var(--a2-on-secondary);
+  --pcl-suave: var(--a2-foot-muted);
+  --pcl-linea-boton: color-mix(in srgb, var(--a2-on-secondary) 36%, var(--a2-secondary));
+  font-size: 12.5px;
+  padding-bottom: 14px;
+}
+.a2-ft .pc-legal ul { display: flex; gap: 2px 18px; font-size: inherit; }
+.a2-ft .pc-legal .pc-legal__enlaces ul { gap: 4px 20px; }
+.a2-ft .pc-legal ul a { min-height: 28px; min-width: 0; }
+.a2-ft .pc-legal ul a:hover { text-underline-offset: 3px; }
+.a2-ft .pc-legal .pc-legal__boton { min-height: 32px; border-radius: var(--a2-r); }
+@media (max-width: 899px) {
+  .a2-ft .pc-legal ul { gap: 0 16px; }
+  .a2-ft .pc-legal .pc-legal__enlaces ul { gap: 0; }
+  .a2-ft .pc-legal ul a { min-height: 36px; }
+  .a2-ft .pc-legal .pc-legal__boton { min-height: 40px; }
+  .a2-ft .pc-legal .pc-legal__datos a { min-height: 32px; }
+}

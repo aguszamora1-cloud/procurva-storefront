@@ -15,6 +15,12 @@ import { getPreviewChannel, initPreviewChannel, parentOrigins } from './lib/prev
 import { initDesignerFrame } from './lib/designerFrame';
 import { initPreviewInspect } from './lib/previewInspect';
 import { iniciarClarity } from './lib/clarity';
+import { capturarTokenVerificacion } from './lib/legal/tokenVerificacion';
+
+// LEG B1: el enlace de verificación de una solicitud trae un token de un solo uso.
+// Se saca de la URL antes que nada (atribución, Clarity, píxeles, router), para que
+// ninguna medición lo vea. Fuera de /solicitudes/verificar no hace nada.
+capturarTokenVerificacion();
 
 // Antes del router: la URL de aterrizaje (utm_*, fbclid...) se pierde en el primer
 // click de la SPA. La guardamos ya para atribuir el pedido a la campaña que lo trajo.

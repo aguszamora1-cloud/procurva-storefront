@@ -58,6 +58,7 @@ import { MarqueeStrip, marqueeMessages } from '@/components/MarqueeStrip';
 import { TemplateCartNudges, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useOverlay, type CartAmount } from '../shared/ui';
+import { PieLegal } from '@/components/legal/PieLegal';
 import './momentum.css';
 
 /**
@@ -324,6 +325,7 @@ function MomentumFooter() {
           <span>Medios de pago:</span> {payments.join(' · ')}
         </p>
       )}
+      <PieLegal plantilla="momentum" />
       <p className="mo-footer__legal">
         © {new Date().getFullYear()} {config.name}
       </p>

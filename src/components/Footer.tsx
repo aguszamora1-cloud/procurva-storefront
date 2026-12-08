@@ -9,6 +9,7 @@ import { useClarityDisponible } from '@/lib/clarity/useDisponible';
 import { abrirPreferenciasPrivacidad } from '@/lib/clarity/avisoPrivacidad';
 import { SILHOUETTE_CLASS, useLogoSilhouette } from '@/hooks/useLogoSilhouette';
 import { useStorePayments } from '@/hooks/useStorePayments';
+import { PieLegal } from './legal/PieLegal';
 
 const IgIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -149,6 +150,10 @@ export function Footer() {
           </div>
         </div>
       )}
+
+      {/* LEG B1: datos del vendedor y enlaces legales (sólo si hay con qué). El enlace
+          de preferencias de privacidad sigue en la barra inferior, como siempre. */}
+      <PieLegal plantilla="classic" preferencias={false} />
 
       {/* Bottom bar */}
       <div className="border-t border-[var(--color-on-primary)]/10">

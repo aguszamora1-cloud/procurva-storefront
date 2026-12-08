@@ -33,6 +33,7 @@ import { carrierWithAgency, correoPostalCode, type CorreoAgency } from '@/lib/mi
 import { PREVIEW_BLOCKED_MESSAGES, usePreviewProtected } from '@/lib/previewGuard';
 import { borrarDatos, guardarAlComprar, leerDatos } from '@/lib/datosRecordados';
 import { RecordarDatos } from '@/components/RecordarDatos';
+import { EnlacesLegalesCheckout } from '@/components/legal/EnlacesLegalesCheckout';
 
 /**
  * Mensaje en español para cada código de error de cupón que puede lanzar la RPC.
@@ -1790,6 +1791,9 @@ export function Checkout() {
                 <Lock className="h-3.5 w-3.5 shrink-0" /> Compra protegida · Tus datos no se comparten
               </p>
             </div>
+
+            {/* LEG B1: enlaces informativos a términos y privacidad (sólo si están publicados). */}
+            <EnlacesLegalesCheckout />
 
             {/* Contacto discreto (reemplaza al botón flotante de WhatsApp en el checkout) */}
             {waHref && (

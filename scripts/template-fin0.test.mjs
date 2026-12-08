@@ -329,13 +329,41 @@ const CLASSIC_APPROVED = {
   // guardado condicionado (antes 06f2fc5c…cb47625); CartContext = + limpieza diferida.
   // Revisión de Agus (06/12): datos viejos sólo con compra en curso comprobable, vencidos
   // fuera, visitar no renueva. Pruebas: test:datos-recordados (12/12), e2e/leg-a1 (90/90).
-  'src/pages/Checkout.tsx': 'b39d68555dc556b5590bfcbde5c5ee153a38e2833ed96d981f72719940d69b01',
+  'src/pages/Checkout.tsx': 'fd6b976923e02d307498d246e9de2f50693227c6f11342f9968a40db69949d6d',
   'src/context/CartContext.tsx': '174e8d650d7b815c2f79222a9f17699a3e66ced77a01d69b2b7851d4e901ab0e',
   'src/components/RecordarDatos.tsx': '7afffb74363007a2ce970dfc2247c6723ca98aee1d7ffe31c38036b8f61e56f0',
   'src/lib/datosRecordados.ts': '957b8c475b6aa961217609c71d6b29f58d5acec8d8c35190ae2b8b8e224b6e5d',
   // R16-b (05/12/2026): única diferencia con la base, desempate .order('id') después
   // de created_at descendente (scripts/products-order.test.mjs). Aprobado por Agus.
   'src/hooks/useProducts.ts': 'e0338be91da93dbd1d79241b6b772156aa81d4d4d9f01f92e060ee1acc362bd6',
+  // LEG B0 + B1 (autorizado por Agus el 07/12/2026, finalización integral de LEG): capa de
+  // privacidad común (App monta <CapaPrivacidad>, la misma que las plantillas), pieza legal
+  // del pie (<PieLegal>), rutas /legal/*, /arrepentimiento, /privacidad/solicitud y
+  // /solicitudes/verificar, enlaces informativos del checkout (Checkout = A1 + una línea, sin
+  // casillas) y RPC legales de lectura en la guarda. Todo detrás de VITE_LEG_TIENDA (apagado).
+  // Incluye /baja (contrato LEG-4). Pruebas: test:legal (30/30), e2e/leg-b1 (321/321), e2e/leg-a1 (90/90).
+  'src/App.tsx': '0b46a891a9177585be2e7519c10be8e9687bad3056b5a01fe4266699fbe66548',
+  'src/main.tsx': '520c2de2453bc4c1f4f8934b959187fe0170d0c49b7f60edde88df33d3c13bbe',
+  'src/components/Footer.tsx': '59cb33f65ba6c1c2f86cdb492633594fcc9a5915605cf43186b3d1ea15639b7b',
+  'src/lib/writeGuard.ts': 'c42503bee3dab163998f999fa807a94903171228b0e087f7232f712890a5a77b',
+  'src/components/legal/CapaPrivacidad.tsx': 'be63de6d5f426f1d571831f873aa42d24e5e2730cb9606cab4404da3a3fb6413',
+  'src/components/legal/EnlacesLegalesCheckout.tsx': '79ab67ec8d769a3c312cbf6dedf4ba22a5f286f87662a899fbc04c5638d97d06',
+  'src/components/legal/legal.css': '34ed8854238fabe5786dd843c1948b518a3e82c85146f641945ef405176041f5',
+  'src/components/legal/PieLegal.tsx': '6df3e9ea93cd3d6a47be9eff8014ae2208a3e7fcd16296daf45af61a7e535106',
+  'src/components/legal/PieLegalContenido.tsx': 'f1de20978cd1b6a17c66d4f20b84c72ac08efe667849e936379da22b95ebc9f4',
+  'src/components/legal/rutasLegales.tsx': '92f53c25409039181971f84f19c6cf7b0642b413812a041ec0122865b7f6eb62',
+  'src/lib/legal/bajas.ts': '63a09511d5e139a43b3a298cc36fa05eee26959758465b1b7f188840536790f4',
+  'src/lib/legal/bandera.ts': '2241f1881f445ec83fbef6d4211157d3dd00322f36762f2f29b7cde895999496',
+  'src/lib/legal/consulta.ts': 'ae2058e3a7b83e7714fe13b0319b4733f4664210acc923d0362b42aca09e9982',
+  'src/lib/legal/datos.ts': '8a0a93d6deb8dbcfaaa54b36f1f74cde3be33d9cc3e3a7712b08d89150d84436',
+  'src/lib/legal/fuente.ts': 'bd529ad478f1cc66059ab4b50f75cbb241a7913664ecbebbf9115fa1c5468a99',
+  'src/lib/legal/registroPie.ts': '8c9e343b8f726b26c6f079adcaed9a407864426eb109c6068ace569312c4d43b',
+  'src/lib/legal/solicitudes.ts': 'b847e894d66833bc804e1478458cedbfd0dd8085b41da3a6891aa27340a4dd4b',
+  'src/lib/legal/tokenVerificacion.ts': '633e19350bde1a63d4ed8849d48548cd83fc6b1765fde2cc4a1d3673a6783f39',
+  'src/pages/legal/Baja.tsx': '3e30956600b7939fe19baf20d06fe4612a9884dd11c27d45d54110a83e0df2b8',
+  'src/pages/legal/comun.tsx': '2879323595be6d7236c99aeaf1b755323eee83ee9df084980b2ed1cd24110773',
+  'src/pages/legal/DocumentoLegal.tsx': 'e2019cea419f834f35eab1fb16c1ab1a5fce307c2d5da05b04eb0acecf9c120a',
+  'src/pages/legal/Solicitudes.tsx': 'a146a13773a76bb1e8a18231f6cd8c2cf9455fb481d8253821cb0b83f2ebf021',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

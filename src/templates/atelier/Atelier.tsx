@@ -48,6 +48,7 @@ import { PriceView } from '../shared/Price';
 import { TemplateCartNudges, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useFitText, useOverlay, useScrolled, useSearchSubmit } from '../shared/ui';
+import { PieLegal } from '@/components/legal/PieLegal';
 import './atelier.css';
 
 // ── Encabezado ────────────────────────────────────────────────────────────────
@@ -235,6 +236,7 @@ function AtelierFooter() {
           </div>
         )}
       </div>
+      <PieLegal plantilla="atelier" />
       <p className="at-footer__legal">
         © {year} {config.name}
       </p>

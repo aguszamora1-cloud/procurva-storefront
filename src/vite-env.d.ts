@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_TRYON_FRAME_ORIGIN?: string;
   /** T6: '1' habilita las plantillas completas (lib/templateApp). Apagado por defecto. */
   readonly VITE_TEMPLATE_APPS?: string;
+  /** LEG B1: "1" habilita la información legal de la tienda (pie, /legal/*, solicitudes). */
+  readonly VITE_LEG_TIENDA?: string;
 }
 
 interface ImportMeta {
