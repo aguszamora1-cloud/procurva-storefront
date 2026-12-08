@@ -419,7 +419,10 @@ test('una sola capa de privacidad, montada por Classic y por las plantillas', ()
   assert.ok(tpl.indexOf('<CapaPrivacidad />') < tpl.indexOf('</BrowserRouter>'));
   assert.ok(tpl.indexOf('<CartProvider>') < tpl.indexOf('<CapaPrivacidad />'));
   // La vista previa de desarrollo mira una tienda real: sin medición.
-  assert.match(tpl, /\{!devPreview && <CapaPrivacidad \/>\}/);
+  // Integración LEG: en la vista previa de desarrollo la capa sólo se monta con el interruptor ?pc_dev_capa=1,
+  // que depende de import.meta.env.DEV (en producción es false literal).
+  assert.ok(tpl.includes('{(!devPreview || devCapaPrivacidad) && <CapaPrivacidad />}'));
+  assert.match(code('src/templates/shared/devAtelier2.ts'), /devCapaPrivacidad: boolean =\s+import\.meta\.env\.DEV && /);
   // Y la red de seguridad del pie, siempre.
   assert.match(tpl, /<PieLegalRespaldo \/>/);
 });

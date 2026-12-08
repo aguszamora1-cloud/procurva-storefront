@@ -700,3 +700,9 @@ test('Clarity: los formularios legales quedan fuera (rutas excluidas) y el chequ
   for (const p of ['/', '/producto/x', '/legal/privacidad', '/bajada']) assert.equal(r.rutaExcluida(p), false, p);
   assert.match(src('scripts/check-clarity-rutas.mjs'), /arrepentimiento\|privacidad\|solicitudes\|baja/);
 });
+
+test('integración: sin Clarity en el build el gestor no espera su respuesta (aparece apenas pinta la tienda)', () => {
+  const panel = src('src/components/consent/GestorConsentimientoPanel.tsx');
+  assert.match(panel, /const CLARITY_EN_EL_BUILD = leerConfigClarity\(import\.meta\.env[^)]*\)\.habilitado;/);
+  assert.match(panel, /useState\(\(\) => estadoLlaveClarity\(\) !== 'sin_respuesta' \|\| !CLARITY_EN_EL_BUILD\)/);
+});

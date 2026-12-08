@@ -40,6 +40,12 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   'leg_documentos_tienda',
   'leg_documento_tienda',
   'leg_solicitudes_tienda',
+  // LEG-6: leyenda de impuestos, CFT/TEA y texto de la casilla (sólo lectura). Registrar
+  // la aceptación NO está acá.
+  'leg_comercial_tienda',
+  // LEG B2: modo del gestor de consentimiento (sólo lectura). Registrar la elección y
+  // atarla a un pedido NO están acá: en una vista previa quedan cortadas.
+  'leg_consent_config',
 ]);
 
 /** Motivo por el que se corta un pedido, o null si es una lectura permitida. Pura. */

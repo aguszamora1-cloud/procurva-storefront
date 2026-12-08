@@ -9,6 +9,7 @@ import { TAMANO_MINIATURA } from '@/lib/fotoTamanos';
 import { ComplementaryBlock } from './ComplementaryBlock';
 import { FreeShippingProgress } from './FreeShippingProgress';
 import { CouponCartBox } from './CouponCartBox';
+import { LegPrecio } from './LegComercial';
 import { useStore, useStoreType } from '@/context/StoreProvider';
 import { formatPrice } from '@/lib/utils';
 import { cartAmountRows, cartSubtotalAmount, freeShippingBase } from '@/lib/cartAmounts';
@@ -167,6 +168,8 @@ export function CartDrawer() {
             {quantitySavings > 0 && (
               <p className="-mt-3 mb-4 text-right text-[calc(12px_*_var(--font-scale,1))] font-semibold text-accent">Ahorrás {formatPrice(quantitySavings)}</p>
             )}
+            {/* LEG-6: leyenda del precio sin impuestos nacionales. Sin configuración no dibuja nada. */}
+            <LegPrecio precio={shownPair.big} className="-mt-3 mb-4 text-right text-[calc(11px_*_var(--font-scale,1))] leading-snug text-muted" />
             {/* Cuánto falta para el envío gratis: acá es donde el cliente decide
                 si suma una prenda más o si cierra el pedido. */}
             <FreeShippingProgress subtotal={freeShippingBase(coupon)} className="mb-4" />

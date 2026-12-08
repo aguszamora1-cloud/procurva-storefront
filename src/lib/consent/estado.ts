@@ -24,6 +24,7 @@ import {
   type Guardado,
 } from '@/lib/clarity/consentimiento';
 import { isPreviewMode } from '@/lib/previewMode';
+import { hostDeLaTienda } from '@/lib/hostTienda';
 import { CONSENT_ENABLED } from './bandera';
 
 export type ModoConsentimiento = 'apagado' | 'sombra' | 'activo';
@@ -77,9 +78,7 @@ let pedir: Pedido = async (fn, args, keepalive = false) => {
   return r.json();
 };
 
-function host(): string {
-  return typeof window === 'undefined' ? '' : window.location.host.toLowerCase();
-}
+const host = hostDeLaTienda;
 
 function avisar(): void {
   for (const fn of [...oyentes]) {

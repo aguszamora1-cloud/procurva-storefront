@@ -5,6 +5,7 @@ import { useStoreStatus } from '@/context/StoreProvider';
 import { isPreviewMode } from '@/lib/previewMode';
 import { aceptarClarity, rechazarClarity } from '@/lib/clarity';
 import { marcarAvisoPrivacidad } from '@/lib/clarity/avisoPrivacidad';
+import { leerConfigClarity } from '@/lib/clarity/config';
 import { alCambiarLlaveClarity, estadoLlaveClarity } from '@/lib/clarity/llave';
 import { rutaExcluida } from '@/lib/clarity/rutas';
 import { useClarityDisponible } from '@/lib/clarity/useDisponible';
@@ -43,6 +44,8 @@ const CSS = `
 
 type Eleccion = Record<CategoriaElegible, boolean>;
 
+const CLARITY_EN_EL_BUILD = leerConfigClarity(import.meta.env as Record<string, string | undefined>).habilitado;
+
 function eleccionActual(): Eleccion {
   return {
     analitica: eleccionVigente('analitica')?.estado === 'granted',
@@ -69,7 +72,9 @@ export default function GestorConsentimientoPanel({ pedidos = 0 }: { pedidos?: n
   const [, setVersion] = useState(0);
   // Se espera la respuesta de Clarity para este host (o un tope corto), así el
   // aviso sale una sola vez con todas las categorías que corresponden.
-  const [clarityResuelto, setClarityResuelto] = useState(() => estadoLlaveClarity() !== 'sin_respuesta');
+  // Si el build no tiene Clarity (sin su techo no se consulta nada), esa respuesta no va a
+  // llegar nunca: no se espera, y el gestor aparece apenas pinta la tienda.
+  const [clarityResuelto, setClarityResuelto] = useState(() => estadoLlaveClarity() !== 'sin_respuesta' || !CLARITY_EN_EL_BUILD);
   const [eleccion, setEleccion] = useState<Eleccion>(eleccionActual);
 
   useEffect(() => {

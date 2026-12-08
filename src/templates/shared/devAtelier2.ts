@@ -37,6 +37,27 @@ function readDevAtelier2(): boolean {
   }
 }
 
+/**
+ * LEG (integración): `?pc_dev_capa=1` monta la capa de privacidad (aviso o gestor de
+ * consentimiento) dentro de una vista previa de desarrollo, que por defecto no la monta.
+ * Es la única forma de ver el gestor sobre Atelier 2, que hoy sólo existe como vista previa.
+ * Sólo con `import.meta.env.DEV` (en producción es `false` literal) y sin abrir ninguna
+ * escritura: la guarda de la vista previa sigue cortando el registro de la elección; la
+ * analítica y los píxeles siguen sin montarse.
+ */
+function readDevCapa(): boolean {
+  try {
+    const fromUrl = new URLSearchParams(window.location.search).get('pc_dev_capa');
+    if (fromUrl === '1') sessionStorage.setItem('pc_dev_capa', '1');
+    else if (fromUrl === 'off') sessionStorage.removeItem('pc_dev_capa');
+    return sessionStorage.getItem('pc_dev_capa') === '1';
+  } catch {
+    return false;
+  }
+}
+export const devCapaPrivacidad: boolean =
+  import.meta.env.DEV && typeof window !== 'undefined' && devTemplate !== null ? readDevCapa() : false;
+
 /** true = la vista previa de desarrollo de Atelier muestra Atelier 2. Siempre false en producción. */
 export const devAtelier2: boolean =
   import.meta.env.DEV && typeof window !== 'undefined' && devTemplate === 'atelier' ? readDevAtelier2() : false;

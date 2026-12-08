@@ -12,6 +12,8 @@ interface ImportMetaEnv {
   readonly VITE_LEG_TIENDA?: string;
   /** LEG B2: '1' prende el gestor universal de consentimiento (igual manda el servidor). */
   readonly VITE_LEG_CONSENT?: string;
+  /** LEG-6: '1' habilita la lectura del cumplimiento comercial (lib/legComercial). Apagado por defecto. */
+  readonly VITE_LEG_COMERCIAL?: string;
 }
 
 interface ImportMeta {

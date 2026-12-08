@@ -9,6 +9,7 @@
 // hook: ninguna plantilla consulta por su cuenta.
 
 import { useEffect, useSyncExternalStore } from 'react';
+import { hostDeLaTienda } from '../hostTienda';
 import { LEGAL_TIENDA_ENABLED } from './bandera';
 import type { DatosVendedor, DocumentoResumen, SolicitudesTienda } from './datos';
 
@@ -32,10 +33,8 @@ function publicar(nuevo: InfoLegal): void {
   for (const fn of [...oyentes]) fn();
 }
 
-/** Host tal como lo resuelve el servidor (igual que Clarity y A2). */
-export function hostDeLaTienda(): string {
-  return typeof window === 'undefined' ? '' : window.location.host.toLowerCase();
-}
+/** Host tal como lo resuelve el servidor: una sola definición para toda la capa legal. */
+export { hostDeLaTienda };
 
 /** Las lecturas y sus validaciones viven en ./consulta: bajan recién cuando se consulta. */
 async function consultar(): Promise<void> {

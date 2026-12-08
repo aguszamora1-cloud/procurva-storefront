@@ -19,7 +19,7 @@ import { rutasLegales } from '@/components/legal/rutasLegales';
 import { useStoreType } from '@/context/StoreProvider';
 import type { DevTemplateId } from '@/lib/devTemplate';
 import { PreviewSwitcher } from './shared/PreviewSwitcher';
-import { devAtelier2 } from './shared/devAtelier2';
+import { devAtelier2, devCapaPrivacidad } from './shared/devAtelier2';
 import './shared/shared.css';
 
 /**
@@ -191,7 +191,7 @@ export function TemplateApp({ id, devPreview = false }: { id: DevTemplateId; dev
                     {/* LEG B0: la misma capa de privacidad que Classic (cargador de Clarity
                         + aviso), y la pieza legal del pie si la plantilla no la montó.
                         Toda plantilla, actual o futura, las hereda de acá. */}
-                    {!devPreview && <CapaPrivacidad />}
+                    {(!devPreview || devCapaPrivacidad) && <CapaPrivacidad />}
                     <PieLegalRespaldo />
                     {import.meta.env.DEV && devPreview && <PreviewSwitcher current={id} />}
                   </FirstPaintProvider>
