@@ -558,3 +558,113 @@ test('C11 · A.5a · Atelier 2 usa el núcleo del catálogo; las v1, el precio y
   const SAME = ['src/templates/shared/commerce.ts', 'src/hooks/useProducts.ts', 'src/hooks/useCategories.ts', 'src/lib/utils.ts', 'src/pages/ProductList.tsx', 'src/pages/Category.tsx', 'src/pages/Checkout.tsx', 'src/context/CartContext.tsx'];
   assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
 });
+
+// ── A.6a · Portada (core/home/plan.ts) ────────────────────────────────────────
+// La base es atelier2/Home.tsx de BASE (igual en 0ed9194): las reglas de orden y de corte
+// estaban en línea dentro del componente. Se toman TAL CUAL de la base (si cambian, esta
+// prueba se actualiza a conciencia), se arman en un oráculo y se corren contra el núcleo
+// con los mismos datos: mismos bloques, mismo orden y los mismos productos (mismo objeto).
+
+const HOME_BASE_LINES = {
+  keys: "const NATIVE_KEYS: readonly FixedHomeKey[] = ['hero', 'categories', 'featured', 'new_arrivals', 'offers'];",
+  ordered: 'const ordered = orderHomeKeys(config.sectionsOrder, []).filter((k): k is FixedHomeKey => NATIVE_KEYS.includes(k as FixedHomeKey));',
+  natives: 'return ordered.map((k) => [k]);',
+  feat: 'featured.slice(0, products.length < 24 ? 4 : 8)',
+  freshFrom: 'const usable = newArrivals.filter((p) => mainImage(p) && !isSoldOut(p));',
+  freshTo: 'return list.slice(0, list.length >= 5 ? 5 : list.length >= 3 ? 3 : list.length);',
+  offers: 'offers.slice(0, 4)',
+};
+
+async function homeModules() {
+  const src = gitShow(BASE, 'src/templates/atelier2/Home.tsx');
+  for (const [k, line] of Object.entries(HOME_BASE_LINES)) assert.ok(src.includes(line), `base (${k}): ${line}`);
+  const i = src.indexOf(HOME_BASE_LINES.freshFrom);
+  const j = src.indexOf(HOME_BASE_LINES.freshTo, i) + HOME_BASE_LINES.freshTo.length;
+  const oracle = `import { orderHomeKeys, type FixedHomeKey } from '@/lib/homeOrder';
+${HOME_BASE_LINES.keys}
+export function natives(sectionsOrder: string[]) { const config = { sectionsOrder }; ${HOME_BASE_LINES.ordered} ${HOME_BASE_LINES.natives} }
+export function feat(featured: any[], products: any[]) { return ${HOME_BASE_LINES.feat}; }
+export function fresh(newArrivals: any[], feat: any[], mainImage: (p: any) => any, isSoldOut: (p: any) => boolean) { ${src.slice(i, j)} }
+export function offerRow(offers: any[]) { return ${HOME_BASE_LINES.offers}; }`;
+  const base = await bundle('base-home-plan', oracle, repoRoot);
+  const now = await currentModule('src/templates/core/home/plan.ts');
+  const lib = await libModule(`export { mainImage } from './src/lib/utils';`);
+  return { base, now, mainImage: lib.mainImage };
+}
+
+// Catálogo sintético de portada: con y sin foto (image_url, images), agotados, ids repetidos
+// entre destacados y recién llegados, listas de 0 a 12 y catálogos alrededor del corte de 24.
+function homeProducts(seed0, n) {
+  let seed = seed0;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  return Array.from({ length: n }, (_, k) => {
+    const r = rnd();
+    return {
+      id: `h${Math.floor(rnd() * 14)}`, // repetidos a propósito
+      k,
+      image_url: r < 0.55 ? `https://x/${k}.jpg` : r < 0.65 ? '' : null,
+      images: r >= 0.55 && r < 0.62 ? [`https://x/${k}-g.jpg`] : r < 0.7 ? [] : null,
+      soldOut: rnd() < 0.25,
+    };
+  });
+}
+const SECTION_ORDERS = [
+  [],
+  ['hero', 'trust_badges', 'categories', 'featured', 'new_arrivals', 'offers', 'outfits', 'reels', 'stories', 'social_proof', 'newsletter'],
+  ['offers', 'new_arrivals', 'featured', 'categories', 'hero'],
+  ['newsletter', 'featured'],
+  ['custom:1', 'hero', 'custom:2', 'offers'],
+  ['hero', 'hero', 'featured', 'featured'],
+  ['desconocida', 'categories', '', 'trust_badges', 'stories'],
+  ['outfits', 'reels', 'social_proof'],
+];
+
+test('C11 · A.6a · core/home/plan da lo mismo que la portada de Atelier 2 en la base (bloques, orden y cortes)', async () => {
+  const m = await homeModules();
+  const soldOut = (p) => p.soldOut;
+  const usable = (p) => m.mainImage(p) && !soldOut(p);
+  const ids = (xs) => xs.map((p) => `${p.id}#${p.k}`).join(',');
+  for (const order of SECTION_ORDERS) assert.deepEqual(m.now.homeNativeOrder(order).map((k) => [k]), m.base.natives(order), `orden ${JSON.stringify(order)}`);
+  let cases = 0;
+  const shapes = { fresh: new Set(), feat: new Set() };
+  for (const seed of [3, 17, 2026, 77, 501])
+    for (const nf of [0, 1, 2, 3, 4, 5, 8, 9, 12])
+      for (const nn of [0, 1, 2, 3, 4, 5, 6, 7, 12])
+        for (const size of [0, 1, 23, 24, 25, 60]) {
+          const featured = homeProducts(seed, nf);
+          const newArrivals = homeProducts(seed * 7 + nf, nn);
+          const products = Array.from({ length: size });
+          const fb = m.base.feat(featured, products);
+          const fn = m.now.homeFeatured(featured, size);
+          assert.equal(ids(fn), ids(fb), `destacados ${seed}/${nf}/${size}`);
+          assert.ok(fn.every((p, x) => p === fb[x]), 'mismos objetos');
+          const rb = m.base.fresh(newArrivals, fb, m.mainImage, soldOut);
+          const rn = m.now.homeFresh(newArrivals, fn, usable);
+          assert.equal(ids(rn), ids(rb), `recién llegados ${seed}/${nf}/${nn}/${size}`);
+          assert.ok(rn.every((p, x) => p === rb[x]), 'mismos objetos');
+          assert.equal(ids(m.now.homeOffers(newArrivals)), ids(m.base.offerRow(newArrivals)));
+          shapes.fresh.add(rn.length);
+          shapes.feat.add(fn.length);
+          cases++;
+        }
+  // La matriz no es trivial: aparecen todos los tamaños de recién llegados y los dos cortes de destacados.
+  for (const n of [0, 1, 2, 3, 5]) assert.ok(shapes.fresh.has(n), `recién llegados con ${n}`);
+  for (const n of [4, 8]) assert.ok(shapes.feat.has(n), `destacados con ${n}`);
+  assert.ok(cases > 2000, `${cases} casos`);
+});
+
+test('C11 · A.6a · Atelier 2 usa core/home/plan; la lógica ya no está en el kit y Classic queda como en la base', async () => {
+  const { read } = await import('./lib.mjs');
+  const home = read('src/templates/atelier2/Home.tsx');
+  assert.match(home, /from '\.\.\/core\/home\/plan';/);
+  const code = home.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
+  assert.doesNotMatch(code, /\bNATIVE_KEYS\b|orderHomeKeys\(|\.slice\(0, (products\.length|4\)|list\.length)/, 'los cortes y el orden ya no están en el kit');
+  // Lo que es del kit: qué producto se ve bien en «recién llegados» (la misma condición de la base).
+  assert.match(home, /const freshUsable = \(p: Product\) => mainImage\(p\) && !isSoldOut\(p\);/);
+  assert.match(code, /homeNativeOrder\(config\.sectionsOrder\)\.map\(\(k\) => \[k\]\)/);
+  assert.match(code, /homeFeatured\(featured, products\.length\)/);
+  assert.match(code, /homeFresh\(newArrivals, feat, freshUsable\)/);
+  assert.match(code, /homeOffers\(offers\)/);
+  const SAME = ['src/lib/homeOrder.ts', 'src/lib/homeSections.ts', 'src/pages/Home.tsx', 'src/hooks/useHomeSections.ts', 'src/hooks/useTopSelling.ts', 'src/components/Hero.tsx', 'src/templates/shared/StoreContent.tsx'];
+  assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
+});

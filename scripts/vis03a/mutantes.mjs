@@ -152,6 +152,20 @@ export const z = () => sessionStorage.length;
 // vis03a control
 `, T('c12-filtros.test.mjs'), 'pasa'],
   ['C7 · se reduce la cobertura de paletas de Atelier 2', 'scripts/template-atelier2.test.mjs', (s) => s.replace('i < 600; i++) PALETTES', 'i < 60; i++) PALETTES'), T('c1-c7-informe.test.mjs'), 'falla'],
+  // VIS-03.A.6a · portada: orden y cortes en core/home/plan (C11 contra la base en línea).
+  ['C11 · A.6a · destacados: el corte de catálogo chico pasa a 24 inclusive', 'src/templates/core/home/plan.ts', (s) => s.replace('catalogSize < 24 ? 4 : 8', 'catalogSize <= 24 ? 4 : 8'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · destacados: 9 en vez de 8', 'src/templates/core/home/plan.ts', (s) => s.replace('catalogSize < 24 ? 4 : 8', 'catalogSize < 24 ? 4 : 9'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · recién llegados: evita repetir sólo con 4 o más', 'src/templates/core/home/plan.ts', (s) => s.replace('distinct.length >= 3 ? distinct : ok', 'distinct.length >= 4 ? distinct : ok'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · recién llegados: repite destacados', 'src/templates/core/home/plan.ts', (s) => s.replace('const list = distinct.length >= 3 ? distinct : ok;', 'const list = ok;'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · recién llegados: ignora la condición del kit (sin foto o agotados)', 'src/templates/core/home/plan.ts', (s) => s.replace('newArrivals.filter((p) => usable(p))', 'newArrivals.filter(() => true)'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · recién llegados: 4 en vez de 5', 'src/templates/core/home/plan.ts', (s) => s.replace('list.length >= 5 ? 5 :', 'list.length >= 5 ? 4 :'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · ofertas: 3 en vez de 4', 'src/templates/core/home/plan.ts', (s) => s.replace('return offers.slice(0, 4);', 'return offers.slice(0, 3);'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · se pierde un bloque propio (ofertas)', 'src/templates/core/home/plan.ts', (s) => s.replace("'new_arrivals', 'offers'];", "'new_arrivals'];"), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · los bloques salen en otro orden', 'src/templates/core/home/plan.ts', (s) => s.replace('HOME_NATIVE_KEYS.includes(k as FixedHomeKey));', 'HOME_NATIVE_KEYS.includes(k as FixedHomeKey)).reverse();'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · el kit deja de excluir agotados en recién llegados', 'src/templates/atelier2/Home.tsx', (s) => s.replace('mainImage(p) && !isSoldOut(p);', 'mainImage(p);'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · el kit vuelve a cortar ofertas por su cuenta', 'src/templates/atelier2/Home.tsx', (s) => s.replace('homeOffers(offers)', 'offers.slice(0, 4)'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C3.7 · el núcleo de portada usa estado de React', 'src/templates/core/home/plan.ts', (s) => `import { useMemo } from 'react';\n${s}\nexport const u = () => useMemo(() => 1, []);\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
+  ['C11 · A.6a · control: un comentario en core/home/plan', 'src/templates/core/home/plan.ts', (s) => `${s}\n// vis03a control\n`, T('c11-extracciones.test.mjs'), 'pasa'],
 ];
 const BUILD_MUTANTS = [
   ['C8 · cambia un texto de Classic (pie)', 'src/components/Footer.tsx', (s) => s.replace('Preferencias de privacidad', 'Preferencias de privacidad.'), 'node scripts/vis03a/classic-bundle.mjs', 'falla'],

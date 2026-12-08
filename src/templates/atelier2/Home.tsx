@@ -26,9 +26,10 @@ import { useHomeSections } from '@/hooks/useHomeSections';
 import { useCategories, type CategoryInfo } from '@/hooks/useCategories';
 import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
-import { orderHomeKeys, type FixedHomeKey } from '@/lib/homeOrder';
+import type { FixedHomeKey } from '@/lib/homeOrder';
 import { mainImage } from '@/lib/utils';
 import type { Product } from '@/lib/types';
+import { homeFeatured, homeFresh, homeNativeOrder, homeOffers } from '../core/home/plan';
 import { categoryHref, categoryImage, isSoldOut, useHeading } from '../shared/commerce';
 import { useStoreHomeExtras, type TemplateNatives } from '../shared/StoreContent';
 import { Atelier2Card, Atelier2CardSkeleton } from './Card';
@@ -36,8 +37,8 @@ import { Atelier2Hero } from './Hero';
 import { useAtelier2Palette } from './palette';
 import { trustBadgesBacked } from './facts';
 
-/** Bloques propios de Atelier 2. Su orden en pantalla sale de sections_order. */
-const NATIVE_KEYS: readonly FixedHomeKey[] = ['hero', 'categories', 'featured', 'new_arrivals', 'offers'];
+/** Recién llegados: con foto y con stock (el corte y el orden, en core/home/plan). */
+const freshUsable = (p: Product) => mainImage(p) && !isSoldOut(p);
 
 function SectionHead({ id, title, to }: { id: string; title: string; to?: string }) {
   return (
@@ -105,11 +106,9 @@ export function Atelier2Home() {
   useFirstPaintGate('tpl-home', isLoading);
 
   const orderKey = config.sectionsOrder.join('|');
-  const natives: TemplateNatives = useMemo(() => {
-    const ordered = orderHomeKeys(config.sectionsOrder, []).filter((k): k is FixedHomeKey => NATIVE_KEYS.includes(k as FixedHomeKey));
-    return ordered.map((k) => [k]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderKey]);
+  // Bloques propios en el orden del editor (core/home/plan).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const natives: TemplateNatives = useMemo(() => homeNativeOrder(config.sectionsOrder).map((k) => [k]), [orderKey]);
   // Insignias de confianza: ocultas en Atelier 2 (facts.ts · trustBadgesBacked).
   const store = useStoreHomeExtras(natives, ink, { newsletterInk, hideTrustBadges: !trustBadgesBacked() });
 
@@ -117,16 +116,10 @@ export function Atelier2Home() {
   const newTitle = useHeading('new_arrivals', 'Recién llegados');
   const offersTitle = useHeading('offers', 'Ofertas');
 
-  // Catálogo chico: una fila de destacados, para que «Recién llegados» no repita productos.
-  const feat = useMemo(() => featured.slice(0, products.length < 24 ? 4 : 8), [featured, products.length]);
-  const fresh = useMemo(() => {
-    const usable = newArrivals.filter((p) => mainImage(p) && !isSoldOut(p));
-    const distinct = usable.filter((p) => !feat.some((f) => f.id === p.id));
-    // Sólo se evita repetir si alcanza para la composición; si no, se muestran igual.
-    const list = distinct.length >= 3 ? distinct : usable;
-    return list.slice(0, list.length >= 5 ? 5 : list.length >= 3 ? 3 : list.length);
-  }, [newArrivals, feat]);
-  const offerRow = useMemo(() => offers.slice(0, 4), [offers]);
+  // Cortes de cada sección (core/home/plan): destacados 4 u 8, recién llegados 5/3 sin repetir, ofertas 4.
+  const feat = useMemo(() => homeFeatured(featured, products.length), [featured, products.length]);
+  const fresh = useMemo(() => homeFresh(newArrivals, feat, freshUsable), [newArrivals, feat]);
+  const offerRow = useMemo(() => homeOffers(offers), [offers]);
 
   const block = (key: FixedHomeKey) => {
     if (!store.on(key)) return null;
