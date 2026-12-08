@@ -30,6 +30,7 @@
  *     BASE_PROD_TODO mide dos builds de producción (servir-dist.mjs; http://tienda.localhost:<puerto>).
  *  J5 El corte de emisiones no depende de que el aviso esté pintado: con el panel bloqueado no sale
  *     nada; al aceptar, sí (control).
+ *  J6 La leyenda de LEG-6 no empuja desde la segunda página de la visita (copia de sesión); apagado, no hay copia.
  * Los textos son de prueba, no textos legales.
  */
 import fs from 'node:fs';
@@ -445,6 +446,35 @@ try {
       check(`${tag} con el aviso pintado y sin elegir: el mismo corte`, con.gestor === 1 && con.externas.length === 0 && con.track === 0, `gestor ${con.gestor} · ${con.externas.join(',')} · track ${con.track}`);
       const acepta = await paseo({ aceptar: true });
       check(`${tag} control: al aceptar todo sí salen Meta y Google (la prueba ve las emisiones)`, acepta.externas.includes('connect.facebook.net') && acepta.externas.includes('www.googletagmanager.com'), acepta.externas.join(','));
+    }
+
+    // ── J6 · La leyenda de LEG-6 no empuja desde la segunda página de la visita ──
+    if (corre('J6')) {
+      const tag = `[J6 · ${vista}]`;
+      const base = B.prodTodo || B.todo;
+      const CLAVE = `pc_leg_comercial:${new URL(base).host}`;
+      const saltos = [];
+      let copias = 0, leyendas = 0;
+      for (let i = 0; i < 5; i++) {
+        const { ctx, page } = await abrir(browser, vista, tienda(), base);
+        // Primera página de la visita: la leyenda llega diferida y deja la copia de la sesión.
+        await page.goto(`${base}/`);
+        await page.waitForFunction((k) => sessionStorage.getItem(k) !== null, CLAVE, { timeout: 15000 }).catch(() => {});
+        if (await page.evaluate((k) => sessionStorage.getItem(k) !== null, CLAVE)) copias += 1;
+        // Segunda página (carga completa, misma pestaña): tiene que salir sin mover nada.
+        await page.goto(`${base}/producto/${producto.id}`);
+        await quieto(page, 5200);
+        if ((await page.locator('[data-leg="impuestos"]').count()) > 0) leyendas += 1;
+        saltos.push(await page.evaluate(() => Math.round(window.__cls * 10000) / 10000));
+        await ctx.close();
+      }
+      check(`${tag} la primera página deja la copia de la sesión (5 de 5)`, copias === 5, `${copias}/5`);
+      check(`${tag} segunda página: la ficha muestra la leyenda (5 de 5)`, leyendas === 5, `${leyendas}/5`);
+      check(`${tag} segunda página: la ficha no tiene ningún salto de diseño (CLS 0 en las 5)`, saltos.every((c) => c === 0), saltos.join(', '));
+      const { ctx, page } = await abrir(browser, vista, tienda(), B.prodOff || B.off);
+      await ir(page, `${B.prodOff || B.off}/`, 5200);
+      check(`${tag} con las llaves apagadas no se guarda ninguna copia`, await page.evaluate(() => Object.keys(sessionStorage).every((k) => !k.startsWith('pc_leg_comercial'))));
+      await ctx.close();
     }
 
     // ── J4 · Rendimiento con todo prendido ────────────────────────────────────

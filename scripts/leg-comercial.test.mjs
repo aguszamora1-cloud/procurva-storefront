@@ -187,3 +187,18 @@ test('6 · la lectura es diferida y de una sola vez; no entra en el arranque', (
   assert.doesNotMatch(s, /^import .*supabase/m);
   assert.match(s, /requestIdleCallback/);
 });
+
+test('integración · copia por sesión: la leyenda sale en el primer cuadro desde la segunda página, sin tocar la lectura diferida', () => {
+  const s = sinComentarios(leer('src/lib/legComercial.ts'));
+  // Sólo sessionStorage, por host, y sólo con la llave prendida.
+  assert.match(s, /const CLAVE_COPIA = 'pc_leg_comercial'/);
+  assert.match(s, /`\$\{CLAVE_COPIA\}:\$\{hostDeLaTienda\(\)\}`/);
+  assert.match(s, /if \(!LEG_COMERCIAL_ENABLED \|\| typeof window === 'undefined'\) return null;/);
+  assert.doesNotMatch(s, /localStorage/);
+  // La copia pasa por la misma validación que la respuesta del servidor (falla cerrado).
+  assert.match(s, /return crudo \? normalizarLegComercial\(JSON\.parse\(crudo\)\) : null;/);
+  // El estado arranca de la copia; la lectura al servidor sigue siendo diferida y la pisa o la borra.
+  assert.match(s, /let estado: LegComercial \| null = leerCopia\(\);/);
+  assert.match(s, /guardarCopia\(data, v !== null\);/);
+  assert.match(s, /requestIdleCallback/);
+});

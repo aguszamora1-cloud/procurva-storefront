@@ -42,6 +42,8 @@ const BASE_OFF = process.env.BASE_OFF || 'http://127.0.0.1:5254';
 const BASE_REF = process.env.BASE_REF || 'http://127.0.0.1:5255';
 const OUT = path.resolve(process.env.OUT || path.join(HERE, '../../node_modules/.cache/leg-b2'));
 const SOLO = process.env.SOLO ? new Set(process.env.SOLO.split(',')) : null;
+// El build probado (BASE) trae VITE_LEG_COMERCIAL: se declara acá con la misma variable. Ver P9.
+const ADMITE_LEG_COMERCIAL = process.env.VITE_LEG_COMERCIAL === '1';
 fs.mkdirSync(OUT, { recursive: true });
 
 const VISTAS = {
@@ -481,7 +483,8 @@ try {
         await sacar('agregado');
         const pedido = await comprar(page, ctx, base);
         await sacar('exito');
-        const red = norm(JSON.stringify(pedidos.filter((p) => p.rpc !== 'leg_consent_config')));
+        // Un renglón por pedido al servidor, para poder listar TODAS las diferencias y no sólo la primera.
+        const red = pedidos.filter((p) => p.rpc !== 'leg_consent_config').map((p) => norm(JSON.stringify(p)));
         const externas = [...log.externas].sort().join(',');
         const nConfig = pedidos.filter((p) => p.rpc === 'leg_consent_config').length;
         await ctx.close();
@@ -501,7 +504,25 @@ try {
           }
           check(`${tag} ${nombre}: ${paso} idéntico a la rama base (DOM, scripts de terceros, almacenamiento, cookies)`, igual);
         }
-        check(`${tag} ${nombre}: mismos pedidos al servidor, en el mismo orden y con el mismo cuerpo`, x.red === ref.red, (() => { let i = 0; while (i < ref.red.length && ref.red[i] === x.red[i]) i += 1; return `REF …${ref.red.slice(Math.max(0, i - 80), i + 160)}… RAMA …${x.red.slice(Math.max(0, i - 80), i + 160)}…`; })());
+        // Diferencia admitida, declarada: si el build probado trae VITE_LEG_COMERCIAL (se avisa al arnés con la
+        // misma variable), la tienda pide además leg_comercial_tienda, que la rama base no conoce. Es la única
+        // que se descuenta; cualquier otra diferencia (de más, de menos, de orden o de cuerpo) sigue fallando.
+        const admitidos = ADMITE_LEG_COMERCIAL ? x.red.filter((r) => /"rpc":"leg_comercial_tienda"/.test(r)) : [];
+        const rama = x.red.filter((r) => !admitidos.includes(r));
+        const resto = (a, b) => { const quedan = [...b]; return a.filter((r) => { const i = quedan.indexOf(r); if (i < 0) return true; quedan.splice(i, 1); return false; }); };
+        const soloRama = resto(rama, ref.red), soloRef = resto(ref.red, rama);
+        const mismoOrden = soloRama.length + soloRef.length > 0 || JSON.stringify(rama) === JSON.stringify(ref.red);
+        const lista = [
+          `base ${ref.red.length} pedidos · rama ${x.red.length}`,
+          `admitidos por VITE_LEG_COMERCIAL: ${admitidos.length ? admitidos.join(' ¦ ') : 'ninguno'}`,
+          `sólo en la rama (${soloRama.length}): ${soloRama.join(' ¦ ') || '—'}`,
+          `sólo en la base (${soloRef.length}): ${soloRef.join(' ¦ ') || '—'}`,
+          `orden: ${mismoOrden ? 'igual' : 'los mismos pedidos en otro orden'}`,
+        ];
+        fs.writeFileSync(path.join(OUT, `p9-pedidos-${vista}-${nombre.replace(/ /g, '-')}.txt`), [...lista, '', 'BASE:', ...ref.red, '', 'RAMA:', ...x.red, ''].join('\n'));
+        console.log(`INFO  ${tag} ${nombre}: pedidos al servidor · ${lista.join(' · ')}`);
+        if (ADMITE_LEG_COMERCIAL) check(`${tag} ${nombre}: la única diferencia admitida es leg_comercial_tienda (el build trae VITE_LEG_COMERCIAL y la base no lo conoce)`, admitidos.every((r) => r === '{"rpc":"leg_comercial_tienda","cuerpo":{"p_host":"HOST"}}'), admitidos.join(' ¦ '));
+        check(`${tag} ${nombre}: mismos pedidos al servidor, en el mismo orden y con el mismo cuerpo`, soloRama.length === 0 && soloRef.length === 0 && mismoOrden, lista.join(' · '));
         check(`${tag} ${nombre}: mismos hosts de terceros`, x.externas === ref.externas, `${x.externas} vs ${ref.externas}`);
         check(`${tag} ${nombre}: el pedido creado es idéntico`, x.pedido === ref.pedido);
         check(`${tag} ${nombre}: sin errores de página`, x.errores.length === 0, x.errores.join(' | '));

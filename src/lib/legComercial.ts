@@ -100,7 +100,37 @@ export function cuotasDeclaradas(label: string, leg: LegComercial | null): strin
 // ── Lectura diferida (una vez por carga de página) ──────────────────────────
 
 type Oyente = () => void;
-let estado: LegComercial | null = null;
+
+// Copia de la última respuesta, por host y sólo por la sesión de la pestaña (sessionStorage).
+// Por qué: la lectura es diferida, así que en cada página la leyenda llegaba cuando la tienda ya
+// estaba pintada y empujaba 48 px lo de abajo (salto de diseño medido en la ficha). Con la copia,
+// desde la segunda página de la visita la leyenda sale en el primer cuadro y no mueve nada.
+// La lectura diferida no cambia: se sigue haciendo una vez por carga y pisa la copia.
+// Es configuración pública del comercio (textos y tasas): no guarda nada del visitante.
+// Con la llave apagada no se lee ni se escribe nada.
+const CLAVE_COPIA = 'pc_leg_comercial';
+const claveCopia = (): string => `${CLAVE_COPIA}:${hostDeLaTienda()}`;
+
+function leerCopia(): LegComercial | null {
+  if (!LEG_COMERCIAL_ENABLED || typeof window === 'undefined') return null;
+  try {
+    const crudo = window.sessionStorage.getItem(claveCopia());
+    return crudo ? normalizarLegComercial(JSON.parse(crudo)) : null;
+  } catch {
+    return null; // sin almacenamiento o copia rota: como si no hubiera
+  }
+}
+
+function guardarCopia(crudo: unknown, valido: boolean): void {
+  try {
+    if (valido) window.sessionStorage.setItem(claveCopia(), JSON.stringify(crudo));
+    else window.sessionStorage.removeItem(claveCopia());
+  } catch {
+    /* sin almacenamiento: la tienda sigue igual, sólo que sin copia */
+  }
+}
+
+let estado: LegComercial | null = leerCopia();
 let pedido = false;
 const oyentes = new Set<Oyente>();
 
@@ -130,7 +160,10 @@ export function suscribirLegComercial(o: Oyente): () => void {
           const { data, error } = await supabase.rpc('leg_comercial_tienda', { p_host: hostDeLaTienda() });
           if (error) return;
           const v = normalizarLegComercial(data);
-          if (v) fijarLegComercial(v);
+          guardarCopia(data, v !== null);
+          // Si el servidor dice lo mismo que la copia no se avisa a nadie (no hay nada que repintar);
+          // si el comercio lo apagó, la copia se borra y la leyenda se va.
+          if (JSON.stringify(v) !== JSON.stringify(estado)) fijarLegComercial(v);
         } catch {
           /* falla cerrado: sin datos, la tienda queda como siempre */
         }
