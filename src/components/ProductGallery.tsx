@@ -68,11 +68,21 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
   const primeraFoto = useRef<string | undefined>(undefined);
   if (!VARIANTES_DE_FOTOS && primeraFoto.current === undefined) primeraFoto.current = items[activeIndex ?? 0]?.src ?? items[0]?.src ?? '';
   const [miniaturasListas, setMiniaturasListas] = useState(!VARIANTES_DE_FOTOS);
+  /**
+   * VIS-02 F3.3 (2): con la bandera prendida, TODAS las fotos que llegaron a ser la principal antes de montar las
+   * miniaturas. La principal pudo empezar a bajar una foto (el original, si es el ancho que eligió el navegador) y
+   * saltar a la del color antes de cargarla; la miniatura de esa primera foto también declara el ancho de la principal
+   * y reusa ese mismo archivo en vez de pedir aparte la copia chica.
+   */
+  const fotosPrincipales = useRef<Set<string>>(new Set());
   const habilitarMiniaturas = (fotoActiva: string | undefined) => {
     if (miniaturasListas) return;
     primeraFoto.current = fotoActiva ?? '';
+    if (fotoActiva) fotosPrincipales.current.add(fotoActiva);
     setMiniaturasListas(true);
   };
+  const comoPrincipal = (src: string) =>
+    VARIANTES_DE_FOTOS ? fotosPrincipales.current.has(src) : src === primeraFoto.current;
 
   useEffect(() => {
     if (typeof activeIndex === 'number') setIdx(activeIndex);
@@ -82,6 +92,8 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
   const safeIdx = items.length > 0 ? Math.min(idx, items.length - 1) : 0;
   const active = items[safeIdx] ?? null;
   const activeIsVideo = active?.kind === 'video';
+  // Mientras no hay miniaturas, cada foto que pasa por la principal queda anotada (Set: idempotente entre renders).
+  if (VARIANTES_DE_FOTOS && !miniaturasListas && active && !activeIsVideo) fotosPrincipales.current.add(active.src);
 
   // Al cambiar de slide, pausamos el video que estaba sonando.
   useEffect(() => {
@@ -179,8 +191,8 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
           transformWidth={160}
           width={80}
           height={96}
-          sizes={item.src === primeraFoto.current ? TAMANO_PRINCIPAL : TAMANO_MINIATURA}
-          proporcionCaja={item.src === primeraFoto.current ? 3 / 4 : 80 / 96}
+          sizes={comoPrincipal(item.src) ? TAMANO_PRINCIPAL : TAMANO_MINIATURA}
+          proporcionCaja={comoPrincipal(item.src) ? 3 / 4 : 80 / 96}
           className="h-full w-full object-cover"
         />
       )}
