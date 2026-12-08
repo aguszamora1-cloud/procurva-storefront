@@ -11,7 +11,7 @@ import path from 'node:path';
 const raiz = path.resolve(process.argv[2] || 'src');
 // Páginas que ya corren en un documento excluido: navegar entre ellas es seguro.
 const PERMITIDOS = new Set(['pages/Checkout.tsx', 'pages/CheckoutResult.tsx', 'pages/Resena.tsx']);
-const PATRON = /\bnavigate\s*\(\s*[`'"]\s*\/(?:checkout|resena|cuenta|mi-cuenta|login|registro)\b/i;
+const PATRON = /\bnavigate\s*\(\s*[`'"]\s*\/(?:checkout|resena|cuenta|mi-cuenta|login|registro|arrepentimiento|privacidad|solicitudes|baja)\b/i;
 
 const hallazgos = [];
 function recorrer(dir) {

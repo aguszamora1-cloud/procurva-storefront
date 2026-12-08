@@ -16,11 +16,17 @@ import { initDesignerFrame } from './lib/designerFrame';
 import { initPreviewInspect } from './lib/previewInspect';
 import { iniciarClarity } from './lib/clarity';
 import { capturarTokenVerificacion } from './lib/legal/tokenVerificacion';
+import { iniciarConsentimiento } from './lib/consent/estado';
 
 // LEG B1: el enlace de verificación de una solicitud trae un token de un solo uso.
 // Se saca de la URL antes que nada (atribución, Clarity, píxeles, router), para que
 // ninguna medición lo vea. Fuera de /solicitudes/verificar no hace nada.
 capturarTokenVerificacion();
+
+// LEG B2: gestor universal de consentimiento. Apagado por defecto (sin
+// VITE_LEG_CONSENT no hace nada). Prendido, le pregunta el modo al servidor antes
+// de que salga cualquier emisión: atribución, analítica y píxeles esperan la respuesta.
+iniciarConsentimiento();
 
 // Antes del router: la URL de aterrizaje (utm_*, fbclid...) se pierde en el primer
 // click de la SPA. La guardamos ya para atribuir el pedido a la campaña que lo trajo.

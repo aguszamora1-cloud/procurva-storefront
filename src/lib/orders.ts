@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import { getAttribution } from './attribution';
+import { vincularPedidoConsentimiento } from './consent/estado';
 import { assertRealVisit } from './previewGuard';
 import type { CartItem, StoreConfig } from './types';
 
@@ -362,6 +363,12 @@ export async function createCatalogOrder(
   }
   // id efectivo: el recién creado, o el del existente si hubo dedup.
   const effectiveOrderId = (dedupId as string) || orderId;
+
+  // LEG B2: ata el pedido a la elección de consentimiento vigente, para que el
+  // servidor decida el Purchase al confirmarse el pago. Llamada aparte y en
+  // segundo plano: el pedido ya está creado y no cambia. Con el gestor apagado
+  // (o si el visitante nunca eligió) no hace nada.
+  vincularPedidoConsentimiento(effectiveOrderId);
 
   // Auto-confirmación para plan PROFESIONAL: crea la orden real en el ERP al
   // momento de la creación (descuenta stock, registra el movimiento), sin

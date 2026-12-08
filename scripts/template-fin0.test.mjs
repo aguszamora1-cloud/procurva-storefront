@@ -364,6 +364,41 @@ const CLASSIC_APPROVED = {
   'src/pages/legal/comun.tsx': '2879323595be6d7236c99aeaf1b755323eee83ee9df084980b2ed1cd24110773',
   'src/pages/legal/DocumentoLegal.tsx': 'e2019cea419f834f35eab1fb16c1ab1a5fce307c2d5da05b04eb0acecf9c120a',
   'src/pages/legal/Solicitudes.tsx': 'a146a13773a76bb1e8a18231f6cd8c2cf9455fb481d8253821cb0b83f2ebf021',
+  // LEG B2 · gestor universal de consentimiento (trabajo autorizado por Agus, directiva del 08/12/2026;
+  // la revisión de cada diferencia queda para el PR). Todo detrás de VITE_LEG_CONSENT (apagado): con la
+  // llave apagada la tienda se comporta igual que B0 + B1 (e2e/leg-b2, paridad P9). Reemplaza los hashes
+  // de arriba de los archivos que B2 vuelve a tocar (la última clave es la que vale):
+  //  · Analytics, metaPixel, googleTag, tracking, serverEvents, attribution: cada emisor consulta
+  //    lib/consent antes de emitir; con el gestor apagado o en sombra hacen lo de siempre.
+  //  · clarity/consentimiento: lee los formatos 1 y 2 de pc_consent y no degrada el 2 (test:clarity 52/52).
+  //  · clarity/rutas: los formularios legales quedan fuera de Clarity.
+  //  · CapaPrivacidad, PieLegal, Footer, AvisoPrivacidadTarjeta: una sola capa (gestor o aviso de Clarity).
+  //  · orders: una llamada aparte, después de crear el pedido (vínculo con el consentimiento); CheckoutResult
+  //    la reintenta. main: inicia el consentimiento antes de la atribución. tokenVerificacion: acepta token y t.
+  // Pruebas: test:consent (72/72), e2e/leg-b2 (454/454), test:clarity (52/52), test:legal (30/30).
+  'src/components/Analytics.tsx': '694f49794099b03541f94e513780d665ec235531cc3a1d913b3f28601e3d2e36',
+  'src/components/AvisoPrivacidadTarjeta.tsx': '8e5abf91c2f902c9bc537f36c57873d15829ca184ae70180bf4a650e79b4e1a5',
+  'src/components/Footer.tsx': '2e922cc7bad690f1b9f939ae3df36d850a87ba5fe9cf65c79c45707b0f6f6ac6',
+  'src/components/consent/GestorConsentimiento.tsx': '9d4063282ba954e359abf7b218d9f61b9b3fd5a11d78764006b248f0a0f4650b',
+  'src/components/consent/GestorConsentimientoPanel.tsx': 'd816a25a59828052171e94c17a3aff9f0d7944bd404f4e48891fb73c49eb4401',
+  'src/components/consent/textos.ts': '28562507da02fc3efed922f88f2794759261f3ca9189a7ae832bf63406a9237c',
+  'src/components/legal/CapaPrivacidad.tsx': '88a6ea911fffb9972e97c46b439df84582d5fb037fc30d90c39ce49bc9258594',
+  'src/components/legal/PieLegal.tsx': '7cf450f3b6662b9a57d2c5b5cbce3744d9ac4ad59ccd9b8abb4a0010f3eecb4a',
+  'src/lib/attribution.ts': 'ac785fef25dccdd59f109c512fda77cfb3bb083b1f22b94c9fb47e4c140c30e4',
+  'src/lib/clarity/consentimiento.ts': '99a006451112a9217ee1b5921216b20eae4c82116ae615ddb5df647af2669036',
+  'src/lib/clarity/rutas.ts': '12f4321147e01db2a9af7e4568dc0a46c6e93b438b38541f3f0453abd23b47f1',
+  'src/lib/consent/bandera.ts': 'c0d6b8b8eafafc34eaaecee173a94748b0867cdd44bf64ae29ca57b036308fea',
+  'src/lib/consent/estado.ts': '952109005a925ab73eecb66c18035b4ce5e76a0a4ae6b4ef7c50b10adb7baa03',
+  'src/lib/consent/limpieza.ts': 'cc250c16d04a3c8c782f38119fe85526a8fa3e019d77e79dfee8e598ee33dc35',
+  'src/lib/googleTag.ts': 'fbc5b62561362c7261239a0df9b53ace38ea113f7b2b20f78a11558ecaab7749',
+  'src/lib/legal/tokenVerificacion.ts': '3280c3cf1818b51955f973ee6723eb0b483fbaab5ba7f2df66e8795e15778672',
+  'src/lib/metaPixel.ts': '24f062d8e656a338874c6c87fd739d4ddddaddadc068ef267c26ad31f2999c51',
+  'src/lib/orders.ts': '85a6b6b1a3eb1ba4d57dcd1daded89d2a16a38f3bd9c91e91e2a22dc81fd85f0',
+  'src/lib/serverEvents.ts': '2d783167e2a946c125c06e845785cfd0a733f959bfd2089068462301bfa2efd4',
+  'src/lib/tracking.ts': '4521aa3b8219a3da55ec279817bed7e879666bffa879d4da8fdb7235af17c8ca',
+  'src/main.tsx': '8855db5b77137a10ddb641d93146f4fd1ced4965639e3356d2e54ae1567c2394',
+  'src/pages/CheckoutResult.tsx': '10ba7164bcb759c7fad4e4222debb8a43ed9ffa213b0e90924b6b860ca7792dd',
+  // fin LEG B2
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

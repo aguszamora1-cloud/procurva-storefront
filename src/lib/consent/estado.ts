@@ -1,0 +1,382 @@
+// LEG B2 · Gestor universal de consentimiento: estado y decisión.
+//
+// Una sola fuente para TODAS las emisiones del navegador (Meta Pixel, etiqueta de
+// Google, analítica propia, atribución, Conversions API vía track-event). Cada
+// emisor pregunta `permitido(categoria)` antes de cargar, guardar o enviar.
+//
+// Modos (los publica el servidor en `leg_consent_config`, contrato LEG-B2 §3.1):
+//   apagado  la tienda se comporta como antes de B2: todo permitido, sin gestor.
+//   sombra   se muestra el gestor y se registra la elección, pero nada se corta.
+//   activo   sin una elección válida, vigente y concedida, la categoría no sale.
+//
+// Antes de conocer el modo (build prendido, respuesta en camino) nada sale: los
+// emisores esperan con `alResolverConsentimiento`. Así ningún píxel puede
+// adelantarse a la decisión en una tienda en modo activo.
+//
+// La elección vive en `pc_consent` (el mismo almacén de Clarity, formato 2). La
+// categoría `comportamiento` la sigue administrando lib/clarity sin cambios.
+
+import {
+  escucharConsentimientoExterno,
+  escribirRegistroConsentimiento,
+  leerRegistroConsentimiento,
+  VERSION_CONSENTIMIENTO_B2,
+  type Guardado,
+} from '@/lib/clarity/consentimiento';
+import { isPreviewMode } from '@/lib/previewMode';
+import { CONSENT_ENABLED } from './bandera';
+
+export type ModoConsentimiento = 'apagado' | 'sombra' | 'activo';
+/** Las que el visitante elige. `necesarias` no se guarda ni se envía. */
+export type CategoriaElegible = 'analitica' | 'comportamiento' | 'publicidad';
+export type OrigenEleccion = 'aviso' | 'preferencias' | 'revocacion';
+
+export interface ConfigConsentimiento {
+  modo: ModoConsentimiento;
+  /** Versión que espera el servidor; si no es la compilada, falla cerrado. */
+  version: number;
+  vigenciaMs: number;
+  analiticaPropia: 'requiere_consentimiento' | 'esencial';
+}
+
+/** Versión del gestor compilada en este bundle (contrato LEG-B2 §2, regla 5). */
+export const VERSION_GESTOR = VERSION_CONSENTIMIENTO_B2;
+const VIGENCIA_POR_DEFECTO_MS = 182 * 86_400_000;
+const ESPERA_CONFIG_MS = 4000;
+/** Último modo activo conocido: si el servidor no responde, se sigue fallando cerrado. */
+const CLAVE_MODO = 'pc_consent_modo';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const APAGADO: ConfigConsentimiento = {
+  modo: 'apagado',
+  version: VERSION_GESTOR,
+  vigenciaMs: VIGENCIA_POR_DEFECTO_MS,
+  analiticaPropia: 'requiere_consentimiento',
+};
+
+// Sin el techo de build el estado nace resuelto y apagado: ninguna espera, ninguna consulta.
+let config: ConfigConsentimiento | null = CONSENT_ENABLED ? null : APAGADO;
+let iniciado = false;
+const enEspera: Array<() => void> = [];
+const oyentes = new Set<() => void>();
+const TOPE_EN_ESPERA = 200;
+
+type Pedido = (fn: string, args: Record<string, unknown>, keepalive?: boolean) => Promise<unknown>;
+
+/** RPC pública por REST, sin crear el cliente: `keepalive` sobrevive a una recarga. */
+let pedir: Pedido = async (fn, args, keepalive = false) => {
+  const base = import.meta.env.VITE_SUPABASE_URL || '';
+  const llave = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+  const r = await fetch(`${base}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...(llave ? { apikey: llave, Authorization: `Bearer ${llave}` } : {}) },
+    body: JSON.stringify(args),
+    keepalive,
+  });
+  if (!r.ok) throw new Error(`rpc ${fn} ${r.status}`);
+  return r.json();
+};
+
+function host(): string {
+  return typeof window === 'undefined' ? '' : window.location.host.toLowerCase();
+}
+
+function avisar(): void {
+  for (const fn of [...oyentes]) {
+    try {
+      fn();
+    } catch {
+      /* un oyente no corta a los demás */
+    }
+  }
+}
+
+function resolver(nueva: ConfigConsentimiento): void {
+  const primera = config === null;
+  config = nueva;
+  try {
+    if (nueva.modo === 'activo') window.localStorage.setItem(CLAVE_MODO, 'activo');
+    else window.localStorage.removeItem(CLAVE_MODO);
+  } catch {
+    /* sin almacenamiento: cada documento vuelve a preguntar */
+  }
+  if (primera) {
+    const pendientes = enEspera.splice(0);
+    for (const fn of pendientes) {
+      try {
+        fn();
+      } catch {
+        /* una emisión nunca rompe la tienda */
+      }
+    }
+  }
+  avisar();
+}
+
+/** Valida la respuesta de `leg_consent_config`. Cualquier forma inesperada vale «apagado». */
+export function leerConfigConsentimiento(data: unknown): ConfigConsentimiento {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return APAGADO;
+  const d = data as Record<string, unknown>;
+  const modo = d.modo === 'sombra' || d.modo === 'activo' ? d.modo : 'apagado';
+  if (modo === 'apagado' || d.gestor !== true) return APAGADO;
+  const version = typeof d.version === 'number' && Number.isInteger(d.version) ? d.version : -1;
+  const dias = typeof d.vigencia_dias === 'number' && d.vigencia_dias >= 1 && d.vigencia_dias <= 400 ? d.vigencia_dias : 182;
+  return {
+    modo,
+    version,
+    vigenciaMs: dias * 86_400_000,
+    analiticaPropia: d.analitica_propia === 'esencial' ? 'esencial' : 'requiere_consentimiento',
+  };
+}
+
+function ultimoModoActivo(): boolean {
+  try {
+    return window.localStorage.getItem(CLAVE_MODO) === 'activo';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * main.tsx, antes de cualquier emisión. Sin el techo de build no hace nada. En una
+ * vista previa del ERP queda apagado (ahí ningún emisor trabaja).
+ *
+ * Si el servidor no responde: con un modo activo conocido de antes se sigue
+ * fallando cerrado; si no, la tienda queda como siempre (apagado). Una RPC
+ * inexistente (migración sin aplicar) es este último caso.
+ */
+export function iniciarConsentimiento(): void {
+  if (!CONSENT_ENABLED || iniciado || typeof window === 'undefined') return;
+  iniciado = true;
+  let enmarcada = true;
+  try {
+    enmarcada = window.parent !== window;
+  } catch {
+    /* acceso denegado: está enmarcada */
+  }
+  if (isPreviewMode() || enmarcada) {
+    config = APAGADO; // sin tocar el almacenamiento
+    return;
+  }
+  // Otra pestaña cambió la elección: los emisores de ésta se enteran.
+  escucharConsentimientoExterno(avisar);
+  const alFallar = () => {
+    if (config === null) resolver(ultimoModoActivo() ? { ...APAGADO, modo: 'activo' } : APAGADO);
+  };
+  const tope = window.setTimeout(alFallar, ESPERA_CONFIG_MS);
+  pedir('leg_consent_config', { p_host: host() })
+    .then((data) => {
+      window.clearTimeout(tope);
+      // Una respuesta tardía (después del tope) igual corrige el estado.
+      resolver(leerConfigConsentimiento(data));
+    })
+    .catch(() => {
+      window.clearTimeout(tope);
+      alFallar();
+    });
+}
+
+/** `null` mientras no se conoce el modo. */
+export function modoConsentimiento(): ModoConsentimiento | null {
+  return config ? config.modo : null;
+}
+
+export function consentimientoResuelto(): boolean {
+  return config !== null;
+}
+
+/** Modo activo: las emisiones dependen de la elección. */
+export function consentimientoActivo(): boolean {
+  return config?.modo === 'activo';
+}
+
+/** El servidor pide una versión que este bundle no conoce: no se puede registrar nada válido. */
+function versionCompatible(): boolean {
+  return !!config && config.version === VERSION_GESTOR;
+}
+
+/** ¿Se muestra el gestor (aviso y preferencias)? Sombra o activo, con versión compatible. */
+export function gestorDisponible(): boolean {
+  return !!config && config.modo !== 'apagado' && versionCompatible();
+}
+
+export function analiticaPropiaRequiereConsentimiento(): boolean {
+  return (config ?? APAGADO).analiticaPropia === 'requiere_consentimiento';
+}
+
+/** Elección vigente de una categoría, con la vigencia que publica el servidor. `null` = sin elegir. */
+export function eleccionVigente(categoria: CategoriaElegible, ahora = Date.now()): { estado: 'granted' | 'denied'; ts: number } | null {
+  const item = leerRegistroConsentimiento()?.c?.[categoria];
+  if (!item || (item.e !== 'granted' && item.e !== 'denied')) return null;
+  if (typeof item.ts !== 'number' || !Number.isFinite(item.ts)) return null;
+  if (item.ts > ahora + 60_000) return null;
+  if (ahora - item.ts > (config ?? APAGADO).vigenciaMs) return null;
+  return { estado: item.e, ts: item.ts };
+}
+
+/**
+ * ¿Puede salir AHORA una emisión de esta categoría?
+ *   sin resolver → no (se espera);  apagado o sombra → sí, como siempre;
+ *   activo → sólo con una elección concedida, vigente y de la versión del servidor.
+ */
+export function permitido(categoria: 'analitica' | 'publicidad'): boolean {
+  if (!config) return false;
+  if (config.modo !== 'activo') return true;
+  return versionCompatible() && eleccionVigente(categoria)?.estado === 'granted';
+}
+
+/** Corre `fn` ya si el modo está resuelto; si no, cuando se resuelva (como mucho ~4 s). */
+export function alResolverConsentimiento(fn: () => void): void {
+  if (config) {
+    fn();
+    return;
+  }
+  if (enEspera.length < TOPE_EN_ESPERA) enEspera.push(fn);
+}
+
+// Los eventos de los píxeles (fbq, gtag) que se disparan antes de conocer el modo
+// no se pierden: esperan a que components/Analytics haya instalado (o decidido no
+// instalar) los scripts, y recién ahí cada uno se evalúa con la elección vigente.
+// Con el build apagado no hay espera: salen en el acto, como siempre.
+let emisoresListos = !CONSENT_ENABLED;
+const enEsperaEmisores: Array<() => void> = [];
+
+/** Corre `fn` cuando los scripts de terceros ya se instalaron (o se decidió que no). */
+export function alInstalarEmisores(fn: () => void): void {
+  if (emisoresListos) {
+    fn();
+    return;
+  }
+  if (enEsperaEmisores.length < TOPE_EN_ESPERA) enEsperaEmisores.push(fn);
+}
+
+/** Lo llama components/Analytics después de instalar los scripts, con el modo ya resuelto. */
+export function marcarEmisoresListos(): void {
+  if (emisoresListos || !config) return;
+  emisoresListos = true;
+  for (const fn of enEsperaEmisores.splice(0)) {
+    try {
+      fn();
+    } catch {
+      /* una emisión nunca rompe la tienda */
+    }
+  }
+}
+
+/** Avisa cada cambio (modo resuelto, elección guardada, otra pestaña). Devuelve la baja. */
+export function suscribirConsentimiento(fn: () => void): () => void {
+  oyentes.add(fn);
+  return () => oyentes.delete(fn);
+}
+
+/** `pc_consent.id` para los eventos (track-event, storefront-track). Sólo con el gestor en uso. */
+export function idConsentimiento(): string | undefined {
+  if (!gestorDisponible()) return undefined;
+  const id = leerRegistroConsentimiento()?.id;
+  return typeof id === 'string' && UUID.test(id) ? id : undefined;
+}
+
+function nuevoId(): string {
+  try {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  } catch {
+    /* contexto sin randomUUID */
+  }
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Guarda la elección de `analitica` y `publicidad` en `pc_consent` (formato 2,
+ * creando el `id` la primera vez y conservando `comportamiento` con su fecha
+ * original) y la registra en el servidor. `comportamiento` se pasa sólo para el
+ * registro: en el navegador la guarda lib/clarity (aceptarClarity/rechazarClarity).
+ *
+ * La elección local vale de inmediato; el registro va en segundo plano.
+ */
+export function guardarEleccion(
+  eleccion: { analitica: boolean; publicidad: boolean; comportamiento: boolean },
+  origen: OrigenEleccion,
+  ahora = Date.now(),
+): void {
+  if (!gestorDisponible()) return;
+  const previo = leerRegistroConsentimiento();
+  const id = previo?.id && UUID.test(previo.id) ? previo.id : nuevoId();
+  const nuevo: Guardado = {
+    v: VERSION_CONSENTIMIENTO_B2,
+    id,
+    c: {
+      ...(previo?.c ?? {}),
+      analitica: { e: eleccion.analitica ? 'granted' : 'denied', ts: ahora },
+      publicidad: { e: eleccion.publicidad ? 'granted' : 'denied', ts: ahora },
+    },
+  };
+  escribirRegistroConsentimiento(nuevo);
+  void pedir(
+    'leg_consent_registrar',
+    {
+      p_host: host(),
+      p_sujeto: id,
+      p_version: VERSION_GESTOR,
+      p_categorias: { analitica: eleccion.analitica, comportamiento: eleccion.comportamiento, publicidad: eleccion.publicidad },
+      p_origen: origen,
+    },
+    true,
+  ).catch(() => {
+    /* el registro no bloquea la elección del navegador */
+  });
+  avisar();
+}
+
+const CLAVE_VINCULO = 'pc_consent_pedido_';
+
+/**
+ * Ata el pedido recién creado a la elección vigente (contrato §3.3). No toca el
+ * pedido: es una llamada aparte, en segundo plano. Sin `id` (el visitante nunca
+ * eligió) no hay nada que vincular: el servidor lo trata como sin consentimiento.
+ * Se reintenta una vez en la pantalla de resultado si la primera no llegó.
+ */
+export function vincularPedidoConsentimiento(pedidoId: string): void {
+  try {
+    const id = idConsentimiento();
+    if (!id || !UUID.test(pedidoId)) return;
+    if (window.sessionStorage.getItem(CLAVE_VINCULO + pedidoId) === '1') return;
+    void pedir('leg_consent_vincular_pedido', { p_host: host(), p_sujeto: id, p_pedido: pedidoId }, true)
+      .then((r) => {
+        if (r && typeof r === 'object' && (r as Record<string, unknown>).ok === true) {
+          try {
+            window.sessionStorage.setItem(CLAVE_VINCULO + pedidoId, '1');
+          } catch {
+            /* sin almacenamiento: se reintenta, el servidor acepta el primero */
+          }
+        }
+      })
+      .catch(() => {
+        /* se reintenta en /checkout/success */
+      });
+  } catch {
+    /* nunca romper el checkout */
+  }
+}
+
+/** Sólo para pruebas. */
+export function _usarPedidoConsentimiento(fn: Pedido): void {
+  pedir = fn;
+}
+/** Sólo para pruebas. */
+export function _fijarConfigConsentimiento(nueva: ConfigConsentimiento | null, emisores = true): void {
+  if (nueva) {
+    resolver(nueva);
+    if (emisores) marcarEmisoresListos();
+  } else {
+    emisoresListos = !CONSENT_ENABLED;
+    enEsperaEmisores.length = 0;
+    config = null;
+    iniciado = false;
+    enEspera.length = 0;
+  }
+}

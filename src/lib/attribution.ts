@@ -25,6 +25,8 @@
  * solo parámetros de campaña, click-ids y el host del referrer.
  */
 
+import { alResolverConsentimiento, consentimientoActivo, permitido, suscribirConsentimiento } from './consent/estado';
+
 const LAST_KEY = 'pc_attr_last';
 const FIRST_KEY = 'pc_attr_first';
 const WINDOW_DAYS = 28;
@@ -114,6 +116,28 @@ export function captureAttribution(): void {
 
     touch.landing = (window.location.pathname + window.location.search).slice(0, 500);
 
+    // LEG B2: el toque se lee YA (la URL de aterrizaje se pierde en el primer click),
+    // pero se guarda recién cuando la categoría `publicidad` lo permite: de
+    // inmediato con el gestor apagado; en modo activo, sólo si el visitante la
+    // acepta en este mismo documento. Mientras tanto vive en memoria.
+    alResolverConsentimiento(() => {
+      if (permitido('publicidad')) {
+        persistTouch(touch, tagged);
+        return;
+      }
+      const baja = suscribirConsentimiento(() => {
+        if (!permitido('publicidad')) return;
+        baja();
+        persistTouch(touch, tagged);
+      });
+    });
+  } catch {
+    /* nunca romper la tienda por atribución */
+  }
+}
+
+function persistTouch(touch: Touch, tagged: boolean): void {
+  try {
     const prevLast = readTouch(LAST_KEY);
     // Un referido sin parámetros no pisa un click de anuncio todavía vigente.
     const keepPrev = !tagged && prevLast !== null && isTagged(prevLast) && !isExpired(prevLast);
@@ -142,6 +166,9 @@ export function captureAttribution(): void {
  */
 export function getAttribution(): Record<string, unknown> | null {
   if (typeof window === 'undefined') return null;
+  // LEG B2: en modo activo, sin `publicidad` el pedido no lleva atribución ni los
+  // datos del navegador que sólo usa la Conversions API. El pedido no cambia.
+  if (consentimientoActivo() && !permitido('publicidad')) return null;
   try {
     const last = readTouch(LAST_KEY);
     const first = readTouch(FIRST_KEY);
@@ -169,11 +196,13 @@ export function getAttribution(): Record<string, unknown> | null {
 
 /** Click-id vigente (fbclid / ttclid) aunque ya no esté en la URL, para la CAPI. */
 export function getStoredClickId(key: 'fbclid' | 'ttclid'): string | undefined {
+  if (consentimientoActivo() && !permitido('publicidad')) return undefined; // LEG B2
   const last = readTouch(LAST_KEY);
   return last && !isExpired(last) ? last[key] : undefined;
 }
 
 /** Cookies del pixel de Meta, para que la CAPI matchee la misma sesión que el pixel. */
 export function getMetaCookies(): { fbp?: string; fbc?: string } {
+  if (consentimientoActivo() && !permitido('publicidad')) return {}; // LEG B2
   return { fbp: cookie('_fbp'), fbc: cookie('_fbc') };
 }

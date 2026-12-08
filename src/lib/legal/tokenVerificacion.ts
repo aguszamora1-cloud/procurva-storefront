@@ -30,7 +30,9 @@ export function extraerToken(pathname: string, search: string, enlace: EnlaceCon
   const { ruta, forma } = ENLACES[enlace];
   if (pathname.replace(/\/+$/, '').toLowerCase() !== ruta) return null;
   try {
-    const t = new URLSearchParams(search).get('t') ?? '';
+    // LEG B2: el servidor pasa de `t` a `token`; se aceptan los dos (gana `token`).
+    const q = new URLSearchParams(search);
+    const t = q.get('token') ?? q.get('t') ?? '';
     return forma.test(t) ? t.toLowerCase() : '';
   } catch {
     return '';

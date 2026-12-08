@@ -7,6 +7,7 @@ import { PolicyDialog } from './PolicyDialog';
 import { whatsappLink } from '@/lib/utils';
 import { useClarityDisponible } from '@/lib/clarity/useDisponible';
 import { abrirPreferenciasPrivacidad } from '@/lib/clarity/avisoPrivacidad';
+import { useGestorConsentimiento } from '@/components/consent/GestorConsentimiento';
 import { SILHOUETTE_CLASS, useLogoSilhouette } from '@/hooks/useLogoSilhouette';
 import { useStorePayments } from '@/hooks/useStorePayments';
 import { PieLegal } from './legal/PieLegal';
@@ -60,7 +61,9 @@ export function Footer() {
   const [openPolicy, setOpenPolicy] = useState<FooterPolicyKey | null>(null);
   const activePolicy = policies.find((p) => p.key === openPolicy) ?? null;
   // Clarity: sólo en los hosts habilitados por el servidor aparece el enlace para cambiar la elección.
-  const preferencias = useClarityDisponible();
+  // LEG B2: también con el gestor de consentimiento por categorías habilitado.
+  const gestorConsentimiento = useGestorConsentimiento() === 'gestor';
+  const preferencias = useClarityDisponible() || gestorConsentimiento;
 
   return (
     <footer className="bg-primary text-[var(--color-on-primary)]">

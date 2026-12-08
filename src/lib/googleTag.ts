@@ -12,6 +12,7 @@
  */
 
 import { currencyCode } from './regional';
+import { alInstalarEmisores, consentimientoActivo, permitido } from './consent/estado';
 
 /** IDs válidos de etiqueta de Google: GA4 (G-), Google Ads (AW-), etiqueta unificada (GT-). */
 const TAG_ID_RE = /^(G|AW|GT|DC)-[A-Z0-9]{4,20}$/;
@@ -31,8 +32,30 @@ declare global {
   }
 }
 
+/** Etiqueta de anuncios (Google Ads / Floodlight) y no de medición. */
+export function esEtiquetaDeAnuncios(id: string): boolean {
+  return /^(AW|DC)-/.test(id);
+}
+
+/**
+ * LEG B2: ¿puede cargarse y disparar la etiqueta de Google? Fuera del modo
+ * activo, como siempre (una vez conocido el modo). En modo activo, una etiqueta
+ * de anuncios pide `publicidad` y una de medición pide `analitica`.
+ */
+export function googlePermitido(id: string): boolean {
+  if (!consentimientoActivo()) return permitido('analitica');
+  return esEtiquetaDeAnuncios(id) ? permitido('publicidad') : permitido('analitica');
+}
+
+let etiquetaCargada = '';
+/** Analytics avisa qué etiqueta instaló (para decidir cada evento con su categoría). */
+export function registrarEtiquetaGoogle(id: string): void {
+  etiquetaCargada = id;
+}
+
 function getGtag(): Gtag | null {
   if (typeof window === 'undefined') return null;
+  if (!googlePermitido(etiquetaCargada)) return null; // LEG B2
   return typeof window.gtag === 'function' ? window.gtag : null;
 }
 
@@ -49,13 +72,16 @@ interface GoogleItem {
 }
 
 function trackGoogleEvent(name: string, params: Record<string, unknown>): void {
-  const gtag = getGtag();
-  if (!gtag) return;
-  try {
-    gtag('event', name, { currency: currencyCode(), ...params });
-  } catch {
-    /* un error de analytics nunca rompe la tienda */
-  }
+  // LEG B2: con el build apagado corre en el acto; si no, espera a conocer el modo.
+  alInstalarEmisores(() => {
+    const gtag = getGtag();
+    if (!gtag) return;
+    try {
+      gtag('event', name, { currency: currencyCode(), ...params });
+    } catch {
+      /* un error de analytics nunca rompe la tienda */
+    }
+  });
 }
 
 export function trackGoogleViewItem(p: { contentId: string; name: string; value: number }): void {

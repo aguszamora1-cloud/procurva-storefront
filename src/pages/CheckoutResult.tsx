@@ -4,6 +4,7 @@ import { CheckCircle2, Clock, XCircle, MessageCircle } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useStore } from '@/context/StoreProvider';
 import { flushPendingPurchase, peekPendingPurchaseOrderId } from '@/lib/metaPixel';
+import { alResolverConsentimiento, vincularPedidoConsentimiento } from '@/lib/consent/estado';
 import { supabase } from '@/lib/supabase';
 import { Seo } from '@/components/Seo';
 import { formatPrice, whatsappLink } from '@/lib/utils';
@@ -166,6 +167,13 @@ function CheckoutStatus({ variant }: { variant: Variant }) {
   useEffect(() => {
     if (variant === 'success') clear();
   }, [variant, clear]);
+
+  // LEG B2: si el vínculo pedido ↔ consentimiento no llegó al crear el pedido
+  // (se cortó la red antes de ir a la pasarela), se reintenta acá una vez.
+  useEffect(() => {
+    if (!orderId) return;
+    alResolverConsentimiento(() => vincularPedidoConsentimiento(orderId));
+  }, [orderId]);
 
   // Meta Pixel: disparamos Purchase si quedó una compra pendiente (la dejó el checkout
   // antes de redirigir a la pasarela) y SÓLO cuando la base confirma que ese pedido está

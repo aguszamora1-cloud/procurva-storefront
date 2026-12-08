@@ -14,6 +14,12 @@ const RUTAS_EXCLUIDAS = [
   '/mi-cuenta',
   '/login',
   '/registro',
+  // LEG B2: formularios con datos personales del visitante (arrepentimiento,
+  // solicitudes sobre datos, verificación por correo y baja de comunicaciones).
+  '/arrepentimiento',
+  '/privacidad',
+  '/solicitudes',
+  '/baja',
 ];
 
 // Claves en minúsculas; la comparación ignora mayúsculas (FBCLID, Fbclid…).

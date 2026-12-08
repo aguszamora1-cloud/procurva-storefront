@@ -1,6 +1,7 @@
 import { Suspense, lazy, useEffect, useSyncExternalStore } from 'react';
 import { useClarityDisponible } from '@/lib/clarity/useDisponible';
 import { useInfoLegal } from '@/lib/legal/fuente';
+import { useGestorConsentimiento } from '@/components/consent/GestorConsentimiento';
 import { hayPieLegal, registrarPieLegal, suscribirPieLegal } from '@/lib/legal/registroPie';
 
 // El contenido (marcado, ícono y estilos) baja aparte y sólo si hay algo que mostrar:
@@ -31,7 +32,9 @@ export function PieLegal({ plantilla, preferencias = true }: { plantilla: Planti
   const medicion = useClarityDisponible();
   const info = useInfoLegal();
 
-  const conPreferencias = preferencias && medicion;
+  // LEG B2: con el gestor por categorías, el enlace está en todas las tiendas que lo usan.
+  const gestor = useGestorConsentimiento() === 'gestor';
+  const conPreferencias = preferencias && (medicion || gestor);
   // Sin datos confirmados, sin documentos, sin bandeja y sin medición: nada (y nada se descarga).
   const hayAlgo = Boolean(info.vendedor) || info.documentos.length > 0 || info.solicitudes.habilitado || conPreferencias;
   if (!hayAlgo) return null;
