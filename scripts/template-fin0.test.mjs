@@ -416,13 +416,15 @@ const CLASSIC_APPROVED = {
   //    aceptación de novedades, la elección de consentimiento y su vínculo con un pedido siguen cortados.
   //  · GestorConsentimientoPanel: si el build no trae Clarity, el aviso no espera 2,5 s su respuesta (medido:
   //    el aviso era el elemento más grande de la pantalla y llegaba a los 3,7 s). Con Clarity en el build, igual que antes.
+  //    Segunda vuelta: el aviso entra transparente un cuadro (como el resto de la tienda), así el navegador
+  //    no lo puede tomar como el elemento más grande de la página (LCP). El corte de emisiones no depende de él.
   // Pruebas: test:leg-contratos (4/4 con LEG_ERP_DIR), test:legal, test:consent, test:leg-comercial, e2e/leg-integ.
   'src/lib/hostTienda.ts': '3768962dd8fbee3eef848d4863d2fecb21a23e8d98151a661cd004f9d9311f76',
   'src/lib/legal/fuente.ts': '3bf970214f225a151d245d747c665d671f8f541f099362453638132507966a50',
   'src/lib/consent/estado.ts': 'f2e6f441a9f89ffcf92ee5249deafa74788c4a061bec15bd9033bcb1806bf927',
   'src/lib/legComercial.ts': '6fe51e0f954ea0a723033879098d95854f87053c47fe7ad47661f5118ccb0d77',
   'src/lib/writeGuard.ts': 'bb06bc243cc19a925294c0cb5b5215f2a0da8fcf54f432e26af00ef3cacdb4ae',
-  'src/components/consent/GestorConsentimientoPanel.tsx': '851d67bebe404883b18cd8b2dac7156b2884072746fe8541df70fc0005e95787',
+  'src/components/consent/GestorConsentimientoPanel.tsx': '87097ea890d0c064d8606b2930019c0390764c225fb54635a6e9fd16c9d6dccb',
   // fin integración LEG
 };
 const contentHash = (file) =>

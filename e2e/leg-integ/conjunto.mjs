@@ -28,6 +28,8 @@
  *     scripts, almacenamiento, cookies, pedidos al servidor y pedido creado).
  *  J4 Rendimiento con todo prendido: CLS y LCP de inicio, ficha y checkout. Con BASE_PROD_OFF y
  *     BASE_PROD_TODO mide dos builds de producción (servir-dist.mjs; http://tienda.localhost:<puerto>).
+ *  J5 El corte de emisiones no depende de que el aviso esté pintado: con el panel bloqueado no sale
+ *     nada; al aceptar, sí (control).
  * Los textos son de prueba, no textos legales.
  */
 import fs from 'node:fs';
@@ -143,9 +145,10 @@ async function abrir(browser, vista, datos, base) {
   await ctx.addInitScript(() => {
     window.__cls = 0;
     window.__lcp = 0;
+    window.__lcpGestor = false;
     try {
       new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });
-      new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true });
+      new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__lcp = e.startTime; window.__lcpEl = e.element ? `${e.element.tagName.toLowerCase()}${e.element.closest?.('[data-leg]') ? '[leg]' : ''} ${Math.round(e.size)} px²` : '?'; if (e.element?.closest?.('[data-pc-gestor-consentimiento]')) window.__lcpGestor = true; } }).observe({ type: 'largest-contentful-paint', buffered: true });
     } catch { /* sin medición */ }
   });
   const page = await ctx.newPage();
@@ -318,6 +321,7 @@ try {
         check(`${tag} el gestor de consentimiento aparece sobre la plantilla`, await gestor.isVisible().catch(() => false));
         check(`${tag} una sola capa de privacidad`, (await page.locator('section[data-pc-aviso-privacidad]').count()) === 1);
         check(`${tag} el gestor entra en pantalla`, await gestor.evaluate((el) => { const r = el.getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 1 && r.top >= 0; }).catch(() => false));
+        await page.waitForTimeout(350); // termina la entrada del aviso
         await page.screenshot({ path: path.join(OUT, `j2-gestor-${s.nombre}-${vista}.png`) });
         await gestor.getByRole('button', { name: /^rechazar todo$/i }).click().catch(() => {});
         await gestor.waitFor({ state: 'hidden', timeout: 5000 }).catch(() => {});
@@ -384,7 +388,8 @@ try {
         const pasos = {};
         const foto = async (nombre) => {
           pasos[nombre] = await page.evaluate((b) => ({
-            marcado: (document.getElementById('root')?.innerHTML ?? '').split(b).join('BASE'),
+            // Reveal muestra cada bloque al entrar en pantalla; se compara ya revelado (no es contenido, es el instante de la foto).
+            marcado: (document.getElementById('root')?.innerHTML ?? '').split(b).join('BASE').split('translate-y-6 opacity-0').join('translate-y-0 opacity-100'),
             scripts: [...document.scripts].map((s) => (s.src ? new URL(s.src).host + (new URL(s.src).host === location.host ? '' : new URL(s.src).pathname) : `inline:${s.id || s.type || ''}`)).filter((s) => !s.startsWith(location.host)).sort(),
             local: Object.keys(localStorage).sort(),
             sesion: Object.keys(sessionStorage).sort(),
@@ -417,6 +422,31 @@ try {
       info(`${tag} ${main.red.length} pedidos al servidor comparados · terceros: ${main.externas.join(', ') || 'ninguno'}`);
     }
 
+    // ── J5 · El corte de emisiones no depende de que el aviso esté pintado ───────
+    if (corre('J5')) {
+      const tag = `[J5 · ${vista}]`;
+      const paseo = async ({ sinPanel = false, aceptar = false } = {}) => {
+        const { ctx, page, log, pedidos } = await abrir(browser, vista, tienda(), B.todo);
+        // Se registra después del simulador: gana esta ruta. El panel del aviso no llega nunca.
+        if (sinPanel) await ctx.route(/GestorConsentimientoPanel/, (r) => r.abort());
+        await ir(page, `${B.todo}/`, 2500);
+        const gestor = page.locator(GESTOR);
+        if (aceptar) { await gestor.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {}); await gestor.getByRole('button', { name: /^aceptar todo$/i }).click().catch(() => {}); }
+        await ir(page, `${B.todo}/producto/${producto.id}`, 2500);
+        const r = { gestor: await gestor.count(), externas: [...log.externas].sort(), track: de(pedidos, 'fn', 'track-event').length, config: de(pedidos, 'rpc', 'leg_consent_config').length };
+        await ctx.close();
+        return r;
+      };
+      const sin = await paseo({ sinPanel: true });
+      check(`${tag} con el panel del aviso bloqueado, el aviso no se pinta`, sin.gestor === 0, String(sin.gestor));
+      check(`${tag} con el panel bloqueado la tienda igual pidió la configuración de consentimiento`, sin.config >= 1, String(sin.config));
+      check(`${tag} con el panel bloqueado: ni Meta, ni Google, ni eventos al servidor`, sin.externas.length === 0 && sin.track === 0, `${sin.externas.join(',')} · track ${sin.track}`);
+      const con = await paseo();
+      check(`${tag} con el aviso pintado y sin elegir: el mismo corte`, con.gestor === 1 && con.externas.length === 0 && con.track === 0, `gestor ${con.gestor} · ${con.externas.join(',')} · track ${con.track}`);
+      const acepta = await paseo({ aceptar: true });
+      check(`${tag} control: al aceptar todo sí salen Meta y Google (la prueba ve las emisiones)`, acepta.externas.includes('connect.facebook.net') && acepta.externas.includes('www.googletagmanager.com'), acepta.externas.join(','));
+    }
+
     // ── J4 · Rendimiento con todo prendido ────────────────────────────────────
     if (corre('J4')) {
       const medir = async (base, ruta, preparar) => {
@@ -427,18 +457,22 @@ try {
           await page.goto(`${base}${ruta}`);
           await quieto(page, 5200); // pasa el tope de ocio (4 s) de las lecturas diferidas
           if (!(await page.locator('#root').innerText()).match(/Remera de prueba|Finalizar compra/i)) throw new Error(`J4: ${base}${ruta} no mostró la tienda: ${(await page.locator("#root").innerText()).slice(0, 120)}`);
-          muestras.push(await page.evaluate(() => ({ cls: Math.round(window.__cls * 1000) / 1000, lcp: Math.round(window.__lcp) })));
+          muestras.push(await page.evaluate(() => ({ cls: Math.round(window.__cls * 1000) / 1000, lcp: Math.round(window.__lcp), el: window.__lcpEl || 'sin candidato', gestorLcp: window.__lcpGestor, gestor: document.querySelectorAll('section[data-pc-gestor-consentimiento]').length })));
           await ctx.close();
         }
         muestras.sort((a, b) => a.lcp - b.lcp);
-        return { lcp: muestras[1].lcp, cls: Math.max(...muestras.map((m) => m.cls)) };
+        return { lcp: muestras[1].lcp, que: muestras.map((m) => `${m.lcp} ms ${m.el}`).join(' | '), cls: Math.max(...muestras.map((m) => m.cls)), gestorLcp: muestras.some((m) => m.gestorLcp), gestor: muestras.filter((m) => m.gestor > 0).length };
       };
       const conCarrito = async (page, base) => { await agregar(page, base); };
       for (const [nombre, ruta, prep] of [['inicio', '/', null], ['ficha', `/producto/${producto.id}`, null], ['checkout', '/checkout', conCarrito]]) {
         const off = await medir(B.prodOff || B.off, ruta, prep);
         const on = await medir(B.prodTodo || B.todo, ruta, prep);
         info(`[J4 · ${nombre} · ${vista}] apagado: LCP ${off.lcp} ms, CLS ${off.cls} · todo prendido: LCP ${on.lcp} ms, CLS ${on.cls}`);
+        info(`[J4 · ${nombre} · ${vista}] elemento del LCP por muestra · apagado: ${off.que} · prendido: ${on.que}`);
         check(`[J4 · ${nombre} · ${vista}] CLS con todo prendido <= 0,05 (y no más de 0,02 sobre apagado)`, on.cls <= 0.05 && on.cls <= off.cls + 0.02, `${on.cls} vs ${off.cls}`);
+        // El aviso tiene que haber estado en pantalla (salvo en el checkout, donde no aparece solo) y no ser nunca candidato.
+        if (nombre !== 'checkout') check(`[J4 · ${nombre} · ${vista}] el gestor estuvo en pantalla en las 3 muestras`, on.gestor === 3, `${on.gestor}/3`);
+        check(`[J4 · ${nombre} · ${vista}] el gestor no fue candidato a LCP en ninguna muestra`, !on.gestorLcp);
         check(`[J4 · ${nombre} · ${vista}] el LCP no empeora más de 250 ms contra apagado (${B.prodOff ? 'build de producción' : 'vite de desarrollo'}, mediana de 3)`, on.lcp <= off.lcp + 250, `${on.lcp} vs ${off.lcp}`);
       }
     }

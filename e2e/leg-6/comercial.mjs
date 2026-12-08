@@ -115,7 +115,10 @@ async function instalarLeg(ctx, respuesta) {
 }
 
 const quieto = async (page) => { await page.waitForLoadState('networkidle').catch(() => {}); await page.waitForTimeout(1500); };
-const marcado = (page, base) => page.evaluate(() => document.getElementById('root')?.innerHTML ?? '').then((h) => h.split(base).join('BASE'));
+// Reveal (components/Reveal.tsx) muestra cada bloque cuando entra en pantalla: si la foto del marcado cae justo
+// en ese instante, main y la rama difieren en 2 caracteres sin que cambie el contenido. Se compara ya revelado.
+const REVELADO = (h) => h.split('translate-y-6 opacity-0').join('translate-y-0 opacity-100');
+const marcado = (page, base) => page.evaluate(() => document.getElementById('root')?.innerHTML ?? '').then((h) => REVELADO(h.split(base).join('BASE')));
 const legs = (page) => page.locator('[data-leg]').count();
 
 async function irFicha(page, base) { await page.goto(`${base}/producto/${producto.id}`); await quieto(page); }

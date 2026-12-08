@@ -40,6 +40,9 @@ const CSS = `
 .pcg .pcg-nota{display:none;margin-top:8px;font-size:calc(12px*var(--font-scale,1));color:var(--color-muted-aa,var(--color-muted,rgba(0,0,0,.72)))}
 @media (min-width:640px){.pcg .pcg-nota{display:block}}
 @media (prefers-reduced-motion:reduce){.pcg .pcg-sw,.pcg .pcg-sw::after{transition:none}}
+.pcg{transition:opacity .16s ease-out}
+.pcg[data-pc-entra="0"]{opacity:0}
+@media (prefers-reduced-motion:reduce){.pcg{transition:none}}
 `;
 
 type Eleccion = Record<CategoriaElegible, boolean>;
@@ -204,6 +207,22 @@ function Tarjeta({ categorias, capa2, reabierto, eleccion, ultima, onCapa2, onCa
     };
   }, []);
 
+  // Entrada: el primer cuadro se pinta transparente y recién en el siguiente aparece.
+  // No es adorno. La tienda entera entra con un fundido, y el navegador no cuenta como
+  // «elemento más grande» (LCP) lo que se pintó por primera vez transparente: si en ese
+  // cuadro la foto principal queda afuera, el texto del aviso pasaba a ser el LCP de la
+  // página. Entrando igual que el resto, el aviso no puede serlo en ninguna página.
+  // No demora nada más: el corte de emisiones vive en lib/consent/estado y no depende
+  // de que esta tarjeta esté pintada. Es `position: fixed`: no mueve el contenido.
+  const [entro, setEntro] = useState(false);
+  useEffect(() => {
+    let b = 0;
+    const a = requestAnimationFrame(() => { b = requestAnimationFrame(() => setEntro(true)); });
+    // Pestaña en segundo plano: ahí no hay cuadros; que igual termine visible.
+    const t = window.setTimeout(() => setEntro(true), 400);
+    return () => { cancelAnimationFrame(a); cancelAnimationFrame(b); window.clearTimeout(t); };
+  }, []);
+
   // Reabierto desde el pie: el foco va a la tarjeta (teclado y lectores de pantalla).
   useEffect(() => {
     if (reabierto) ref.current?.focus();
@@ -223,6 +242,7 @@ function Tarjeta({ categorias, capa2, reabierto, eleccion, ultima, onCapa2, onCa
         tabIndex={-1}
         data-pc-aviso-privacidad=""
         data-pc-gestor-consentimiento={capa2 ? 'preferencias' : 'aviso'}
+        data-pc-entra={entro ? '1' : '0'}
         style={{ ['--pcp-barra' as string]: `${barra}px` }}
         onKeyDown={(e) => {
           if (e.key === 'Escape' && onCerrar) onCerrar();

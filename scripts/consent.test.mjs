@@ -706,3 +706,19 @@ test('integración: sin Clarity en el build el gestor no espera su respuesta (ap
   assert.match(panel, /const CLARITY_EN_EL_BUILD = leerConfigClarity\(import\.meta\.env[^)]*\)\.habilitado;/);
   assert.match(panel, /useState\(\(\) => estadoLlaveClarity\(\) !== 'sin_respuesta' \|\| !CLARITY_EN_EL_BUILD\)/);
 });
+
+test('integración: el aviso entra transparente (no puede ser el elemento más grande de la página) y el corte no depende de él', () => {
+  const panel = src('src/components/consent/GestorConsentimientoPanel.tsx');
+  // Primer cuadro transparente, visible recién en el siguiente; con tope por si la pestaña no pinta.
+  assert.match(panel, /\.pcg\[data-pc-entra="0"\]\{opacity:0\}/);
+  assert.match(panel, /data-pc-entra=\{entro \? '1' : '0'\}/);
+  assert.match(panel, /requestAnimationFrame\(\(\) => \{ b = requestAnimationFrame\(\(\) => setEntro\(true\)\); \}\)/);
+  assert.match(panel, /window\.setTimeout\(\(\) => setEntro\(true\), 400\)/);
+  assert.match(panel, /@media \(prefers-reduced-motion:reduce\)\{\.pcg\{transition:none\}\}/);
+  // El corte de emisiones vive en lib/consent y no conoce la interfaz: ni importa componentes ni mira el DOM del aviso.
+  for (const f of ['src/lib/consent/estado.ts', 'src/lib/consent/bandera.ts', 'src/lib/consent/limpieza.ts']) {
+    const lib = src(f);
+    assert.doesNotMatch(lib, /from ['"][^'"]*components\//, `${f} no importa componentes`);
+    assert.doesNotMatch(lib, /data-pc-gestor-consentimiento|data-pc-entra|data-pc-aviso-privacidad/, `${f} no mira el aviso`);
+  }
+});
