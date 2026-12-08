@@ -1,6 +1,9 @@
 import { formatPrice } from '@/lib/utils';
 import type { Product } from '@/lib/types';
 import { useTplPrice } from './commerce';
+import { LegPrecio } from '@/components/LegComercial';
+import { useLegComercial } from '@/hooks/useLegComercial';
+import { cuotasDeclaradas } from '@/lib/legComercial';
 
 /**
  * Precio con los datos reales (contado / tarjeta / tachado / cuotas). El marcado
@@ -21,6 +24,8 @@ export function PriceView({
   showInstallments?: boolean;
 }) {
   const p = useTplPrice(product, { color, size });
+  // LEG-6: sin configuración del comercio `leg` es null y el marcado queda igual.
+  const leg = useLegComercial();
   // `cls` puede traer modificadores ("mo-price mo-price--pdp"): las partes usan
   // sólo la clase base, y los modificadores van en el contenedor.
   const root = cls;
@@ -48,7 +53,10 @@ export function PriceView({
           {formatPrice(p.small)} {p.smallLabel}
         </p>
       )}
-      {showInstallments && p.installments && <p className={`${cls}__inst`}>{p.installments}</p>}
+      {showInstallments && p.installments && <p className={`${cls}__inst`}>{cuotasDeclaradas(p.installments, leg)}</p>}
+      {leg && !/--(mini|pick)/.test(root) && (
+        <LegPrecio precio={p.big} tasas={showInstallments && Boolean(p.installments)} className={`${cls}__inst`} />
+      )}
     </div>
   );
 }

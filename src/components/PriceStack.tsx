@@ -4,6 +4,10 @@ import { getPriceInfo, installmentsLabel, listPriceInfo } from '@/lib/utils';
 import { effectivePriceDisplay } from '@/lib/payMethods';
 import type { Product } from '@/lib/types';
 import { PriceHierarchy, type PriceVariant } from './PriceHierarchy';
+import { LegPrecio } from './LegComercial';
+import { useLegComercial } from '@/hooks/useLegComercial';
+import { cuotasDeclaradas } from '@/lib/legComercial';
+import { resolvePricePair } from '@/lib/utils';
 
 interface Props {
   product: Pick<Product, 'id' | 'categories' | 'retail_price' | 'retail_price_card' | 'retail_price_transfer' | 'compare_at_price'> & {
@@ -37,6 +41,7 @@ interface Props {
 export function PriceStack({ product, variant = 'card', color, size }: Props) {
   const config = useStore();
   const { priceFor } = usePromotions();
+  const leg = useLegComercial();
   // Con talle elegido, el precio es el de ESA variante (talle y color). Sin talle, `listPriceInfo`
   // baja todo al talle más barato y marca `fromPrice` para anteponer "Desde"
   // (sólo cuando el producto tiene precio por talle; si no, no cambia nada).
@@ -57,9 +62,10 @@ export function PriceStack({ product, variant = 'card', color, size }: Props) {
   const hasCashDiscount = shownCash != null && shownCash > 0 && shownCash < shownCard && cashDiscountPct > 0;
 
   // 'compact' (filas chicas) nunca muestra cuotas, no entran.
-  const installments = variant !== 'compact' && hasCard ? installmentsLabel(config, cardPrice) : '';
+  // LEG-6: «sin interés» sólo si el comercio no declaró que sus cuotas tienen costo (sin esa declaración queda igual).
+  const installments = variant !== 'compact' && hasCard ? cuotasDeclaradas(installmentsLabel(config, cardPrice), leg) : '';
 
-  return (
+  const precios = (
     <PriceHierarchy
       cash={hasCashDiscount ? (shownCash as number) : null}
       card={shownCard}
@@ -74,5 +80,20 @@ export function PriceStack({ product, variant = 'card', color, size }: Props) {
       variant={variant}
       pricePrefix={fromPrice ? 'Desde' : ''}
     />
+  );
+  // LEG-6: sin configuración del comercio (lo normal) el marcado es exactamente el de siempre.
+  if (!leg || variant === 'compact') return precios;
+  const display = effectivePriceDisplay(config);
+  const pair = resolvePricePair({ priceDisplay: display, priceEmphasis: config.priceEmphasis, cashLabel: config.cashLabel }, hasCashDiscount ? shownCash : null, shownCard);
+  return (
+    // Un solo bloque: el espaciado del contenedor (ficha, tarjeta) lo sigue viendo como una pieza.
+    <div>
+      {precios}
+      <LegPrecio
+        precio={pair.big}
+        tasas={display !== 'contado' && Boolean(installments)}
+        className={variant === 'detail' ? 'mt-1.5 text-[calc(13px_*_var(--font-scale,1))] leading-snug text-muted' : 'mt-1 text-[calc(11px_*_var(--font-scale,1))] leading-snug text-muted md:text-[calc(12px_*_var(--font-scale,1))]'}
+      />
+    </div>
   );
 }

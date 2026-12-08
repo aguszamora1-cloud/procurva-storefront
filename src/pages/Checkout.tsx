@@ -33,6 +33,9 @@ import { carrierWithAgency, correoPostalCode, type CorreoAgency } from '@/lib/mi
 import { PREVIEW_BLOCKED_MESSAGES, usePreviewProtected } from '@/lib/previewGuard';
 import { borrarDatos, guardarAlComprar, leerDatos } from '@/lib/datosRecordados';
 import { RecordarDatos } from '@/components/RecordarDatos';
+import { CasillaNovedades, LegPrecio } from '@/components/LegComercial';
+import { useLegComercial } from '@/hooks/useLegComercial';
+import { cuotasDeclaradas, registrarAceptacion, tasasFinanciacion } from '@/lib/legComercial';
 
 /**
  * Mensaje en español para cada código de error de cupón que puede lanzar la RPC.
@@ -221,6 +224,9 @@ export function Checkout() {
   // «Recordar mis datos en este dispositivo»: desmarcada salvo que el comprador ya
   // lo haya elegido antes (y siga vigente).
   const [recordar, setRecordar] = useState(datosIniciales.recordado);
+  // LEG-6: casilla aparte (sin marcar) para recibir novedades. Sin configuración, no existe.
+  const leg = useLegComercial();
+  const [aceptaNovedades, setAceptaNovedades] = useState(false);
   const [hayRecuerdo, setHayRecuerdo] = useState(datosIniciales.recordado);
   const [datosBorrados, setDatosBorrados] = useState(false);
   const borrarDatosGuardados = () => {
@@ -893,6 +899,12 @@ export function Checkout() {
         floor,
       }, recordar);
 
+      // LEG-6: si marcó la casilla, se registra aparte y DESPUÉS del pedido. No lo frena ni lo cambia.
+      if (aceptaNovedades) {
+        void registrarAceptacion('email', form.email, 'checkout');
+        void registrarAceptacion('whatsapp', form.phone, 'checkout');
+      }
+
       // El uso del cupón (incrementar current_uses + fila de tracking en
       // ecommerce_coupon_uses) ahora lo hace la RPC create_catalog_order_dedup
       // server-side, en la misma transacción que inserta el pedido. Si el cupón
@@ -1197,6 +1209,8 @@ export function Checkout() {
         <span className="text-[calc(14px_*_var(--font-scale,1))] font-medium text-text">Total</span>
         <span className="text-[calc(22px_*_var(--font-scale,1))] font-medium text-text">{formatPrice(orderTotal)}</span>
       </div>
+      {/* LEG-6: leyenda sobre los productos (sin envío ni packaging). Sin configuración no dibuja nada. */}
+      <LegPrecio precio={Math.max(0, itemsSubtotal - discountAmount)} className="mt-1 text-right text-[calc(12px_*_var(--font-scale,1))] leading-snug text-muted" />
     </div>
   );
 
@@ -1246,6 +1260,9 @@ export function Checkout() {
             borrado={datosBorrados}
             onBorrar={borrarDatosGuardados}
           />
+
+          {/* LEG-6: permiso aparte para novedades. Solo existe si el comercio lo activó y hay texto aprobado. */}
+          <CasillaNovedades id="leg-novedades-checkout" className="mt-4" checked={aceptaNovedades} onChange={setAceptaNovedades} />
 
           {/* 2. Entrega — retiro en el local + envío a domicilio (gateado por CP) */}
           <div className="mt-9">
@@ -1497,8 +1514,17 @@ export function Checkout() {
                       ? // Mismas cuotas que la ficha y la portada (installmentsOffer): sólo
                         // las que guardó el comercio. Sin número guardado, el 3 por defecto
                         // no se anuncia; en 0 eligió no anunciar financiación.
-                        cardOffer?.text ||
-                        (cardOffer && cardOffer.count > 1 ? `Hasta ${cardOffer.count} cuotas sin interés` : 'Pago con tarjeta')
+                        // LEG-6: si el comercio declaró que sus cuotas tienen costo, no se
+                        // dice «sin interés» y se suman el CFT y la TEA que cargó. Sin esa
+                        // declaración, el texto queda igual.
+                        [
+                          cuotasDeclaradas(
+                            cardOffer?.text ||
+                              (cardOffer && cardOffer.count > 1 ? `Hasta ${cardOffer.count} cuotas sin interés` : 'Pago con tarjeta'),
+                            leg,
+                          ),
+                          cardOffer ? tasasFinanciacion(leg) : '',
+                        ].filter(Boolean).join(' · ')
                       : m === 'mp_cuenta'
                         ? 'Pagás con tu saldo de Mercado Pago'
                         : m === 'gocuotas'

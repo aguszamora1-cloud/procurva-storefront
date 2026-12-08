@@ -19,6 +19,8 @@ import { useProduct } from '@/hooks/useProduct';
 import { useHomeSections } from '@/hooks/useHomeSections';
 import { useStorePayments } from '@/hooks/useStorePayments';
 import { installmentsOffer } from '@/lib/payMethods';
+import { useLegComercial } from '@/hooks/useLegComercial';
+import { cuotasDeclaradas } from '@/lib/legComercial';
 import { useCategories } from '@/hooks/useCategories';
 import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
@@ -71,7 +73,9 @@ import './momentum.css';
 function useBenefits() {
   const c = useStore();
   const offer = installmentsOffer(c);
-  const offerKey = offer ? `${offer.count}|${offer.text}` : '';
+  // LEG-6: «sin interés» sólo si el comercio no declaró que sus cuotas tienen costo.
+  const leg = useLegComercial();
+  const offerKey = offer ? `${offer.count}|${offer.text}|${leg?.financiacion ? (leg.financiacion.sinInteres ? 's' : 'c') : ''}` : '';
   return useMemo(() => {
     const list: { key: string; icon: ReactNode; title: string; text: string }[] = [];
     if (c.freeShippingFrom > 0)
@@ -79,8 +83,8 @@ function useBenefits() {
     if (offer)
       list.push(
         offer.text
-          ? { key: 'cuotas', icon: <CreditCard />, title: offer.text, text: '' }
-          : { key: 'cuotas', icon: <CreditCard />, title: `${offer.count} cuotas sin interés`, text: 'con tarjeta de crédito' },
+          ? { key: 'cuotas', icon: <CreditCard />, title: cuotasDeclaradas(offer.text, leg), text: '' }
+          : { key: 'cuotas', icon: <CreditCard />, title: cuotasDeclaradas(`${offer.count} cuotas sin interés`, leg), text: 'con tarjeta de crédito' },
       );
     return list;
     // eslint-disable-next-line react-hooks/exhaustive-deps

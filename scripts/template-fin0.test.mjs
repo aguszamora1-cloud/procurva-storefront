@@ -252,7 +252,7 @@ const CLASSIC_APPROVED = {
   'src/hooks/useTierPurchase.ts': '3dcb410a9350160ddd8f28b9a9cd7927dc794cfde510d7617d1de5552a894638', // 05/12: 75b23ce + c9e7c8c (#40)
   'src/pages/ProductDetail.tsx': '50812144ad514810a27bfcc64002e80ffbe48673b4a2b74f5655e23b609355bc', // 05/12: a110134 + c9e7c8c (#40)
   'src/components/TrustBadges.tsx': '0bba8e56b7e46a565830feb59ca727e9382d3396a4a85f373fc5cda2f8e5bc6c',
-  'src/components/PriceStack.tsx': '8f795069fd3f88ee1826a1a60288179aaac26edc127bbb60a7ee9f6f04322e79', // 05/12: bd6af7e + c9e7c8c (#40)
+  'src/components/PriceStack.tsx': 'aa9d4234f3e3ef7172776ef31143853e49088f9900547476b24b2475be14baf1', // 05/12: bd6af7e + c9e7c8c (#40) // + LEG-6 (pendiente de aprobación)
   'src/lib/productLayoutPlan.ts': '73978dd8a5bfc76a4ccc60d32bec893d4bed1d514b1271f1d5628a93ecd87617',
   // De main (PR #33 Clarity y #34), idénticos a origin/main 617354b.
   'src/App.tsx': '5747f11c704643373a4e6abd20647d347e7e6ae4ea98fb497e1ccaf1f9da165d',
@@ -262,7 +262,7 @@ const CLASSIC_APPROVED = {
   'src/components/AvisoPrivacidadTarjeta.tsx': 'f0b1ee55c1d0c7180e721ad94a04d618c0a789e92ba20a15257a97482a2f6a33',
   'src/components/ClarityLoader.tsx': '63a47474c76f9455c1ba836ba514f6956db208d3275c5e87a8ac9c0f9d060efd',
   'src/components/CouponChip.tsx': '9cf98c251b0c7951f865024b4c17e1585994519bc319acaba0a17a76d79b7e17', // 05/12: 3e79d53 + c9e7c8c (#40)
-  'src/components/NewsletterPopup.tsx': 'de4b51fa44fd04d141daa22ef2ed375fe24e2c1f9fdf3cb358fdffa34f2aff64',
+  'src/components/NewsletterPopup.tsx': '1446b26bf86724336fd689b914061029b835eaa323770744d63b51e413d4b553', // + LEG-6 (pendiente de aprobación)
   'src/components/ShippingCalculator.tsx': '2a6589740df9d70e0cdc2a29404d0473a6f3167e015d767f798e091a86e1b128',
   'src/components/SizeFinder.tsx': 'd976973b30bc5e92860083abf54374e6447ffda394022e91b88c64d4f2ec87b3',
   'src/components/VirtualTryOn.tsx': '18a30e4d280f49e692a36f21f014d797f6494389b8a9a7310b58acfa30278c7c',
@@ -302,7 +302,7 @@ const CLASSIC_APPROVED = {
   // (aprobado por Agus el 05/12/2026). Apagada, cada vista es idéntica a lo publicado (f2-validacion: 32 de 32 y
   // checkout 6 de 6). Los que ya estaban arriba (categorías, ProductList, StoreProvider, Checkout) se actualizaron
   // ahí. OrderBumpOffer y StoreProvider llevan además el contenido de main al 38e8be1.
-  'src/components/CartDrawer.tsx': '26e86fcbd0c899c1e1542dfaeafa5c712c7c51a0f5efdbe82f95ae85b629b8a7',
+  'src/components/CartDrawer.tsx': 'fd3ed92a509c07485f3e8c610909a9d6d27779450a6924b75ef6bca6bad90014', // + LEG-6 (pendiente de aprobación)
   'src/components/ComplementaryBlock.tsx': 'c5691641c9a429878d2d299709c81e9b94d62fcfb66b874424eb4cfd638be284',
   'src/components/FotoMiniatura.tsx': 'cfe71c43934fc77d055a08cf60075ee3f5838767bc5bc0659e077a3c44fba4a3',
   'src/components/OrderBumpOffer.tsx': '74b49c06cc52b39caa8d358ae56b57c5be42c4463ee7cdd03b6ba4408c299a5b',
@@ -329,13 +329,22 @@ const CLASSIC_APPROVED = {
   // guardado condicionado (antes 06f2fc5c…cb47625); CartContext = + limpieza diferida.
   // Revisión de Agus (06/12): datos viejos sólo con compra en curso comprobable, vencidos
   // fuera, visitar no renueva. Pruebas: test:datos-recordados (12/12), e2e/leg-a1 (90/90).
-  'src/pages/Checkout.tsx': 'b39d68555dc556b5590bfcbde5c5ee153a38e2833ed96d981f72719940d69b01',
+  'src/pages/Checkout.tsx': '759864286e4b60f98df504a30a05b2a4ac9928397a9782a8ee329048fe1b6d46', // + LEG-6 (pendiente de aprobación)
   'src/context/CartContext.tsx': '174e8d650d7b815c2f79222a9f17699a3e66ced77a01d69b2b7851d4e901ab0e',
   'src/components/RecordarDatos.tsx': '7afffb74363007a2ce970dfc2247c6723ca98aee1d7ffe31c38036b8f61e56f0',
   'src/lib/datosRecordados.ts': '957b8c475b6aa961217609c71d6b29f58d5acec8d8c35190ae2b8b8e224b6e5d',
   // R16-b (05/12/2026): única diferencia con la base, desempate .order('id') después
   // de created_at descendente (scripts/products-order.test.mjs). Aprobado por Agus.
   'src/hooks/useProducts.ts': 'e0338be91da93dbd1d79241b6b772156aa81d4d4d9f01f92e060ee1acc362bd6',
+  // LEG-6 (07/12/2026), PENDIENTE DE APROBACIÓN DE AGUS EN ESTE PR: leyenda del precio sin impuestos,
+  // CFT/TEA junto a las cuotas y casilla aparte de novedades. Todo detrás de VITE_LEG_COMERCIAL (apagada) y
+  // del interruptor del servidor: apagado, el marcado es idéntico a main (e2e/leg-6: 16 comparaciones contra
+  // una copia limpia de main). Los archivos que ya estaban arriba (CartDrawer, NewsletterPopup, PriceStack,
+  // Checkout) llevan su huella actualizada ahí. Pruebas: test:leg-comercial 15/15, e2e/leg-6 92/92.
+  'src/components/home/NewsletterSection.tsx': '6b185b73e6bc8b0d617e41801b66fe2449ef7fc9ac960ec448ea3bc3f93d5e18',
+  'src/components/LegComercial.tsx': 'd66a7699bd46985e9bb60ba709173d5aa095d23d48c63a5eeacbedb479e1aa81',
+  'src/hooks/useLegComercial.ts': 'b4c0ddb6198216c0c00f6a8bb9b722a6dfc7b373e8ab236de1607cf4c7144969',
+  'src/lib/legComercial.ts': '7d5d223f126a9e038cae454a27c3282a1f6ff8a090945a97ca9906c2f0a92fac',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
