@@ -54,3 +54,27 @@ test('C6 · informe: bloques propios seleccionables por kit', () => {
   }
   report('C6 · selección de bloques propios en el diseñador', table(rows, ['kit', 'bloques_propios', 'seleccionables']));
 });
+
+test('C6.4 · A.6b · cada bloque propio de la portada de Atelier 2 pasa por PreviewSection', () => {
+  const src = stripComments(read('src/templates/atelier2/Home.tsx'));
+  // El único lugar que pinta un bloque propio es el contenedor data-native, y lo hace a través de NativeBlock.
+  const natives = [...src.matchAll(/data-native=\{key\}>([\s\S]*?)<\/div>/g)].map((m) => m[1]);
+  assert.equal(natives.length, 1, 'un solo contenedor data-native');
+  assert.match(natives[0], /^\s*<NativeBlock id=\{key\}>\{block\(key\)\}<\/NativeBlock>\s*\{store\.slot\(i \+ 1\)\}\s*$/, 'el bloque propio va dentro de NativeBlock y la ranura del comercio queda afuera');
+  assert.equal((src.match(/\bblock\(key\)/g) || []).length, 1, 'block(key) se pinta una sola vez');
+  // NativeBlock: sin marca si el bloque no se pinta; si se pinta, PreviewSection con la misma clave.
+  const nb = src.match(/function NativeBlock\([^)]*\)[^{]*\{([\s\S]*?)\n\}/);
+  assert.ok(nb, 'NativeBlock');
+  assert.match(nb[1], /if \(children == null \|\| children === false\) return null;/);
+  assert.match(nb[1], /return <PreviewSection id=\{id\}>\{children\}<\/PreviewSection>;/);
+  assert.match(src, /import \{ PreviewSection \} from '@\/components\/PreviewSection';/);
+  // PreviewSection sigue sin marcar fuera del diseñador y con display: contents.
+  const ps = stripComments(read('src/components/PreviewSection.tsx'));
+  assert.match(ps, /if \(!isDesignerFrame\(\) \|\| !isSelectableSection\(id\)\) return <>\{children\}<\/>;/);
+  assert.match(ps, /style=\{\{ display: 'contents' \}\}/);
+  // La regla del aire bajo la apertura tiene su par para el diseñador (la marca rompe el «+»).
+  const css = read('src/templates/atelier2/atelier2.css');
+  for (const px of ['56px', '32px']) {
+    assert.ok(css.includes(`.a2-intro:has(+ .tpl-store > * > *), [data-pc-section]:has(+ .tpl-store > * > *) > .a2-intro { padding-bottom: ${px}; }`), `par del diseñador (${px})`);
+  }
+});

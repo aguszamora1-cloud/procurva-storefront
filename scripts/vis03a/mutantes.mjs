@@ -166,6 +166,22 @@ export const z = () => sessionStorage.length;
   ['C11 · A.6a · el kit vuelve a cortar ofertas por su cuenta', 'src/templates/atelier2/Home.tsx', (s) => s.replace('homeOffers(offers)', 'offers.slice(0, 4)'), T('c11-extracciones.test.mjs'), 'falla'],
   ['C3.7 · el núcleo de portada usa estado de React', 'src/templates/core/home/plan.ts', (s) => `import { useMemo } from 'react';\n${s}\nexport const u = () => useMemo(() => 1, []);\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
   ['C11 · A.6a · control: un comentario en core/home/plan', 'src/templates/core/home/plan.ts', (s) => `${s}\n// vis03a control\n`, T('c11-extracciones.test.mjs'), 'pasa'],
+  // VIS-03.A.6b · bloques propios de la portada seleccionables en el diseñador.
+  ['C6.4 · A.6b · el bloque propio deja de pasar por NativeBlock', 'src/templates/atelier2/Home.tsx', (s) => s.replace('<NativeBlock id={key}>{block(key)}</NativeBlock>', '{block(key)}'), T('c6-editor.test.mjs'), 'falla'],
+  ['C6.4 · A.6b · la ranura del comercio queda dentro de la marca', 'src/templates/atelier2/Home.tsx', (s) => s.replace('<NativeBlock id={key}>{block(key)}</NativeBlock>', '<NativeBlock id={key}>{block(key)}{store.slot(i + 1)}</NativeBlock>'), T('c6-editor.test.mjs'), 'falla'],
+  ['C6.4 · A.6b · marca vacía cuando el bloque no se pinta', 'src/templates/atelier2/Home.tsx', (s) => s.replace('if (children == null || children === false) return null;', ''), T('c6-editor.test.mjs'), 'falla'],
+  ['C6.4 · A.6b · PreviewSection marca también fuera del diseñador', 'src/components/PreviewSection.tsx', (s) => s.replace('if (!isDesignerFrame() || !isSelectableSection(id))', 'if (!isSelectableSection(id))'), T('c6-editor.test.mjs'), 'falla'],
+  ['C6.4 · A.6b · la marca pasa a generar caja', 'src/components/PreviewSection.tsx', (s) => s.replace("style={{ display: 'contents' }}", 'style={{}}'), T('c6-editor.test.mjs'), 'falla'],
+  ['C6.4 · A.6b · se pierde el par de la regla de apertura en el diseñador', 'src/templates/atelier2/atelier2.css', (s) => s.replace(', [data-pc-section]:has(+ .tpl-store > * > *) > .a2-intro { padding-bottom: 56px; }', ' { padding-bottom: 56px; }'), T('c6-editor.test.mjs'), 'falla'],
+  ['C2 · P23 vuelve a esperar que el kit no tenga la marca', 'scripts/vis03a/paridad.json', (s) => s.replace(/("patron": "PreviewSection\|data-pc-section\|NativeBlock",\r?\n\s*"espera": )true/, '$1false'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C6.4 · A.6b · control: un comentario en Home', 'src/templates/atelier2/Home.tsx', (s) => s + '\n// vis03a control\n', T('c6-editor.test.mjs'), 'pasa'],
+  // VIS-03.A.6 · D-H4 · Atelier 2 nunca en tiendas mayoristas.
+  ['C13.3 · D-H4 · el kit deja de verificar mayorista', 'src/templates/atelier2/Atelier2.tsx', (s) => s.replace("if (useStoreType() === 'wholesale') return", "if (useStoreType() === 'never') return"), T('c13-mayorista.test.mjs'), 'falla'],
+  ['C13.3 · D-H4 · el aviso mayorista monta igual el marco', 'src/templates/atelier2/Atelier2.tsx', (s) => s.replace('return <Atelier2Notice title="Atelier 2 no está disponible para tiendas mayoristas" />;', 'return <Atelier2Shell><Atelier2Notice title="Atelier 2 no está disponible para tiendas mayoristas" /></Atelier2Shell>;'), T('c13-mayorista.test.mjs'), 'falla'],
+  ['C13.3 · D-H4 · el kit vuelve a usar el marco sin guardia', 'src/templates/atelier2/Atelier2.tsx', (s) => s.replace('  Shell: Atelier2Root,', '  Shell: Atelier2Shell,'), T('c13-mayorista.test.mjs'), 'falla'],
+  ['C13.2 · D-H4 · la decisión deja pasar a mayoristas', 'src/lib/templateApp.ts', (s) => s.replace("if (i.storeType !== 'retail') return { kit: null, block: 'mayorista' };", "if (i.storeType !== 'retail' && i.storeType !== 'wholesale') return { kit: null, block: 'mayorista' };"), T('c13-mayorista.test.mjs'), 'falla'],
+  ['C13.2 · D-H4 · Atelier 2 fuera de vite DEV', 'src/templates/TemplateApp.tsx', (s) => s.replace('const ATELIER2_DEV: ComponentType | null = import.meta.env.DEV', 'const ATELIER2_DEV: ComponentType | null = true'), T('c13-mayorista.test.mjs'), 'falla'],
+  ['C13 · D-H4 · control: un comentario en el kit', 'src/templates/atelier2/Atelier2.tsx', (s) => s + '\n// vis03a control\n', T('c13-mayorista.test.mjs'), 'pasa'],
 ];
 const BUILD_MUTANTS = [
   ['C8 · cambia un texto de Classic (pie)', 'src/components/Footer.tsx', (s) => s.replace('Preferencias de privacidad', 'Preferencias de privacidad.'), 'node scripts/vis03a/classic-bundle.mjs', 'falla'],

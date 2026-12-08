@@ -190,7 +190,7 @@ span.a2-logo__mark { font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
 /* Contenido del comercio pegado a la apertura (por ejemplo, la cinta de promociones):
    el mismo aire abajo que arriba. Sólo si ese bloque trae algo; si no, la sección
    siguiente ya pone su propio espacio y no se duplica. La portada con imagen no cambia. */
-.a2-intro:has(+ .tpl-store > * > *) { padding-bottom: 56px; }
+.a2-intro:has(+ .tpl-store > * > *), [data-pc-section]:has(+ .tpl-store > * > *) > .a2-intro { padding-bottom: 56px; }
 
 /* Categorías como índice con foto */
 .a2-idx { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: clamp(32px, 5vw, 80px); align-items: center; }
@@ -258,7 +258,7 @@ span.a2-logo__mark { font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
   .a2-hero__box p { font-size: 15px; margin-top: 10px; }
   .a2-hero__box .a2-btn { margin-top: 20px; min-height: 48px; }
   .a2-intro { grid-template-columns: 1fr; gap: 28px; padding-top: 32px; }
-  .a2-intro:has(+ .tpl-store > * > *) { padding-bottom: 32px; }
+  .a2-intro:has(+ .tpl-store > * > *), [data-pc-section]:has(+ .tpl-store > * > *) > .a2-intro { padding-bottom: 32px; }
   .a2-intro__t h1 { font-size: 34px; }
   .a2-intro__g { grid-template-columns: repeat(3, 42%); overflow-x: auto; scrollbar-width: none; margin-right: calc(-1 * var(--a2-g)); }
   .a2-sh { margin-bottom: 18px; }

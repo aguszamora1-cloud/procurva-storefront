@@ -16,7 +16,7 @@
  * imagen. Sin textos, etiquetas ni promociones inventadas.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useStore } from '@/context/StoreProvider';
@@ -26,6 +26,7 @@ import { useHomeSections } from '@/hooks/useHomeSections';
 import { useCategories, type CategoryInfo } from '@/hooks/useCategories';
 import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
+import { PreviewSection } from '@/components/PreviewSection';
 import type { FixedHomeKey } from '@/lib/homeOrder';
 import { mainImage } from '@/lib/utils';
 import type { Product } from '@/lib/types';
@@ -176,10 +177,20 @@ export function Atelier2Home() {
       {store.slot(0)}
       {natives.map(([key], i) => (
         <div key={key} className="a2-native" data-native={key}>
-          {block(key)}
+          <NativeBlock id={key}>{block(key)}</NativeBlock>
           {store.slot(i + 1)}
         </div>
       ))}
     </div>
   );
+}
+
+/**
+ * A.6b · bloque propio de la portada seleccionable en el diseñador, con el mismo
+ * mecanismo que las secciones del inicio v1 (PreviewSection). Fuera del diseñador
+ * PreviewSection devuelve el bloque tal cual; si el bloque no se pinta no hay marca.
+ */
+function NativeBlock({ id, children }: { id: FixedHomeKey; children: ReactNode }) {
+  if (children == null || children === false) return null;
+  return <PreviewSection id={id}>{children}</PreviewSection>;
 }

@@ -19,6 +19,7 @@
 
 import type { ReactNode } from 'react';
 import type { TemplateKit } from '../TemplateApp';
+import { useStoreType } from '@/context/StoreProvider';
 import { Atelier2Shell } from './Chrome';
 import { Atelier2Home } from './Home';
 import { Atelier2Catalog } from './Catalog';
@@ -35,8 +36,17 @@ function Atelier2Notice({ title, children }: { title: string; children?: ReactNo
   );
 }
 
+/**
+ * D-H4 · Atelier 2 no se monta en tiendas mayoristas, tampoco en la vista previa de
+ * desarrollo (TemplateApp no lo verifica en ese camino). Minorista: el marco de siempre.
+ */
+function Atelier2Root({ children }: { children: ReactNode }) {
+  if (useStoreType() === 'wholesale') return <Atelier2Notice title="Atelier 2 no está disponible para tiendas mayoristas" />;
+  return <Atelier2Shell>{children}</Atelier2Shell>;
+}
+
 export const atelier2Kit: TemplateKit = {
-  Shell: Atelier2Shell,
+  Shell: Atelier2Root,
   Home: Atelier2Home,
   Catalog: Atelier2Catalog,
   Product: Atelier2Product,

@@ -1117,12 +1117,12 @@
         "patron": "PreviewSection"
       },
       "atelier2": {
-        "estado": "falta",
-        "nota": "sólo las secciones extra del comercio lo emiten (vía useStoreHomeExtras)",
+        "estado": "cumple",
+        "nota": "A.6b: cada bloque propio de la portada pasa por NativeBlock → PreviewSection (mismo mecanismo que las secciones extra); fuera del diseñador no hay marca",
         "deteccion": {
           "ambito": "kit",
           "patron": "PreviewSection|data-pc-section|NativeBlock",
-          "espera": false
+          "espera": true
         }
       }
     },
