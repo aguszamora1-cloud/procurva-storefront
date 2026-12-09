@@ -148,7 +148,7 @@ export function curvaColorInStock(p: Product, color: string | null, w: Wholesale
 export function packCanComplete(p: Product, w: WholesaleData): boolean {
   const pack = activePacks(w.packs)[0];
   if (!pack) return false;
-  if (pack.pack_type === 'no_distribution' || pack.pack_type === 'free_color' || pack.items.length === 0) {
+  if (pack.pack_type === 'no_distribution' || pack.pack_type === 'free_color' || pack.pack_type === 'mixed_models' || pack.items.length === 0) {
     return true;
   }
   return pack.items.every((it) => {
