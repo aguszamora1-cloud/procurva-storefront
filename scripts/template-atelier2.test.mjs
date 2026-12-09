@@ -16,7 +16,8 @@
  *  datos reales y mínimos, sin portada, paletas clara y oscura, estados vacíos;
  *  inicio, catálogo, ficha, bolsa y /carrito; 1440 y 390 px. Comprueba: sin
  *  desborde horizontal, sin errores de página, contraste del texto visible contra
- *  su fondo real y controles de 44 px en celular. Sólo lectura: toda escritura se
+ *  su fondo real (sobre foto, contra los píxeles de la foto: VIS-03 H0, R13) y
+ *  controles de 44 px en celular. Sólo lectura: toda escritura se
  *  corta en la red. Playwright se toma de PLAYWRIGHT_MODULE o de 'playwright'.
  */
 import { test } from 'node:test';
@@ -294,6 +295,26 @@ function measure([mobile, scope]) {
     for (const c of layers.reverse()) base = over(c, base, c[3]);
     return base;
   };
+  // VIS-03 H0 (R13): foto (<img>/<video>/<canvas>) pintada DEBAJO del texto sin ser su ancestro, por ejemplo
+  // la foto absoluta de una tarjeta de categoría. backdrop() sólo ve ancestros: sin esto mediría el texto
+  // blanco contra el color de la caja que está detrás de la foto (falso 1,09 en rosario).
+  const mediaUnder = (el) => {
+    const r = el.getBoundingClientRect();
+    const out = [];
+    for (let n = el.parentElement; n; n = n.parentElement) {
+      for (const m of n.querySelectorAll('img, video, canvas')) {
+        if (el.contains(m) || out.includes(m)) continue;
+        const q = m.getBoundingClientRect();
+        const w = Math.min(r.right, q.right) - Math.max(r.left, q.left);
+        const h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+        if (w > 0 && h > 0 && w * h >= 0.5 * r.width * r.height && getComputedStyle(m).visibility !== 'hidden') out.push(m);
+      }
+      if (out.length || parse(getComputedStyle(n).backgroundColor)[3] >= 0.99) break;
+    }
+    return out;
+  };
+  window.__a2foto = new Map();
+  const photo = [];
   const W = document.documentElement.clientWidth;
   const overflow = document.documentElement.scrollWidth - W;
   const low = [];
@@ -308,14 +329,25 @@ function measure([mobile, scope]) {
     if (r.bottom < 0 && r.top < -2000) continue;
     seen.add(el);
     const bg = backdrop(el);
-    if (!bg) continue; // texto sobre foto: lo cubre la protección propia de la portada
     let alpha = 1;
     for (let n = el; n; n = n.parentElement) alpha *= Number(getComputedStyle(n).opacity);
     const fg = parse(st.color);
     if (fg[3] * alpha < 0.1) continue; // invisible (por ejemplo, la fila de categorías plegada al bajar)
-    const seenColor = over(fg, bg, fg[3] * alpha);
     const size = parseFloat(st.fontSize);
     const large = size >= 24 || (size >= 18.66 && Number(st.fontWeight) >= 700);
+    // Texto sobre foto (fondo CSS con imagen, o <img> debajo): se mide después contra los píxeles reales
+    // (photoContrast), no se saltea. Antes el fondo con imagen se salteaba y la <img> se medía mal.
+    const media = bg ? mediaUnder(el) : [];
+    if (!bg || media.length) {
+      if (photo.length < 40) {
+        const i = photo.length;
+        el.setAttribute('data-a2-foto', String(i));
+        window.__a2foto.set(i, media);
+        photo.push({ i, large, fg: fg.slice(0, 3), a: fg[3] * alpha, text: el.textContent.trim().slice(0, 24) });
+      }
+      continue;
+    }
+    const seenColor = over(fg, bg, fg[3] * alpha);
     const k = ratio(seenColor, bg);
     if (k < (large ? 3 : 4.5)) low.push(`«${el.textContent.trim().slice(0, 24)}» ${k.toFixed(2)}`);
   }
@@ -345,13 +377,64 @@ function measure([mobile, scope]) {
     const k = ratio(over(own, behind, own[3]), behind);
     if (k < 1.08) tags.push(`«${el.textContent.trim().slice(0, 16)}» ${k.toFixed(3)}`);
   }
-  return { overflow, low: [...new Set(low)], small: [...new Set(small)], tags };
+  return { overflow, low: [...new Set(low)], small: [...new Set(small)], tags, photo };
+}
+
+/**
+ * VIS-03 H0 (R13): contraste del texto sobre foto contra los píxeles REALES que tiene detrás.
+ * Por cada texto marcado en measure(): lo centra, espera a que su foto esté decodificada, lo vuelve
+ * transparente (sin sombra), fotografía su caja y calcula el contraste de su color contra cada píxel.
+ * Cuenta el percentil 5 (el 95 % de la caja tiene que cumplir 4,5:1, o 3:1 si es grande): un brillo
+ * aislado de la foto no falla, una franja clara sí. Foto sin cargar = falla (no se saltea).
+ */
+async function photoContrast(p, items) {
+  const low = [];
+  if (!items.length) return { low, measured: 0 };
+  const style = await p.addStyleTag({ content: '[data-a2-foto]{color:transparent!important;text-shadow:none!important}' });
+  let measured = 0;
+  for (const it of items) {
+    const ready = await p.evaluate(async (i) => {
+      const el = document.querySelector(`[data-a2-foto="${i}"]`);
+      if (!el) return 'sin elemento';
+      el.scrollIntoView({ block: 'center' });
+      const media = window.__a2foto.get(i) || [];
+      await Promise.all(media.map((m) => (m.tagName === 'IMG' ? m.decode().catch(() => {}) : null)));
+      await new Promise((s) => requestAnimationFrame(() => requestAnimationFrame(s)));
+      return media.every((m) => m.tagName !== 'IMG' || (m.complete && m.naturalWidth > 0)) ? 'ok' : 'foto sin cargar';
+    }, it.i);
+    if (ready !== 'ok') { low.push(`«${it.text}» sobre foto: ${ready}`); continue; }
+    const png = await p.locator(`[data-a2-foto="${it.i}"]`).first().screenshot({ animations: 'disabled' });
+    const k = await p.evaluate(async ([b64, fg, a]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const cv = document.createElement('canvas');
+      cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+      const cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(img, 0, 0);
+      const d = cx.getImageData(0, 0, cv.width, cv.height).data;
+      const lum = (r, g, b) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const ks = [];
+      for (let j = 0; j < d.length; j += 4) {
+        const t = fg.map((v, c) => v * a + d[j + c] * (1 - a));
+        const x = lum(...t), y = lum(d[j], d[j + 1], d[j + 2]);
+        ks.push((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05));
+      }
+      ks.sort((u, v) => u - v);
+      return ks.length ? ks[Math.floor(ks.length * 0.05)] : 0;
+    }, [png.toString('base64'), it.fg, it.a]);
+    measured++;
+    if (k < (it.large ? 3 : 4.5)) low.push(`«${it.text}» sobre foto ${k.toFixed(2)}`);
+  }
+  await style.evaluate((s) => s.remove());
+  return { low, measured };
 }
 
 test('navegador: escenarios × páginas × anchos sin desbordes, con contraste y controles de 44 px', { skip: browserSkip, timeout: 30 * 60 * 1000 }, async () => {
   const b = await chromium.launch();
   const fails = [];
   let checked = 0;
+  let photoMeasured = 0;
   try {
     const guard = async (ctx, mod) => {
       await ctx.route('**/*', async (r) => {
@@ -410,10 +493,13 @@ test('navegador: escenarios × páginas × anchos sin desbordes, con contraste y
           if (withCart === true) { await p.locator('.a2-hd__bag').click(); await p.waitForSelector('.a2-bag', { timeout: 10000 }); await p.waitForTimeout(600); }
           else await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 700) { window.scrollTo(0, y); await new Promise((s) => setTimeout(s, 80)); } window.scrollTo(0, 0); });
           const r = await p.evaluate(measure, [mobile, withCart === true ? '.a2-bag' : null]);
+          const ph = await photoContrast(p, r.photo);
+          photoMeasured += ph.measured;
           const name = `${sn} · ${pn} · ${vp}`;
           if (r.overflow > 0) fails.push(`${name}: desborde de ${r.overflow} px`);
           if (errors.length) fails.push(`${name}: errores ${errors.join(' | ')}`);
           if (r.low.length) fails.push(`${name}: contraste bajo ${r.low.slice(0, 4).join(' | ')}`);
+          if (ph.low.length) fails.push(`${name}: contraste bajo sobre foto ${ph.low.slice(0, 4).join(' | ')}`);
           if (r.small.length) fails.push(`${name}: controles de menos de 44 px ${r.small.slice(0, 4).join(' | ')}`);
           if (r.tags.length) fails.push(`${name}: etiquetas que no se distinguen del fondo ${r.tags.slice(0, 4).join(' | ')}`);
           checked++;
@@ -424,6 +510,7 @@ test('navegador: escenarios × páginas × anchos sin desbordes, con contraste y
   } finally {
     await b.close();
   }
+  console.log(`pantallas medidas: ${checked} · textos sobre foto medidos por píxeles: ${photoMeasured}`);
   assert.ok(checked >= 60, `pantallas medidas: ${checked}`);
   assert.deepEqual(fails, [], fails.join('\n'));
 });

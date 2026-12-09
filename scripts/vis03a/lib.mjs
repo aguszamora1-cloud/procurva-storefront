@@ -14,11 +14,12 @@ export const SRC = resolve(repoRoot, 'src');
 export const TEMPLATES = resolve(SRC, 'templates');
 
 /**
- * Commit de referencia de VIS-03.A: origin/main de la tienda cuando se aprobó el
- * plan (03/12/2026). Las v1 y TemplateApp se comparan contra este commit.
+ * Commit de referencia de VIS-03.A: origin/main de la tienda integrado en la rama.
+ * Primero 8ef09c1 (al aprobar el plan, 03/12/2026); desde H0 (08/12/2026) ceddf33.
+ * Las v1, TemplateApp y la línea base de C8 se comparan contra este commit.
  * Se puede pisar con VIS03A_BASE (por ejemplo, para correr sobre otra base).
  */
-export const BASE = process.env.VIS03A_BASE || '8ef09c1';
+export const BASE = process.env.VIS03A_BASE || 'ceddf33';
 
 /** Kits de la v1 (congelados) y kit de referencia. */
 export const V1_KITS = ['atelier', 'distrito', 'momentum'];

@@ -42,7 +42,8 @@ test('C4.1 · en las plantillas, sólo usePdp agrega al carrito', () => {
 
 test('C4.2 · mismas expresiones de precio que la ficha de Classic', () => {
   const pairs = [
-    ['const { mainPrice, cashPrice } = getPriceInfo(product, selectedSize);', 'const { mainPrice, cashPrice } = getPriceInfo(product, size);'],
+    // Precio por variante (main, PR #40): Classic y usePdp pasan talle Y color.
+    ['const { mainPrice, cashPrice } = getPriceInfo(product, { size: selectedSize, color: selectedColor });', 'const { mainPrice, cashPrice } = getPriceInfo(product, { size, color });'],
     ['const finalPrice = priceFor(mainPrice, product, selectedColor).finalPrice;', 'const finalPrice = priceFor(mainPrice, product, color).finalPrice;'],
     ['const finalCash = cashPrice != null ? priceFor(cashPrice, product, selectedColor).finalPrice : null;', 'const finalCash = cashPrice != null ? priceFor(cashPrice, product, color).finalPrice : null;'],
     ['const promo = promoForProduct(product, selectedColor);', 'promo: promoForProduct(product, color),'],
