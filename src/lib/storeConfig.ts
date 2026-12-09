@@ -673,7 +673,10 @@ export function normalizeStoreConfig(resolved: ResolvedStorefront): StoreConfig 
     contactEmail: str(s.contact_email),
 
     footerText: str(s.footer_text),
-    showPoweredBy: bool(s.show_powered_by, true),
+    // Sacar «Powered by ProCurva» es del plan Profesional: el plan sale del
+    // servidor, así que un show_powered_by=false escrito con otro plan no oculta
+    // nada, y si la tienda baja de plan el pie vuelve a aparecer solo.
+    showPoweredBy: !isPro || bool(s.show_powered_by, true),
     paymentMethods: Array.isArray(s.payment_methods_icons) ? s.payment_methods_icons : [],
     mercadopagoEnabled: bool(s.mercadopago_enabled, false),
     gocuotasEnabled: bool(s.gocuotas_enabled, false),

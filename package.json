@@ -34,6 +34,7 @@
     "test:classic-fix-d": "node --test scripts/classic-fix-01-d.test.mjs",
     "test:classic-fix-cobros": "node --test scripts/classic-fix-01-cobros.test.mjs",
     "test:shipping-promise": "node --test scripts/shipping-promise-explicit.test.mjs",
+    "test:powered-by": "node --test scripts/powered-by.test.mjs",
     "test:atelier2-guards": "node --test scripts/atelier2-guards.test.mjs",
     "test:template-atelier2": "node --test scripts/template-atelier2.test.mjs",
     "test:clarity": "node --test scripts/clarity.test.mjs",
