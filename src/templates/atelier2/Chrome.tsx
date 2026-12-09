@@ -18,6 +18,7 @@ import { StoreImage } from '@/components/StoreImage';
 import { categoryHref, categoryImage, sameText, useContact, useMenuLinks, usePolicies } from '../shared/commerce';
 import { TemplateNewsletterPopup, TemplateTopBars } from '../shared/StoreContent';
 import { TemplateWhatsApp } from '../shared/ClassicExtras';
+import { usePrivacyPreferences } from '../shared/usePrivacy';
 import { StoreMark, useCartView, useCloseOnRoute, useOverlay, useScrolled, useSearchSubmit } from '../shared/ui';
 import { useAtelier2Palette } from './palette';
 import { Atelier2Bag } from './Cart';
@@ -247,6 +248,8 @@ function Footer() {
   const { categories } = useStoreCategories();
   const links = useMenuLinks();
   const contact = useContact();
+  // Sólo donde el host tiene Clarity (A.7b); en el resto de las tiendas el pie queda igual.
+  const privacy = usePrivacyPreferences();
   const line = config.tagline && !sameText(config.tagline, config.name) ? config.tagline : config.shippingMessage;
   const year = new Date().getFullYear();
   return (
@@ -298,6 +301,11 @@ function Footer() {
       </div>
       <div className="a2-wrap a2-ft__legal">
         © {year} {config.name}
+        {privacy && (
+          <button type="button" className="a2-ft__priv" onClick={privacy.open}>
+            {privacy.label}
+          </button>
+        )}
       </div>
     </footer>
   );

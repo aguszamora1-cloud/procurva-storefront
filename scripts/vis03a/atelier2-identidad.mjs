@@ -60,8 +60,9 @@ const homeInjections = { aplicadas: 0, sinConfig: 0 };
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] === '--par') {
     const [name, urls] = argv[++i].split('=');
-    const [base, cand] = urls.split(',');
-    pairs.push({ name, base: base.replace(/\/$/, ''), cand: (cand || base).replace(/\/$/, '') });
+    // Tercera dirección, opcional: dónde abrir Classic (A.7b: el servidor de recetas no lo sirve).
+    const [base, cand, classic] = urls.split(',');
+    pairs.push({ name, base: base.replace(/\/$/, ''), cand: (cand || base).replace(/\/$/, ''), classic: (classic || cand || base).replace(/\/$/, '') });
   } else if (argv[i] === '--salida') outDir = resolve(argv[++i]);
   else if (argv[i] === '--mutante') mutant = argv[++i];
   else if (argv[i] === '--pantallas') only = new Set(argv[++i].split(','));
@@ -515,7 +516,7 @@ async function compareScreen(pair, id, path, vp, opts = {}) {
 async function cartParity(pair, prod, label) {
   const tplBase = await addFrom(browser, pair.base, prod, 'atelier2');
   const tplCand = await addFrom(browser, pair.cand, prod, 'atelier2', true);
-  const classic = await addFrom(browser, pair.cand, prod, 'classic', true);
+  const classic = await addFrom(browser, pair.classic, prod, 'classic', true);
   const j = (x) => JSON.stringify(x);
   const sameCart = j(tplCand.cart) === j(classic.cart) && j(tplCand.cart) === j(tplBase.cart) && tplCand.cart.length === 1;
   const sameEvents = j(tplCand.events) === j(classic.events) && j(tplCand.events) === j(tplBase.events) && tplCand.events.length === 2;

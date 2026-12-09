@@ -20,16 +20,18 @@ import { promoPath } from '@/lib/promoPage';
 import { menuData, type MenuData } from '../core/chrome/menu';
 import { footerData, type FooterData } from '../core/chrome/footer';
 import { useContact } from './commerce';
+import { usePrivacyPreferences } from './usePrivacy';
 
 /** Entradas del menú, iguales y en el mismo orden que la navegación de Classic. */
 export function useMenu(): MenuData {
   return menuData(useHeaderNav(), promoPath);
 }
 
-/** Datos del pie: texto, medios de pago reales, políticas, contacto y enlace de ProCurva. */
+/** Datos del pie: texto, medios de pago reales, políticas, contacto, enlace de ProCurva y preferencias de privacidad. */
 export function useFooter(): FooterData {
   const config = useStore();
   const payments = useStorePayments();
   const contact = useContact();
-  return footerData(config, payments, contact);
+  const privacy = usePrivacyPreferences();
+  return footerData(config, payments, contact, privacy);
 }

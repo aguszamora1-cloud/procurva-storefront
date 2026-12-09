@@ -120,7 +120,10 @@ span.a2-logo__mark { font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
 .a2-ft .a2-logo { justify-content: flex-start; }
 .a2-ft .a2-acc { border-color: color-mix(in srgb, var(--a2-on-secondary) 14%, var(--a2-secondary)); }
 .a2-ft .a2-acc > p { color: var(--a2-foot-muted); }
+.a2-ft__priv { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--a2-on-secondary); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .a2-ft__legal { padding-top: 18px; padding-bottom: 28px; font-size: 12.5px; border-top: 1px solid color-mix(in srgb, var(--a2-on-secondary) 12%, var(--a2-secondary)); color: var(--a2-foot-muted); }
+/* Con el enlace de privacidad: en una línea si entra, y si no, debajo y alineado con el texto. Sin el enlace la línea no cambia. */
+.a2-ft__legal:has(.a2-ft__priv) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; }
 
 /* ── Páginas provisorias (A2 a A6) ────────────────────────────────────────── */
 .a2-notice { padding-top: 64px; padding-bottom: 64px; }

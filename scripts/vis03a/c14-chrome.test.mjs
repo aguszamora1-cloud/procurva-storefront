@@ -179,10 +179,14 @@ test('C14 · CF-4: políticas iguales a las del pie de Classic; contacto tal cua
   assert.deepEqual(F.footerData(variants[2], [], []).policies.map((p) => p.key), ['cambios'], 'una política en blanco no se ofrece');
 });
 
-test('C14 · el pie todavía no trae privacidad (entra con el aviso y Clarity en A.7b)', () => {
-  const code = stripComments(read(FOOTER)) + stripComments(read(USE_CHROME));
-  assert.doesNotMatch(code, /[Pp]rivacidad|clarity|Clarity/);
-  assert.deepEqual(Object.keys(F.footerData(cfg(), [], [])).sort(), ['contact', 'name', 'payments', 'policies', 'poweredBy', 'text']);
+test('C14 · CF-5: la privacidad llega resuelta desde afuera; el núcleo no decide nada (A.7b)', () => {
+  // El núcleo sigue puro: no conoce Clarity ni el aviso. Sólo pasa lo que le dan.
+  assert.doesNotMatch(stripComments(read(FOOTER)), /clarity|Clarity|abrirPreferencias|useClarity/);
+  assert.equal(F.footerData(cfg(), [], []).privacy, null, 'sin dato, no se ofrece');
+  assert.equal(F.footerData(cfg(), [], [], null).privacy, null);
+  const prefs = { label: 'Preferencias de privacidad', open() {} };
+  assert.equal(F.footerData(cfg(), [], [], prefs).privacy, prefs, 'el mismo dato, sin copiar ni envolver la acción');
+  assert.deepEqual(Object.keys(F.footerData(cfg(), [], [])).sort(), ['contact', 'name', 'payments', 'policies', 'poweredBy', 'privacy', 'text']);
 });
 
 // ── Estados ──────────────────────────────────────────────────────────────────
@@ -250,6 +254,7 @@ const fakes = {
       '@/hooks/useProducts': `export const useProducts = () => ({ products: [], isLoading: false, error: null, reload() {} });`,
       '@/hooks/useCategories': `export const useCategories = () => ({ categories: [], isLoading: false });`,
       '@/lib/supabase': `export const supabase = {};`,
+      '@/lib/clarity/avisoPrivacidad': `export const abrirPreferenciasPrivacidad = () => { globalThis.__chr.abiertas = (globalThis.__chr.abiertas || 0) + 1; };`,
     };
     // Las fuentes de Classic importan a veces con ruta relativa ('../lib/supabase'): cada
     // import se lleva a su ruta dentro de src/ y se busca en la misma tabla.
@@ -271,6 +276,7 @@ const H = await bundle(
   `import { createElement } from 'react';
    import { renderToString } from 'react-dom/server.node';
    import { useMenu, useFooter } from './${USE_CHROME}';
+   import { PrivacyAvailableContext } from './src/templates/shared/usePrivacy';
    import { usePageState } from './${USE_PAGE}';
    import { useHeaderNav } from './src/components/header/useHeaderNav';
    import { desktopNavEntries } from './src/components/header/navEntries';
@@ -283,7 +289,7 @@ const H = await bundle(
        out = { menu: useMenu(), footer: useFooter(), classicMenu: desktopNavEntries(useHeaderNav(), promoPath), classicPayments: useStorePayments(), contact: useContact() };
        return null;
      };
-     renderToString(createElement(C));
+     renderToString(createElement(PrivacyAvailableContext.Provider, { value: globalThis.__chr.clarity === true }, createElement(C)));
      return out;
    }
    export function runPage(source, shown) { let out; const C = () => { out = usePageState(source, shown); return null; }; renderToString(createElement(C)); return out; }`,
@@ -318,9 +324,32 @@ function store(name) {
     config: { ...BASE_CONFIG, ...s.config },
     status: { storeType: 'retail', storeKey: '', productFilter: null, hideOutOfStock: false, companyId: '', ...s.status },
     promotions: s.promotions,
+    clarity: s.clarity === true,
   };
   return { ...H.run(), config: globalThis.__chr.config };
 }
+
+test('C14 · CF-5: useFooter ofrece «Preferencias de privacidad» sólo donde el host tiene Clarity, y la acción reabre el aviso', () => {
+  for (const name of Object.keys(STORES)) assert.equal(store(name).footer.privacy, null, `${name}: sin Clarity no hay enlace`);
+  STORES['con Clarity'] = { config: {}, promotions: [], clarity: true };
+  try {
+    const r = store('con Clarity');
+    assert.equal(r.footer.privacy.label, 'Preferencias de privacidad', 'el mismo texto que el pie de Classic');
+    assert.match(read('src/components/Footer.tsx'), /onClick=\{abrirPreferenciasPrivacidad\}[\s\S]{0,200}Preferencias de privacidad/, 'Classic: mismo texto y misma acción');
+    r.footer.privacy.open();
+    r.footer.privacy.open();
+    assert.equal(globalThis.__chr.abiertas, 2, 'abre el aviso de Classic (abrirPreferenciasPrivacidad)');
+  } finally {
+    delete STORES['con Clarity'];
+  }
+  const code = stripComments(read('src/templates/shared/usePrivacy.ts'));
+  // Las plantillas no leen nada de Clarity: la disponibilidad la entrega quien monta el host,
+  // con la misma condición que usa el pie de Classic (lo verifica C15 sobre cada montaje).
+  assert.deepEqual(importsOf(read('src/templates/shared/usePrivacy.ts')).filter((s) => s.startsWith('@/lib/clarity')), ['@/lib/clarity/avisoPrivacidad']);
+  assert.match(code, /createContext\(false\)/, 'sin nadie que la entregue, no hay enlace');
+  assert.match(read('src/components/Footer.tsx'), /const preferencias = useClarityDisponible\(\);/);
+  assert.doesNotMatch(code, /aceptarClarity|rechazarClarity|intentarCargaClarity|guardarConsentimiento|localStorage|document\./, 'el enlace no consiente ni carga nada');
+});
 
 test('C14 · useMenu da lo mismo que la navegación de Classic en el mismo render', () => {
   for (const name of Object.keys(STORES)) {

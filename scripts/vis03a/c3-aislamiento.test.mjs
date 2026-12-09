@@ -37,7 +37,9 @@ test('C3.1 · Classic sólo entra a src/templates por TemplateApp (diferido) y s
 });
 
 test('C3.2 · el carrito directo sólo en commerce.ts, ui.tsx y el montaje', () => {
-  const allowed = new Set(['src/templates/shared/commerce.ts', 'src/templates/shared/ui.tsx', 'src/templates/TemplateApp.tsx']);
+  // A.7b: el host de recetas es el otro montaje; importa CartContext sólo para el proveedor.
+  const allowed = new Set(['src/templates/shared/commerce.ts', 'src/templates/shared/ui.tsx', 'src/templates/TemplateApp.tsx', 'src/templates/host/RecipeApp.tsx']);
+  assert.doesNotMatch(stripComments(read('src/templates/host/RecipeApp.tsx')), /\buseCart\s*\(/, 'el host de recetas monta el proveedor del carrito, no lo usa');
   const bad = [];
   for (const f of TPL_FILES) {
     const src = stripComments(read(f));

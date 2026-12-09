@@ -25,7 +25,7 @@ const CATS = new Set(['O', 'C', 'L', 'X']);
 const ESTADOS = new Set(['cumple', 'parcial', 'falta', 'dato-listo', 'a-proposito', 'capacidad-no']);
 /** Estados que todavía son una diferencia visible con Classic. «dato-listo» (A.7a) es uno de ellos. */
 const PENDIENTES = ['falta', 'parcial', 'dato-listo'];
-const AMBITOS = new Set(['kit', 'kit+shared', 'host']);
+const AMBITOS = new Set(['kit', 'kit+shared', 'host', 'recipe-host']);
 const STRICT = process.env.VIS03A_PARIDAD_ESTRICTA === '1';
 
 const scope = kitScope(REFERENCE_KIT);
@@ -33,6 +33,8 @@ const text = {
   kit: scope.own.map((f) => stripComments(read(f))).join('\n'),
   'kit+shared': scope.templates.map((f) => stripComments(read(f))).join('\n'),
   host: stripComments(read('src/templates/TemplateApp.tsx')),
+  // A.7b: el host de recetas, el montaje con el que Atelier 2 iguala a Classic en privacidad, banner y primer pintado.
+  'recipe-host': stripComments(read('src/templates/host/RecipeApp.tsx')),
 };
 
 test('C2 · manifiesto válido', () => {

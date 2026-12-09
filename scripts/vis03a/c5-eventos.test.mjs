@@ -48,14 +48,21 @@ test('C5.2 · mismos valores que la ficha de Classic', () => {
   assert.ok(TPL.includes('trackAddToCart: pdp.trackAddToCart,'), 'los escalones usan el AddToCart del mismo hook');
 });
 
-test('C5.3 · el montaje monta la analítica una vez y no en la vista previa de desarrollo', () => {
-  for (const tag of ['<Analytics />', '<MetaPixelPageView />', '<StorefrontAnalytics />']) {
-    assert.equal(HOST.split(tag).length - 1, 1, `${tag} una sola vez`);
+// A.7b: el host de recetas es el segundo montaje y cumple lo mismo.
+const HOSTS = { 'TemplateApp.tsx': HOST, 'host/RecipeApp.tsx': norm(read('src/templates/host/RecipeApp.tsx')) };
+
+test('C5.3 · cada montaje monta la analítica una vez y no en la vista previa de desarrollo', () => {
+  for (const [name, host] of Object.entries(HOSTS)) {
+    for (const tag of ['<Analytics />', '<MetaPixelPageView />', '<StorefrontAnalytics />']) {
+      assert.equal(host.split(tag).length - 1, 1, `${name}: ${tag} una sola vez`);
+    }
+    assert.match(host, /\{!devPreview && \( <> <Analytics \/> <MetaPixelPageView \/> <StorefrontAnalytics \/> <\/> \)\}/, name);
   }
-  assert.match(HOST, /\{!devPreview && \( <> <Analytics \/> <MetaPixelPageView \/> <StorefrontAnalytics \/> <\/> \)\}/);
 });
 
 test('C5.4 · checkout y resultados son las páginas de Classic', () => {
-  for (const p of ["import('@/pages/Checkout')", "import('@/pages/CheckoutResult')"]) assert.ok(HOST.includes(p), p);
-  for (const r of ['path="/checkout"', 'path="/checkout/success"', 'path="/checkout/failure"', 'path="/checkout/pending"']) assert.ok(HOST.includes(r), r);
+  for (const [name, host] of Object.entries(HOSTS)) {
+    for (const p of ["import('@/pages/Checkout')", "import('@/pages/CheckoutResult')"]) assert.ok(host.includes(p), `${name}: ${p}`);
+    for (const r of ['path="/checkout"', 'path="/checkout/success"', 'path="/checkout/failure"', 'path="/checkout/pending"']) assert.ok(host.includes(r), `${name}: ${r}`);
+  }
 });

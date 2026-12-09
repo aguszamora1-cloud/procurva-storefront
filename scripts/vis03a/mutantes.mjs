@@ -16,6 +16,11 @@ import { git, repoRoot } from './lib.mjs';
 
 const withBuild = process.argv.includes('--build');
 const T = (f) => `scripts/vis03a/${f}`;
+/** Cambia la ÚLTIMA aparición (la del JSX, no la de un comentario de cabecera). */
+const jsx = (s, tag, to) => {
+  const i = s.lastIndexOf(tag);
+  return i < 0 ? s : s.slice(0, i) + to + s.slice(i + tag.length);
+};
 
 /** [nombre, archivo, (texto) => texto mutado, prueba, se espera: 'falla' | 'pasa'] */
 const MUTANTS = [
@@ -200,7 +205,6 @@ export const z = () => sessionStorage.length;
   ['C14 · CF-3 · «Powered by» nunca', 'src/templates/core/chrome/footer.ts', (s) => s.replace('config.showPoweredBy === true ?', 'false ?'), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · CF-4 · el pie pierde políticas', 'src/templates/core/chrome/footer.ts', (s) => s.replace('policies: footerPolicyLinks(config),', 'policies: footerPolicyLinks(config).slice(0, 1),'), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · CF-4 · el pie pierde una red', 'src/templates/core/chrome/footer.ts', (s) => s.replace('    contact,\n', '    contact: contact.slice(1),\n').replace('    contact,\r\n', '    contact: contact.slice(1),\r\n'), T('c14-chrome.test.mjs'), 'falla'],
-  ['C14 · el pie adelanta la privacidad de A.7b', 'src/templates/core/chrome/footer.ts', (s) => `${s}\nexport const PRIVACY = 'Preferencias de privacidad';\n`, T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · CE-1 · el error le gana a «cargando»', 'src/templates/core/states/page.ts', (s) => s.replace('if (facts.loading) return', 'if (facts.loading && !facts.error) return'), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · CE-1 · lo inexistente se muestra como vacío', 'src/templates/core/states/page.ts', (s) => s.replace("if (facts.exists === false) return { status: 'missing' };", "if (facts.exists === false && facts.count !== 0) return { status: 'missing' };"), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · CE-2 · el error llega sin el reintento de la página', 'src/templates/core/states/page.ts', (s) => s.replace('message: facts.error, retry }', 'message: facts.error, retry: () => {} }'), T('c14-chrome.test.mjs'), 'falla'],
@@ -208,13 +212,79 @@ export const z = () => sessionStorage.length;
   ['C14 · CE · el estado del núcleo usa el navegador', 'src/templates/core/states/page.ts', (s) => `${s}\nexport const rl = () => window.location.reload();\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
   ['C14 · el adaptador del menú pierde las promociones', 'src/templates/shared/useChrome.ts', (s) => s.replace('menuData(useHeaderNav(), promoPath)', 'menuData({ ...useHeaderNav(), menuPromos: [] }, promoPath)'), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · el adaptador arma otra dirección para las promociones', 'src/templates/shared/useChrome.ts', (s) => s.replace('menuData(useHeaderNav(), promoPath)', 'menuData(useHeaderNav(), (p) => `/promo/${p.id}`)'), T('c14-chrome.test.mjs'), 'falla'],
-  ['C14 · el adaptador del pie ignora el contacto de la tienda', 'src/templates/shared/useChrome.ts', (s) => s.replace('return footerData(config, payments, contact);', 'return footerData(config, payments, []);'), T('c14-chrome.test.mjs'), 'falla'],
+  ['C14 · el adaptador del pie ignora el contacto de la tienda', 'src/templates/shared/useChrome.ts', (s) => s.replace('return footerData(config, payments, contact, privacy);', 'return footerData(config, payments, [], privacy);'), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · el adaptador de estados nunca carga', 'src/templates/shared/usePageState.ts', (s) => s.replace('loading: isLoading,', 'loading: false,'), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · el adaptador de estados cambia el reintento', 'src/templates/shared/usePageState.ts', (s) => s.replace('count, exists }, reload)', 'count, exists }, () => {})'), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · un adaptador importa Supabase', 'src/templates/shared/useChrome.ts', (s) => `import { supabase } from '@/lib/supabase';\n${s}\nexport const sb = supabase;\n`, T('c3-aislamiento.test.mjs'), 'falla'],
   ['C14 · A.7a · Atelier 2 empieza a usar el menú nuevo (pintar es A.9)', 'src/templates/atelier2/Chrome.tsx', (s) => `import { useMenu } from '../shared/useChrome';\n${s}\nexport const um = useMenu;\n`, T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · A.7a · se toca commerce.ts de las v1', 'src/templates/shared/commerce.ts', (s) => s.replace("if (m.kind === 'link') return", "if (m.kind === 'link' || m.kind === 'tracking') return"), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · control: un comentario en el núcleo del menú', 'src/templates/core/chrome/menu.ts', (s) => `${s}\n// vis03a control\n`, T('c14-chrome.test.mjs'), 'pasa'],
+  // VIS-03.A.7b · host de recetas (C15), privacidad por el pie (C14 CF-5) y entrada de desarrollo.
+  ['C14 · CF-5 · el núcleo del pie conoce el aviso de privacidad', 'src/templates/core/chrome/footer.ts', (s) => `${s}\nexport const ab = 'abrirPreferenciasPrivacidad';\n`, T('c14-chrome.test.mjs'), 'falla'],
+  ['C14 · CF-5 · el núcleo envuelve la acción de privacidad', 'src/templates/core/chrome/footer.ts', (s) => s.replace('    privacy,\n', '    privacy: privacy ? { ...privacy } : null,\n').replace('    privacy,\r\n', '    privacy: privacy ? { ...privacy } : null,\r\n'), T('c14-chrome.test.mjs'), 'falla'],
+  ['C14 · CF-5 · el adaptador del pie no pasa la privacidad', 'src/templates/shared/useChrome.ts', (s) => s.replace('footerData(config, payments, contact, privacy)', 'footerData(config, payments, contact)'), T('c14-chrome.test.mjs'), 'falla'],
+  ['C14 · CF-5 · el enlace se ofrece aunque el host no tenga aviso', 'src/templates/shared/usePrivacy.ts', (s) => s.replace('useContext(PrivacyAvailableContext) ? PREFERENCES : null', 'PREFERENCES'), T('c14-chrome.test.mjs'), 'falla'],
+  ['C14 · CF-5 · el enlace dice otra cosa que el de Classic', 'src/templates/shared/usePrivacy.ts', (s) => s.replace("label: 'Preferencias de privacidad'", "label: 'Privacidad'"), T('c14-chrome.test.mjs'), 'falla'],
+  ['C15 · CL-1 · Clarity sin aviso en el host', 'src/templates/host/RecipeApp.tsx', (s) => jsx(s, '<AvisoPrivacidad />', ''), T('c15-host.test.mjs'), 'falla'],
+  ['P3.1 · Clarity sin aviso en el host', 'src/templates/host/RecipeApp.tsx', (s) => jsx(s, '<AvisoPrivacidad />', ''), T('privacidad.test.mjs'), 'falla'],
+  ['C15 · CL-1 · aviso sin Clarity en el host', 'src/templates/host/RecipeApp.tsx', (s) => jsx(s, '<ClarityLoader />', ''), T('c15-host.test.mjs'), 'falla'],
+  ['P3.1 · aviso sin Clarity en el host', 'src/templates/host/RecipeApp.tsx', (s) => jsx(s, '<ClarityLoader />', ''), T('privacidad.test.mjs'), 'falla'],
+  ['C15 · CL-1 · el host le pone una condición a Clarity', 'src/templates/host/RecipeApp.tsx', (s) => jsx(s, '<ClarityLoader />', '{!devPreview && <ClarityLoader />}'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · CL-1 · Clarity montado dos veces', 'src/templates/host/RecipeApp.tsx', (s) => jsx(s, '<ClarityLoader />', '<ClarityLoader /><ClarityLoader />'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · CL-1 · el aviso queda fuera del router', 'src/templates/host/RecipeApp.tsx', (s) => jsx(s, '<AvisoPrivacidad />', '').replace('</BrowserRouter>', '</BrowserRouter><AvisoPrivacidad />'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · CL-2 · el host lee el consentimiento', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\nexport const cs = () => localStorage.getItem('pc_consent');\n`, T('c15-host.test.mjs'), 'falla'],
+  ['C15 · CL-2 · el host decide por la vista previa', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\nexport const pv = (isPreviewMode: () => boolean) => isPreviewMode();\n`, T('c15-host.test.mjs'), 'falla'],
+  ['C15 · CL-2 · el host consulta si Clarity está disponible', 'src/templates/host/RecipeApp.tsx', (s) => `import { useClarityDisponible } from '@/lib/clarity/useDisponible';\n${s}\nexport const ud = useClarityDisponible;\n`, T('c15-host.test.mjs'), 'falla'],
+  ['P3.3 · el host consulta si Clarity está disponible', 'src/templates/host/RecipeApp.tsx', (s) => `import { useClarityDisponible } from '@/lib/clarity/useDisponible';\n${s}\nexport const ud = useClarityDisponible;\n`, T('privacidad.test.mjs'), 'falla'],
+  ['P3.3 · el pie de una plantilla consulta si Clarity está disponible', 'src/templates/atelier2/Chrome.tsx', (s) => `import { useClarityDisponible } from '@/lib/clarity/useDisponible';\n${s}\nexport const ud = useClarityDisponible;\n`, T('privacidad.test.mjs'), 'falla'],
+  ['P3.3 · el adaptador de privacidad consulta a Clarity', 'src/templates/shared/usePrivacy.ts', (s) => `import { useClarityDisponible } from '@/lib/clarity/useDisponible';\n${s}\nexport const ud = useClarityDisponible;\n`, T('privacidad.test.mjs'), 'falla'],
+  ['C15 · PV-3 · la disponibilidad del aviso pasa a ser opcional', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('privacyAvailable: boolean;', 'privacyAvailable?: boolean;'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PV-3 · el host ignora la disponibilidad que le entregan', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('<PrivacyAvailableContext.Provider value={privacyAvailable}>', '<PrivacyAvailableContext.Provider value>'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PV-3 · la entrada dice siempre que hay aviso', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace('privacyAvailable={privacyAvailable}', 'privacyAvailable'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PV-3 · la entrada usa otra condición que el pie de Classic', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace('const privacyAvailable = useClarityDisponible();', 'const privacyAvailable = import.meta.env.DEV;'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PV-3 · el pie muestra el enlace aunque no haya aviso', 'src/templates/atelier2/Chrome.tsx', (s) => s.replace('{privacy && (', '{('), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PV-3 · el enlace del pie no abre nada', 'src/templates/atelier2/Chrome.tsx', (s) => s.replace('onClick={privacy.open}', 'onClick={() => {}}'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PV-3 · la receta dice «host» y el pie también lo ofrece', 'src/templates/atelier2/recipe.ts', (s) => s.replace("privacy: 'footer'", "privacy: 'host'"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · BA-1 · el host pierde el banner de vista previa', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('      <PreviewBanner />', ''), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · BA-1 · una plantilla copia el banner', 'src/templates/atelier2/Chrome.tsx', (s) => `${s}\nexport const bn = 'Producto de ejemplo';\n`, T('c15-host.test.mjs'), 'falla'],
+  ['C15 · HO-1 · el host pierde el proveedor de cupones', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('<CouponProvider>', '<>').replace('</CouponProvider>', '</>'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · HO-1 · el host cambia el orden de los proveedores', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('<PromotionsProvider>', '<XX>').replace('<CategoryTiersProvider>', '<PromotionsProvider>').replace('<XX>', '<CategoryTiersProvider>').replace('</CategoryTiersProvider>', '</XX>').replace('</PromotionsProvider>', '</CategoryTiersProvider>').replace('</XX>', '</PromotionsProvider>'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · HO-2 · el host pierde la ruta del carrito', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('<Route path="/carrito" element={<Cart />} />', ''), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · HO-2 · el checkout deja de ser el de Classic', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('<Route path="/checkout" element={<ClassicSurface pay><ClassicCheckout /></ClassicSurface>} />', '<Route path="/checkout" element={<Cart />} />'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · HO-2 · la ficha mayorista deja de ser la de Classic', 'src/templates/host/RecipeApp.tsx', (s) => s.replace("const isWholesale = useStoreType() === 'wholesale';", 'const isWholesale = false;'), T('c15-host.test.mjs'), 'falla'],
+  ['C3.2 · el host usa el carrito por su cuenta', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\nexport function Z() { return useCart(); }\ndeclare function useCart(): unknown;\n`, T('c3-aislamiento.test.mjs'), 'falla'],
+  ['C5 · el host dispara un evento', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\nexport const w = () => fbq('track', 'Lead');\ndeclare function fbq(...a: unknown[]): void;\n`, T('c5-eventos.test.mjs'), 'falla'],
+  ['C5 · el host monta la analítica dos veces', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('<StorefrontAnalytics />', '<StorefrontAnalytics /><StorefrontAnalytics />'), T('c5-eventos.test.mjs'), 'falla'],
+  ['C15 · FU-1 · la receta no declara los orígenes a preconectar', 'src/templates/atelier2/recipe.ts', (s) => s.replace("preconnect: ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'],", 'preconnect: [],'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · FU-1 · falta el origen de los archivos de fuente', 'src/templates/atelier2/recipe.ts', (s) => s.replace(", 'https://fonts.gstatic.com'],", '],'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · FU-1 · la receta trae otra hoja que la del kit', 'src/templates/atelier2/recipe.ts', (s) => s.replace('href: atelier2Kit.fontsHref,', "href: 'https://fonts.googleapis.com/css2?family=Inter&display=swap',"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · FU-2 · un origen ya presente se repite', 'src/templates/host/useRecipeFonts.ts', (s) => s.replace('if (already) continue;', ''), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · FU-2 · los archivos de fuente se preconectan sin crossorigin', 'src/templates/host/useRecipeFonts.ts', (s) => s.replace("if (!sameOrigin(origin, href)) link.crossOrigin = 'anonymous';", ''), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · FU-2 · las fuentes quedan en el documento al desmontar', 'src/templates/host/useRecipeFonts.ts', (s) => s.replace('for (const link of added) link.remove();', ''), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · FU-2 · el host toca las fuentes de Classic', 'src/templates/host/useRecipeFonts.ts', (s) => `${s}\nexport const ff = () => document.documentElement.style.setProperty('--font-body', 'x');\n`, T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PP-1 · el host no retiene aunque la receta lo pida', 'src/templates/host/RecipeApp.tsx', (s) => s.replace("const retained = recipe.paint === 'retenido';", 'const retained = false;'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PP-1 · la ruta no sigue retenida mientras baja la página', 'src/templates/host/RecipeApp.tsx', (s) => s.replace("useFirstPaintGate('route-chunk', true);", ''), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PP-1 · la receta dice «directo» y sus páginas anotan bloques', 'src/templates/atelier2/recipe.ts', (s) => s.replace("paint: 'retenido'", "paint: 'directo'"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-1 · la tienda importa el host de recetas', 'src/templates/shared/PreviewSwitcher.tsx', (s) => `import { RecipeApp } from '../host/RecipeApp';\n${s}\nexport const ra = RecipeApp;\n`, T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-1 · la configuración de recetas reescribe código', 'vite.recipe.config.ts', (s) => s.replace('resolveId', 'transform(code: string) { return code; },\n    resolveId'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-1 · el build de producción conoce la entrada', 'package.json', (s) => s.replace('"build": "', '"build": "vite build --config vite.recipe.config.ts && '), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · la guarda de escrituras deja de ser el primer import', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("import './guard';", '').replace("import { PaginaEnConstruccion } from '@/pages/PaginaEnConstruccion';", "import { PaginaEnConstruccion } from '@/pages/PaginaEnConstruccion';\nimport './guard';"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · la guarda depende de una condición', 'dev/recipe/guard.ts', (s) => s.replace("if (typeof window !== 'undefined' && !devTemplate) {", "if (typeof window !== 'undefined' && !devTemplate && import.meta.env.PROD) {"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · la consulta de Clarity pasa sin la marca del arnés', 'dev/recipe/guard.ts', (s) => s.replace('if (arnesPruebaClarity()) {', 'if (true) {'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · la salvedad deja pasar cualquier RPC', 'dev/recipe/guard.ts', (s) => s.replace('clarity_config_tienda(', '[a-z_]+('), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · la salvedad deja pasar cualquier método', 'dev/recipe/guard.ts', (s) => s.replace("method.toUpperCase() === 'POST' && CLARITY_CONFIG.test(url)", 'CLARITY_CONFIG.test(url)'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · la entrada reemplaza la guarda compartida por una propia', 'dev/recipe/guard.ts', (s) => s.replace("installWriteGuard(recipeBlockedRequests, '[recetas]');", ''), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · el montaje como tienda activada se puede pedir por URL', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace('devPreview={!comoTiendaActivada()}', "devPreview={!comoTiendaActivada() && !new URLSearchParams(window.location.search).has('activada')}"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · la entrada siempre monta la analítica', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace('devPreview={!comoTiendaActivada()}', 'devPreview={false}'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-3 · la entrada saltea la pantalla del código mayorista', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("  if (status === 'needs-password') return <WholesalePasswordGate />;", ''), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-4 · la entrada importa el montaje de forma directa (estilos antes que los de Classic)', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("const Atelier2Mount = lazy(() => import('./Atelier2Mount'));", "import Atelier2Mount from './Atelier2Mount';"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-4 · la entrada importa el host de forma directa', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("import { Suspense, lazy } from 'react';", "import { Suspense, lazy } from 'react';\nimport { RecipeApp } from '@/templates/host/RecipeApp';\nexport const ra = RecipeApp;"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-4 · la entrada importa estilos de una plantilla', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("import { Suspense, lazy } from 'react';", "import { Suspense, lazy } from 'react';\nimport '@/templates/shared/shared.css';"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-4 · el montaje trae la receta antes que el host', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace("import { RecipeApp } from '@/templates/host/RecipeApp';", '').replace("import { atelier2Recipe } from '@/templates/atelier2/recipe';", "import { atelier2Recipe } from '@/templates/atelier2/recipe';\nimport { RecipeApp } from '@/templates/host/RecipeApp';"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · el host nombra una plantilla', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\nexport const kt = 'a2-ft';\n`, T('c15-host.test.mjs'), 'falla'],
+  ['C2 · el host pierde el banner y el manifiesto no se entera', 'src/templates/host/RecipeApp.tsx', (s) => s.replaceAll('PreviewBanner', 'PreviewBann3r'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C15 · control: un comentario en el host', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\n// vis03a control\n`, T('c15-host.test.mjs'), 'pasa'],
+  ['C15 · control: un comentario en la entrada', 'dev/recipe/RecipeDevApp.tsx', (s) => `${s}\n// vis03a control\n`, T('c15-host.test.mjs'), 'pasa'],
   // D-A7-4 · «dato listo, falta pintar» en la matriz de paridad.
   ['C2 · dato-listo · el dato del pie desaparece y el manifiesto no se entera', 'src/templates/core/chrome/footer.ts', (s) => s.replace('config.showPoweredBy === true ?', 'false ?'), T('c2-paridad.test.mjs'), 'falla'],
   ['C2 · dato-listo · el adaptador deja de leer los medios de Classic', 'src/templates/shared/useChrome.ts', (s) => s.replace('const payments = useStorePayments();', 'const payments: string[] = [];'), T('c2-paridad.test.mjs'), 'falla'],
@@ -234,7 +304,7 @@ function run(cmd) {
   return { ok: r.status === 0, out: `${r.stdout}\n${r.stderr}` };
 }
 
-const before = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs']);
+const before = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'package.json']);
 const rows = [];
 for (const [name, file, mutate, test, expect] of [...MUTANTS, ...(withBuild ? BUILD_MUTANTS : [])]) {
   const abs = resolve(repoRoot, file);
@@ -254,7 +324,7 @@ for (const [name, file, mutate, test, expect] of [...MUTANTS, ...(withBuild ? BU
   const got = res.ok ? 'pasa' : 'falla';
   rows.push([name, got === expect ? `OK (${got}, se esperaba ${expect})` : `MAL (${got}, se esperaba ${expect})`]);
 }
-const after = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs']);
+const after = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'package.json']);
 for (const [n, r] of rows) console.log(`${r.startsWith('OK') ? '✔' : '✖'} ${n}: ${r}`);
 console.log(after === before ? 'Árbol restaurado: igual que antes de los mutantes.' : `ATENCIÓN: el árbol quedó distinto:\n${after}`);
 const bad = rows.filter(([, r]) => !r.startsWith('OK')).length;
