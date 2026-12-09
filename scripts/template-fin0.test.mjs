@@ -399,7 +399,7 @@ const CLASSIC_APPROVED = {
   'src/main.tsx': '8855db5b77137a10ddb641d93146f4fd1ced4965639e3356d2e54ae1567c2394',
   'src/pages/CheckoutResult.tsx': '10ba7164bcb759c7fad4e4222debb8a43ed9ffa213b0e90924b6b860ca7792dd',
   // fin LEG B2
-  // LEG-6 (07/12/2026), PENDIENTE DE APROBACIÓN DE AGUS EN ESTE PR: leyenda del precio sin impuestos,
+  // LEG-6 (07/12/2026), aprobado por Agus el 08/12/2026: leyenda del precio sin impuestos,
   // CFT/TEA junto a las cuotas y casilla aparte de novedades. Todo detrás de VITE_LEG_COMERCIAL (apagada) y
   // del interruptor del servidor: apagado, el marcado es idéntico a main (e2e/leg-6: 16 comparaciones contra
   // una copia limpia de main). Los archivos que ya estaban arriba (CartDrawer, NewsletterPopup, PriceStack,
@@ -408,7 +408,7 @@ const CLASSIC_APPROVED = {
   'src/components/LegComercial.tsx': 'd66a7699bd46985e9bb60ba709173d5aa095d23d48c63a5eeacbedb479e1aa81',
   'src/hooks/useLegComercial.ts': 'b4c0ddb6198216c0c00f6a8bb9b722a6dfc7b373e8ab236de1607cf4c7144969',
   'src/lib/legComercial.ts': '7d5d223f126a9e038cae454a27c3282a1f6ff8a090945a97ca9906c2f0a92fac',
-  // Integración LEG (integ/leg-tienda, 08/12/2026), PENDIENTE DE APROBACIÓN DE AGUS EN EL PR: lo que cambia al
+  // Integración LEG (integ/leg-tienda, 08/12/2026), aprobado por Agus el 08/12/2026: lo que cambia al
   // juntar B0 + B1, B2 y LEG-6. Reemplaza las huellas de arriba de los archivos que vuelve a tocar:
   //  · hostTienda (nuevo): una sola definición del host que se manda a las RPC legales; fuente, consent/estado
   //    y legComercial la usan (LEG-6 mandaba hostname; ahora las tres etapas mandan lo mismo).
