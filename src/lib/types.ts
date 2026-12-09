@@ -249,16 +249,28 @@ export interface CustomSectionGalleryContent {
   slot?: ProductDetailSlot;
 }
 
-/**
- * Producto destacado: UN producto en grande en el inicio, con su compra ahí mismo
- * (en mayorista, el mismo panel de la ficha: packs, curvas, talles sueltos).
- * Foto, nombre y precio salen del producto; acá solo va lo que agrega el comercio.
- */
-export interface CustomSectionFeaturedProductContent {
-  product_id?: string;
+/** Un producto de la sección "Producto destacado", con lo que le suma el comercio. */
+export interface FeaturedProductItem {
+  product_id: string;
   /** Volanta chica arriba del nombre ("Nuevo", "Lo más pedido"). */
   label?: string;
   /** Texto corto debajo del nombre. Texto plano. */
+  body?: string;
+}
+
+/**
+ * Producto destacado: uno o varios productos en grande en el inicio, con su compra
+ * ahí mismo (en mayorista, el mismo panel de la ficha: packs, curvas, talles
+ * sueltos). Con varios, carrusel. Foto, nombre y precio salen del producto; acá
+ * solo va lo que agrega el comercio.
+ *
+ * `items` es la forma actual; `product_id`/`label`/`body` sueltos, la de la
+ * primera versión (un solo producto). Ver featuredProductItems.
+ */
+export interface CustomSectionFeaturedProductContent {
+  items?: FeaturedProductItem[];
+  product_id?: string;
+  label?: string;
   body?: string;
   image_side?: 'left' | 'right';
   background_color?: string;
