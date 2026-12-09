@@ -852,7 +852,7 @@ export function Checkout() {
           const priceList = i.unit_price_original ?? i.unit_price;
           return {
             product_id: i.product_id,
-            variant_id: i.source === 'curva_surtida' ? null : i.variant_id,
+            variant_id: i.source === 'curva_surtida' || i.packMixed ? null : i.variant_id,
             size: i.size ?? null,
             color: i.color ?? null,
             name: i.name,

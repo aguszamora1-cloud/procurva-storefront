@@ -529,8 +529,11 @@ export interface CurveDist {
  *  - assorted: colores surtidos.
  *  - free_color: color a definir por el comprador (items con color vacío).
  *  - no_distribution: sin distribución de talles (solo total_units).
+ *  - mixed_models: pack de modelos surtidos. El producto es una vitrina: las prendas
+ *    salen de OTROS productos y las arma el servidor al confirmar. Items con color
+ *    vacío = talles fijos; sin items = talles libres (solo total_units).
  */
-export type PackType = 'single_color' | 'assorted' | 'free_color' | 'no_distribution';
+export type PackType = 'single_color' | 'assorted' | 'free_color' | 'no_distribution' | 'mixed_models';
 
 /** Item de distribución de un pack (color + talle). product_pack_items. */
 export interface PackItem {
@@ -1432,6 +1435,10 @@ export interface CartItem {
   packLabel?: string;
   // Cantidad de packs elegida (solo source==='pack').
   packs?: number;
+  // Pack de modelos surtidos (pack_type 'mixed_models'): la línea viaja SIN variante
+  // (variant_id null en el pedido) y el servidor arma las prendas al confirmar. En el
+  // carrito usa un variant_id sintético `mix-<packId>` solo para la clave de la línea.
+  packMixed?: boolean;
   // ── Promoción automática aplicada a este item (si la hubo). El `unit_price`
   // (y `unit_price_cash`) YA vienen con el descuento de la promo restado; estos
   // campos son para mostrar el ahorro en el carrito y trackear la venta por

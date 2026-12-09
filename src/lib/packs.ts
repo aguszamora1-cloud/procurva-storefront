@@ -16,6 +16,8 @@ export function packCategory(pack: ProductPack): PackCategory {
 
 /** Sustantivo (singular/plural) para etiquetar los escalones de un pack. */
 function packNoun(pack: ProductPack): { one: string; many: string } {
+  // Modelos surtidos de un tamaño libre (ej. 5 prendas): "pack", no "bulto".
+  if (pack.pack_type === 'mixed_models' && packCategory(pack) === 'bulto') return { one: 'pack', many: 'packs' };
   switch (packCategory(pack)) {
     case 'half_dozen':
       return { one: 'media docena', many: 'medias docenas' };
@@ -174,6 +176,23 @@ export function packCartLines(
     packId: pack.id,
     packs: numPacks,
   };
+
+  // Modelos surtidos: UNA línea por pack con el total de prendas. Viaja al pedido SIN
+  // variante (packMixed) y el servidor arma las prendas de los modelos al confirmar.
+  if (pack.pack_type === 'mixed_models') {
+    return [
+      {
+        ...base,
+        variant_id: `mix-${pack.id}`,
+        size: null,
+        color: null,
+        qty: pack.total_units * numPacks,
+        image_url: fallbackImg,
+        packLabel: `${pack.name} · modelos y colores surtidos`,
+        packMixed: true,
+      },
+    ];
+  }
 
   // no_distribution: una sola línea sintética con el total de unidades.
   if (pack.pack_type === 'no_distribution' || pack.items.length === 0) {
