@@ -85,15 +85,35 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
     VARIANTES_DE_FOTOS ? fotosPrincipales.current.has(src) : src === primeraFoto.current;
 
   useEffect(() => {
-    if (typeof activeIndex === 'number') setIdx(activeIndex);
+    if (!VARIANTES_DE_FOTOS && typeof activeIndex === 'number') setIdx(activeIndex);
   }, [activeIndex]);
+  /**
+   * VIS-02 F3.3 (3): con la bandera prendida, la ficha elige el color (?color=, color de la foto principal) en efectos
+   * que corren después del primer render. Si la principal se montaba en ese primer render, el navegador empezaba a bajar
+   * la foto 0 y la cancelaba al saltar al color (ERR_ABORTED, bytes perdidos). Ahora la principal se monta un render
+   * después (los efectos de la ficha y el de acá se agrupan en ese mismo render) y el índice del color se toma durante
+   * el render, no en un efecto: la primera foto que se pide ya es la del color. La ficha está tapada por el gate de
+   * pintado hasta que carga la principal, así que no se ve ninguna diferencia.
+   */
+  const [principalMontable, setPrincipalMontable] = useState(!VARIANTES_DE_FOTOS);
+  useEffect(() => {
+    if (!principalMontable) setPrincipalMontable(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const [indiceAplicado, setIndiceAplicado] = useState<number | undefined>(undefined);
+  // En la pasada que ajusta el índice React descarta lo renderizado y repite el render: no se anota nada en ella.
+  const ajustandoIndice = VARIANTES_DE_FOTOS && activeIndex !== indiceAplicado;
+  if (ajustandoIndice) {
+    setIndiceAplicado(activeIndex);
+    if (typeof activeIndex === 'number') setIdx(activeIndex);
+  }
 
   const hasMany = items.length > 1;
   const safeIdx = items.length > 0 ? Math.min(idx, items.length - 1) : 0;
   const active = items[safeIdx] ?? null;
   const activeIsVideo = active?.kind === 'video';
   // Mientras no hay miniaturas, cada foto que pasa por la principal queda anotada (Set: idempotente entre renders).
-  if (VARIANTES_DE_FOTOS && !miniaturasListas && active && !activeIsVideo) fotosPrincipales.current.add(active.src);
+  if (VARIANTES_DE_FOTOS && principalMontable && !ajustandoIndice && !miniaturasListas && active && !activeIsVideo) fotosPrincipales.current.add(active.src);
 
   // Al cambiar de slide, pausamos el video que estaba sonando.
   useEffect(() => {
@@ -242,7 +262,7 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
               className="h-full w-full object-cover"
               style={{ objectPosition: active.objectPosition || '50% 50%' }}
             />
-          ) : active ? (
+          ) : active && !principalMontable ? null : active ? (
             <StoreImage
               src={active.src}
               alt={alt}
