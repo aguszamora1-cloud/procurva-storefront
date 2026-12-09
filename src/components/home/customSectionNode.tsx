@@ -18,6 +18,7 @@ import { CustomFeaturesSection } from '@/components/home/CustomFeaturesSection';
 import { CustomTableSection } from '@/components/home/CustomTableSection';
 import { CustomGallerySection } from '@/components/home/CustomGallerySection';
 import { CustomSpotlightSection } from '@/components/home/CustomSpotlightSection';
+import { CustomFeaturedProductSection } from '@/components/home/CustomFeaturedProductSection';
 
 /**
  * Nodo del home para una sección personalizada (catalog_custom_sections). Vivía
@@ -69,6 +70,8 @@ export function customSectionNode(cs: CustomSection): ReactNode {
       return <CustomGallerySection section={cs} />;
     case 'spotlight':
       return <CustomSpotlightSection section={cs} />;
+    case 'featured_product':
+      return <CustomFeaturedProductSection section={cs} />;
     default:
       return null;
   }

@@ -48,7 +48,9 @@ export type CustomSectionType =
   | 'features'
   | 'table'
   | 'gallery'
-  | 'spotlight';
+  | 'spotlight'
+  // Un producto en grande con compra directa desde el inicio (solo home).
+  | 'featured_product';
 export type CustomSectionPageContext = 'home' | 'product_detail';
 export type ProductDetailSlot =
   | 'above_description'
@@ -247,6 +249,22 @@ export interface CustomSectionGalleryContent {
   slot?: ProductDetailSlot;
 }
 
+/**
+ * Producto destacado: UN producto en grande en el inicio, con su compra ahí mismo
+ * (en mayorista, el mismo panel de la ficha: packs, curvas, talles sueltos).
+ * Foto, nombre y precio salen del producto; acá solo va lo que agrega el comercio.
+ */
+export interface CustomSectionFeaturedProductContent {
+  product_id?: string;
+  /** Volanta chica arriba del nombre ("Nuevo", "Lo más pedido"). */
+  label?: string;
+  /** Texto corto debajo del nombre. Texto plano. */
+  body?: string;
+  image_side?: 'left' | 'right';
+  background_color?: string;
+  text_color?: string;
+}
+
 /** Foto grande con puntos destacados al costado. */
 export interface CustomSectionSpotlightContent {
   heading?: string;
@@ -402,7 +420,8 @@ export interface CustomSection {
     | CustomSectionFeaturesContent
     | CustomSectionTableContent
     | CustomSectionGalleryContent
-    | CustomSectionSpotlightContent;
+    | CustomSectionSpotlightContent
+    | CustomSectionFeaturedProductContent;
   is_visible: boolean;
   page_context: CustomSectionPageContext;
   position: number;
