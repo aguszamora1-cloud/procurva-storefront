@@ -16,15 +16,15 @@ export function packCategory(pack: ProductPack): PackCategory {
 
 /** Sustantivo (singular/plural) para etiquetar los escalones de un pack. */
 function packNoun(pack: ProductPack): { one: string; many: string } {
-  // Modelos surtidos de un tamaño libre (ej. 5 prendas): "pack", no "bulto".
-  if (pack.pack_type === 'mixed_models' && packCategory(pack) === 'bulto') return { one: 'pack', many: 'packs' };
   switch (packCategory(pack)) {
     case 'half_dozen':
       return { one: 'media docena', many: 'medias docenas' };
     case 'dozen':
       return { one: 'docena', many: 'docenas' };
     default:
-      return { one: 'bulto', many: 'bultos' };
+      // Cantidad libre (ej. una curva de 5): el comprador lo lee como "pack";
+      // "bulto" sonaba a fardo de depósito.
+      return { one: 'pack', many: 'packs' };
   }
 }
 
