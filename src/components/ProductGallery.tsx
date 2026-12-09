@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { StoreImage } from './StoreImage';
 import { TAMANO_MINIATURA } from '@/lib/fotoTamanos';
+import { VARIANTES_DE_FOTOS } from '@/lib/fotoBandera';
 
 /** Ancho de la foto principal (atributo `sizes`). */
 const TAMANO_PRINCIPAL = '(min-width: 1200px) 620px, (min-width: 768px) 54vw, 100vw';
@@ -56,9 +57,32 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
    * VIS-02 F2.2: la foto que se ve al abrir la ficha. Su miniatura declara el mismo ancho que la principal, así el
    * navegador elige el MISMO archivo y no la baja dos veces (como copia chica y como copia grande). Fija desde el
    * primer render: cambiar `sizes` después movería el `srcset` de una foto ya pintada.
+   *
+   * VIS-02 F3.3: con la bandera prendida, la ficha puede saltar a la foto del color elegido DESPUÉS del primer render
+   * (?color= del link, color de la foto principal o el panel mayorista). Si la foto inicial se fijaba en el primer
+   * render, la principal terminaba siendo otra y su miniatura se bajaba aparte como copia chica (Juana, Soulver). Ahora
+   * las miniaturas de fotos se montan recién cuando cargó la principal, y la foto inicial es la que está activa en ese
+   * momento. La ficha sigue tapada por el gate de pintado hasta esa misma carga, así que no se ve ninguna diferencia.
+   * Con la bandera apagada todo queda como antes: miniaturas desde el primer render.
    */
   const primeraFoto = useRef<string | undefined>(undefined);
-  if (primeraFoto.current === undefined) primeraFoto.current = items[activeIndex ?? 0]?.src ?? items[0]?.src ?? '';
+  if (!VARIANTES_DE_FOTOS && primeraFoto.current === undefined) primeraFoto.current = items[activeIndex ?? 0]?.src ?? items[0]?.src ?? '';
+  const [miniaturasListas, setMiniaturasListas] = useState(!VARIANTES_DE_FOTOS);
+  /**
+   * VIS-02 F3.3 (2): con la bandera prendida, TODAS las fotos que llegaron a ser la principal antes de montar las
+   * miniaturas. La principal pudo empezar a bajar una foto (el original, si es el ancho que eligió el navegador) y
+   * saltar a la del color antes de cargarla; la miniatura de esa primera foto también declara el ancho de la principal
+   * y reusa ese mismo archivo en vez de pedir aparte la copia chica.
+   */
+  const fotosPrincipales = useRef<Set<string>>(new Set());
+  const habilitarMiniaturas = (fotoActiva: string | undefined) => {
+    if (miniaturasListas) return;
+    primeraFoto.current = fotoActiva ?? '';
+    if (fotoActiva) fotosPrincipales.current.add(fotoActiva);
+    setMiniaturasListas(true);
+  };
+  const comoPrincipal = (src: string) =>
+    VARIANTES_DE_FOTOS ? fotosPrincipales.current.has(src) : src === primeraFoto.current;
 
   useEffect(() => {
     if (typeof activeIndex === 'number') setIdx(activeIndex);
@@ -68,6 +92,8 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
   const safeIdx = items.length > 0 ? Math.min(idx, items.length - 1) : 0;
   const active = items[safeIdx] ?? null;
   const activeIsVideo = active?.kind === 'video';
+  // Mientras no hay miniaturas, cada foto que pasa por la principal queda anotada (Set: idempotente entre renders).
+  if (VARIANTES_DE_FOTOS && !miniaturasListas && active && !activeIsVideo) fotosPrincipales.current.add(active.src);
 
   // Al cambiar de slide, pausamos el video que estaba sonando.
   useEffect(() => {
@@ -78,9 +104,17 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
   // Si no hay imagen que esperar (galería vacía o el primer ítem es un video),
   // destrabamos el gate de una: el <img> nunca va a disparar onLoad.
   useEffect(() => {
+    if (!active || activeIsVideo) habilitarMiniaturas(undefined);
     if (!onFirstImageReady) return;
     if (!active || activeIsVideo) onFirstImageReady();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, activeIsVideo, onFirstImageReady]);
+
+  // La principal cargó (o falló): se fija la foto inicial y se montan las miniaturas.
+  const principalLista = () => {
+    habilitarMiniaturas(active && !activeIsVideo ? active.src : undefined);
+    onFirstImageReady?.();
+  };
 
   const goTo = (i: number) => setIdx(Math.max(0, Math.min(i, items.length - 1)));
 
@@ -150,15 +184,15 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
         <StoreImage src={item.poster} alt="" transformWidth={160} className="h-full w-full object-cover" style={{ objectPosition: item.objectPosition || '50% 50%' }} />
       ) : item.kind === 'video' ? (
         <span className="flex h-full w-full items-center justify-center bg-secondary" />
-      ) : (
+      ) : !miniaturasListas ? null : (
         <StoreImage
           src={item.src}
           alt=""
           transformWidth={160}
           width={80}
           height={96}
-          sizes={item.src === primeraFoto.current ? TAMANO_PRINCIPAL : TAMANO_MINIATURA}
-          proporcionCaja={item.src === primeraFoto.current ? 3 / 4 : 80 / 96}
+          sizes={comoPrincipal(item.src) ? TAMANO_PRINCIPAL : TAMANO_MINIATURA}
+          proporcionCaja={comoPrincipal(item.src) ? 3 / 4 : 80 / 96}
           className="h-full w-full object-cover"
         />
       )}
@@ -217,7 +251,8 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
               proporcionCaja={3 / 4}
               sinVariantes={!!zoom}
               loading="eager"
-              onLoad={onFirstImageReady}
+              onLoad={VARIANTES_DE_FOTOS ? principalLista : onFirstImageReady}
+              onError={VARIANTES_DE_FOTOS ? () => habilitarMiniaturas(active.src) : undefined}
               className="h-full w-full object-cover transition-transform duration-200"
               style={zoom ? { transform: 'scale(1.6)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
             />

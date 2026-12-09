@@ -91,7 +91,13 @@ function StoreImageClasica({
  * Con la bandera prendida. `src` es siempre el original (contrato §5); `srcset` suma las copias sólo si la llamada
  * trae `sizes`. Una foto que ya se pintó con el original no cambia después (§6). Si una copia falla al cargar, la
  * foto vuelve al original una sola vez.
+ *
+ * VIS-02 F3.3: una foto que ya se pidió como original en esta sesión (sin índice a tiempo, sin copias, sin `sizes`, con
+ * zoom o porque falló su copia) se vuelve a mostrar con ese mismo original, que está en caché, y no se baja aparte
+ * como copia. Caso real: ficha de Juana Garcia; la principal se pintó con el original (el índice llegó después del
+ * tope de espera), la ficha saltó al color elegido y la misma foto, ya como miniatura, pedía además su copia de 320.
  */
+const ORIGINALES_PEDIDOS = new Set<string>();
 function StoreImageConVariantes({
   src,
   alt,
@@ -122,9 +128,11 @@ function StoreImageConVariantes({
     if (sizes && foto.esperar) {
       return <span aria-hidden="true" className={rest.className} style={{ ...rest.style, display: 'inline-block', visibility: 'hidden' }} />;
     }
-    decidido.current = { para: original, srcset: sizes ? srcsetDe(foto) : undefined };
+    decidido.current = { para: original, srcset: sizes && !ORIGINALES_PEDIDOS.has(original) ? srcsetDe(foto) : undefined };
   }
   const srcset = copiaFallo || sinVariantes ? undefined : decidido.current.srcset;
+  // Sin srcset el navegador pide el original: queda anotado (Set idempotente) para las próximas apariciones de la foto.
+  if (!srcset) ORIGINALES_PEDIDOS.add(original);
   const sizesPintado = srcset && sizes ? escalarSizes(sizes, factorDeCobertura(foto.ancho, foto.alto, proporcionCaja)) : undefined;
 
   return (

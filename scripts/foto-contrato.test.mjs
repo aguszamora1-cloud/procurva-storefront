@@ -338,7 +338,12 @@ test('miniaturas: todas declaran el mismo ancho y la de la foto inicial de la fi
   assert.equal(TAMANO_MINIATURA, '96px');
   for (const r of ['components/CartDrawer.tsx', 'pages/Cart.tsx', 'components/OutfitForProductBlock.tsx']) assert.match(fuente(r), /sizes=\{TAMANO_MINIATURA\}/);
   for (const r of ['components/OtherColorsBlock.tsx', 'components/ComplementaryBlock.tsx', 'components/OrderBumpOffer.tsx']) assert.match(fuente(r), /<FotoMiniatura[\s>]/);
-  assert.match(fuente('components/ProductGallery.tsx'), /sizes=\{item\.src === primeraFoto\.current \? TAMANO_PRINCIPAL : TAMANO_MINIATURA\}/);
+  const galeria = fuente('components/ProductGallery.tsx');
+  assert.match(galeria, /sizes=\{comoPrincipal\(item\.src\) \? TAMANO_PRINCIPAL : TAMANO_MINIATURA\}/);
+  assert.match(galeria, /proporcionCaja=\{comoPrincipal\(item\.src\) \? 3 \/ 4 : 80 \/ 96\}/);
+  // Bandera apagada: sólo la foto inicial (como siempre). Prendida: toda foto que fue la principal antes de las miniaturas.
+  assert.match(galeria, /VARIANTES_DE_FOTOS \? fotosPrincipales\.current\.has\(src\) : src === primeraFoto\.current/);
+  assert.match(galeria, /if \(VARIANTES_DE_FOTOS && !miniaturasListas && active && !activeIsVideo\) fotosPrincipales\.current\.add\(active\.src\);/);
   assert.match(TAMANO_OTROS_COLORES, /^\(min-width: 1200px\) 230px/);
 });
 test('con la bandera apagada FotoMiniatura es el mismo <img> de siempre', () => {
