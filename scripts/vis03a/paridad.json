@@ -1,5 +1,5 @@
 {
-  "_comment": "VIS-03.A · Matriz de paridad obligatoria (03/12/2026). Categorías: O obligatoria (toda receta la cubre con el núcleo), C capacidad (la receta puede declararla no soportada; entonces no se puede aplicar a una tienda que la use), L libre (decisión de diseño, siempre con datos del comercio), X prohibida. 'classic' = evidencia de que Classic la tiene (se verifica). 'atelier2' = estado ACTUAL declarado de Atelier 2 (cumple | parcial | falta | a-proposito | capacidad-no) y, cuando se puede, un detector estático que lo confirma: si el código cambia y el manifiesto no, scripts/vis03a/c2-paridad.test.mjs falla. Ámbitos: kit = src/templates/atelier2; kit+shared = kit + lo que importa de src/templates; host = src/templates/TemplateApp.tsx.",
+  "_comment": "VIS-03.A · Matriz de paridad obligatoria (03/12/2026). Categorías: O obligatoria (toda receta la cubre con el núcleo), C capacidad (la receta puede declararla no soportada; entonces no se puede aplicar a una tienda que la use), L libre (decisión de diseño, siempre con datos del comercio), X prohibida. 'classic' = evidencia de que Classic la tiene (se verifica). 'atelier2' = estado ACTUAL declarado de Atelier 2 (cumple | parcial | falta | dato-listo | a-proposito | capacidad-no) y, cuando se puede, un detector estático que lo confirma: si el código cambia y el manifiesto no, scripts/vis03a/c2-paridad.test.mjs falla. Ámbitos: kit = src/templates/atelier2; kit+shared = kit + lo que importa de src/templates; host = src/templates/TemplateApp.tsx. 'dato-listo' (A.7a, D-A7-4) = el dato existe en el núcleo o en shared y es igual al de Classic, pero el kit todavía no lo pinta: sigue contando como pendiente. Lleva 'dato' (archivo y patrón que prueban que el dato está) y conserva su detector, que sigue exigiendo que el kit no lo muestre.",
   "version": 1,
   "items": [
     {
@@ -49,7 +49,12 @@
         "patron": "onRetry=\\{reload\\}"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "dato-listo",
+        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
+        "dato": {
+          "archivo": "src/templates/core/states/page.ts",
+          "patron": "status: 'error', message: facts[.]error, retry"
+        },
         "deteccion": {
           "ambito": "kit",
           "patron": "onRetry|Reintentar|InlineError",
@@ -252,8 +257,12 @@
         "patron": "kind: 'tracking'"
       },
       "atelier2": {
-        "estado": "falta",
-        "nota": "useMenuLinks descarta kind:'tracking'",
+        "estado": "dato-listo",
+        "nota": "useMenuLinks descarta kind:'tracking'. A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
+        "dato": {
+          "archivo": "src/templates/core/chrome/menu.ts",
+          "patron": "export function trackingData[(]"
+        },
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "TrackingForm",
@@ -271,7 +280,12 @@
         "patron": "'promociones'"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "dato-listo",
+        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
+        "dato": {
+          "archivo": "src/templates/shared/useChrome.ts",
+          "patron": "menuData[(]useHeaderNav[(][)], promoPath[)]"
+        },
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "promociones",
@@ -289,8 +303,12 @@
         "patron": "newTab"
       },
       "atelier2": {
-        "estado": "falta",
-        "nota": "los externos siempre abren _blank",
+        "estado": "dato-listo",
+        "nota": "los externos siempre abren _blank. A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
+        "dato": {
+          "archivo": "src/templates/core/chrome/menu.ts",
+          "patron": "entry[.]newTab [?]"
+        },
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "newTab",
@@ -1063,7 +1081,12 @@
         "patron": "useStorePayments"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "dato-listo",
+        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
+        "dato": {
+          "archivo": "src/templates/shared/useChrome.ts",
+          "patron": "const payments = useStorePayments[(][)];"
+        },
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "useStorePayments",
@@ -1081,7 +1104,12 @@
         "patron": "footerText"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "dato-listo",
+        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
+        "dato": {
+          "archivo": "src/templates/core/chrome/footer.ts",
+          "patron": "config[.]footerText"
+        },
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "footerText",
@@ -1099,7 +1127,12 @@
         "patron": "showPoweredBy"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "dato-listo",
+        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
+        "dato": {
+          "archivo": "src/templates/core/chrome/footer.ts",
+          "patron": "config[.]showPoweredBy === true"
+        },
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "showPoweredBy",

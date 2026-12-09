@@ -8,6 +8,10 @@
  *  - comprueba que la evidencia de Classic existe (si Classic cambia, el manifiesto se revisa);
  *  - corre cada detector estático sobre Atelier 2 y exige que coincida con el
  *    estado declarado: el informe no puede quedar desactualizado en silencio;
+ *  - «dato-listo» (A.7a, D-A7-4): el dato ya está en el núcleo o en shared, igual al
+ *    de Classic, pero el kit todavía no lo pinta. Exige la evidencia del dato
+ *    (`dato`: archivo y patrón) Y un detector que siga viendo que el kit no lo
+ *    muestra. Sigue contando como pendiente: no oculta ninguna diferencia visible;
  *  - imprime el informe de paridad.
  * NO exige paridad completa todavía: eso será estricto para cada receta (C2
  * estricto, desde A.10), con VIS03A_PARIDAD_ESTRICTA=1.
@@ -18,7 +22,9 @@ import { REFERENCE_KIT, exists, kitScope, read, report, stripComments, table } f
 
 const M = JSON.parse(read('scripts/vis03a/paridad.json'));
 const CATS = new Set(['O', 'C', 'L', 'X']);
-const ESTADOS = new Set(['cumple', 'parcial', 'falta', 'a-proposito', 'capacidad-no']);
+const ESTADOS = new Set(['cumple', 'parcial', 'falta', 'dato-listo', 'a-proposito', 'capacidad-no']);
+/** Estados que todavía son una diferencia visible con Classic. «dato-listo» (A.7a) es uno de ellos. */
+const PENDIENTES = ['falta', 'parcial', 'dato-listo'];
 const AMBITOS = new Set(['kit', 'kit+shared', 'host']);
 const STRICT = process.env.VIS03A_PARIDAD_ESTRICTA === '1';
 
@@ -44,6 +50,15 @@ test('C2 · manifiesto válido', () => {
       assert.doesNotThrow(() => new RegExp(d.patron), `${it.id}: patrón inválido`);
     }
     if (it.atelier2.estado === 'capacidad-no') assert.equal(it.cat, 'C', `${it.id}: capacidad-no sólo vale para categoría C`);
+    const dato = it.atelier2.dato;
+    if (it.atelier2.estado === 'dato-listo') {
+      assert.ok(dato?.archivo && dato?.patron, `${it.id}: dato-listo necesita la evidencia del dato (archivo y patrón)`);
+      assert.doesNotThrow(() => new RegExp(dato.patron), `${it.id}: patrón del dato inválido`);
+      assert.match(dato.archivo, /^src\/templates\/(core|shared)\//, `${it.id}: el dato vive en el núcleo o en shared`);
+      assert.ok(d && d.espera === false, `${it.id}: dato-listo conserva un detector que exige que el kit todavía no lo pinte`);
+    } else {
+      assert.equal(dato, undefined, `${it.id}: «dato» sólo acompaña al estado dato-listo`);
+    }
   }
   assert.ok(M.items.length >= 50, `el manifiesto tiene que cubrir todo el inventario (${M.items.length})`);
 });
@@ -70,11 +85,22 @@ test('C2 · los detectores coinciden con el estado declarado de Atelier 2', () =
   assert.deepEqual(wrong, [], 'el manifiesto quedó desactualizado: corregir el estado declarado o el detector');
 });
 
+test('C2 · dato-listo: el dato declarado existe', () => {
+  const missing = [];
+  for (const it of M.items) {
+    const dato = it.atelier2.dato;
+    if (!dato) continue;
+    if (!exists(dato.archivo) || !new RegExp(dato.patron).test(stripComments(read(dato.archivo)))) missing.push(`${it.id}: ${dato.archivo} /${dato.patron}/`);
+  }
+  assert.deepEqual(missing, [], 'dato declarado como listo que ya no está: corregir el estado o el dato');
+});
+
 test('C2 · informe de paridad de Atelier 2', () => {
   const rows = M.items.map((it) => ({ id: it.id, cat: it.cat, estado: it.atelier2.estado, detector: it.atelier2.deteccion ? 'sí' : 'manual', funcion: it.nombre.slice(0, 70) }));
   const count = (cat, est) => M.items.filter((i) => i.cat === cat && i.atelier2.estado === est).length;
   const resumen = ['O', 'C', 'L', 'X'].map((c) => `${c}: ${[...ESTADOS].map((e) => `${e} ${count(c, e)}`).filter((s) => !s.endsWith(' 0')).join(', ')}`).join('\n');
-  const faltan = M.items.filter((i) => i.cat === 'O' && ['falta', 'parcial'].includes(i.atelier2.estado));
-  report('C2 · paridad de Atelier 2 (estado actual)', `${table(rows, ['id', 'cat', 'estado', 'detector', 'funcion'])}\n\n${resumen}\nObligatorias pendientes (${faltan.length}): ${faltan.map((i) => i.id).join(', ')}`);
+  const faltan = M.items.filter((i) => i.cat === 'O' && PENDIENTES.includes(i.atelier2.estado));
+  const conDato = faltan.filter((i) => i.atelier2.estado === 'dato-listo');
+  report('C2 · paridad de Atelier 2 (estado actual)', `${table(rows, ['id', 'cat', 'estado', 'detector', 'funcion'])}\n\n${resumen}\nObligatorias pendientes (${faltan.length}): ${faltan.map((i) => i.id).join(', ')}\nDe esas, con el dato listo y sin pintar (${conDato.length}): ${conDato.map((i) => i.id).join(', ')}`);
   if (STRICT) assert.deepEqual(faltan.map((i) => i.id), [], 'paridad estricta: quedan obligatorias sin cubrir');
 });
