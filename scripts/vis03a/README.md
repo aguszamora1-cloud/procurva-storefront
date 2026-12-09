@@ -5,7 +5,7 @@ Pruebas y scripts para que el núcleo comercial, las piezas y las recetas de pla
 | Comando | Qué es | Tipo |
 |---|---|---|
 | `npm run test:vis03a` | Todos los contratos de abajo, con `node --test` | — |
-| `v1-congeladas.test.mjs` (C9) | Atelier 1, Distrito, Momentum v1 y TemplateApp idénticos al commit base (`ceddf33` desde H0; antes `8ef09c1`); el lock y el registro v1 sin cambios. Sin git falla (no se saltea) | estricta |
+| `v1-congeladas.test.mjs` (C9) | Atelier 1, Distrito, Momentum v1 y TemplateApp idénticos al commit base (`2b0a02b` desde H0.1; antes `ceddf33` y `8ef09c1`); el lock y el registro v1 sin cambios. Sin git falla (no se saltea) | estricta |
 | `privacidad.test.mjs` (P3) | En cada montaje, ClarityLoader y AvisoPrivacidad van juntos o no va ninguno; si hay aviso, el pie ofrece «Preferencias de privacidad»; sólo ClarityLoader entrega la empresa; elegibilidad de Clarity (sin empresa, sin consentimiento, rechazado, vista previa, iframe o automatizado no carga) | estricta |
 | `c4-precio.test.mjs` (C4) | La plantilla arma la línea del carrito con las mismas expresiones y argumentos que la ficha de Classic (precio por talle, promo por color, contado, categorías, foto); escalones con el mismo hook; ninguna plantilla calcula precios fuera de `shared/commerce.ts` y `shared/Price.tsx` | estricta |
 | `c5-eventos.test.mjs` (C5) | Sólo `shared/commerce.ts` dispara eventos; mismos valores que Classic (ViewContent, product_view, AddToCart); el montaje pone la analítica una vez y nunca en la vista previa de desarrollo; checkout de Classic | estricta |
