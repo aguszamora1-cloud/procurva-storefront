@@ -183,8 +183,8 @@ function mapItems(items: CartItem[], priceMode: 'cash' | 'card') {
   return items.map((i) => ({
     name: i.name,
     product_id: i.product_id,
-    // Curva surtida: sin variante (la asigna el server al confirmar).
-    variant_id: i.source === 'curva_surtida' ? null : i.variant_id,
+    // Curva surtida y pack de modelos surtidos: sin variante (la asigna el server al confirmar).
+    variant_id: i.source === 'curva_surtida' || i.packMixed ? null : i.variant_id,
     image_url: i.image_url,
     size: i.size,
     color: i.color,

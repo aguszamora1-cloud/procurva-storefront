@@ -67,6 +67,27 @@ export function applyProductFilter<T>(query: T, filter: ProductFilter | null | u
 }
 
 /**
+ * Deja en la query solo los productos que esta tienda puede vender.
+ *
+ * Minorista: precio minorista > 0, como siempre.
+ * Mayorista: precio mayorista > 0 O venta solo por pack. Un producto solo-pack
+ * (por ejemplo una curva de modelos surtidos) cobra el precio de su pack y no
+ * tiene por qué tener precio por unidad: exigirlo lo ocultaba, y cargarlo a mano
+ * mostraría en la tarjeta una fila "Por talle" que no se puede comprar.
+ * Si el pack no tiene precio, la tarjeta dice "Consultar precio" y el servidor
+ * rechaza el pedido igual que antes.
+ *
+ * Mismo criterio de tipos que applyProductFilter (T libre + cast adentro).
+ * Ojo: un .or() se combina con AND con cualquier otro .or() de la query.
+ */
+export function applyListablePrice<T>(query: T, storeType: string | null | undefined): T {
+  const q = query as any;
+  return (storeType === 'wholesale'
+    ? q.or('wholesale_price.gt.0,pack_only_sale.is.true')
+    : q.gt('retail_price', 0)) as T;
+}
+
+/**
  * Versión en memoria, para lo que ya vino de la base sin poder filtrarse en la
  * query (por ejemplo los más vendidos, que salen de una RPC).
  */
