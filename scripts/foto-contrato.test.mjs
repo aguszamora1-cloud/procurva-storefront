@@ -343,7 +343,11 @@ test('miniaturas: todas declaran el mismo ancho y la de la foto inicial de la fi
   assert.match(galeria, /proporcionCaja=\{comoPrincipal\(item\.src\) \? 3 \/ 4 : 80 \/ 96\}/);
   // Bandera apagada: sólo la foto inicial (como siempre). Prendida: toda foto que fue la principal antes de las miniaturas.
   assert.match(galeria, /VARIANTES_DE_FOTOS \? fotosPrincipales\.current\.has\(src\) : src === primeraFoto\.current/);
-  assert.match(galeria, /if \(VARIANTES_DE_FOTOS && !miniaturasListas && active && !activeIsVideo\) fotosPrincipales\.current\.add\(active\.src\);/);
+  assert.match(galeria, /if \(VARIANTES_DE_FOTOS && principalMontable && !ajustandoIndice && !miniaturasListas && active && !activeIsVideo\) fotosPrincipales\.current\.add\(active\.src\);/);
+  // Bandera prendida: la principal se monta un render después y el índice del color se toma en el render (sin foto 0 cancelada).
+  assert.match(galeria, /useState\(!VARIANTES_DE_FOTOS\);\r?\n\s+useEffect\(\(\) => \{\r?\n\s+if \(!principalMontable\) setPrincipalMontable\(true\);/);
+  assert.match(galeria, /active && !principalMontable \? null : active \?/);
+  assert.match(galeria, /if \(!VARIANTES_DE_FOTOS && typeof activeIndex === 'number'\) setIdx\(activeIndex\);/);
   assert.match(TAMANO_OTROS_COLORES, /^\(min-width: 1200px\) 230px/);
 });
 test('con la bandera apagada FotoMiniatura es el mismo <img> de siempre', () => {
