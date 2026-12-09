@@ -56,6 +56,29 @@ export function CartProvider({ children }: { children: ReactNode }) {
     window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
   }, [items]);
 
+  // LEG A1: datos del comprador del formato anterior fuera de localStorage (a la
+  // copia de la pestaña sólo con una compra en curso comprobable) y recuerdos
+  // vencidos fuera. En un momento ocioso, una sola vez por carga y sólo
+  // si hay alguna clave que mirar (el módulo se descarga recién ahí: no pesa en la
+  // carga inicial). No toca el carrito ni otras claves (ver lib/datosRecordados).
+  useEffect(() => {
+    const correr = () => {
+      try {
+        let hay = false;
+        for (let i = 0; i < localStorage.length && !hay; i++) {
+          const k = localStorage.key(i) ?? '';
+          hay = k.startsWith('procurva_checkout_customer:') || k.startsWith('pc_datos_comprador:');
+        }
+        if (hay) void import('@/lib/datosRecordados').then((m) => m.limpiarAlIniciar()).catch(() => {});
+      } catch {
+        /* almacenamiento bloqueado: nada que limpiar */
+      }
+    };
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(correr);
+    else window.setTimeout(correr, 1500);
+  }, []);
+
   const addItem = useCallback((item: CartItem) => {
     // Analytics propio (no-op hasta tenant resuelto). Choke point único: captura todos
     // los modos de agregado (suelto/curva/curva_surtida/pack/tier). Fire-and-forget.

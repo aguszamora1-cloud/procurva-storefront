@@ -143,7 +143,13 @@ export function useProducts(): ProductsState {
             .eq('catalog_visible', true)
             .gt(priceCol, 0),
           productFilter,
-        ).order('created_at', { ascending: false });
+        )
+          // Más nuevos primero. Desempate por id: productos con la MISMA fecha de
+          // creación (p. ej. una importación masiva) salen siempre en el mismo
+          // orden; si no, Postgres los devuelve en cualquier orden y la grilla, los
+          // rieles y el corte de 1000 filas de la API cambian entre cargas.
+          .order('created_at', { ascending: false })
+          .order('id', { ascending: true });
 
       let data: unknown;
       let error: { message: string } | null;

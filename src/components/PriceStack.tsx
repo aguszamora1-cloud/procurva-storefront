@@ -9,7 +9,7 @@ interface Props {
   product: Pick<Product, 'id' | 'categories' | 'retail_price' | 'retail_price_card' | 'retail_price_transfer' | 'compare_at_price'> & {
     variant_color?: string | null;
     size_price_adjustments?: Product['size_price_adjustments'];
-    product_variants?: Array<{ size: string | null }>;
+    product_variants?: Array<{ size: string | null; color?: string | null }>;
   };
   /** 'card' = grilla · 'detail' = ficha · 'compact' = filas chicas (complementarios). */
   variant?: PriceVariant;
@@ -37,12 +37,12 @@ interface Props {
 export function PriceStack({ product, variant = 'card', color, size }: Props) {
   const config = useStore();
   const { priceFor } = usePromotions();
-  // Con talle elegido, el precio es el de ESE talle. Sin talle, `listPriceInfo`
+  // Con talle elegido, el precio es el de ESA variante (talle y color). Sin talle, `listPriceInfo`
   // baja todo al talle más barato y marca `fromPrice` para anteponer "Desde"
   // (sólo cuando el producto tiene precio por talle; si no, no cambia nada).
   const info = size
-    ? { ...getPriceInfo(product, size), fromPrice: false }
-    : listPriceInfo(product);
+    ? { ...getPriceInfo(product, { size, color: color ?? product.variant_color }), fromPrice: false }
+    : listPriceInfo(product, color);
   const { mainPrice, cardPrice, cashPrice, cashDiscountPct, comparePrice, hasCard, fromPrice } = info;
 
   if (mainPrice <= 0) {

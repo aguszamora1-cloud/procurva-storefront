@@ -1,0 +1,300 @@
+{
+  "contrato": "imagenes-v1",
+  "revision": 1,
+  "origen": "https://ejemplo.supabase.co",
+  "empresaA": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "empresaB": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+  "manifiestos": {
+    "A": {
+      "v": 1,
+      "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "gen": "2026-12-05T14:03:22Z",
+      "campoFuturo": "los lectores ignoran lo que no conocen",
+      "img": {
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000001-vieja.jpg": [900, 1200, "png", "w", [160, 320, 480, 640], "c8b6a4", "posición futura"],
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000002-chica.jpg": [300, 400, "jpg", "w", [160]],
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000003-minima.png": [120, 120, "png", "w", []],
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/foto con espacio ñ.jpg": [1200, 1600, "jpg", "j", [160, 320, 480, 640, 960]],
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000004-nueva__p1w-900x1200.webp": [900, 1200, "webp", "w", [480]],
+        "company-logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/banners/1787000000005-portada.jpg": [2400, 1000, "jpg", "w", [828, 1600]],
+        "logos/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/product-images/1787000000006-ajena.jpg": [900, 1200, "jpg", "w", [160, 320]],
+        "logos/import-glip-20261111/remera.jpg": [900, 1200, "jpg", "w", [160]],
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__320.webp": [320, 427, "webp", "w", [160]],
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000007-ampliada.jpg": [600, 800, "jpg", "w", [160, 320, 640]],
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000008-desorden.jpg": [900, 1200, "jpg", "w", [320, 160]],
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000009-formato.jpg": [900, 1200, "jpg", "x", [160]],
+        "product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/1787000000010-otro-bucket.jpg": [900, 1200, "jpg", "w", [160]],
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000013-corta.jpg": [900, 1200, "jpg"]
+      }
+    },
+    "B": {
+      "v": 1,
+      "empresa": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      "gen": "2026-12-05T14:03:22Z",
+      "img": {
+        "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000001-vieja.jpg": [900, 1200, "png", "w", [160, 320]]
+      }
+    }
+  },
+  "manifiestosInvalidos": [
+    { "id": "version-2", "motivo": "otra versión: se ignora entero", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "manifiesto": { "v": 2, "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "img": {} } },
+    { "id": "sin-version", "motivo": "falta v", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "manifiesto": { "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "img": {} } },
+    { "id": "version-texto", "motivo": "v debe ser el número 1", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "manifiesto": { "v": "1", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "img": {} } },
+    { "id": "otra-empresa", "motivo": "el manifiesto dice ser de otra empresa", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "manifiesto": { "v": 1, "empresa": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "img": {} } },
+    { "id": "sin-empresa", "motivo": "falta empresa", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "manifiesto": { "v": 1, "img": {} } },
+    { "id": "img-lista", "motivo": "img debe ser un objeto", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "manifiesto": { "v": 1, "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "img": [] } },
+    { "id": "sin-img", "motivo": "falta img", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "manifiesto": { "v": 1, "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } },
+    { "id": "texto", "motivo": "no es un objeto (por ejemplo, una página de error)", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "manifiesto": "<html>404</html>" },
+    { "id": "nulo", "motivo": "vacío", "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "manifiesto": null }
+  ],
+  "casos": [
+    {
+      "id": "antigua-con-indice",
+      "descripcion": "Foto antigua listada en el índice: variantes en _v con el nombre completo del original, medidas y color",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000001-vieja.jpg",
+      "espera": { "ancho": 900, "alto": 1200, "color": "c8b6a4", "variantes": [
+        [160, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__160.webp"],
+        [320, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__320.webp"],
+        [480, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__480.webp"],
+        [640, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__640.webp"]
+      ] },
+      "srcset": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__160.webp 160w, https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__320.webp 320w, https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__480.webp 480w, https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__640.webp 640w, https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000001-vieja.jpg 900w"
+    },
+    {
+      "id": "antigua-sin-indice",
+      "descripcion": "Empresa sin índice (no existe o no cargó): original",
+      "empresa": "A", "manifiesto": null,
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000001-vieja.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "no-listada",
+      "descripcion": "Índice incompleto: la foto no figura. Original, sin ningún pedido de prueba",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000099-nolistada.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "chica",
+      "descripcion": "Original de 300 px: sólo existe la de 160; nunca se pide una más ancha que el original",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000002-chica.jpg",
+      "espera": { "ancho": 300, "alto": 400, "variantes": [
+        [160, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000002-chica.jpg__160.webp"]
+      ] }
+    },
+    {
+      "id": "minima",
+      "descripcion": "Original de 120 px: sin variantes, pero el índice da las medidas reales",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000003-minima.png",
+      "espera": { "ancho": 120, "alto": 120, "variantes": [] }
+    },
+    {
+      "id": "nombre-con-espacio",
+      "descripcion": "Nombre con espacio y ñ: la clave es el nombre decodificado; las URL de variantes van codificadas; variantes en JPEG",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/foto%20con%20espacio%20%C3%B1.jpg",
+      "espera": { "ancho": 1200, "alto": 1600, "variantes": [
+        [160, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/foto%20con%20espacio%20%C3%B1.jpg__160.jpg"],
+        [320, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/foto%20con%20espacio%20%C3%B1.jpg__320.jpg"],
+        [480, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/foto%20con%20espacio%20%C3%B1.jpg__480.jpg"],
+        [640, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/foto%20con%20espacio%20%C3%B1.jpg__640.jpg"],
+        [960, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/foto%20con%20espacio%20%C3%B1.jpg__960.jpg"]
+      ] }
+    },
+    {
+      "id": "p1-sin-indice",
+      "descripcion": "Foto nueva de PERF-1.2 (marca p1): 160, 320 y 640 al lado del original, sin índice",
+      "empresa": "A", "manifiesto": null,
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000011-solo__p1w-900x1200.webp",
+      "espera": { "ancho": 900, "alto": 1200, "variantes": [
+        [160, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000011-solo__160.webp"],
+        [320, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000011-solo__320.webp"],
+        [640, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000011-solo__640.webp"]
+      ] }
+    },
+    {
+      "id": "p1-angosta-jpeg",
+      "descripcion": "Marca p1 en JPEG con original de 300 px: sólo la de 160",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000014-angosta__p1j-300x400.jpg",
+      "espera": { "ancho": 300, "alto": 400, "variantes": [
+        [160, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000014-angosta__160.jpg"]
+      ] }
+    },
+    {
+      "id": "p1-mas-indice",
+      "descripcion": "Foto p1 a la que el lote le sumó la de 480: se unen; las de la marca al lado, la del índice en _v",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000004-nueva__p1w-900x1200.webp",
+      "espera": { "ancho": 900, "alto": 1200, "variantes": [
+        [160, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000004-nueva__160.webp"],
+        [320, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000004-nueva__320.webp"],
+        [480, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000004-nueva__p1w-900x1200.webp__480.webp"],
+        [640, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000004-nueva__640.webp"]
+      ] }
+    },
+    {
+      "id": "p2",
+      "descripcion": "Marca p2 (reservada para F4): 160, 320, 480, 640 y 960 al lado del original",
+      "empresa": "A", "manifiesto": null,
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000012-dos__p2w-1200x1600.webp",
+      "espera": { "ancho": 1200, "alto": 1600, "variantes": [
+        [160, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000012-dos__160.webp"],
+        [320, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000012-dos__320.webp"],
+        [480, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000012-dos__480.webp"],
+        [640, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000012-dos__640.webp"],
+        [960, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000012-dos__960.webp"]
+      ] }
+    },
+    {
+      "id": "p2-angosta",
+      "descripcion": "Marca p2 con original de 500 px: 160, 320 y 480",
+      "empresa": "A", "manifiesto": null,
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000015-dosangosta__p2j-500x700.jpg",
+      "espera": { "ancho": 500, "alto": 700, "variantes": [
+        [160, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000015-dosangosta__160.jpg"],
+        [320, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000015-dosangosta__320.jpg"],
+        [480, "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000015-dosangosta__480.jpg"]
+      ] }
+    },
+    {
+      "id": "marca-desconocida",
+      "descripcion": "Versión de marca que este contrato no conoce (p3): archivo común, original",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000016-tres__p3w-900x1200.webp",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "ajena-en-indice",
+      "descripcion": "El índice de A lista una foto de la carpeta de B: la entrada se descarta",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/product-images/1787000000006-ajena.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "p1-de-otra-empresa",
+      "descripcion": "Foto con marca p1 en la carpeta de B vista desde A: original, nunca variantes de otra empresa",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/product-images/1790000000017-deb__p1w-900x1200.webp",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "indice-de-otra-empresa",
+      "descripcion": "Se recibió el índice de B con la sesión de A (cambio de empresa a destiempo): se ignora entero",
+      "empresa": "A", "manifiesto": "B",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000001-vieja.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "glip",
+      "descripcion": "Importación de GLIP (carpeta que no es de una empresa): original, aunque alguien la haya listado",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/import-glip-20261111/remera.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "tiendanube",
+      "descripcion": "Foto alojada en el CDN de Tienda Nube: fuera del contrato, original",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://acdn-us.mitiendanube.com/stores/001/234/567/products/remera-abc-1024-1024.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "otro-proyecto",
+      "descripcion": "Misma ruta en otro origen: original",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://otro.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000001-vieja.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "con-parametros",
+      "descripcion": "URL con parámetros: original",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000001-vieja.jpg?t=1",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "transformacion",
+      "descripcion": "URL del servicio de transformación de Supabase: fuera del contrato, original",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/render/image/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000001-vieja.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "variante-como-origen",
+      "descripcion": "Una variante nunca es origen de otras, aunque figure en el índice",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1787000000001-vieja.jpg__320.webp",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "entrada-que-amplia",
+      "descripcion": "Entrada con un ancho igual o mayor que el original: se descarta entera",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000007-ampliada.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "entrada-desordenada",
+      "descripcion": "Anchos que no van de menor a mayor: se descarta",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000008-desorden.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "entrada-formato-desconocido",
+      "descripcion": "Formato de variantes que no es w ni j: se descarta",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000009-formato.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "entrada-corta",
+      "descripcion": "Entrada con menos de cinco posiciones: se descarta",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1787000000013-corta.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "otro-bucket",
+      "descripcion": "Bucket que el contrato no cubre (product-images): original",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/1787000000010-otro-bucket.jpg",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "portada",
+      "descripcion": "Imagen de company-logos (portada): mismas reglas, con los anchos que el índice diga",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/company-logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/banners/1787000000005-portada.jpg",
+      "espera": { "ancho": 2400, "alto": 1000, "variantes": [
+        [828, "https://ejemplo.supabase.co/storage/v1/object/public/company-logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/banners/_v/1787000000005-portada.jpg__828.webp"],
+        [1600, "https://ejemplo.supabase.co/storage/v1/object/public/company-logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/banners/_v/1787000000005-portada.jpg__1600.webp"]
+      ] }
+    },
+    {
+      "id": "sin-empresa-activa",
+      "descripcion": "Sin empresa activa (sesión cargando): original, incluso para una foto con marca",
+      "empresa": null, "manifiesto": null,
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000011-solo__p1w-900x1200.webp",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "url-vacia",
+      "descripcion": "Producto sin foto",
+      "empresa": "A", "manifiesto": "A",
+      "url": "",
+      "espera": { "variantes": [] }
+    },
+    {
+      "id": "ruta-con-puntos",
+      "descripcion": "Ruta con .. : original",
+      "empresa": "A", "manifiesto": "A",
+      "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/../product-images/1787000000001-vieja.jpg",
+      "espera": { "variantes": [] }
+    }
+  ]
+}

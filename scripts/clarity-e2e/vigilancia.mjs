@@ -75,6 +75,12 @@ export async function leerEstado(proyecto) {
     config: config && { track: config.track, content: config.content, expire: config.expire, cookies: config.cookies, upload: config.upload, drop: config.drop },
     script: null,
   };
+  // Versión forzada (tag-forzado.mjs): las pruebas corren con ESA versión, y es la que queda en la evidencia.
+  const forzada = process.env.CLARITY_E2E_VERSION_FORZADA;
+  if (src && forzada && proyecto === PROYECTO) {
+    estado.versionDelTag = src[2]; estado.forzada = true; estado.version = forzada; estado.beta = /beta|alpha|rc/i.test(forzada);
+    src[1] = `https://scripts.clarity.ms/${forzada}/clarity.js`;
+  }
   if (src) {
     const s = await bajar(src[1]);
     estado.script = { url: src[1], status: s.status, bytes: s.cuerpo.length, sha256: s.status === 200 ? sha(s.cuerpo) : null };

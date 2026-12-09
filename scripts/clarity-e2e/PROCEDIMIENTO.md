@@ -89,6 +89,27 @@ node scripts/clarity-e2e/vigilancia.mjs --verificar --forzar --dists=<dir con la
 
 Para generar un certificado descartable: `node scripts/clarity-e2e/cert-laboratorio.mjs <dir>`.
 
+### Probar una versión que el laboratorio todavía no recibe
+
+Microsoft puede servirle a producción una versión que al proyecto de laboratorio no le llegó (pasó el 04/12/2026 con `0.8.80-beta`: el servidor la recibía y esta PC no). Para probarla igual:
+
+```
+node scripts/clarity-e2e/tag-forzado.mjs <dir cert> <versión> [--report=<url>]     # queda escuchando en 127.0.0.1:443
+CLARITY_E2E_TAG_FORZADO=1 CLARITY_E2E_VERSION_FORZADA=<versión> node scripts/clarity-e2e/vigilancia.mjs --verificar --forzar ...
+```
+
+`tag-forzado.mjs` responde el tag real de Microsoft cambiando sólo la versión del script (y, si se pide, el destino `report`). El script y los envíos siguen yendo a Microsoft. La evidencia queda con `forzada: true` y el sha256 del script de esa versión.
+
+### El destino `report`
+
+`report` es una clave opcional del tag: la dirección donde `clarity.js` avisa a Microsoft de sus propios errores. Manda `{v, p, u, s, n, m, e}` (versión, proyecto, usuario, sesión, número de página, mensaje y pila). Ese envío **no** pasa por el enmascarado ni por la lista de parámetros del panel.
+
+```
+CLARITY_E2E_TAG_FORZADO=1 node scripts/clarity-e2e/reporte.mjs <projectId> <dist lab-real> <dir cert> <salida>
+```
+
+El servidor (ERP, `clarity_evaluar_lectura`) acepta sólo las rutas verificadas con esta prueba. Una ruta nueva pausa todas las conexiones hasta correrla con `--report=<ruta nueva>` y agregarla por migración.
+
 ## 4. Registrar una versión
 
 Lo hace una persona, después de revisar la evidencia:

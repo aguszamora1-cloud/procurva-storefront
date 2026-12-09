@@ -97,7 +97,7 @@ export function useTierPurchase(p: Params): TierPurchase {
 
   const space: VariantSpace = { variants, colors, sizes };
   // Precio de la ficha para el talle y color elegidos (mismo cálculo que ProductDetail).
-  const info = product ? getPriceInfo(product, selectedSize) : null;
+  const info = product ? getPriceInfo(product, { size: selectedSize, color: selectedColor }) : null;
   const finalPrice = product && info ? priceFor(info.mainPrice, product, selectedColor).finalPrice : 0;
   const finalCash = product && info && info.cashPrice != null ? priceFor(info.cashPrice, product, selectedColor).finalPrice : null;
 
@@ -137,10 +137,11 @@ export function useTierPurchase(p: Params): TierPurchase {
     }
   };
 
-  // Precios del escalón para UN talle: con precio por talle cada unidad vale lo
-  // suyo. El color sale de `selectedColor` para las promos, igual que antes.
-  const pricesForSize = (size: string | null, discountPct: number) => {
-    const pi = getPriceInfo(product as Product, size);
+  // Precios del escalón para UNA variante: con precio por variante cada unidad
+  // vale lo suyo, así que el precio sale del talle y el color de ESA unidad. El
+  // color de las promos sigue saliendo de `selectedColor`, igual que antes.
+  const pricesForSize = (size: string | null, discountPct: number, color: string | null = selectedColor) => {
+    const pi = getPriceInfo(product as Product, { size, color });
     const listPrice = priceFor(pi.mainPrice, product as Product, selectedColor).finalPrice;
     const listCash = pi.cashPrice != null ? priceFor(pi.cashPrice, product as Product, selectedColor).finalPrice : null;
     return { ...tierUnitPrices(listPrice, listCash, discountPct), listPrice };

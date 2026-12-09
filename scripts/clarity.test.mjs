@@ -947,3 +947,182 @@ test('pestaña abierta: sin Clarity presente no hay revisiones (ni por intervalo
   await tic();
   assert.equal(llamadas.length, 1, 'sólo la consulta inicial');
 });
+
+// ── Aviso y enlace del pie: recién después del primer pintado ────────────────
+// El servidor suele responder antes de que la tienda pinte. Montar el aviso en ese
+// momento atrasaba el primer pintado; ahora lo que se ve espera al pintado. Sólo lo que
+// se ve: la carga de Clarity, el consentimiento y los apagados no pasan por acá.
+const DISPONIBLE = `export * from '@/lib/clarity/primerPintado'; export * from '@/lib/clarity/llave';
+  export { suscribirDisponible, disponibleParaMostrar } from '@/lib/clarity/useDisponible';
+  export { clarityDisponibleEnEsteHost } from '@/lib/clarity';`;
+/** Navegador simulado con reloj, cuadros y medición de pintado manejados por la prueba. */
+function domPintado({ pintadoPrevio = false, conMedicion = true } = {}) {
+  const dom = fakeDom();
+  const relojes = [], cuadros = [], observadores = [];
+  dom.window.setTimeout = (fn, ms = 0) => { relojes.push({ fn, ms }); return relojes.length; };
+  dom.window.requestAnimationFrame = (fn) => { cuadros.push(fn); return cuadros.length; };
+  let entradas = pintadoPrevio ? [{ name: 'first-contentful-paint' }] : [];
+  Object.defineProperty(globalThis, 'performance', { configurable: true, writable: true, value: { getEntriesByName: (n) => entradas.filter((e) => e.name === n) } });
+  class PO {
+    constructor(cb) { this.cb = cb; this.activo = false; }
+    observe(o) { this.activo = true; this.opciones = o; observadores.push(this); }
+    disconnect() { this.activo = false; }
+    static get supportedEntryTypes() { return conMedicion ? ['paint', 'resource'] : ['resource']; }
+  }
+  Object.defineProperty(globalThis, 'PerformanceObserver', { configurable: true, writable: true, value: PO });
+  const pintar = (nombre = 'first-contentful-paint') => {
+    entradas = [...entradas, { name: nombre }];
+    for (const o of observadores.filter((x) => x.activo)) o.cb({ getEntriesByName: (n) => (n === nombre ? [{ name: nombre }] : []) });
+  };
+  const correrRelojes = (filtro = () => true) => { for (const r of relojes.splice(0).filter(filtro)) r.fn(); };
+  const correrCuadros = () => { for (const f of cuadros.splice(0)) f(); };
+  return { dom, relojes, cuadros, observadores, pintar, correrRelojes, correrCuadros };
+}
+
+test('disponible: el servidor habilita antes del pintado; el aviso se entera recién al pintar, una sola vez', async () => {
+  const lab = domPintado();
+  const m = await load(DISPONIBLE, ENV_OK);
+  let avisos = 0;
+  m.suscribirDisponible(() => { avisos += 1; });
+  assert.equal(lab.observadores.length, 0, 'sin respuesta del servidor no se instala ningún observador');
+  assert.equal(lab.relojes.length, 0, 'ni temporizadores');
+  m.fijarRespuestaClarity({ p: PROY });
+  assert.equal(m.clarityDisponibleEnEsteHost(), true, 'la llave del servidor ya está abierta (lo que decide la carga no espera)');
+  assert.equal(m.disponibleParaMostrar(), false, 'todavía no pintó: el aviso y el enlace del pie no se muestran');
+  assert.equal(avisos, 0, 'no se avisa a la interfaz antes del pintado');
+  assert.equal(lab.observadores.length, 1);
+  assert.deepEqual(lab.observadores[0].opciones, { type: 'paint', buffered: true });
+  lab.pintar('first-paint');
+  assert.equal(m.disponibleParaMostrar(), false, 'un pintado sin contenido no alcanza');
+  lab.pintar();
+  assert.equal(m.disponibleParaMostrar(), true);
+  assert.equal(avisos, 1);
+  assert.equal(lab.observadores[0].activo, false, 'el observador se desconecta');
+  lab.correrRelojes();
+  assert.equal(avisos, 1, 'el tope vencido después del pintado no avisa de nuevo');
+});
+
+test('disponible: con la tienda ya pintada, la respuesta del servidor se muestra al instante', async () => {
+  const lab = domPintado({ pintadoPrevio: true });
+  const m = await load(DISPONIBLE, ENV_OK);
+  let avisos = 0;
+  m.suscribirDisponible(() => { avisos += 1; });
+  m.fijarRespuestaClarity({ p: PROY });
+  assert.equal(avisos, 1);
+  assert.equal(m.disponibleParaMostrar(), true);
+  assert.equal(lab.observadores.length, 0, 'no hace falta observar nada');
+});
+
+test('disponible: sin pintado medible (pestaña en segundo plano), el aviso aparece igual al vencer el tope', async () => {
+  const lab = domPintado();
+  const m = await load(DISPONIBLE, ENV_OK);
+  let avisos = 0;
+  m.suscribirDisponible(() => { avisos += 1; });
+  m.fijarRespuestaClarity({ p: PROY });
+  assert.equal(m.TOPE_PRIMER_PINTADO_MS, 5000);
+  assert.deepEqual(lab.relojes.map((r) => r.ms), [5000], 'un solo temporizador: el tope');
+  assert.equal(m.disponibleParaMostrar(), false);
+  lab.correrRelojes();
+  assert.equal(m.disponibleParaMostrar(), true);
+  assert.equal(avisos, 1);
+});
+
+test('disponible: navegador sin la medición de pintado; alcanza con dos cuadros', async () => {
+  const lab = domPintado({ conMedicion: false });
+  const m = await load(DISPONIBLE, ENV_OK);
+  let avisos = 0;
+  m.suscribirDisponible(() => { avisos += 1; });
+  m.fijarRespuestaClarity({ p: PROY });
+  assert.equal(lab.observadores.length, 0);
+  lab.correrCuadros();
+  assert.equal(m.disponibleParaMostrar(), false, 'un cuadro todavía no');
+  lab.correrCuadros();
+  assert.equal(m.disponibleParaMostrar(), true);
+  assert.equal(avisos, 1);
+});
+
+test('disponible: un comercio sin Clarity no instala nada y nunca muestra el aviso', async () => {
+  const lab = domPintado();
+  const m = await load(DISPONIBLE, ENV_OK);
+  let avisos = 0;
+  m.suscribirDisponible(() => { avisos += 1; });
+  m.fijarRespuestaClarity(null);
+  lab.pintar();
+  lab.correrRelojes();
+  assert.equal(m.disponibleParaMostrar(), false);
+  assert.equal(lab.observadores.length, 0, 'sin observadores');
+  assert.equal(lab.relojes.length, 0, 'sin temporizadores');
+  // Con el techo de build apagado tampoco, aunque el servidor respondiera que sí.
+  const lab2 = domPintado({ pintadoPrevio: true });
+  const m2 = await load(DISPONIBLE, {});
+  m2.suscribirDisponible(() => {});
+  m2.fijarRespuestaClarity({ p: PROY });
+  assert.equal(m2.disponibleParaMostrar(), false);
+  assert.equal(lab2.observadores.length, 0);
+});
+
+test('disponible: el apagado (global o del comercio) nunca espera, antes o después del pintado', async () => {
+  // Después del pintado: el "no" del servidor avisa en el acto.
+  let lab = domPintado({ pintadoPrevio: true });
+  let m = await load(DISPONIBLE, ENV_OK);
+  let avisos = 0;
+  m.suscribirDisponible(() => { avisos += 1; });
+  m.fijarRespuestaClarity({ p: PROY });
+  assert.equal(m.disponibleParaMostrar(), true);
+  m.cerrarLlaveClarity();
+  assert.equal(avisos, 2, 'el cierre avisa sin demora');
+  assert.equal(m.disponibleParaMostrar(), false);
+  // Antes del pintado: se abre y se cierra; al pintar no aparece nada.
+  lab = domPintado();
+  m = await load(DISPONIBLE, ENV_OK);
+  avisos = 0;
+  m.suscribirDisponible(() => { avisos += 1; });
+  m.fijarRespuestaClarity({ p: PROY });
+  m.fijarRespuestaClarity(null);
+  assert.equal(m.disponibleParaMostrar(), false);
+  lab.pintar();
+  lab.correrRelojes();
+  assert.equal(m.disponibleParaMostrar(), false, 'pintó con la llave cerrada: el aviso no aparece');
+});
+
+test('disponible: la baja antes del pintado deja de escuchar; dos oyentes (aviso y pie) se enteran los dos', async () => {
+  const lab = domPintado();
+  const m = await load(DISPONIBLE, ENV_OK);
+  const vistos = { aviso: 0, pie: 0, baja: 0 };
+  m.suscribirDisponible(() => { vistos.aviso += 1; });
+  m.suscribirDisponible(() => { vistos.pie += 1; });
+  const baja = m.suscribirDisponible(() => { vistos.baja += 1; });
+  m.fijarRespuestaClarity({ p: PROY });
+  baja();
+  lab.pintar();
+  assert.deepEqual(vistos, { aviso: 1, pie: 1, baja: 0 });
+  // Oyente que llega con el host habilitado y sin pintar: también espera.
+  const lab2 = domPintado();
+  const m2 = await load(DISPONIBLE, ENV_OK);
+  m2.fijarRespuestaClarity({ p: PROY });
+  let tarde = 0;
+  m2.suscribirDisponible(() => { tarde += 1; });
+  assert.equal(tarde, 0);
+  lab2.pintar();
+  assert.equal(tarde, 1);
+});
+
+test('disponible: la espera del pintado sólo toca lo que se ve (ni la carga, ni el consentimiento, ni las defensas)', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const dir = resolve(repoRoot, 'src/lib/clarity');
+  const usan = readdirSync(dir).filter((f) => f !== 'primerPintado.ts' && /primerPintado/.test(readFileSync(resolve(dir, f), 'utf8')));
+  assert.deepEqual(usan, ['useDisponible.ts'], 'sólo el hook del aviso y del pie puede depender del primer pintado');
+  // Con consentimiento y el host habilitado ANTES del pintado, Clarity se programa igual que siempre.
+  const lab = domPintado();
+  consentir(lab.dom);
+  const m = await load(`${INDEX_SIN_LLAVE} export { disponibleParaMostrar } from '@/lib/clarity/useDisponible';`, ENV_OK);
+  const llamadas = [];
+  m._usarConsultaClarity(servidor(llamadas));
+  m.iniciarClarity();
+  m.tiendaListaParaClarity();
+  await tic();
+  m.intentarCargaClarity(RSW);
+  assert.equal(m.disponibleParaMostrar(), false, 'el aviso espera el pintado');
+  assert.equal(lab.dom.window.__pcClarityDiag.motivo, 'ok', 'la decisión de cargar no espera el pintado');
+  assert.equal(lab.dom.window.__pcClarityDiag.llave, 'activa');
+});

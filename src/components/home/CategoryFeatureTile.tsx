@@ -4,6 +4,8 @@ import type { CategoryInfo } from '@/hooks/useCategories';
 import type { Product } from '@/lib/types';
 import { mainImage, productCategories } from '@/lib/utils';
 import { useTypography } from '@/hooks/useTypography';
+import { StoreImage } from '@/components/StoreImage';
+import { VARIANTES_DE_FOTOS } from '@/lib/fotoBandera';
 
 /**
  * Tamaño del nombre en la tarjeta.
@@ -49,15 +51,25 @@ export function CategoryFeatureTile({
   products,
   scale,
   boxClass,
+  sizes,
+  proporcionCaja,
 }: {
   cat: CategoryInfo;
   products: Product[];
   scale: FeatureTileScale;
   /** Proporción, columnas y alto máximo de la tarjeta (clases literales). */
   boxClass: string;
+  /**
+   * VIS-02 F2.2: ancho y proporción (la menor) de la tarjeta, para usar copias livianas de la foto de un producto.
+   * Sólo lo pasan las tarjetas chicas del Editorial: las grandes y las franjas se tratan como portada (original).
+   */
+  sizes?: string;
+  proporcionCaja?: number;
 }) {
   const { ty } = useTypography();
   const img = featureTileImage(cat, products);
+  // La foto propia de la categoría es una portada (F5): sin copias.
+  const conCopias = VARIANTES_DE_FOTOS && !!sizes && !cat.imageUrl;
   const large = scale === 'large';
 
   const nameClass = large
@@ -85,13 +97,25 @@ export function CategoryFeatureTile({
     >
       {img ? (
         <>
-          <img
-            src={img}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.03]"
-          />
+          {conCopias ? (
+            <StoreImage
+              src={img}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              sizes={sizes}
+              proporcionCaja={proporcionCaja}
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.03]"
+            />
+          ) : (
+            <img
+              src={img}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out motion-safe:group-hover:scale-[1.03]"
+            />
+          )}
           <div aria-hidden="true" className="absolute inset-0" style={{ background: LEGIBILITY_GRADIENT }} />
         </>
       ) : null}

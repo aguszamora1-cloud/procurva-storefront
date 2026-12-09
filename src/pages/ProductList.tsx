@@ -449,7 +449,7 @@ export function ProductList() {
           ) : filtered.length === 0 ? (
             <p className="py-16 text-center text-[calc(14px_*_var(--font-scale,1))] text-subtle">No hay productos que coincidan con los filtros.</p>
           ) : (
-            <ProductGrid products={sorted} />
+            <ProductGrid products={sorted} grilla="listado" />
           )}
         </div>
       </div>

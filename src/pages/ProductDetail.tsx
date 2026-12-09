@@ -400,7 +400,7 @@ export function ProductDetail() {
   // (products.size_price_adjustments) el XXL puede valer distinto que el S. Sin
   // talle elegido todavía, se muestra el de la ficha — el mismo criterio que la
   // card del listado, que antepone "Desde".
-  const { mainPrice, cashPrice } = getPriceInfo(product, selectedSize);
+  const { mainPrice, cashPrice } = getPriceInfo(product, { size: selectedSize, color: selectedColor });
   // Promoción automática vigente: descuenta el precio que se muestra y el que va al carrito.
   // Se pasa el color elegido porque una promo puede alcanzar SOLO algunos colores
   // (item_type='product_color'): sin esto, elegir "Rojo" mostraría el precio de

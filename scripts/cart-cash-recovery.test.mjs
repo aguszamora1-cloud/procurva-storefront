@@ -81,6 +81,20 @@ test('cambió sólo el contado: no se recupera (la tarjeta no alcanza para deduc
   assert.equal(rec(old(), product({ retail_price_transfer: 24000 })), null);
 });
 
+test('precio por variante: vale el ajuste de ESE talle y color, no el de otro color', () => {
+  // Misma cuenta que el caso por talle: 35.715 × 1,1 = 39.286,5 → promo 20 % = 31.429.
+  const xxl = old({ variant_id: 'v-xxl', size: 'XXL', unit_price: 31429, unit_price_cash: 22000, unit_price_original: 39286.5 });
+  const propio = { 'XXL::Logo blanco': { type: 'percent', value: 10 } };
+  assert.equal(rec(xxl, product({ size_price_adjustments: propio })), 27500);
+  // Tolerante a mayúsculas y espacios, igual que el SQL.
+  assert.equal(rec(xxl, product({ size_price_adjustments: { ' xxl::LOGO BLANCO ': { type: 'percent', value: 10 } } })), 27500);
+  // El ajuste es de OTRO color: esta variante sale al precio de la ficha.
+  assert.equal(rec(xxl, product({ size_price_adjustments: { 'XXL::Logo rojo': { type: 'percent', value: 10 } } })), null);
+  // Con las dos claves gana la de la variante.
+  const ambas = { XXL: { type: 'percent', value: 50 }, 'XXL::Logo blanco': { type: 'percent', value: 10 } };
+  assert.equal(rec(xxl, product({ size_price_adjustments: ambas })), 27500);
+});
+
 test('cambio de talle: ajuste por talle vigente igual se recupera; si cambió el ajuste, no', () => {
   const adj = { XXL: { type: 'percent', value: 10 } };
   // 35.715 × 1,1 = 39.286,5 → promo 20 % = 31.429; contado 27.500 → 22.000.

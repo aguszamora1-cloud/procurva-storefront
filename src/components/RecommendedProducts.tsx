@@ -3,6 +3,7 @@ import { ProductCard } from '@/components/ProductCard';
 import { SectionHeader } from '@/components/SectionHeader';
 import { RelatedProducts } from '@/components/RelatedProducts';
 import { useRecommendations } from '@/hooks/useRecommendations';
+import { tamanoDeTarjeta } from '@/lib/fotoTamanos';
 
 /**
  * Recomendaciones del detalle (sección "upsell" del admin, PRO). Prioriza las
@@ -25,7 +26,7 @@ export function RecommendedProducts({ product }: { product: Product }) {
       <SectionHeader label="Recomendados" title={label} />
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-5">
         {items.map((p) => (
-          <ProductCard key={p.card_key ?? p.id} product={p} />
+          <ProductCard key={p.card_key ?? p.id} product={p} sizes={tamanoDeTarjeta('relacionados')} />
         ))}
       </div>
     </section>

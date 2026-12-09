@@ -120,7 +120,7 @@ interface PdpProps {
   hasNonStackablePromo?: boolean;
   /** Color elegido en la ficha: el precio base debe ser el de ESE color. */
   color?: string | null;
-  /** Talle elegido: con precio por talle (lib/sizePrice) el precio base es el de ESE talle. */
+  /** Talle elegido: con precio por variante (lib/sizePrice) el precio base es el de ESE talle y color. */
   size?: string | null;
   className?: string;
 }
@@ -148,7 +148,7 @@ export function CouponPdpChip({ product, hasNonStackablePromo = false, color = n
 
   if (!savedCoupon || !couponRecord) return null;
 
-  const { mainPrice } = getPriceInfo(product, size);
+  const { mainPrice } = getPriceInfo(product, { size, color });
   if (mainPrice <= 0) return null;
   // Precio principal EXACTO de PriceDisplay (con promo automática si la hay).
   const basePrice = priceFor(mainPrice, product, color).finalPrice;

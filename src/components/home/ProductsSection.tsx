@@ -5,6 +5,7 @@ import { ProductCard } from '@/components/ProductCard';
 import { SectionHeader } from '@/components/SectionHeader';
 import { CarouselRow } from '@/components/CarouselRow';
 import { limitSectionCards } from '@/lib/homeSections';
+import { tamanoDeTarjeta } from '@/lib/fotoTamanos';
 
 interface Props {
   label?: string;
@@ -38,6 +39,8 @@ export function ProductsSection({ label, title, subtitle, products, maxItems, li
   // cuenta cards, que es lo que ve el visitante. Cortar antes de expandir era el
   // bug histórico — 12 productos de 3 colores pintaban 36 cards.
   const { cards, hasMore } = useMemo(() => limitSectionCards(products, maxItems), [products, maxItems]);
+  // VIS-02 F2.1: el ancho de la foto depende del modo que eligió la tienda (en celular el carrusel es más angosto).
+  const sizes = tamanoDeTarjeta('ancho-completo', display);
   if (cards.length === 0) return null;
   return (
     <section className="mx-auto max-w-none px-6 py-8 md:py-16">
@@ -46,14 +49,14 @@ export function ProductsSection({ label, title, subtitle, products, maxItems, li
         <CarouselRow gapClass="gap-2 lg:gap-5">
           {cards.map((p) => (
             <div key={p.card_key ?? p.id} className={CAROUSEL_ITEM_CLASS}>
-              <ProductCard product={p} />
+              <ProductCard product={p} sizes={sizes} />
             </div>
           ))}
         </CarouselRow>
       ) : (
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-5">
           {cards.map((p) => (
-            <ProductCard key={p.card_key ?? p.id} product={p} />
+            <ProductCard key={p.card_key ?? p.id} product={p} sizes={sizes} />
           ))}
         </div>
       )}

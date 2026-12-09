@@ -15,7 +15,9 @@
 //  5. El CSS: el bloque de grises sólo existe bajo data-typography="v2" y dentro
 //     de [data-ink='v2'], y cada variable `-aa` que usa la setea applyTheme.
 //  6. ContrastScope en v1 devuelve un Fragment (DOM de siempre) y envuelve sólo
-//     las rutas del alcance (nunca carrito ni checkout).
+//     las rutas del alcance (nunca carrito ni checkout). Desde el 14/10 (a75cf1e)
+//     el alcance incluye la página de cada promoción (/promo/:slug); sus textos
+//     usan sólo tokens del tema, así que en v2 les llegan los grises AA.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -364,7 +366,19 @@ test('ContrastScope: Fragment en v1 y sólo en las rutas del alcance', () => {
   assert.match(scope, /if \(version !== 'v2'\) return <>\{children\}<\/>;/);
   const app = read('../src/App.tsx');
   const wrapped = [...app.matchAll(/<Route path="([^"]+)" element=\{<ContrastScope>/g)].map((m) => m[1]).sort();
-  assert.deepEqual(wrapped, ['/', '/categoria/:name', '/categorias', '/producto/:id', '/productos']);
+  assert.deepEqual(wrapped, ['/', '/categoria/:name', '/categorias', '/producto/:id', '/productos', '/promo/:slug']);
+  // /promo/:slug (a75cf1e, 14/10): para que el ámbito la cubra de verdad, sus colores de texto y fondo tienen que
+  // ser tokens del tema (los que ContrastScope corrige en v2), sin colores fijos ni estilos en línea. Medido además
+  // en el navegador el 06/12/2026 con datos reales (Rosario Sportwear, v2): 351 textos, mínimo 4,6:1, igual que
+  // /productos (VIS-02/f2-validacion/contraste-promo.mjs).
+  const promo = read('../src/pages/PromoPage.tsx');
+  assert.ok(!/style=\{/.test(promo), 'PromoPage: sin estilos en línea');
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/.test(promo), 'PromoPage: sin colores fijos');
+  const colores = [...promo.matchAll(/\b(?:text|bg|border)-([a-z][a-z0-9-]*)(?![\w[-])/g)].map((m) => m[1])
+    .filter((c) => !['center', 'left', 'right', 'balance', 'pretty', 'ellipsis', 'clip', 'wrap', 'nowrap', 'none', 'cover', 'contain', 'fixed', 'b', 't', 'x', 'y'].includes(c));
+  const TOKENS = ['text', 'muted', 'subtle', 'accent', 'primary', 'on-primary', 'on-accent', 'surface', 'border', 'background'];
+  const ajenos = [...new Set(colores.filter((c) => !TOKENS.includes(c)))];
+  assert.deepEqual(ajenos, [], `PromoPage: colores fuera de los tokens del tema: ${ajenos.join(', ')}`);
   for (const out of ['carrito', 'checkout', 'resena', 'pagina']) {
     assert.ok(!new RegExp(`path="/${out}[^"]*" element=\\{<ContrastScope>`).test(app), `${out} no debe estar en el ámbito`);
   }

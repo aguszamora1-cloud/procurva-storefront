@@ -222,7 +222,7 @@ export function buildTierCartItems(args: {
   card: TierCard;
   groupId: string;
   space: VariantSpace;
-  pricesForSize: (size: string | null, discountPct: number) => TierUnitPrice;
+  pricesForSize: (size: string | null, discountPct: number, color?: string | null) => TierUnitPrice;
   fallbackImage: string | null;
 }): CartItem[] {
   const { product, categories, selections, card, groupId, space, pricesForSize, fallbackImage } = args;
@@ -231,7 +231,7 @@ export function buildTierCartItems(args: {
   for (const sel of selections) {
     const v = findVariant(space, sel.size, sel.color);
     if (!v) continue;
-    const { card: unitPrice, cash: unitCash, listPrice } = pricesForSize(v.size, card.discountPct);
+    const { card: unitPrice, cash: unitCash, listPrice } = pricesForSize(v.size, card.discountPct, v.color);
     items.push({
       product_id: product.id,
       variant_id: v.id,
