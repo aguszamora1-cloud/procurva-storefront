@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useStore, useStoreStatus } from '@/context/StoreProvider';
-import { applyProductFilter, productFilterKey } from '@/lib/productFilter';
+import { applyListablePrice, applyProductFilter, productFilterKey } from '@/lib/productFilter';
 import { storeScopeValues } from '@/lib/storeScope';
 import { usePromotions } from '@/context/PromotionsContext';
 import { promoVisibleIn } from '@/lib/promoPage';
@@ -53,8 +53,7 @@ export function useHeaderNav() {
     if (!cid) return;
     let cancelled = false;
     (async () => {
-      // En mayorista los productos se filtran por wholesale_price>0 (igual que useProducts).
-      const priceCol = storeType === 'wholesale' ? 'wholesale_price' : 'retail_price';
+      // Mismo filtro de precio que useProducts (applyListablePrice).
       const [orderRes, prodRes] = await Promise.all([
         // El orden/visibilidad de categorías también es de ESTA tienda.
         supabase
@@ -73,22 +72,26 @@ export function useHeaderNav() {
         hideOutOfStock
           ? selectWithVariantStock((stockCol) =>
               applyProductFilter(
-                supabase
-                  .from('products')
-                  .select(`categories, status, track_stock, product_variants ( ${stockCol} )`)
-                  .eq('company_id', cid)
-                  .eq('catalog_visible', true)
-                  .gt(priceCol, 0),
+                applyListablePrice(
+                  supabase
+                    .from('products')
+                    .select(`categories, status, track_stock, product_variants ( ${stockCol} )`)
+                    .eq('company_id', cid)
+                    .eq('catalog_visible', true),
+                  storeType,
+                ),
                 productFilter,
               ),
             )
           : applyProductFilter(
-              supabase
-                .from('products')
-                .select('categories, status')
-                .eq('company_id', cid)
-                .eq('catalog_visible', true)
-                .gt(priceCol, 0),
+              applyListablePrice(
+                supabase
+                  .from('products')
+                  .select('categories, status')
+                  .eq('company_id', cid)
+                  .eq('catalog_visible', true),
+                storeType,
+              ),
               productFilter,
             ),
       ]);

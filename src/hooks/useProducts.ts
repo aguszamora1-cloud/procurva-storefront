@@ -4,7 +4,7 @@ import { variantStockCol, isMissingCatalogStock } from '@/lib/variantStock';
 import { useStoreStatus } from '@/context/StoreProvider';
 import { hasStock } from '@/lib/utils';
 import { applyStoreStatusList } from '@/lib/productStatus';
-import { applyProductFilter, productFilterKey } from '@/lib/productFilter';
+import { applyListablePrice, applyProductFilter, productFilterKey } from '@/lib/productFilter';
 import type { Product } from '@/lib/types';
 
 interface ProductsState {
@@ -131,17 +131,18 @@ export function useProducts(): ProductsState {
 
     // 2) Revalidación contra Supabase. SIEMPRE corre.
     (async () => {
-      // En mayorista filtramos por wholesale_price>0 (los productos pueden tener
-      // retail_price 0/null); en minorista, por retail_price>0 como siempre.
-      const priceCol = storeType === 'wholesale' ? 'wholesale_price' : 'retail_price';
+      // Precio: en mayorista wholesale_price>0 o solo-pack; en minorista
+      // retail_price>0 (ver applyListablePrice).
       const runQuery = (columns: string) =>
         applyProductFilter(
-          supabase
-            .from('products')
-            .select(columns)
-            .eq('company_id', companyId)
-            .eq('catalog_visible', true)
-            .gt(priceCol, 0),
+          applyListablePrice(
+            supabase
+              .from('products')
+              .select(columns)
+              .eq('company_id', companyId)
+              .eq('catalog_visible', true),
+            storeType,
+          ),
           productFilter,
         )
           // Más nuevos primero. Desempate por id: productos con la MISMA fecha de
