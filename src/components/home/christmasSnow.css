@@ -1,0 +1,37 @@
+.christmas-snow {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.christmas-snow > span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  animation: christmas-snow-fall linear infinite;
+}
+
+.christmas-snow > span::before {
+  content: '';
+  display: block;
+  width: var(--flake-size);
+  height: var(--flake-size);
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 2px rgb(0 0 0 / 35%);
+}
+
+@keyframes christmas-snow-fall {
+  from { transform: translate(0, -7px); }
+  to { transform: translate(var(--flake-drift), 100%); }
+}
+
+@media (max-width: 640px) {
+  .christmas-snow > span:nth-child(n + 10) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow { display: none; }
+}

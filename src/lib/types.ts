@@ -924,6 +924,8 @@ export interface RawCatalogSettings {
   // Footer
   footer_text?: string;
   show_powered_by?: boolean;
+  christmas_snow?: boolean;
+  christmas_snow_until?: string;
   // SEO
   meta_title?: string;
   meta_description?: string;
@@ -1371,6 +1373,7 @@ export interface StoreConfig {
   // Footer
   footerText: string;
   showPoweredBy: boolean;
+  christmasSnowUntil?: number | null;
   paymentMethods: string[];
   // Pagos online (MercadoPago Checkout Pro). true si el comercio conectó su MP.
   mercadopagoEnabled: boolean;
