@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "check:mirrors": "node scripts/check-tier-selector-mirror.mjs && node scripts/check-color-helper-mirror.mjs && node scripts/check-product-layout-mirror.mjs && node scripts/check-store-templates-mirror.mjs",
+    "check:mirrors": "node scripts/check-tier-selector-mirror.mjs && node scripts/check-color-helper-mirror.mjs && node scripts/check-product-layout-mirror.mjs && node scripts/check-store-templates-mirror.mjs && node scripts/check-combo-engine-mirror.mjs",
     "check:opacity": "node scripts/check-dead-opacity.mjs",
     "check:radius": "node scripts/check-hardcoded-radius.mjs",
     "test:typography": "node scripts/check-typography.mjs",
@@ -41,6 +41,7 @@
     "test:foto-contrato": "node --test scripts/foto-contrato.test.mjs",
     "test:datos-recordados": "node --test scripts/datos-recordados.test.mjs",
     "test:products-order": "node --test scripts/products-order.test.mjs",
+    "test:combos": "node --test scripts/combo-engine.test.mjs scripts/combo-texts.test.mjs scripts/combo-promotions.test.mjs scripts/cart-combos.test.mjs",
     "check:clarity": "node scripts/check-clarity-rutas.mjs",
     "check": "npm run check:mirrors && npm run check:opacity && npm run check:radius && npm run check:clarity",
     "prebuild": "npm run check",

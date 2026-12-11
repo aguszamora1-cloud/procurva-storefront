@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { getAttribution } from './attribution';
 import { assertRealVisit } from './previewGuard';
+import { comboOrderFields } from './cartCombos';
 import type { CartItem, StoreConfig } from './types';
 
 /** Códigos de error de cupón que ahora emite la RPC create_catalog_order_dedup
@@ -25,6 +26,18 @@ export class CouponError extends Error {
   constructor(code: CouponErrorCode) {
     super(code);
     this.name = 'CouponError';
+    this.code = code;
+  }
+}
+
+/** El servidor rechazó el pedido por un combo (`PC_COMBO_INVALIDO`). `code` es el
+ * motivo (`PC_COMBO_PRECIO`, `PC_COMBO_NO_VIGENTE`, `PC_COMBO_CUPON`…): el
+ * checkout recarga los combos y le pide al cliente que revise el total. */
+export class ComboError extends Error {
+  code: string;
+  constructor(code: string) {
+    super('PC_COMBO_INVALIDO');
+    this.name = 'ComboError';
     this.code = code;
   }
 }
@@ -144,6 +157,11 @@ export interface PriceBreakdown {
   micorreo_agency?: { code: string; name: string } | null;
   total: number;
   items: PriceBreakdownItem[];
+  /**
+   * Combos de productos aplicados (sólo si hay). Su descuento ya está sumado
+   * dentro de `promo_discount`: esto es el detalle, no otro renglón de la cuenta.
+   */
+  combos?: { combo_id: string; name: string; sets: number; discount: number }[];
 }
 
 /** Datos del cliente que se cargan en el checkout. */
@@ -179,7 +197,7 @@ function itemPrice(i: CartItem, priceMode: 'cash' | 'card'): number {
   return i.unit_price;
 }
 
-function mapItems(items: CartItem[], priceMode: 'cash' | 'card') {
+export function mapItems(items: CartItem[], priceMode: 'cash' | 'card') {
   return items.map((i) => ({
     name: i.name,
     product_id: i.product_id,
@@ -209,6 +227,11 @@ function mapItems(items: CartItem[], priceMode: 'cash' | 'card') {
     // Oferta antes de pagar: `price` es el especial y `price_original` el de
     // lista. Sin promotion_id a propósito: no es una fila de la tabla promotions.
     ...(i.order_bump ? { order_bump: true, price_original: i.unit_price_original } : {}),
+    // Combo de productos: el tramo declara su combo, su grupo y sus juegos, y
+    // `price_original` pasa a ser el precio sobre el que se calculó el combo. Lo
+    // verifica el servidor (PC_COMBO_INVALIDO si no cierra). Va al final a
+    // propósito: pisa el price_original de la promo. Sin combo no agrega nada.
+    ...comboOrderFields(i, priceMode),
   }));
 }
 
@@ -340,6 +363,11 @@ export async function createCatalogOrder(
     // código COUPON_* (RAISE EXCEPTION). Lo detectamos en el mensaje del error
     // de Postgres y lo re-lanzamos tipado para que el checkout lo humanice y
     // limpie el cupón. Cualquier otro error cae al genérico de abajo.
+    // Combo que no cierra con lo que el servidor tiene cargado (cambió, venció,
+    // otro precio): el trigger rechaza con PC_COMBO_INVALIDO y el código en DETAIL.
+    if (/PC_COMBO_/.test(String(error.message || ''))) {
+      throw new ComboError(String(error.details || '').match(/PC_COMBO_[A-Z_]+/)?.[0] ?? 'PC_COMBO_INVALIDO');
+    }
     const couponCode = String(error.message || '').match(/COUPON_[A-Z_]+/)?.[0];
     if (couponCode) {
       throw new CouponError(couponCode as CouponErrorCode);

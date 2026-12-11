@@ -1,6 +1,11 @@
 import test from 'node:test';
 import { deepStrictEqual } from 'node:assert';
-import { calculateCombo } from '../src/lib/comboPromotions.mjs';
+import { existsSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { dirname, resolve } from 'node:path';
+// Espejo exacto en los dos repos: el motor está en lib/ (ERP) o en src/lib/ (tienda).
+const here = dirname(fileURLToPath(import.meta.url));
+const { calculateCombo } = await import(pathToFileURL([resolve(here, '../lib/comboPromotions.mjs'), resolve(here, '../src/lib/comboPromotions.mjs')].find(existsSync)).href);
 function checks(calc, equal) {
   const rule=(benefit={type:'price',value:3500000,target:{type:'all'}})=>({groups:[{id:'remeras',qty:1,items:[{type:'category',id:'R'}]},{id:'shorts',qty:1,items:[{type:'category',id:'S'}]}],benefit});
   const line=(key,cat,unitPrice,qty=1,extra={})=>({key,productId:key,categories:Array.isArray(cat)?cat:[cat],unitPrice,qty,...extra});

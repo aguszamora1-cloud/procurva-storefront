@@ -181,6 +181,19 @@ export function groupCartItems(items: CartItem[]): CartDisplayRow[] {
       const gk = `${it.product_id}::${it.packId ?? ''}`;
       (packGroups.get(gk) ?? packGroups.set(gk, []).get(gk)!).push(it);
     } else {
+      // Tramos de una misma línea (combos, lib/cartCombos.ts): la línea se parte en
+      // varias con precios distintos pero se muestra como UNA fila, con la suma.
+      const prev = it.order_bump
+        ? undefined
+        : rows.find((r) => r.source === 'suelto' && r.key === cartLineKey(it) && !r.items[0].order_bump);
+      if (prev) {
+        prev.items.push(it);
+        prev.units += it.qty;
+        prev.lineTotal += it.unit_price * it.qty;
+        const cash = prev.items.reduce((s, p) => s + (p.unit_price_cash ?? p.unit_price) * p.qty, 0);
+        prev.cashTotal = prev.items.some((p) => p.unit_price_cash != null) && cash < prev.lineTotal ? cash : null;
+        continue;
+      }
       // Total de contado de la línea (efectivo/transferencia), si hay descuento.
       const cashTotal =
         it.unit_price_cash != null && it.unit_price_cash < it.unit_price ? it.unit_price_cash * it.qty : null;

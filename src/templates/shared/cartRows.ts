@@ -16,6 +16,7 @@ import {
   type CartPriceConfig,
   type CartSubtotals,
 } from '@/lib/cartAmounts';
+import { withComboRows } from '@/lib/cartComboRows';
 import type { QtyPromoLineResult } from '@/lib/promotions';
 import type { CartItem, StoreConfig } from '@/lib/types';
 
@@ -45,7 +46,9 @@ export interface CartRow {
   detail: string;
   units: number;
   price: CartAmount;
-  /** Precio por unidad de un suelto con más de una unidad. */
+  /** Nombre del combo de productos que alcanza a la fila («Combo: …»), o null. */
+  combo: string | null;
+  /** Precio por unidad de un suelto con más de una unidad (no con combo: sus unidades valen distinto). */
   unit: number | null;
   qty: { dec: () => void; inc: () => void } | null;
   remove: () => void;
@@ -89,9 +92,9 @@ export function buildCartRows(
   config: PriceConfig,
   { updateQty, removeItem }: CartActions,
 ): CartRow[] {
-  return cartAmountRows(items, pricedItems, byLine, config).map(({ row, price: amount, qtyPromo }) => {
+  return withComboRows(cartAmountRows(items, pricedItems, byLine, config), pricedItems, config).map(({ row, price: amount, qtyPromo, combo }) => {
     let price = amount;
-    if (row.source === 'suelto' && !qtyPromo && price.strike == null) {
+    if (row.source === 'suelto' && !qtyPromo && !combo && price.strike == null) {
       const strike = autoPromoStrike(row.items[0], price);
       if (strike != null) price = { ...price, strike };
     }
@@ -107,7 +110,8 @@ export function buildCartRows(
       detail: row.detail,
       units: row.units,
       price,
-      unit: single && row.units > 1 ? Math.round(price.big / row.units) : null,
+      combo,
+      unit: single && !combo && row.units > 1 ? Math.round(price.big / row.units) : null,
       qty: single ? { dec: () => updateQty(key, row.units - 1), inc: () => updateQty(key, row.units + 1) } : null,
       remove: () => row.removeKeys.forEach(removeItem),
     };

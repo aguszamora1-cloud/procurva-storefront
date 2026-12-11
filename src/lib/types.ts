@@ -1504,4 +1504,28 @@ export interface CartItem {
   // precio especial ya en unit_price/unit_price_cash y el de lista en
   // unit_price_original. Queda afuera de cupones y promos por cantidad.
   order_bump?: boolean;
+  // ── Combo de productos (ecommerce_combos) ───────────────────────────────────
+  // NUNCA vive en el carrito guardado: es estado derivado (lib/cartCombos.ts). La
+  // línea que entra en un combo se parte en tramos y cada tramo lleva esto, con su
+  // precio final ya en unit_price / unit_price_cash.
+  combo?: CartItemCombo;
+}
+
+/** Datos del combo en un tramo de línea (ver lib/cartCombos.ts). */
+export interface CartItemCombo {
+  /** uuid del combo (ecommerce_combos.id). */
+  id: string;
+  name: string;
+  /** Grupo del combo que ocupa este tramo. */
+  group: string;
+  /** Unidades del tramo por juego: `s` = índice del juego dentro del combo. Σq = qty. */
+  sets: { s: number; q: number }[];
+  /** Precio unitario sobre el que se calculó el combo, por modo de pago. */
+  base_card: number;
+  base_cash: number;
+  /** ¿El combo descuenta pagando con tarjeta / de contado? */
+  card: boolean;
+  cash: boolean;
+  /** false = el combo no se combina con cupones. */
+  coupons: boolean;
 }
