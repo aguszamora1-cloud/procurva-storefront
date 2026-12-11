@@ -21,16 +21,17 @@
   height: var(--flake-size);
   border-radius: 50%;
   background: white;
-  box-shadow: 0 0 2px rgb(0 0 0 / 35%);
+  /* Aro y sombra grises: sin esto el copo blanco se pierde sobre banners claros. */
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 12%), 0 1px 3px rgb(0 0 0 / 45%);
 }
 
 @keyframes christmas-snow-fall {
-  from { transform: translate(0, -7px); }
+  from { transform: translate(0, -12px); }
   to { transform: translate(var(--flake-drift), 100%); }
 }
 
 @media (max-width: 640px) {
-  .christmas-snow > span:nth-child(n + 10) { display: none; }
+  .christmas-snow > span:nth-child(n + 25) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -2,15 +2,18 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useStore } from '@/context/StoreProvider';
 import './christmasSnow.css';
 
-const flakes = Array.from({ length: 14 }, (_, index) => {
-  const duration = 9 + (index * 7 % 8);
+// Copos de varios tamaños, bien visibles: los primeros 24 son los que se ven en
+// celular (ver christmasSnow.css). Los valores salen del índice, sin azar, para
+// que el servidor y el navegador pinten lo mismo.
+const flakes = Array.from({ length: 36 }, (_, index) => {
+  const duration = 8 + (index * 7 % 9);
   return {
-    left: `${3 + (index * 37 % 94)}%`,
+    left: `${2 + (index * 37 % 96)}%`,
     animationDuration: `${duration}s`,
     animationDelay: `-${duration * (index * 29 % 100) / 100}s`,
-    '--flake-size': `${2 + (index * 3 % 5)}px`,
-    '--flake-drift': `${(index * 11 % 37) - 18}px`,
-    opacity: 0.25 + (index * 13 % 39) / 100,
+    '--flake-size': `${3 + (index * 5 % 7)}px`,
+    '--flake-drift': `${(index * 11 % 49) - 24}px`,
+    opacity: 0.65 + (index * 13 % 36) / 100,
   } as CSSProperties;
 });
 
