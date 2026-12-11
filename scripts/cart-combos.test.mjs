@@ -30,6 +30,7 @@ await build({
       export { computeQuantityPromos } from './src/lib/promotions.ts';
       export { evaluateCouponForCart } from './src/lib/coupons.ts';
       export { buildWhatsappOrderWithCustomer } from './src/lib/checkout.ts';
+      export { comboSavingsShown, groupCandidates, groupVariants, suggestionCompletable, takenUnits, stockLeft } from './src/lib/comboPick.ts';
       export { mapItems } from './src/lib/orders.ts';`,
     resolveDir: repoRoot,
     loader: 'ts',
@@ -507,4 +508,50 @@ test('varios combos: cada unidad entra en uno solo y se sugieren a lo sumo los q
   assert.equal(serverCheck(lineas, otro), 1);
   // Carrito sin nada del combo: no se sugiere.
   assert.deepEqual(run([{ ...short(), categories: ['Medias'] }]).suggestions, []);
+});
+
+// ── Sugerencias: stock real y ahorro que se muestra ───────────────────────────
+test('selector: sólo productos del grupo con stock, descontando lo que ya está en el carrito', () => {
+  const grupo = combo().groups[1];
+  const shortP = {
+    id: SHORT, categories: ['Shorts'],
+    product_variants: [
+      { size: 'M', color: 'Azul', stock: 2 },
+      { size: 'L', color: 'Azul', stock: 0 },
+      { size: 'M', color: 'Rojo', stock: 1 },
+    ],
+  };
+  const otro = { id: 'x', categories: ['Medias'], product_variants: [{ size: 'U', color: null, stock: 9 }] };
+  const agotado = { id: 'y', categories: ['Shorts'], product_variants: [{ size: 'M', color: 'Azul', stock: 0 }] };
+  const libre = T.takenUnits([]);
+  assert.deepEqual(T.groupCandidates(grupo, [shortP, otro, agotado, shortP], libre).map((p) => p.id), [SHORT]);
+  // Dos azules M en el carrito: de ese talle no queda; del rojo, uno.
+  const taken = T.takenUnits([short({ qty: 2 })]);
+  assert.equal(T.stockLeft(SHORT, shortP.product_variants[0], taken), 0);
+  assert.equal(T.stockLeft(SHORT, shortP.product_variants[2], taken), 1);
+  assert.equal(T.groupCandidates(grupo, [shortP], T.takenUnits([short({ qty: 2 }), short({ color: 'Rojo', variant_id: 'v-r' })])).length, 0);
+  // Lo reservado en pantalla (página del combo) también cuenta.
+  assert.equal(T.stockLeft(SHORT, shortP.product_variants[2], T.takenUnits([], { [`${SHORT}|rojo|m`]: 1 })), 0);
+  // Grupo acotado a un color: sólo esas variantes.
+  const soloRojo = { id: 'g', qty: 1, items: [{ type: 'product_color', id: SHORT, color: 'rojo' }] };
+  assert.deepEqual(T.groupVariants(soloRojo, shortP, shortP.product_variants).map((v) => v.color), ['Rojo']);
+
+  // Un combo que no se puede completar con el stock que queda no se sugiere.
+  const s = run([remera()]).suggestions[0];
+  assert.equal(T.suggestionCompletable(s, [shortP], libre), true);
+  assert.equal(T.suggestionCompletable(s, [agotado, otro], libre), false);
+  assert.equal(T.suggestionCompletable(s, [shortP], T.takenUnits([short({ qty: 2 }), short({ color: 'Rojo' })])), false);
+});
+
+test('«Combos −$X» del carrito: nunca promete más de lo que se descuenta', () => {
+  const cfg = { priceDisplay: 'both', cashLabel: 'en efectivo' };
+  // Un solo precio después del combo: el menor de los dos ahorros.
+  assert.deepEqual(T.comboSavingsShown({ savingsCard: 5000, savingsCash: 1500 }, { cashSubtotal: 30000, cardSubtotal: 30000 }, cfg), { amount: 1500, note: '' });
+  // Contado y tarjeta distintos: la base del número grande.
+  assert.deepEqual(T.comboSavingsShown({ savingsCard: 7000, savingsCash: 6300 }, { cashSubtotal: 25200, cardSubtotal: 28000 }, cfg), { amount: 6300, note: '' });
+  assert.deepEqual(T.comboSavingsShown({ savingsCard: 7000, savingsCash: 6300 }, { cashSubtotal: 25200, cardSubtotal: 28000 }, { ...cfg, priceEmphasis: 'card' }), { amount: 7000, note: '' });
+  // Descuenta en un solo medio: se aclara cuál.
+  assert.deepEqual(T.comboSavingsShown({ savingsCard: 0, savingsCash: 3150 }, { cashSubtotal: 28350, cardSubtotal: 35000 }, cfg), { amount: 3150, note: 'en efectivo' });
+  assert.deepEqual(T.comboSavingsShown({ savingsCard: 3500, savingsCash: 0 }, { cashSubtotal: 31500, cardSubtotal: 31500 }, cfg), { amount: 3500, note: 'con tarjeta' });
+  assert.equal(T.comboSavingsShown({ savingsCard: 0, savingsCash: 0 }, { cashSubtotal: 1, cardSubtotal: 1 }, cfg), null);
 });

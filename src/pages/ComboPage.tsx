@@ -151,7 +151,8 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
           <h1 className={ty('mt-2 font-heading text-[calc(30px_*_var(--font-scale,1))] font-semibold tracking-[-0.5px] text-text md:text-[calc(40px_*_var(--font-scale,1))]', 'page-title', 'mt-2 text-text')}>
             {headline}
           </h1>
-          {combo.name && combo.name !== headline && <p className="mt-2 text-[calc(15px_*_var(--font-scale,1))] font-semibold text-text">{combo.name}</p>}
+          {/* El nombre que le puso el comercio, salvo que el título ya lo diga. */}
+          {combo.name.trim() && !headline.toLowerCase().includes(combo.name.trim().toLowerCase()) && <p className="mt-2 text-[calc(15px_*_var(--font-scale,1))] font-semibold text-text">{combo.name}</p>}
           {description && <p className="mt-3 max-w-xl whitespace-pre-line text-[calc(15px_*_var(--font-scale,1))] leading-relaxed text-muted">{description}</p>}
           {endsSoon && <p className="mt-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle">{endsSoon}</p>}
         </header>

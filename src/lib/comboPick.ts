@@ -84,19 +84,23 @@ export function suggestionCompletable(s: CartComboSuggestion, products: PickProd
 }
 
 /**
- * Ahorro por combos que muestra el carrito, en la MISMA base que su subtotal
- * (contado si el número grande es el de contado, tarjeta si no). Si en esa base
- * el combo no descuenta pero en la otra sí, se informa la otra con su aclaración.
+ * Ahorro por combos que muestra el carrito, que todavía no sabe el medio de pago.
+ *  - Si el subtotal muestra contado y tarjeta por separado: el de la base del
+ *    número grande (contado contra contado, tarjeta contra tarjeta).
+ *  - Si el combo deja un solo precio: el MENOR de los dos ahorros, que es el que
+ *    se cumple con cualquier medio (nunca se promete más de lo que se descuenta).
+ *  - Si descuenta en un solo medio de pago, ese importe con su aclaración.
  */
 export function comboSavingsShown(
   combos: Pick<CartCombosResult, 'savingsCard' | 'savingsCash'>,
   sums: { cashSubtotal: number; cardSubtotal: number },
   config: CartPriceConfig,
 ): { amount: number; note: string } | null {
-  if (combos.savingsCard <= 0 && combos.savingsCash <= 0) return null;
+  const { savingsCard: card, savingsCash: cash } = combos;
+  if (card <= 0 && cash <= 0) return null;
+  if (cash <= 0) return { amount: card, note: 'con tarjeta' };
+  if (card <= 0) return { amount: cash, note: config.cashLabel };
   const pair = resolvePricePair(config, sums.cashSubtotal, sums.cardSubtotal);
-  const cashBig = pair.isCash && !pair.cardFirst;
-  const main = cashBig ? combos.savingsCash : combos.savingsCard;
-  if (main > 0) return { amount: main, note: '' };
-  return cashBig ? { amount: combos.savingsCard, note: 'con tarjeta' } : { amount: combos.savingsCash, note: config.cashLabel };
+  if (!pair.isCash) return { amount: Math.min(card, cash), note: '' };
+  return { amount: pair.cardFirst ? card : cash, note: '' };
 }
