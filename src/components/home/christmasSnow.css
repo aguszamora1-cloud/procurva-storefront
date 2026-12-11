@@ -1,7 +1,8 @@
 .christmas-snow {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  /* Above banner slides (10), below the Classic hero text and CTA (20). */
+  z-index: 15;
   overflow: hidden;
   pointer-events: none;
 }
