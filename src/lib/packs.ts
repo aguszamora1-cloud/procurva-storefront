@@ -22,7 +22,9 @@ function packNoun(pack: ProductPack): { one: string; many: string } {
     case 'dozen':
       return { one: 'docena', many: 'docenas' };
     default:
-      return { one: 'bulto', many: 'bultos' };
+      // Cantidad libre (ej. una curva de 5): el comprador lo lee como "pack";
+      // "bulto" sonaba a fardo de depósito.
+      return { one: 'pack', many: 'packs' };
   }
 }
 
@@ -174,6 +176,23 @@ export function packCartLines(
     packId: pack.id,
     packs: numPacks,
   };
+
+  // Modelos surtidos: UNA línea por pack con el total de prendas. Viaja al pedido SIN
+  // variante (packMixed) y el servidor arma las prendas de los modelos al confirmar.
+  if (pack.pack_type === 'mixed_models') {
+    return [
+      {
+        ...base,
+        variant_id: `mix-${pack.id}`,
+        size: null,
+        color: null,
+        qty: pack.total_units * numPacks,
+        image_url: fallbackImg,
+        packLabel: `${pack.name} · modelos y colores surtidos`,
+        packMixed: true,
+      },
+    ];
+  }
 
   // no_distribution: una sola línea sintética con el total de unidades.
   if (pack.pack_type === 'no_distribution' || pack.items.length === 0) {

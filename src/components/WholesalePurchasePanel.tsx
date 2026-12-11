@@ -726,6 +726,16 @@ export function WholesalePurchasePanel({
               {selectedPack.pack_type === 'free_color' && (
                 <p className="mt-2 text-[calc(12px_*_var(--font-scale,1))] font-medium text-subtle">Color a definir con el vendedor.</p>
               )}
+              {selectedPack.pack_type === 'mixed_models' && (
+                <p className="mt-2 text-[calc(12px_*_var(--font-scale,1))] font-medium text-subtle">Modelos y colores surtidos: los elegimos nosotros para que cada pack venga variado.</p>
+              )}
+            </div>
+          ) : selectedPack.pack_type === 'mixed_models' ? (
+            <div className="rounded-lg border border-line px-3.5 py-3">
+              <p className="text-[calc(14px_*_var(--font-scale,1))] font-medium text-text">
+                {selectedPack.total_units} {selectedPack.total_units === 1 ? 'prenda' : 'prendas'} por pack
+              </p>
+              <p className="mt-1 text-[calc(12px_*_var(--font-scale,1))] font-medium text-subtle">Modelos, talles y colores surtidos: los elegimos nosotros para que cada pack venga variado.</p>
             </div>
           ) : (
             <div className="rounded-lg border border-line px-3.5 py-3 text-[calc(14px_*_var(--font-scale,1))] font-medium text-text">

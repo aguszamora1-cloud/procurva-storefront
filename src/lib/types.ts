@@ -48,7 +48,9 @@ export type CustomSectionType =
   | 'features'
   | 'table'
   | 'gallery'
-  | 'spotlight';
+  | 'spotlight'
+  // Un producto en grande con compra directa desde el inicio (solo home).
+  | 'featured_product';
 export type CustomSectionPageContext = 'home' | 'product_detail';
 export type ProductDetailSlot =
   | 'above_description'
@@ -247,6 +249,34 @@ export interface CustomSectionGalleryContent {
   slot?: ProductDetailSlot;
 }
 
+/** Un producto de la sección "Producto destacado", con lo que le suma el comercio. */
+export interface FeaturedProductItem {
+  product_id: string;
+  /** Volanta chica arriba del nombre ("Nuevo", "Lo más pedido"). */
+  label?: string;
+  /** Texto corto debajo del nombre. Texto plano. */
+  body?: string;
+}
+
+/**
+ * Producto destacado: uno o varios productos en grande en el inicio, con su compra
+ * ahí mismo (en mayorista, el mismo panel de la ficha: packs, curvas, talles
+ * sueltos). Con varios, carrusel. Foto, nombre y precio salen del producto; acá
+ * solo va lo que agrega el comercio.
+ *
+ * `items` es la forma actual; `product_id`/`label`/`body` sueltos, la de la
+ * primera versión (un solo producto). Ver featuredProductItems.
+ */
+export interface CustomSectionFeaturedProductContent {
+  items?: FeaturedProductItem[];
+  product_id?: string;
+  label?: string;
+  body?: string;
+  image_side?: 'left' | 'right';
+  background_color?: string;
+  text_color?: string;
+}
+
 /** Foto grande con puntos destacados al costado. */
 export interface CustomSectionSpotlightContent {
   heading?: string;
@@ -402,7 +432,8 @@ export interface CustomSection {
     | CustomSectionFeaturesContent
     | CustomSectionTableContent
     | CustomSectionGalleryContent
-    | CustomSectionSpotlightContent;
+    | CustomSectionSpotlightContent
+    | CustomSectionFeaturedProductContent;
   is_visible: boolean;
   page_context: CustomSectionPageContext;
   position: number;
@@ -529,8 +560,11 @@ export interface CurveDist {
  *  - assorted: colores surtidos.
  *  - free_color: color a definir por el comprador (items con color vacío).
  *  - no_distribution: sin distribución de talles (solo total_units).
+ *  - mixed_models: pack de modelos surtidos. El producto es una vitrina: las prendas
+ *    salen de OTROS productos y las arma el servidor al confirmar. Items con color
+ *    vacío = talles fijos; sin items = talles libres (solo total_units).
  */
-export type PackType = 'single_color' | 'assorted' | 'free_color' | 'no_distribution';
+export type PackType = 'single_color' | 'assorted' | 'free_color' | 'no_distribution' | 'mixed_models';
 
 /** Item de distribución de un pack (color + talle). product_pack_items. */
 export interface PackItem {
@@ -890,6 +924,8 @@ export interface RawCatalogSettings {
   // Footer
   footer_text?: string;
   show_powered_by?: boolean;
+  christmas_snow?: boolean;
+  christmas_snow_until?: string;
   // SEO
   meta_title?: string;
   meta_description?: string;
@@ -1337,6 +1373,7 @@ export interface StoreConfig {
   // Footer
   footerText: string;
   showPoweredBy: boolean;
+  christmasSnowUntil?: number | null;
   paymentMethods: string[];
   // Pagos online (MercadoPago Checkout Pro). true si el comercio conectó su MP.
   mercadopagoEnabled: boolean;
@@ -1432,6 +1469,10 @@ export interface CartItem {
   packLabel?: string;
   // Cantidad de packs elegida (solo source==='pack').
   packs?: number;
+  // Pack de modelos surtidos (pack_type 'mixed_models'): la línea viaja SIN variante
+  // (variant_id null en el pedido) y el servidor arma las prendas al confirmar. En el
+  // carrito usa un variant_id sintético `mix-<packId>` solo para la clave de la línea.
+  packMixed?: boolean;
   // ── Promoción automática aplicada a este item (si la hubo). El `unit_price`
   // (y `unit_price_cash`) YA vienen con el descuento de la promo restado; estos
   // campos son para mostrar el ahorro en el carrito y trackear la venta por

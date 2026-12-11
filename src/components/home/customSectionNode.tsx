@@ -1,3 +1,4 @@
+import { ChristmasSnowBanner } from '@/components/home/ChristmasSnow';
 import type { ReactNode } from 'react';
 import type { CustomSection } from '@/lib/types';
 import { CustomBannerSection } from '@/components/home/CustomBannerSection';
@@ -18,6 +19,7 @@ import { CustomFeaturesSection } from '@/components/home/CustomFeaturesSection';
 import { CustomTableSection } from '@/components/home/CustomTableSection';
 import { CustomGallerySection } from '@/components/home/CustomGallerySection';
 import { CustomSpotlightSection } from '@/components/home/CustomSpotlightSection';
+import { CustomFeaturedProductSection } from '@/components/home/CustomFeaturedProductSection';
 
 /**
  * Nodo del home para una sección personalizada (catalog_custom_sections). Vivía
@@ -31,7 +33,7 @@ import { CustomSpotlightSection } from '@/components/home/CustomSpotlightSection
 export function customSectionNode(cs: CustomSection): ReactNode {
   switch (cs.section_type) {
     case 'banner':
-      return <CustomBannerSection section={cs} />;
+      return <ChristmasSnowBanner><CustomBannerSection section={cs} /></ChristmasSnowBanner>;
     case 'text':
       return <CustomTextSection section={cs} />;
     case 'marquee':
@@ -69,6 +71,8 @@ export function customSectionNode(cs: CustomSection): ReactNode {
       return <CustomGallerySection section={cs} />;
     case 'spotlight':
       return <CustomSpotlightSection section={cs} />;
+    case 'featured_product':
+      return <CustomFeaturedProductSection section={cs} />;
     default:
       return null;
   }

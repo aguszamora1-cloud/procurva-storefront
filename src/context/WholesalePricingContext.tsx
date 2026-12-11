@@ -121,7 +121,8 @@ export function WholesalePricingProvider({ children }: { children: ReactNode }) 
           .filter((i) => i.pack_id === p.id)
           .map((i) => ({ color: i.color, size: i.size, quantity: i.quantity }));
         // Packs con distribución pero sin items cargados se omiten (igual que PublicCatalog).
-        if (p.pack_type !== 'no_distribution' && items.length === 0) continue;
+        // Modelos surtidos sin items = talles libres (válido, como no_distribution).
+        if (p.pack_type !== 'no_distribution' && p.pack_type !== 'mixed_models' && items.length === 0) continue;
         const price_tiers = packTiers
           .filter((t) => t.pack_id === p.id)
           .map((t) => ({ min_packs: t.min_packs, max_packs: t.max_packs, price_per_unit: Number(t.price_per_unit) }));
