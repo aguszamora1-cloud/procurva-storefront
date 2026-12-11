@@ -12,6 +12,8 @@ import { Seo } from '@/components/Seo';
 import { formatPrice } from '@/lib/utils';
 import { evalMinOrder } from '@/lib/cart';
 import { cartAmountRows, cartSubtotalAmount, freeShippingBase } from '@/lib/cartAmounts';
+import { withComboRows } from '@/lib/cartComboRows';
+import { ComboCartSuggestions, ComboSavingsRow } from '@/components/combo/ComboCartSuggestions';
 import { evalFreeShipping } from '@/lib/shipping';
 
 export function Cart() {
@@ -27,7 +29,7 @@ export function Cart() {
   // (priceCartItems + cupón, ver lib/cartAmounts.ts). Con cupón aplicado, el
   // subtotal se muestra con el descuento y el de antes queda tachado.
   const coupon = useCartCoupon();
-  const rows = cartAmountRows(items, coupon.pricedItems, byLine, config);
+  const rows = withComboRows(cartAmountRows(items, coupon.pricedItems, byLine, config), coupon.pricedItems, config);
   const shownPair = cartSubtotalAmount(coupon, config);
   // Con envío gratis alcanzado no hay nada que aclarar del envío (la barra ya dice
   // "Tenés envío gratis"). Antes decía "se coordina", que sonaba a trámite y
@@ -57,7 +59,7 @@ export function Cart() {
 
       <div className="grid gap-10 lg:grid-cols-[1fr_340px]">
         <div>
-          {rows.map(({ row, price }) => (
+          {rows.map(({ row, price, combo }) => (
             <div key={row.key} className="flex gap-4 border-b border-line py-5">
               <div className="h-28 w-24 shrink-0 overflow-hidden bg-secondary">
                 {row.image && (
@@ -69,6 +71,7 @@ export function Cart() {
                   <div>
                     <p className="text-[calc(15px_*_var(--font-scale,1))] font-semibold text-text">{row.name}</p>
                     {row.detail && <p className="text-[calc(12px_*_var(--font-scale,1))] text-subtle">{row.detail}</p>}
+                    {combo && <p className="text-[calc(12px_*_var(--font-scale,1))] font-semibold text-accent" data-combo-note>Combo: {combo}</p>}
                   </div>
                   <button aria-label="Eliminar" onClick={() => row.removeKeys.forEach(removeItem)} className="text-subtle hover:text-accent">
                     <Trash2 size={18} />
@@ -123,6 +126,8 @@ export function Cart() {
           <button onClick={clear} className="mt-4 text-[calc(12px_*_var(--font-scale,1))] text-subtle hover:text-accent">
             Vaciar carrito
           </button>
+          {/* Combos a los que les falta poco: qué sumar, con su selector de talle y color. */}
+          <ComboCartSuggestions className="mt-6 max-w-[560px]" />
         </div>
 
         <aside className="h-fit border border-line p-6">
@@ -149,6 +154,7 @@ export function Cart() {
           {quantitySavings > 0 && (
             <p className="pt-3 text-right text-[calc(12px_*_var(--font-scale,1))] font-semibold text-accent">Ahorrás {formatPrice(quantitySavings)} por cantidad</p>
           )}
+          <ComboSavingsRow className="pt-3" />
           {/* Cuánto falta para el envío gratis: contra el subtotal de mercadería
               más bajo de los que usa el checkout (contado, sin cupón), así lo que
               promete el carrito lo cumple el checkout con cualquier medio de pago. */}

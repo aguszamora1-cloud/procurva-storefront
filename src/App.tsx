@@ -3,6 +3,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { StoreProvider, useStore, useStoreStatus, useStoreType } from '@/context/StoreProvider';
 import { WholesalePricingProvider } from '@/context/WholesalePricingContext';
 import { PromotionsProvider } from '@/context/PromotionsContext';
+import { CombosProvider } from '@/context/CombosContext';
 import { CategoryTiersProvider } from '@/context/CategoryTiersContext';
 import { CartProvider } from '@/context/CartContext';
 import { CouponProvider } from '@/context/CouponContext';
@@ -41,6 +42,7 @@ const CheckoutFailure = lazy(() => import('@/pages/CheckoutResult').then((m) => 
 const CheckoutPending = lazy(() => import('@/pages/CheckoutResult').then((m) => ({ default: m.CheckoutPending })));
 const CustomPage = lazy(() => import('@/pages/CustomPage').then((m) => ({ default: m.CustomPage })));
 const PromoPage = lazy(() => import('@/pages/PromoPage').then((m) => ({ default: m.PromoPage })));
+const ComboPage = lazy(() => import('@/pages/ComboPage').then((m) => ({ default: m.ComboPage })));
 const Resena = lazy(() => import('@/pages/Resena').then((m) => ({ default: m.Resena })));
 
 /**
@@ -97,6 +99,7 @@ function StoreRoutes() {
       <CouponProvider>
       <WholesalePricingProvider>
       <PromotionsProvider>
+      <CombosProvider>
       <CategoryTiersProvider>
       <CartCashRecoveryProvider>
       <BrowserRouter>
@@ -122,6 +125,8 @@ function StoreRoutes() {
               {/* Páginas de texto que publica el comercio (Cambios, FAQ, …). */}
               <Route path="/pagina/:slug" element={<CustomPage />} />
               <Route path="/promo/:slug" element={<ContrastScope><PromoPage /></ContrastScope>} />
+              {/* Página de un combo de productos. Fuera del alcance de ContrastScope (lista cerrada). */}
+              <Route path="/combo/:slug" element={<ComboPage />} />
               <Route path="/carrito" element={<Cart />} />
               <Route path="/checkout" element={<Checkout />} />
               <Route path="/checkout/success" element={<CheckoutSuccess />} />
@@ -140,6 +145,7 @@ function StoreRoutes() {
       </BrowserRouter>
       </CartCashRecoveryProvider>
       </CategoryTiersProvider>
+      </CombosProvider>
       </PromotionsProvider>
       </WholesalePricingProvider>
       </CouponProvider>

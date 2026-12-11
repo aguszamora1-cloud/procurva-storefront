@@ -494,3 +494,16 @@
 .tpl-pdp-reviews {
   padding: 0 clamp(16px, 4vw, 56px) 32px;
 }
+
+/* Combos: sugerencias del carrito y cartel de la ficha (componentes de Classic). */
+.tpl-combos {
+  margin: 0 0 16px;
+  background: transparent;
+}
+.tpl-store:has(> .tpl-combos:empty) {
+  display: none;
+}
+.tpl-combo-hint {
+  margin-top: 16px;
+  background: transparent;
+}

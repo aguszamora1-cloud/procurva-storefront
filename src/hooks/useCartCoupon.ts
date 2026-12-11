@@ -1,47 +1,62 @@
 import { useMemo } from 'react';
 import { useCart } from '@/context/CartContext';
+import { useCombos } from '@/context/CombosContext';
 import { useCoupon } from '@/context/CouponContext';
-import { useStoreType } from '@/context/StoreProvider';
+import { useStore, useStoreType } from '@/context/StoreProvider';
 import { useCartPromos } from '@/hooks/useCartPromos';
 import { priceCartItems } from '@/lib/cart';
 import { sumCartSubtotals } from '@/lib/cartAmounts';
+import { applyCartCombos, type CartCombosResult } from '@/lib/cartCombos';
 import { evaluateCouponForCart } from '@/lib/coupons';
 import type { CartItem } from '@/lib/types';
 
 export interface CartCouponValue {
-  /** Items con las promos por cantidad ya aplicadas (los mismos que usa el checkout). */
+  /** Items con las promos por cantidad y los combos ya aplicados (los mismos que usa el checkout). */
   pricedItems: CartItem[];
-  /** Promo automática NO acumulable en el carrito → bloquea el cupón. */
+  /** Promo automática o combo NO acumulable en el carrito → bloquea el cupón. */
   hasNonStackablePromo: boolean;
-  /** Subtotal de contado y de tarjeta, con promos por cantidad y SIN cupón. */
+  /** Subtotal de contado y de tarjeta, con promos por cantidad y combos, SIN cupón. */
   cashSubtotal: number;
   cardSubtotal: number;
   /** Descuento del cupón aplicado, por modo de pago (0 si no hay o no aplica). */
   discountCash: number;
   discountCard: number;
+  /** Combos aplicados y sugeridos sobre el carrito (vacío si la tienda no tiene). */
+  combos: CartCombosResult;
 }
 
 /**
  * Descuento del cupón aplicado sobre el carrito, calculado igual que el checkout
- * (priceCartItems + evaluateCouponForCart), para que el carrito muestre el total
- * con el cupón y no el precio entero.
+ * (priceCartItems + combos + evaluateCouponForCart), para que el carrito muestre
+ * el total con el cupón y no el precio entero.
  */
 export function useCartCoupon(): CartCouponValue {
   const { items } = useCart();
   const { byLine } = useCartPromos();
   const { savedCoupon, couponRecord } = useCoupon();
+  const { combos: comboRows, categoriesByProduct } = useCombos();
   const storeType = useStoreType() ?? 'retail';
+  const accountMoneyAtCard = useStore().mpCuentaPriceMode === 'card';
 
   return useMemo(() => {
-    const pricedItems = priceCartItems(items, byLine, storeType);
-    const hasNonStackablePromo = pricedItems.some((i) => i.promo_id && i.promo_stackable === false);
+    const combos = applyCartCombos(priceCartItems(items, byLine, storeType), comboRows, {
+      storeType,
+      accountMoneyAtCard,
+      rawItems: items,
+      categoriesByProduct,
+    });
+    const pricedItems = combos.items;
+    const promoBlocks = pricedItems.some((i) => i.promo_id && i.promo_stackable === false);
+    const blocksCash = promoBlocks || combos.blocksCouponCash;
+    const blocksCard = promoBlocks || combos.blocksCouponCard;
+    const hasNonStackablePromo = blocksCash || blocksCard;
     const { cashSubtotal, cardSubtotal } = sumCartSubtotals(pricedItems);
     let discountCash = 0;
     let discountCard = 0;
     if (savedCoupon?.applied && couponRecord) {
-      discountCash = evaluateCouponForCart(couponRecord, pricedItems, 'cash', storeType, hasNonStackablePromo).discount;
-      discountCard = evaluateCouponForCart(couponRecord, pricedItems, 'card', storeType, hasNonStackablePromo).discount;
+      discountCash = evaluateCouponForCart(couponRecord, pricedItems, 'cash', storeType, blocksCash).discount;
+      discountCard = evaluateCouponForCart(couponRecord, pricedItems, 'card', storeType, blocksCard).discount;
     }
-    return { pricedItems, hasNonStackablePromo, cashSubtotal, cardSubtotal, discountCash, discountCard };
-  }, [items, byLine, storeType, savedCoupon?.applied, couponRecord]);
+    return { pricedItems, hasNonStackablePromo, cashSubtotal, cardSubtotal, discountCash, discountCard, combos };
+  }, [items, byLine, storeType, savedCoupon?.applied, couponRecord, comboRows, categoriesByProduct, accountMoneyAtCard]);
 }

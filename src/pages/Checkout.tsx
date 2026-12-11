@@ -12,7 +12,10 @@ import { Spinner } from '@/components/Spinner';
 import { formatPrice, whatsappLink } from '@/lib/utils';
 import { groupCartItems, evalMinOrder, priceCartItems } from '@/lib/cart';
 import { buildWhatsappOrderWithCustomer } from '@/lib/checkout';
-import { createCatalogOrder, startMercadoPagoCheckout, startGoCuotasCheckout, checkCartStock, CouponError, StockError, type CouponErrorCode, type CustomerInfo, type StockShortfall, type PriceBreakdown } from '@/lib/orders';
+import { sumCartSubtotals } from '@/lib/cartAmounts';
+import { applyCartCombos, comboBreakdown, comboInMode, comboNamesByLine } from '@/lib/cartCombos';
+import { useCombos } from '@/context/CombosContext';
+import { createCatalogOrder, startMercadoPagoCheckout, startGoCuotasCheckout, checkCartStock, ComboError, CouponError, StockError, type CouponErrorCode, type CustomerInfo, type StockShortfall, type PriceBreakdown } from '@/lib/orders';
 import { FALLBACK_SHIPPING_OPTIONS, effectiveShippingCost, evalFreeShipping, expandMethod, hasOwnZoneCoverage, isFreeByPromo, methodAvailableForChannel, methodAvailableForPostalCode, normalizePostalCode, type FreeShippingStatus, type ShippingOption, type StoreChannel } from '@/lib/shipping';
 import { looksLikePhone } from '@/lib/phone';
 import { computeDiscount, eligibleSubtotal, eligibleItems, minimumBase } from '@/lib/coupons';
@@ -175,7 +178,9 @@ export function Checkout() {
 
   // Items con la promo POR CANTIDAD ya aplicada al precio (ver priceCartItems).
   // La oferta antes de pagar va al final y SIN promo: ya tiene su precio.
-  const pricedItems = useMemo(
+  // Son los precios de ANTES de los combos; `pricedItems` (más abajo, cuando ya
+  // se sabe el medio de pago) son estos mismos con los combos aplicados.
+  const basePricedItems = useMemo(
     () => [...priceCartItems(items, byLine, effStoreType), ...(bumpLine ? [bumpLine] : [])],
     [items, byLine, effStoreType, bumpLine],
   );
@@ -183,14 +188,12 @@ export function Checkout() {
   // la muestra como descuento igual que una promo. `subtotal` del carrito no la ve.
   const listSubtotal =
     subtotal + (bumpLine ? (bumpLine.unit_price_original ?? bumpLine.unit_price) * bumpLine.qty : 0);
-  // El cupón no se suma a la oferta: ya es un precio especial.
-  const couponItems = useMemo(() => pricedItems.filter((i) => !i.order_bump), [pricedItems]);
-
-  // Subtotal de tarjeta/lista ya con las promos por cantidad aplicadas.
-  const cardSubtotal = useMemo(() => pricedItems.reduce((s, i) => s + i.unit_price * i.qty, 0), [pricedItems]);
+  // Subtotales de antes de los combos (tarjeta y contado), ya con las promos por
+  // cantidad: separan en el desglose lo que descuenta cada cosa.
+  const { cardSubtotal: baseCardSubtotal, cashSubtotal: baseCashSubtotal } = useMemo(() => sumCartSubtotals(basePricedItems), [basePricedItems]);
   // Mínimo de compra mayorista (unidades / monto / ambos). El monto se mide sobre
-  // el subtotal de mercadería a precio de lista (cardSubtotal), sin envío.
-  const min = evalMinOrder(config, isWholesale, itemCount, cardSubtotal);
+  // el subtotal de mercadería a precio de lista (sin combos, como el carrito), sin envío.
+  const min = evalMinOrder(config, isWholesale, itemCount, baseCardSubtotal);
   const navigate = useNavigate();
 
   // Meta Pixel: InitiateCheckout una sola vez al entrar al checkout con carrito.
@@ -321,6 +324,41 @@ export function Checkout() {
   const cardPricedMethod = (m: PayMethod) =>
     m === 'tarjeta' || (m === 'mp_cuenta' && config.mpCuentaPriceMode === 'card');
   const priceMode: 'cash' | 'card' = cardPricedMethod(payMethod) ? 'card' : 'cash';
+
+  // Etiqueta legible del método elegido (se guarda en catalog_orders.payment_method
+  // y se muestra en el mensaje de WhatsApp).
+  const payLabel: 'Transferencia' | 'Efectivo' | 'Tarjeta' | 'GoCuotas' | 'Dinero en cuenta' =
+    payMethod === 'tarjeta'
+      ? 'Tarjeta'
+      : payMethod === 'mp_cuenta'
+        ? 'Dinero en cuenta'
+        : payMethod === 'gocuotas'
+          ? 'GoCuotas'
+          : payMethod === 'transferencia'
+            ? 'Transferencia'
+            : 'Efectivo';
+
+  // Combos de productos: se aplican DESPUÉS de las promos y con el medio de pago
+  // elegido (un combo puede valer sólo con algunos). Sin combos, `pricedItems`
+  // son exactamente los `basePricedItems`.
+  const { combos: comboRows, refresh: refreshCombos, categoriesByProduct } = useCombos();
+  const accountMoneyAtCard = config.mpCuentaPriceMode === 'card';
+  const combos = useMemo(
+    () =>
+      applyCartCombos(basePricedItems, comboRows, {
+        storeType: effStoreType,
+        accountMoneyAtCard,
+        payment: { label: payLabel, mode: priceMode },
+        rawItems: items,
+        categoriesByProduct,
+      }),
+    [basePricedItems, comboRows, effStoreType, accountMoneyAtCard, payLabel, priceMode, items, categoriesByProduct],
+  );
+  const pricedItems = combos.items;
+  // El cupón no se suma a la oferta: ya es un precio especial.
+  const couponItems = useMemo(() => pricedItems.filter((i) => !i.order_bump), [pricedItems]);
+  // Subtotal de tarjeta/lista ya con las promos por cantidad y los combos aplicados.
+  const cardSubtotal = useMemo(() => pricedItems.reduce((s, i) => s + i.unit_price * i.qty, 0), [pricedItems]);
 
   // Revalidación de stock al entrar al checkout. El carrito vive en localStorage
   // sin vencimiento y no se revalida nunca, así que un ítem agregado hace días
@@ -550,7 +588,12 @@ export function Checkout() {
   // p.ej. en mayorista). Se calcula SIEMPRE en vivo desde la diferencia entre el total
   // de tarjeta y el de contado del carrito actual: así el badge refleja el descuento
   // real (no depende de ningún campo de config que pueda estar mal cargado).
-  const cashDiscountPct = cardSubtotal > cashSubtotal ? Math.round(((cardSubtotal - cashSubtotal) / cardSubtotal) * 100) : 0;
+  // Se mide sobre los subtotales de antes de los combos (sin combos son los mismos).
+  const cashDiscountPct = baseCardSubtotal > baseCashSubtotal ? Math.round(((baseCardSubtotal - baseCashSubtotal) / baseCardSubtotal) * 100) : 0;
+  // Lo que descuentan los combos en el medio de pago elegido.
+  const comboDiscount = Math.max(0, priceMode === 'cash' ? baseCashSubtotal - cashSubtotal : baseCardSubtotal - cardSubtotal);
+  // Un combo que no se combina con cupones anula el cupón (como una promo no acumulable).
+  const comboBlocksCoupon = (mode: 'cash' | 'card') => (mode === 'cash' ? combos.blocksCouponCash : combos.blocksCouponCard);
 
   // ── Cupón de descuento ──────────────────────────────────────────────────
   // Si algún item lleva una promo automática NO acumulable, no se permiten
@@ -566,7 +609,7 @@ export function Checkout() {
   // `appliedCoupon` (derivado) es el registro solo cuando está aplicado: el resto
   // del checkout (descuento, resumen, orden) sigue leyéndolo igual que antes.
   const { savedCoupon, couponRecord, saveCoupon, setApplied, removeCoupon: clearSavedCoupon } = useCoupon();
-  const appliedCoupon = savedCoupon?.applied ? couponRecord : null;
+  const appliedCoupon = savedCoupon?.applied && !comboBlocksCoupon(priceMode) ? couponRecord : null;
 
   // ── Envío gratis a partir de $X ────────────────────────────────────────────
   // Se evalúa contra el subtotal de MERCADERÍA del modo de pago elegido (sin
@@ -662,7 +705,7 @@ export function Checkout() {
   const totalForMode = (mode: 'cash' | 'card') => {
     const sub = mode === 'cash' ? cashSubtotal : cardSubtotal;
     let disc = 0;
-    if (appliedCoupon && couponMinMet) {
+    if (appliedCoupon && couponMinMet && !comboBlocksCoupon(mode)) {
       disc = Math.round(computeDiscount(appliedCoupon, eligibleSubtotal(appliedCoupon, couponItems, mode)));
     }
     // El envío se recalcula por modo: con el umbral prendido, pagar con tarjeta
@@ -775,19 +818,6 @@ export function Checkout() {
     return '';
   }
 
-  // Etiqueta legible del método elegido (se guarda en catalog_orders.payment_method
-  // y se muestra en el mensaje de WhatsApp).
-  const payLabel: 'Transferencia' | 'Efectivo' | 'Tarjeta' | 'GoCuotas' | 'Dinero en cuenta' =
-    payMethod === 'tarjeta'
-      ? 'Tarjeta'
-      : payMethod === 'mp_cuenta'
-        ? 'Dinero en cuenta'
-        : payMethod === 'gocuotas'
-          ? 'GoCuotas'
-          : payMethod === 'transferencia'
-            ? 'Transferencia'
-            : 'Efectivo';
-
   // Acción única de pago: persiste el pedido y lo rutea a Mercado Pago, GoCuotas o
   // WhatsApp según el método elegido. Las pasarelas online (MP/GoCuotas) piden email
   // y necesitan la orden en 'pending' (por eso createCatalogOrder NO auto-confirma).
@@ -827,12 +857,18 @@ export function Checkout() {
       const promoNames = Array.from(
         new Set(pricedItems.filter((i) => i.promo_id && i.promo_name).map((i) => i.promo_name as string)),
       );
+      // Combos: su descuento va dentro de promo_discount (el desglose sigue
+      // cerrando igual), con su nombre, y aparte el detalle por combo. Sin combos
+      // aplicados, todo esto da exactamente lo de siempre.
+      const appliedCombos = comboBreakdown(combos.applied, priceMode);
+      const comboNames = appliedCombos.map((c) => c.name);
       const priceBreakdown: PriceBreakdown = {
         source: 'storefront',
         list_subtotal: Math.round(listSubtotal),
-        promo_discount: Math.max(0, Math.round(listSubtotal - cardSubtotal)),
-        promo_name: promoNames[0] ?? null,
-        payment_discount: priceMode === 'cash' ? Math.max(0, Math.round(cardSubtotal - cashSubtotal)) : 0,
+        promo_discount: Math.max(0, Math.round(listSubtotal - baseCardSubtotal)) + Math.round(comboDiscount),
+        promo_name: comboNames.length ? Array.from(new Set([...promoNames.slice(0, 1), ...comboNames])).join(' + ') : (promoNames[0] ?? null),
+        ...(appliedCombos.length ? { combos: appliedCombos } : {}),
+        payment_discount: priceMode === 'cash' ? Math.max(0, Math.round(baseCardSubtotal - baseCashSubtotal)) : 0,
         payment_discount_pct: priceMode === 'cash' ? cashDiscountPct : 0,
         payment_method: payLabel,
         coupon_discount: Math.round(discountAmount),
@@ -859,7 +895,7 @@ export function Checkout() {
             quantity: i.qty,
             price_list: Math.round(priceList),
             price_final: Math.round(priceFinal),
-            promo_name: i.promo_name ?? null,
+            promo_name: comboInMode(i, priceMode)?.name ?? i.promo_name ?? null,
           };
         }),
       };
@@ -972,6 +1008,12 @@ export function Checkout() {
         // El servidor rechazó el cupón en el paso final: lo sacamos por completo.
         clearSavedCoupon();
         setCouponInput('');
+      } else if (e instanceof ComboError) {
+        // El servidor no aceptó un combo (cambió, venció o se desactivó mientras
+        // el cliente completaba el checkout): el pedido NO se registró. Se vuelven
+        // a leer los combos, los precios se actualizan solos y los datos quedan.
+        void refreshCombos();
+        setError('El combo de tu carrito cambió. Actualizamos los precios: revisá el total antes de confirmar.');
       } else if (e instanceof StockError) {
         // El pedido NO se registró: alguien se llevó el stock mientras el cliente
         // completaba el checkout. Mostramos qué faltó y no lo dejamos confirmar
@@ -1119,8 +1161,10 @@ export function Checkout() {
   const bumpDiscountDisplay = bumpLine
     ? Math.max(0, ((bumpLine.unit_price_original ?? bumpLine.unit_price) - bumpLine.unit_price) * bumpLine.qty)
     : 0;
-  const qtyDiscountDisplay = Math.max(0, listSubtotal - cardSubtotal - bumpDiscountDisplay);
-  const paymentDiscountDisplay = priceMode === 'cash' ? Math.max(0, cardSubtotal - cashSubtotal) : 0;
+  // Cantidad y pago se miden antes de los combos; los combos van en su renglón.
+  const qtyDiscountDisplay = Math.max(0, listSubtotal - baseCardSubtotal - bumpDiscountDisplay);
+  const paymentDiscountDisplay = priceMode === 'cash' ? Math.max(0, baseCardSubtotal - baseCashSubtotal) : 0;
+  const comboLineNames = comboNamesByLine(pricedItems.filter((i) => comboInMode(i, priceMode)));
 
   // El CTA queda inactivo si todavía falta cotizar el envío (tienda con envío a
   // domicilio, sin método elegido y sin CP). El motivo se muestra bajo el botón.
@@ -1152,6 +1196,12 @@ export function Checkout() {
         <div className="flex items-center justify-between">
           <span className="text-[calc(13px_*_var(--font-scale,1))] text-muted">Descuento por pago{cashDiscountPct > 0 ? ` (${cashDiscountPct}%)` : ''}</span>
           <span className="text-[calc(13px_*_var(--font-scale,1))] font-medium text-[#27ae60]">-{formatPrice(paymentDiscountDisplay)}</span>
+        </div>
+      )}
+      {comboDiscount > 0 && (
+        <div className="flex items-center justify-between" data-combo-savings>
+          <span className="text-[calc(13px_*_var(--font-scale,1))] text-muted">Combos</span>
+          <span className="text-[calc(13px_*_var(--font-scale,1))] font-medium text-[#27ae60]">-{formatPrice(comboDiscount)}</span>
         </div>
       )}
       {discountAmount > 0 && (
@@ -1612,6 +1662,9 @@ export function Checkout() {
                       <div className="min-w-0">
                         <p className="truncate font-medium text-text">{row.name}</p>
                         {subtitle && <p className="mt-0.5 text-[calc(12px_*_var(--font-scale,1))] text-subtle">{subtitle}</p>}
+                        {row.source === 'suelto' && comboLineNames.get(row.key) && (
+                          <p className="mt-0.5 text-[calc(12px_*_var(--font-scale,1))] font-medium text-text" data-combo-note>Combo: {comboLineNames.get(row.key)}</p>
+                        )}
                       </div>
                     </div>
                     <span className="shrink-0 font-medium text-text">{formatPrice(row.lineTotal)}</span>
@@ -1639,7 +1692,7 @@ export function Checkout() {
 
             {/* Cupón: colapsado tras un link. Al aplicar, se ve como estado, no como paso. */}
             <div className="border-b border-line py-4">
-              {hasNonStackablePromo ? (
+              {hasNonStackablePromo || comboBlocksCoupon(priceMode) ? (
                 <p className="text-[calc(12px_*_var(--font-scale,1))] leading-snug text-muted">
                   Este producto ya tiene un descuento promocional aplicado. No se puede combinar con cupones.
                 </p>

@@ -55,7 +55,7 @@ import {
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
 import { MarqueeStrip, marqueeMessages } from '@/components/MarqueeStrip';
-import { TemplateCartNudges, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
+import { TemplateCartCombos, TemplateCartNudges, TemplateComboHint, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useOverlay, type CartAmount } from '../shared/ui';
 import './momentum.css';
@@ -377,6 +377,7 @@ function CartLines() {
             ) : (
               row.detail && <p className="mo-line__group">{row.detail}</p>
             )}
+            {row.combo && <p className="mo-line__group" data-combo-note>Combo: {row.combo}</p>}
             <div className="mo-line__row">
               {row.qty ? (
                 <div className="mo-qty">
@@ -443,9 +444,15 @@ function SubtotalLines({ subtotal, couponCode }: { subtotal: CartAmount; couponC
           {formatPrice(subtotal.small)} {subtotal.smallLabel}
         </p>
       )}
+      <TemplateComboSavings className="mo-summary__small" />
       {couponCode && <p className="mo-summary__small">Con el cupón {couponCode}</p>}
     </>
   );
+}
+
+/** Combos a los que les falta poco, debajo de los productos del carrito. */
+function CartCombos() {
+  return <TemplateCartCombos ink={useMomentumInk()} />;
 }
 
 function MomentumCart() {
@@ -489,6 +496,7 @@ function MomentumCart() {
             <div className="mo-drawer__lines">
               <p className="mo-drawer__label">Productos</p>
               <CartLines />
+              <CartCombos />
             </div>
           </>
         )}
@@ -1164,6 +1172,7 @@ function MomentumProductView({ product }: { product: Product }) {
         </div>
       </div>
 
+      <TemplateComboHint ink={ink} product={product} color={pdp.color} />
       <TemplatePdpExtras ink={ink} product={product} />
 
       {(description || policies.length > 0) && (
@@ -1242,6 +1251,7 @@ function MomentumCartPage() {
           <div>
             <ShipProgress />
             <CartLines />
+            <CartCombos />
           </div>
           <CartSummary />
         </div>

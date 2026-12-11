@@ -25,6 +25,11 @@
 import { useLocation } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
 import { useCartPromos } from '@/hooks/useCartPromos';
+import { useCartCoupon } from '@/hooks/useCartCoupon';
+import { ComboCartSuggestions } from '@/components/combo/ComboCartSuggestions';
+import { ComboProductHint, useComboHints } from '@/components/combo/ComboProductHint';
+import { comboSavingsShown } from '@/lib/comboPick';
+import { formatPrice } from '@/lib/utils';
 import { useProductReviews } from '@/hooks/useProductReviews';
 import { FloatingWhatsApp } from '@/components/FloatingWhatsApp';
 import { ShippingCalculator } from '@/components/ShippingCalculator';
@@ -120,6 +125,56 @@ export function TemplatePdpReviews({ ink, product }: { ink: TemplateInk; product
     <StoreSurface ink={ink}>
       <div className="tpl-pdp-reviews">
         <ProductReviews productId={product.id} display={config.reviewsDisplayMode ?? undefined} />
+      </div>
+    </StoreSurface>
+  );
+}
+
+/**
+ * Combos a los que les falta poco, en el carrito de la plantilla: el mismo
+ * componente que Classic (texto, selector de producto, color y talle con stock
+ * real), con la paleta y la tipografía de la plantilla. Se oculta solo si no hay
+ * nada que sugerir.
+ */
+export function TemplateCartCombos({ ink }: { ink: TemplateInk }) {
+  const { combos } = useCartCoupon();
+  if (combos.suggestions.length === 0) return null;
+  return (
+    <StoreSurface ink={ink}>
+      <div className="tpl-combos">
+        <ComboCartSuggestions />
+      </div>
+    </StoreSurface>
+  );
+}
+
+/**
+ * «Combos −$X»: lo que descuentan los combos aplicados, en la misma base que el
+ * subtotal del carrito. Sólo el texto; el estilo lo pone cada plantilla.
+ */
+export function TemplateComboSavings({ className }: { className: string }) {
+  const coupon = useCartCoupon();
+  const config = useStore();
+  const shown = comboSavingsShown(coupon.combos, coupon, config);
+  if (!shown) return null;
+  return (
+    <p className={className} data-combo-savings>
+      Combos{shown.note ? ` (${shown.note})` : ''} −{formatPrice(shown.amount)}
+    </p>
+  );
+}
+
+/**
+ * Cartel del combo en la ficha de la plantilla: el mismo de Classic, dentro de
+ * la superficie de la plantilla. Nada si el producto no participa de un combo.
+ */
+export function TemplateComboHint({ ink, product, color }: { ink: TemplateInk; product: Product; color?: string | null }) {
+  const hints = useComboHints(product, color);
+  if (hints.length === 0) return null;
+  return (
+    <StoreSurface ink={ink}>
+      <div className="tpl-combo-hint">
+        <ComboProductHint product={product} color={color} />
       </div>
     </StoreSurface>
   );
