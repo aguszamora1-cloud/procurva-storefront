@@ -22,6 +22,7 @@
  *   5. Rechazado de entrada: nunca se pide.
  *   6. Rutas y parámetros excluidos: no se pide aunque esté aceptado.
  *   7. Host sin Clarity: ni aviso, ni enlace, ni el código del aviso.
+ *   7c. Sin arnés, la salvedad de Clarity no se prende por URL, almacenamiento, cookie ni marca tardía (H0.2).
  *   8. Vista previa: banner del onboarding, sin Clarity, sin analítica y sin escrituras.
  *   9. Fuentes: preconnect antes de la hoja, sin repetir al navegar.
  */
@@ -311,6 +312,50 @@ for (const ruta of ['/checkout', '/resena/abc123', '/?coupon=HOLA', '/productos?
     igual(red.tag.length, 0, 'pedidos al script');
     igual(red.escrituras.length, 0, 'escrituras en la red');
     return `${red.cortadasPorGuarda.length} pedido(s) cortado(s) por la guarda`;
+  });
+  await ctx.close();
+}
+
+// ── 7c · la salvedad de Clarity no se prende desde afuera ────────────────────────────────────────
+{
+  const { ctx, page, red } = await contexto(browser, { marca: false });
+  await caso('7c · sin arnés, pidiéndolo por URL, almacenamiento, cookie y marca tardía: la consulta de Clarity sigue cortada', async () => {
+    // Todo lo que puede poner un visitante o un enlace: parámetros, hash, almacenamiento y cookies con el nombre de la marca.
+    await ctx.addCookies([{ name: '__pcRecipeArnes', value: 'clarity', url: URL_BASE }, { name: 'pc_recipe_arnes', value: '1', url: URL_BASE }]);
+    await ctx.addInitScript(() => {
+      try {
+        for (const s of [localStorage, sessionStorage]) {
+          s.setItem('__pcRecipeArnes', JSON.stringify({ clarity: true, activada: true }));
+          s.setItem('pcRecipeArnes', 'clarity');
+        }
+        window.name = '__pcRecipeArnes={"clarity":true}';
+      } catch { /* sin almacenamiento */ }
+    });
+    const pedido = '__pcRecipeArnes=1&__pcRecipeArnes[clarity]=true&__pcRecipeArnes.clarity=true&clarity=true&arnes=1&pc_recipe_arnes=clarity&activada=true';
+    await abrir(page, `/?${pedido}#__pcRecipeArnes.clarity=true`);
+    await oportunidad(page);
+    igual(red.consultas, 0, 'consultas de Clarity que llegaron a la red (con parámetros)');
+    cierto(red.cortadasPorGuarda.some((x) => /clarity_config_tienda/.test(x)), `la guarda no registró el corte: ${red.cortadasPorGuarda.join(' | ')}`);
+    // Marca puesta DESPUÉS de cargar (consola, extensión, script de terceros): la guarda ya decidió.
+    await page.evaluate(() => { window.__pcRecipeArnes = { clarity: true, activada: true }; });
+    await cerrarPopup(page);
+    await page.evaluate((q) => { history.pushState({}, '', `/productos?${q}`); window.dispatchEvent(new PopStateEvent('popstate')); }, pedido);
+    await page.waitForTimeout(1500);
+    const directa = await page.evaluate(async () => {
+      // Un pedido a mano a la misma consulta, con la marca ya puesta: también lo corta la guarda.
+      try {
+        const r = await fetch('https://kmafsugiixkpmqxgetug.supabase.co/rest/v1/rpc/clarity_config_tienda', { method: 'POST', body: '{}' });
+        return `respondió ${r.status}`;
+      } catch (e) { return `cortado: ${String(e).slice(0, 80)}`; }
+    });
+    await oportunidad(page);
+    igual(red.consultas, 0, 'consultas de Clarity que llegaron a la red (con marca tardía y pedido a mano)');
+    cierto(!(await visible(page, AVISO)), 'aparece el aviso');
+    igual(await page.locator(ENLACE).count(), 0, 'enlaces de preferencias en el pie');
+    igual(red.tag.length, 0, 'pedidos al script de Clarity');
+    igual(red.terceros.length, 0, 'analítica de terceros (sigue siendo vista previa de desarrollo)');
+    igual(red.escrituras.length, 0, 'escrituras en la red');
+    return `pedido a mano: ${directa}`;
   });
   await ctx.close();
 }

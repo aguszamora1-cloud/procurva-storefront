@@ -31,6 +31,8 @@
  *  EN-2  La entrada instala la guarda de escrituras antes que nada y siempre; es
  *        vista previa de desarrollo (sin analítica) salvo para el arnés, que no
  *        se puede pedir por URL.
+ *  EN-5  La salvedad de Clarity del arnés (H0.2) no se prende por URL, por algo
+ *        guardado ni por configuración, y no llega al build de producción.
  *  EN-3  Las pantallas previas de la entrada son las de Classic, con los mismos
  *        estados que el Gate de App.tsx.
  *
@@ -278,6 +280,39 @@ test('C15 · EN-2: la entrada instala la guarda de escrituras primero y siempre;
   assert.match(MOUNT, /__pcRecipeArnes\?\.activada === true/, 'sólo una marca puesta antes de cargar la página');
   assert.equal(count(MOUNT, '__pcRecipeArnes'), 2);
   assert.equal(count(ENTRY, '__pcRecipeArnes') + count(ENTRY, 'devPreview'), 0, 'la entrada no decide nada del montaje');
+});
+
+test('C15 · EN-5: la salvedad de Clarity del arnés no se prende por URL, por algo guardado ni por configuración, y no llega a producción', () => {
+  // 1. La marca sólo se lee en la entrada de desarrollo: nada de lo que entra al build de producción la nombra.
+  const produccion = [...files('src', /\.(tsx?|css|html|json)$/), 'index.html', 'vite.config.ts', 'vercel.json', ...files('api', /\.(ts|js|mjs)$/)];
+  for (const f of produccion) {
+    const src = read(f);
+    assert.equal(count(src, '__pcRecipeArnes'), 0, `${f}: nombra la marca del arnés`);
+    assert.doesNotMatch(stripComments(src), /['"`][^'"`\n]*\bdev\/recipe\b/, `${f}: apunta a la entrada de desarrollo`);
+  }
+  // 2. El build de producción no conoce la entrada: su configuración es la de la base y la de recetas es otro archivo.
+  assert.equal(read('vite.config.ts').replace(/\r\n/g, '\n'), gitShow(BASE, 'vite.config.ts'));
+  const cfg = stripComments(read('vite.recipe.config.ts'));
+  assert.doesNotMatch(cfg, /\bdefine\b|__pcRecipeArnes|process\.env|loadEnv/, 'la configuración de recetas no define marcas ni lee el entorno');
+  const pkg = JSON.parse(read('package.json'));
+  assert.doesNotMatch(pkg.scripts.build, /recipe/, 'el build no usa la configuración de recetas');
+  assert.equal(pkg.scripts['dev:recipe'], 'vite --config vite.recipe.config.ts', 'la entrada sólo se levanta como servidor de desarrollo');
+  assert.equal(Object.values(pkg.scripts).filter((s) => /vite build[^&|]*recipe/.test(s)).length, 0, 'ningún script compila la entrada de recetas');
+  // 3. La marca se lee de window, una vez, al cargar el módulo, y sólo vale `true` estricto.
+  assert.equal(count(GUARD, '__pcRecipeArnes'), 2, 'una sola lectura (tipo y acceso)');
+  assert.equal(count(GUARD, 'arnesPruebaClarity()'), 2, 'se define y se consulta una vez');
+  assert.match(GUARD, /if \(typeof window !== 'undefined' && !devTemplate\) \{[^}]*if \(arnesPruebaClarity\(\)\) \{/, 'se consulta al instalar la guarda, no en cada pedido');
+  // 4. Ninguna fuente que controle un visitante o un despliegue: URL, almacenamiento, cookies, mensajes, entorno.
+  const PUBLICAS = /URLSearchParams|\blocation\b|\bhistory\b|sessionStorage|localStorage|indexedDB|document\.cookie|\.cookie\b|postMessage|addEventListener|window\.name|\breferrer\b|\bnavigator\b|import\.meta\.env|process\.env|document\.querySelector|getAttribute|dataset/;
+  assert.doesNotMatch(GUARD, PUBLICAS, 'la guarda de la entrada no lee nada que venga de afuera');
+  const marcaDelMontaje = MOUNT.slice(MOUNT.indexOf('function comoTiendaActivada'), MOUNT.indexOf('export '));
+  assert.ok(marcaDelMontaje.includes('__pcRecipeArnes'), 'no encontré la lectura de la marca en el montaje');
+  assert.doesNotMatch(marcaDelMontaje, PUBLICAS, 'la marca del montaje tampoco');
+  // 5. Lo único de la URL que mira la entrada es ?pc_dev_tpl (lib/devTemplate, sólo en desarrollo), y con eso NO hay salvedad.
+  assert.match(GUARD, /import \{ blockedRequests, devTemplate \} from '@\/lib\/devTemplate';/);
+  assert.match(GUARD, /if \(typeof window !== 'undefined' && !devTemplate\) \{/, 'con ?pc_dev_tpl ni se instala la salvedad');
+  // 6. La guarda compartida no ganó la lectura de Clarity.
+  assert.doesNotMatch(read('src/lib/writeGuard.ts'), /clarity/i, 'lib/writeGuard no nombra Clarity');
 });
 
 test('C15 · EN-3: las pantallas previas de la entrada son las de Classic, con los mismos estados', () => {

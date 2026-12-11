@@ -5,7 +5,7 @@
  * congeladas y desactivadas hasta tener versiones v2 completas; las recetas
  * tendrán un montaje propio y TemplateApp no se modifica.
  *
- * Contra el commit BASE (lib.mjs, por defecto 2b0a02b = main integrado en H0.1; antes ceddf33 y 8ef09c1):
+ * Contra el commit BASE (lib.mjs, por defecto 1e14c36 = main integrado en H0.2; antes 2b0a02b, ceddf33 y 8ef09c1):
  *  - src/templates/{atelier,distrito,momentum}/ idénticos (contenido y lista de archivos);
  *  - src/templates/TemplateApp.tsx idéntico;
  *  - las entradas v1 del lock de versiones publicadas, idénticas;
