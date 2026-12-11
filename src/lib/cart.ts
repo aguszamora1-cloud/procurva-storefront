@@ -183,9 +183,17 @@ export function groupCartItems(items: CartItem[]): CartDisplayRow[] {
     } else {
       // Tramos de una misma línea (combos, lib/cartCombos.ts): la línea se parte en
       // varias con precios distintos pero se muestra como UNA fila, con la suma.
+      // Sólo se juntan tramos de combo: sin combos ninguna línea trae `combo` y
+      // este paso no hace nada (cada línea es su fila, como siempre).
       const prev = it.order_bump
         ? undefined
-        : rows.find((r) => r.source === 'suelto' && r.key === cartLineKey(it) && !r.items[0].order_bump);
+        : rows.find(
+            (r) =>
+              r.source === 'suelto' &&
+              r.key === cartLineKey(it) &&
+              !r.items[0].order_bump &&
+              (it.combo != null || r.items.some((p) => p.combo != null)),
+          );
       if (prev) {
         prev.items.push(it);
         prev.units += it.qty;

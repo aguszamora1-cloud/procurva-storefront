@@ -28,7 +28,7 @@ import { useCartPromos } from '@/hooks/useCartPromos';
 import { useCartCoupon } from '@/hooks/useCartCoupon';
 import { ComboCartSuggestions } from '@/components/combo/ComboCartSuggestions';
 import { ComboProductHint, useComboHints } from '@/components/combo/ComboProductHint';
-import { comboSavingsShown } from '@/lib/comboPick';
+import { comboSavingsShown } from '@/lib/comboLines';
 import { formatPrice } from '@/lib/utils';
 import { useProductReviews } from '@/hooks/useProductReviews';
 import { FloatingWhatsApp } from '@/components/FloatingWhatsApp';

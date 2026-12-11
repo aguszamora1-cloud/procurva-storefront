@@ -555,3 +555,36 @@ test('«Combos −$X» del carrito: nunca promete más de lo que se descuenta', 
   assert.deepEqual(T.comboSavingsShown({ savingsCard: 3500, savingsCash: 0 }, { cashSubtotal: 31500, cardSubtotal: 31500 }, cfg), { amount: 3500, note: 'con tarjeta' });
   assert.equal(T.comboSavingsShown({ savingsCard: 0, savingsCash: 0 }, { cashSubtotal: 1, cardSubtotal: 1 }, cfg), null);
 });
+
+test('rendimiento: el mismo carrito visto por varios componentes corre el motor una sola vez', () => {
+  const opts = { storeType: 'retail' };
+  // Cada componente tiene SU copia de las líneas valorizadas: mismo contenido, otra referencia.
+  const a = T.applyCartCombos([remera(), short()], [combo()], { ...opts });
+  const b = T.applyCartCombos([remera(), short()], [combo()], { ...opts });
+  assert.equal(b, a, 'mismo contenido: se reusa el resultado');
+  assert.equal(total(a.items), 30000);
+  // Cualquier cambio (carrito, combo, medio de pago) vuelve a calcular.
+  const c = T.applyCartCombos([remera({ qty: 2 }), short()], [combo()], { ...opts });
+  assert.notEqual(c, a);
+  assert.equal(total(c.items), 50000);
+  const d = T.applyCartCombos([remera(), short()], [combo({ benefit_value: 28000 })], { ...opts });
+  assert.equal(total(d.items), 28000);
+  const e = T.applyCartCombos([remera(), short()], [combo({ payment_methods: ['Transferencia'] })], { ...opts, payment: { label: 'Tarjeta', mode: 'card' } });
+  assert.equal(total(e.items), 35000, 'con tarjeta ese combo no vale');
+  // Y el resultado reusado es el mismo que da la cuenta directa.
+  assert.deepEqual(JSON.parse(JSON.stringify(b)), JSON.parse(JSON.stringify(run([remera(), short()], [combo()], { fmt: undefined, now: Date.now() }))));
+});
+
+test('sin combos, el carrito agrupa igual que siempre: sólo se juntan tramos de combo', () => {
+  // Dos líneas comunes con la misma clave y sin `combo` NO se juntan (como antes de combos).
+  const sueltas = T.groupCartItems([remera(), remera()]);
+  assert.equal(sueltas.length, 2);
+  assert.deepEqual(sueltas.map((r) => r.units), [1, 1]);
+  // Los tramos que deja un combo sí: 2 remeras + 1 short = una fila de remera con 2 unidades.
+  const r = run([remera({ qty: 2 }), short()]);
+  assert.equal(r.items.length, 3, 'la remera se parte en dos tramos');
+  const filas = T.groupCartItems(r.items);
+  assert.equal(filas.length, 2);
+  assert.deepEqual(filas.map((f) => f.units), [2, 1]);
+  assert.equal(filas[0].lineTotal + filas[1].lineTotal, 50000);
+});

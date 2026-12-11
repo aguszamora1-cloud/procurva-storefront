@@ -129,12 +129,38 @@ interface Piece {
   sets: Map<number, number>;
 }
 
+/** Última cuenta hecha: la comparten todos los que miran el mismo carrito a la vez. */
+let last: { key: string; at: number; result: CartCombosResult } | null = null;
+/** Cuánto vale la última cuenta (ms): alcanza para una pasada de pantalla y respeta la vigencia. */
+const REUSE_MS = 1000;
+
 /**
  * Aplica los combos vigentes a las líneas valorizadas del carrito.
  * Ante cualquier dato que el motor no acepte devuelve las líneas como vinieron:
  * un combo mal cargado nunca rompe el carrito.
+ *
+ * El carrito lo miran varios componentes a la vez (encabezado, carrito lateral,
+ * sugerencias, resumen), cada uno con su propia copia de las líneas valorizadas:
+ * con las mismas líneas, los mismos combos y las mismas opciones el motor corre
+ * UNA vez y el resto reusa el resultado (que nadie modifica). La clave es el
+ * contenido, no la referencia; no se reusa si se pasa `now` o `fmt` (pruebas).
  */
 export function applyCartCombos(priced: CartItem[], combos: ComboRow[] | null | undefined, opts: CartCombosOptions): CartCombosResult {
+  if (!priced.length || !combos || !combos.length || opts.now != null || opts.fmt) return computeCartCombos(priced, combos, opts);
+  let key: string;
+  try {
+    key = JSON.stringify([priced, combos, opts.storeType, !!opts.accountMoneyAtCard, opts.payment ?? null, opts.rawItems ?? null, opts.categoriesByProduct ?? null]);
+  } catch {
+    return computeCartCombos(priced, combos, opts);
+  }
+  const now = Date.now();
+  if (last && last.key === key && now >= last.at && now - last.at < REUSE_MS) return last.result;
+  const result = computeCartCombos(priced, combos, opts);
+  last = { key, at: now, result };
+  return result;
+}
+
+function computeCartCombos(priced: CartItem[], combos: ComboRow[] | null | undefined, opts: CartCombosOptions): CartCombosResult {
   const none: CartCombosResult = {
     items: priced, applied: [], suggestions: [], savingsCard: 0, savingsCash: 0, blocksCouponCard: false, blocksCouponCash: false,
   };
@@ -307,58 +333,12 @@ export function applyCartCombos(priced: CartItem[], combos: ComboRow[] | null | 
   };
 }
 
-/** ¿El tramo es de combo pagando en este modo? (lo que se declara en el pedido). */
-export function comboInMode(it: CartItem, mode: 'cash' | 'card'): CartItemCombo | null {
-  const c = it.combo;
-  if (!c) return null;
-  return (mode === 'cash' ? c.cash : c.card) ? c : null;
-}
+// Lo que sólo LEE el resultado (contrato del pedido, desglose, nombres por línea)
+// vive en lib/comboLines.ts, que no carga el motor; se reexporta para quien ya
+// tiene este módulo.
+export { comboBreakdown, comboInMode, comboNamesByLine, comboOrderFields } from './comboLines';
 
-/**
- * Campos del contrato del pedido para un tramo de combo (los verifica el
- * servidor: combos.verificar_pedido). Vacío si la línea no es de combo en el modo
- * de pago elegido: va como línea común, igual que siempre.
- *  - combo_id / combo_group: el combo y el grupo que ocupa el tramo;
- *  - combo_sets: [{ s: índice del juego, q: unidades }], Σq = quantity;
- *  - price_original: precio unitario sobre el que se calculó el combo, en el modo.
- */
-export function comboOrderFields(
-  it: CartItem,
-  mode: 'cash' | 'card',
-): { combo_id: string; combo_group: string; combo_sets: { s: number; q: number }[]; price_original: number } | Record<string, never> {
-  const c = comboInMode(it, mode);
-  if (!c) return {};
-  return {
-    combo_id: c.id,
-    combo_group: c.group,
-    combo_sets: c.sets.map(({ s, q }) => ({ s, q })),
-    price_original: mode === 'cash' ? c.base_cash : c.base_card,
-  };
-}
-
-/** Combos aplicados en el modo de pago elegido, para `price_breakdown.combos`. */
-export function comboBreakdown(
-  applied: AppliedCombo[],
-  mode: 'cash' | 'card',
-): { combo_id: string; name: string; sets: number; discount: number }[] {
-  return applied
-    .map((a) => ({
-      combo_id: a.id,
-      name: a.name,
-      sets: mode === 'cash' ? a.setsCash : a.setsCard,
-      discount: mode === 'cash' ? a.discountCash : a.discountCard,
-    }))
-    .filter((c) => c.sets > 0);
-}
-
-/** Nombre del combo (o combos) de cada línea del carrito, por clave de línea. */
-export function comboNamesByLine(items: CartItem[]): Map<string, string> {
-  const names = new Map<string, string[]>();
-  for (const it of items) {
-    if (!it.combo) continue;
-    const key = cartLineKey(it);
-    const list = names.get(key) ?? (names.set(key, []).get(key) as string[]);
-    if (!list.includes(it.combo.name)) list.push(it.combo.name);
-  }
-  return new Map(Array.from(names, ([k, v]) => [k, v.join(' · ')]));
-}
+// El criterio del motor que usa la interfaz (cartel de la ficha), para que llegue
+// por este módulo, que se descarga aparte, y no viaje en la carga inicial.
+export { lineMatchesComboGroup, productMatchesComboGroup } from './comboPromotions.mjs';
+export { comboProductHint } from './comboTexts.mjs';

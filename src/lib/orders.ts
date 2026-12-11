@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 import { getAttribution } from './attribution';
 import { assertRealVisit } from './previewGuard';
-import { comboOrderFields } from './cartCombos';
+import { comboOrderFields } from './comboLines';
 import type { CartItem, StoreConfig } from './types';
 
 /** Códigos de error de cupón que ahora emite la RPC create_catalog_order_dedup

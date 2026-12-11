@@ -507,3 +507,30 @@
   margin-top: 16px;
   background: transparent;
 }
+/* El reset de cada plantilla (`button { border: 0 }`) deja sin estilo de borde a
+   los botones; los de combos (Agregar, colores, talles, productos del selector)
+   se dibujan con el borde de Tailwind y sin esto quedaban sin contorno. Sólo
+   repone el estilo: el ancho y el color siguen saliendo de cada botón. */
+[data-combo-suggestion] button,
+[data-combo-picker] button {
+  border-style: solid;
+}
+/* El color y el talle elegidos y «Sumar al carrito» (bg-primary) toman el botón
+   de cada plantilla, igual que el checkout (tpl-classic-surface--pay). En
+   Momentum el primario heredado era un gris casi blanco: lo elegido no se
+   distinguía y el botón parecía apagado. Sólo color y esquina. */
+.tpl-atelier :is([data-combo-suggestion], [data-combo-picker]) {
+  --color-primary: var(--at-ink);
+  --color-on-primary: var(--at-paper);
+  --radius-button: 0px;
+}
+.tpl-distrito :is([data-combo-suggestion], [data-combo-picker]) {
+  --color-primary: var(--di-signal);
+  --color-on-primary: #0e0e0e;
+  --radius-button: 0px;
+}
+.tpl-momentum :is([data-combo-suggestion], [data-combo-picker]) {
+  --color-primary: var(--mo-brand);
+  --color-on-primary: #ffffff;
+  --radius-button: var(--mo-r);
+}

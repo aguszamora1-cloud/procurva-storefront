@@ -6,7 +6,7 @@
  * el nombre del combo de la fila y el tachado con el precio de antes, en la misma
  * base que el número grande (contado contra contado, tarjeta contra tarjeta).
  */
-import { comboNamesByLine } from './cartCombos';
+import { comboNamesByLine } from './comboLines';
 import { resolvePricePair } from './utils';
 import type { CartAmountRow, CartPriceConfig } from './cartAmounts';
 import type { CartItem } from './types';

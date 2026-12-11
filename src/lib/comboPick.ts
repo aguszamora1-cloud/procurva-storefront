@@ -6,9 +6,7 @@
 // ============================================================================
 import { comboGroupColorsForProduct, productMatchesComboGroup } from './comboPromotions.mjs';
 import type { ComboRowGroup } from './comboTexts.mjs';
-import { resolvePricePair } from './utils';
-import type { CartPriceConfig } from './cartAmounts';
-import type { CartCombosResult, CartComboSuggestion } from './cartCombos';
+import type { CartComboSuggestion } from './cartCombos';
 import type { CartItem, Product } from './types';
 
 const norm = (s: string | null | undefined): string => (s ?? '').trim().toLowerCase();
@@ -83,24 +81,5 @@ export function suggestionCompletable(s: CartComboSuggestion, products: PickProd
   });
 }
 
-/**
- * Ahorro por combos que muestra el carrito, que todavía no sabe el medio de pago.
- *  - Si el subtotal muestra contado y tarjeta por separado: el de la base del
- *    número grande (contado contra contado, tarjeta contra tarjeta).
- *  - Si el combo deja un solo precio: el MENOR de los dos ahorros, que es el que
- *    se cumple con cualquier medio (nunca se promete más de lo que se descuenta).
- *  - Si descuenta en un solo medio de pago, ese importe con su aclaración.
- */
-export function comboSavingsShown(
-  combos: Pick<CartCombosResult, 'savingsCard' | 'savingsCash'>,
-  sums: { cashSubtotal: number; cardSubtotal: number },
-  config: CartPriceConfig,
-): { amount: number; note: string } | null {
-  const { savingsCard: card, savingsCash: cash } = combos;
-  if (card <= 0 && cash <= 0) return null;
-  if (cash <= 0) return { amount: card, note: 'con tarjeta' };
-  if (card <= 0) return { amount: cash, note: config.cashLabel };
-  const pair = resolvePricePair(config, sums.cashSubtotal, sums.cardSubtotal);
-  if (!pair.isCash) return { amount: Math.min(card, cash), note: '' };
-  return { amount: pair.cardFirst ? card : cash, note: '' };
-}
+// El renglón «Combos −$X» del carrito no necesita el motor: vive en comboLines.
+export { comboSavingsShown } from './comboLines';

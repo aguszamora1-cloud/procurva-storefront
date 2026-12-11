@@ -2,8 +2,7 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Layers } from 'lucide-react';
 import { useCombos } from '@/context/CombosContext';
-import { lineMatchesComboGroup, productMatchesComboGroup } from '@/lib/comboPromotions.mjs';
-import { comboProductHint, type ComboRow } from '@/lib/comboTexts.mjs';
+import type { ComboRow } from '@/lib/comboTexts.mjs';
 import { formatPrice } from '@/lib/utils';
 import type { Product } from '@/lib/types';
 
@@ -20,22 +19,26 @@ export interface ComboHint {
  * un color elegido sólo cuentan los grupos que aceptan ese color.
  */
 export function useComboHints(product: Pick<Product, 'id' | 'categories'> | null | undefined, color?: string | null): ComboHint[] {
-  const { combos } = useCombos();
+  // El criterio y los textos son los del motor, que llega por el contexto sólo si
+  // la tienda tiene combos: la ficha no lo carga por su cuenta.
+  const { combos, engine } = useCombos();
   return useMemo(() => {
-    if (!product || combos.length === 0) return [];
+    if (!product || !engine || combos.length === 0) return [];
     const categories = Array.isArray(product.categories) ? product.categories.filter(Boolean) : [];
     const out: ComboHint[] = [];
     for (const combo of combos) {
       const own = (combo.groups ?? []).find((g) =>
-        color ? lineMatchesComboGroup({ productId: product.id, categories, color }, g) : productMatchesComboGroup({ id: product.id, categories }, g),
+        color
+          ? engine.lineMatchesComboGroup({ productId: product.id, categories, color }, g)
+          : engine.productMatchesComboGroup({ id: product.id, categories }, g),
       );
       if (!own) continue;
-      const text = comboProductHint(combo, own.id, formatPrice);
+      const text = engine.comboProductHint(combo, own.id, formatPrice);
       if (text) out.push({ combo, text });
       if (out.length >= MAX_HINTS) break;
     }
     return out;
-  }, [combos, product?.id, product?.categories, color]);
+  }, [combos, engine, product?.id, product?.categories, color]);
 }
 
 /**

@@ -6,7 +6,8 @@ import { useStore, useStoreType } from '@/context/StoreProvider';
 import { useCartPromos } from '@/hooks/useCartPromos';
 import { priceCartItems } from '@/lib/cart';
 import { sumCartSubtotals } from '@/lib/cartAmounts';
-import { applyCartCombos, type CartCombosResult } from '@/lib/cartCombos';
+import type { CartCombosResult } from '@/lib/cartCombos';
+import { noCombos } from '@/lib/comboLines';
 import { evaluateCouponForCart } from '@/lib/coupons';
 import type { CartItem } from '@/lib/types';
 
@@ -34,17 +35,17 @@ export function useCartCoupon(): CartCouponValue {
   const { items } = useCart();
   const { byLine } = useCartPromos();
   const { savedCoupon, couponRecord } = useCoupon();
-  const { combos: comboRows, categoriesByProduct } = useCombos();
+  const { combos: comboRows, engine, categoriesByProduct } = useCombos();
   const storeType = useStoreType() ?? 'retail';
   const accountMoneyAtCard = useStore().mpCuentaPriceMode === 'card';
 
   return useMemo(() => {
-    const combos = applyCartCombos(priceCartItems(items, byLine, storeType), comboRows, {
-      storeType,
-      accountMoneyAtCard,
-      rawItems: items,
-      categoriesByProduct,
-    });
+    const priced = priceCartItems(items, byLine, storeType);
+    // Sin combos vigentes (o sin el motor todavía): las mismas líneas, sin cuentas.
+    const combos =
+      engine && comboRows.length > 0
+        ? engine.applyCartCombos(priced, comboRows, { storeType, accountMoneyAtCard, rawItems: items, categoriesByProduct })
+        : noCombos(priced);
     const pricedItems = combos.items;
     const promoBlocks = pricedItems.some((i) => i.promo_id && i.promo_stackable === false);
     const blocksCash = promoBlocks || combos.blocksCouponCash;
@@ -58,5 +59,5 @@ export function useCartCoupon(): CartCouponValue {
       discountCard = evaluateCouponForCart(couponRecord, pricedItems, 'card', storeType, blocksCard).discount;
     }
     return { pricedItems, hasNonStackablePromo, cashSubtotal, cardSubtotal, discountCash, discountCard, combos };
-  }, [items, byLine, storeType, savedCoupon?.applied, couponRecord, comboRows, categoriesByProduct, accountMoneyAtCard]);
+  }, [items, byLine, storeType, savedCoupon?.applied, couponRecord, comboRows, engine, categoriesByProduct, accountMoneyAtCard]);
 }

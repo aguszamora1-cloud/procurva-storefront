@@ -13,7 +13,7 @@ import { formatPrice, whatsappLink } from '@/lib/utils';
 import { groupCartItems, evalMinOrder, priceCartItems } from '@/lib/cart';
 import { buildWhatsappOrderWithCustomer } from '@/lib/checkout';
 import { sumCartSubtotals } from '@/lib/cartAmounts';
-import { applyCartCombos, comboBreakdown, comboInMode, comboNamesByLine } from '@/lib/cartCombos';
+import { comboBreakdown, comboInMode, comboNamesByLine, noCombos } from '@/lib/comboLines';
 import { useCombos } from '@/context/CombosContext';
 import { createCatalogOrder, startMercadoPagoCheckout, startGoCuotasCheckout, checkCartStock, ComboError, CouponError, StockError, type CouponErrorCode, type CustomerInfo, type StockShortfall, type PriceBreakdown } from '@/lib/orders';
 import { FALLBACK_SHIPPING_OPTIONS, effectiveShippingCost, evalFreeShipping, expandMethod, hasOwnZoneCoverage, isFreeByPromo, methodAvailableForChannel, methodAvailableForPostalCode, normalizePostalCode, type FreeShippingStatus, type ShippingOption, type StoreChannel } from '@/lib/shipping';
@@ -340,19 +340,21 @@ export function Checkout() {
 
   // Combos de productos: se aplican DESPUÉS de las promos y con el medio de pago
   // elegido (un combo puede valer sólo con algunos). Sin combos, `pricedItems`
-  // son exactamente los `basePricedItems`.
-  const { combos: comboRows, refresh: refreshCombos, categoriesByProduct } = useCombos();
+  // son exactamente los `basePricedItems` (el motor ni se descarga ni se ejecuta).
+  const { combos: comboRows, engine: comboEngine, refresh: refreshCombos, categoriesByProduct } = useCombos();
   const accountMoneyAtCard = config.mpCuentaPriceMode === 'card';
   const combos = useMemo(
     () =>
-      applyCartCombos(basePricedItems, comboRows, {
-        storeType: effStoreType,
-        accountMoneyAtCard,
-        payment: { label: payLabel, mode: priceMode },
-        rawItems: items,
-        categoriesByProduct,
-      }),
-    [basePricedItems, comboRows, effStoreType, accountMoneyAtCard, payLabel, priceMode, items, categoriesByProduct],
+      comboEngine && comboRows.length > 0
+        ? comboEngine.applyCartCombos(basePricedItems, comboRows, {
+            storeType: effStoreType,
+            accountMoneyAtCard,
+            payment: { label: payLabel, mode: priceMode },
+            rawItems: items,
+            categoriesByProduct,
+          })
+        : noCombos(basePricedItems),
+    [basePricedItems, comboRows, comboEngine, effStoreType, accountMoneyAtCard, payLabel, priceMode, items, categoriesByProduct],
   );
   const pricedItems = combos.items;
   // El cupón no se suma a la oferta: ya es un precio especial.
@@ -705,8 +707,11 @@ export function Checkout() {
   const totalForMode = (mode: 'cash' | 'card') => {
     const sub = mode === 'cash' ? cashSubtotal : cardSubtotal;
     let disc = 0;
-    if (appliedCoupon && couponMinMet && !comboBlocksCoupon(mode)) {
-      disc = Math.round(computeDiscount(appliedCoupon, eligibleSubtotal(appliedCoupon, couponItems, mode)));
+    // El cupón se mira POR MODO: un combo que no se combina con cupones puede
+    // valer con un medio de pago y no con el otro. Sin combos es `appliedCoupon`.
+    const coupon = savedCoupon?.applied && !comboBlocksCoupon(mode) ? couponRecord : null;
+    if (coupon && (!coupon.min_subtotal || minimumBase(couponItems) >= coupon.min_subtotal)) {
+      disc = Math.round(computeDiscount(coupon, eligibleSubtotal(coupon, couponItems, mode)));
     }
     // El envío se recalcula por modo: con el umbral prendido, pagar con tarjeta
     // puede alcanzarlo y pagar en contado no.

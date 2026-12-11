@@ -2,7 +2,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { supabase } from '@/lib/supabase';
 import { useStoreStatus } from '@/context/StoreProvider';
 import { useCart } from '@/context/CartContext';
-import { liveCombos, type ComboRow } from '@/lib/cartCombos';
+import type { ComboRow } from '@/lib/cartCombos';
+
+/** El motor de combos y la capa del carrito (lib/cartCombos), que se descargan aparte. */
+export type CombosEngine = typeof import('@/lib/cartCombos');
 
 /**
  * Combos de productos activos de la tienda (ecommerce_combos). Se cargan UNA vez
@@ -11,10 +14,17 @@ import { liveCombos, type ComboRow } from '@/lib/cartCombos';
  *
  * Si la tabla todavía no existe o la lectura falla, la lista queda vacía y la
  * tienda sigue igual que siempre: sin combos y sin errores a la vista.
+ *
+ * Rendimiento: la lectura es una sola consulta que no frena nada (los productos
+ * se piden y se pintan por su cuenta). El motor NO viaja en la carga inicial: se
+ * descarga sólo cuando la consulta devuelve al menos un combo. Una tienda sin
+ * combos no baja ni ejecuta una línea del motor.
  */
 interface CombosValue {
-  /** Combos vigentes para el canal de esta tienda. */
+  /** Combos vigentes para el canal de esta tienda (vacío hasta que llega el motor). */
   combos: ComboRow[];
+  /** El motor, ya descargado; null si la tienda no tiene combos o todavía no llegó. */
+  engine: CombosEngine | null;
   loading: boolean;
   /** true cuando ya terminó la carga de ESTA empresa (para /combo/:slug). */
   ready: boolean;
@@ -28,9 +38,11 @@ interface CombosValue {
 }
 
 const EMPTY: Record<string, string[]> = {};
+const NONE: ComboRow[] = [];
 
 const CombosContext = createContext<CombosValue>({
-  combos: [],
+  combos: NONE,
+  engine: null,
   loading: false,
   ready: false,
   refresh: async () => {},
@@ -76,7 +88,30 @@ export function CombosProvider({ children }: { children: ReactNode }) {
     void load();
   }, [load]);
 
-  const combos = useMemo(() => liveCombos(rows, storeType ?? 'retail'), [rows, storeType]);
+  // El motor se pide recién cuando hay algún combo cargado. Si la descarga falla,
+  // la tienda sigue sin combos (y el servidor igual verifica cada pedido).
+  const [engine, setEngine] = useState<CombosEngine | null>(null);
+  const [engineFailed, setEngineFailed] = useState(false);
+  const needsEngine = rows.length > 0 && !engine && !engineFailed;
+  useEffect(() => {
+    if (!needsEngine) return;
+    let cancelled = false;
+    import('@/lib/cartCombos')
+      .then((mod) => {
+        if (!cancelled) setEngine(() => mod);
+      })
+      .catch(() => {
+        if (!cancelled) setEngineFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsEngine]);
+
+  const combos = useMemo(
+    () => (engine && rows.length > 0 ? engine.liveCombos(rows, storeType ?? 'retail') : NONE),
+    [engine, rows, storeType],
+  );
 
   // Productos del carrito sin categorías guardadas, sólo si algún combo las usa.
   const missingIds = useMemo(() => {
@@ -112,10 +147,11 @@ export function CombosProvider({ children }: { children: ReactNode }) {
     };
   }, [missingIds, companyId]);
 
-  const ready = !!companyId && loadedFor === companyId;
+  // Lista: terminó la lectura de ESTA empresa y, si trajo combos, ya está el motor.
+  const ready = !!companyId && loadedFor === companyId && !needsEngine;
   const value = useMemo<CombosValue>(
-    () => ({ combos, loading, ready, refresh: load, categoriesByProduct }),
-    [combos, loading, ready, load, categoriesByProduct],
+    () => ({ combos, engine, loading, ready, refresh: load, categoriesByProduct }),
+    [combos, engine, loading, ready, load, categoriesByProduct],
   );
   return <CombosContext.Provider value={value}>{children}</CombosContext.Provider>;
 }
