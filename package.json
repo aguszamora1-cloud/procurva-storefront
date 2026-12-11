@@ -41,6 +41,7 @@
     "test:foto-contrato": "node --test scripts/foto-contrato.test.mjs",
     "test:datos-recordados": "node --test scripts/datos-recordados.test.mjs",
     "test:products-order": "node --test scripts/products-order.test.mjs",
+    "test:list-filters": "node --test scripts/list-filters.test.mjs",
     "check:clarity": "node scripts/check-clarity-rutas.mjs",
     "check": "npm run check:mirrors && npm run check:opacity && npm run check:radius && npm run check:clarity",
     "prebuild": "npm run check",
