@@ -42,6 +42,7 @@
     "test:datos-recordados": "node --test scripts/datos-recordados.test.mjs",
     "test:products-order": "node --test scripts/products-order.test.mjs",
     "test:combos": "node --test scripts/combo-engine.test.mjs scripts/combo-texts.test.mjs scripts/combo-promotions.test.mjs scripts/cart-combos.test.mjs",
+    "test:turnstile-frame": "node scripts/turnstile-frame.test.mjs",
     "check:clarity": "node scripts/check-clarity-rutas.mjs",
     "check": "npm run check:mirrors && npm run check:opacity && npm run check:radius && npm run check:clarity",
     "prebuild": "npm run check",

@@ -2,6 +2,36 @@
 
 Fecha: 11/12/2026 · rama `feat/promociones-combos` (local, sin subir) · base de la rama: `1e14c36`.
 
+> **Estado: entregado para revisión de Agus. NO está aprobado.**
+> Nada de lo que sigue se da por aprobado: ni el ciclo de combos anotado en las guardas de cobros ni el
+> registro de combos en `template-fin0`. Los dos se pueden revertir sin tocar la funcionalidad.
+
+**Paquete de revisión** (todo en `docs/combos/`):
+
+| Archivo | Qué es |
+|---|---|
+| `GUARDAS-CLASSIC-FIX-01.md` | Este documento: guardas de cobros (C-3 y D-4), pruebas e interruptores |
+| `GUARDAS-CLASSIC-FIX-01.diff` | Diferencia completa de la rama en la guarda, el simulador y los tres archivos protegidos que toca |
+| `GUARDA-TEMPLATE-FIN0.md` | La otra guarda de Classic («Classic no cambia»): qué se registró y qué quedó en rojo |
+| `GUARDA-TEMPLATE-FIN0.diff` | Diferencia de esa guarda y de los archivos de Classic que la rama modifica |
+
+**Qué tiene que mirar Agus para aprobar o rechazar:**
+
+1. En `GUARDAS-CLASSIC-FIX-01.diff`, los tres archivos de cobro (`cart.ts`, `orders.ts`, `Checkout.tsx`):
+   que cada cambio sea el que describe §2 y que no haya ninguno de más.
+2. En el mismo archivo, `scripts/classic-fix-01-cobros.mjs`: que sólo se agregue una entrada a
+   `CICLOS_APROBADOS`, que sus líneas sean las del punto 1 y que la función que compara no cambie.
+3. §3: que las pruebas alcancen. La pregunta de fondo es si «sin combos el pedido es idéntico al de main»
+   (paridad e interruptores) más las pruebas originales de CLASSIC-FIX-01 respaldan tocar cobros.
+4. §2, tabla de `Checkout.tsx`: dos decisiones de negocio que quedaron en el código y conviene confirmar.
+   La compra mínima y el descuento por medio de pago se miden **antes** del combo; y un combo que no se
+   combina con cupones anula el cupón sólo en el medio de pago donde el combo aplica.
+5. §6: los interruptores, y en particular que `combos.config.modo = 'off'` **no** apaga los combos.
+6. `GUARDA-TEMPLATE-FIN0.md` §8, que tiene su propia lista.
+
+Para rechazar las guardas sin tocar la funcionalidad: revertir `f878806` (ciclo de cobros) y `500a0ea`
+(`template-fin0`). Las dos guardas vuelven a fallar como antes.
+
 Este documento responde al pedido de Agus: «Revisá los diffs completos y comprobá mediante pruebas
 funcionales que no se rompan las correcciones originales. No regeneres hashes simplemente para obtener
 pruebas verdes. Si están justificadas las modificaciones, documentá y actualizá las guardas preservando
@@ -99,6 +129,12 @@ Defectos encontrados en esta revisión y corregidos en el código (no en la guar
 Todas con Supabase simulado (`e2e/classic-fix-01/mock.mjs`), nunca contra producción. Corridas sobre el
 código final de la rama el 11/12/2026.
 
+Repetidas completas el 11/12/2026 a la noche, después del registro en `template-fin0` y con el arnés de
+interruptores agregado (el código de `src/` no cambió): los mismos resultados en todas. En esa corrida la
+suite unitaria entera (`node --test scripts/*.test.mjs`, 34 archivos, con `PW_DEPS`) dio 470 pruebas:
+468 bien, 1 mal (`template-fin0`, por los 15 archivos heredados de `main`) y 1 salteada (la parte de
+navegador de `template-atelier2`, que necesita `ATELIER2_URL`).
+
 ### Las correcciones originales, en navegador (pruebas de CLASSIC-FIX-01, sin modificar)
 
 | Prueba | Corrección que cubre | Resultado |
@@ -135,6 +171,7 @@ el puerto del servidor local dentro de `attribution.client.page`.
 | `e2e/combos/reglas.mjs` | Reglas (1+1, 2 remeras, 2+1, 2+2, una unidad nunca dos veces, quitar una prenda), contado contra tarjeta, combo atado a un medio, mayorista con curvas y packs, promo automática, promo por cantidad, cupón, outfit, «Lleva N», dos combos a la vez; en cada caso el desglose del pedido cierra | 79 de 79 |
 | `e2e/combos/plantillas.mjs` | Classic, Atelier, Atelier 2, Distrito y Momentum, en escritorio y celular: ficha, carrito lateral, página del carrito, `/combo/:slug`, selector con stock real y checkout hasta el pedido | 428 de 428 |
 | `e2e/combos/rendimiento.mjs` | Sin combos no se descarga el motor; una sola lectura; los productos no esperan a los combos | 15 de 15 |
+| `e2e/combos/interruptores.mjs` (nueva) | Combos apagados de 12 formas, en Classic y tres plantillas, más el control con el combo vigente y el combo pausado con el checkout abierto (§6) | 238 de 238 |
 | `npm run test:combos` | Motor, textos, carrito y contrato del pedido (unitarias) | 79 de 79 |
 
 ## 4. Cómo se actualizó la guarda
@@ -158,7 +195,8 @@ fallar otra vez: hay que revisar el cambio, volver a correr §3 y actualizar el 
 
 ## 5. Las otras dos pruebas en rojo (no son de combos)
 
-Fallan igual en `origin/main` (`55b24c4`). No se «arreglaron» regenerando nada.
+Ya fallaban en `origin/main`. No se «arreglaron» regenerando nada. Actualizado el 11/12/2026 (noche); la
+referencia local de `origin/main` avanzó a `3de43db` (PR #59).
 
 ### `scripts/turnstile-frame.test.mjs`
 
@@ -167,21 +205,69 @@ Fallan igual en `origin/main` (`55b24c4`). No se «arreglaron» regenerando nada
   en `origin/main`.
 - Combos no toca ninguno de sus archivos. No está en los scripts de `package.json`; necesita red real a
   `challenges.cloudflare.com` y los puertos 8801 a 8803.
-- Propuesta (decide Agus): dejarlo fuera de la corrida unitaria general, o que se saltee con un mensaje
-  claro cuando falta `PW_DEPS`, en una rama propia.
+- `PW_DEPS` es la carpeta de una instalación que tenga Playwright (`<carpeta>/node_modules/playwright`) con
+  Chromium, Firefox y WebKit. La tienda no lo tiene como dependencia; el repo exterior de ProCurva sí. Es
+  la misma idea que `PW_DIR` en las pruebas de `e2e/`.
+- Corrida del 11/12/2026 en la rama, con `PW_DEPS` apuntando al repo exterior: **33 BIEN · 0 MAL**
+  (21 de encabezados y 4 por navegador en Chromium, Firefox y WebKit).
+- Quedó un atajo en `package.json`, sin tocar la prueba:
+  `PW_DEPS=<carpeta con Playwright> npm run test:turnstile-frame`. No lleva secretos: la clave de
+  Turnstile del script es la clave pública de prueba de Cloudflare.
+- En la corrida unitaria general (`node --test scripts/*.test.mjs`) pasa si `PW_DEPS` está definida y
+  falla en su línea 13 si no. Sigue pendiente, y lo decide Agus: dejarla fuera de esa corrida o que se
+  saltee con un mensaje claro, en una rama propia (la prueba es de F0.5, otro frente).
 
 ### `scripts/template-fin0.test.mjs` («Classic no cambia»)
 
-- Compara cada archivo de Classic contra una lista de hashes aprobados (`CLASSIC_APPROVED`). Archivos
-  fuera de lo aprobado: 15 en la base de la rama (`1e14c36`), 19 en `origin/main`, y más en esta rama.
-- Causa en `main`: los PR #48 y #49 (galería e imágenes), #50 (configuración de tienda), #51 (panel
-  mayorista, complementarios, checkout, tipos, pedidos, packs), #52 y #55 (producto destacado), #53
-  (productos, navegación, filtro), #54 (packs) y #56 a #58 (nieve) se integraron sin regularizar la lista.
-- Combos **agrava** el conteo, porque agrega y modifica archivos de Classic a propósito (el carrito, la
-  ficha, el checkout y los componentes nuevos de combos). Eso es esperable: la funcionalidad vive ahí.
-- Hay una rama local `fix/template-fin0-hashes` (`226b2a4`) que sólo aprueba la galería y las imágenes:
-  deja 17 de los 19 de `main` sin resolver.
-- Propuesta (no aplicada): 1) regularizar `main` en su propia rama, revisando #50 a #58 e incluyendo
-  `226b2a4`, con autorización de Agus; 2) recién entonces agregar en la rama de combos un bloque «Combos
-  de productos» con los hashes finales de sus archivos, revisados uno por uno. Hacerlo ahora obligaría a
-  aprobar a ciegas 19 archivos que no son de combos.
+Detalle completo en `GUARDA-TEMPLATE-FIN0.md`. Resumen:
+
+- Compara cada archivo de Classic cambiado contra una lista de huellas aprobadas (`CLASSIC_APPROVED`).
+  Fuera de lo aprobado: 15 en la base de la rama (`1e14c36`) y 21 en `origin/main` (`3de43db`), porque los
+  PR #48 a #59 se integraron sin regularizar la lista. La rama llegaba a 35.
+- Se registraron **sólo los 20 archivos propios de combos**, uno por uno y con su huella exacta (commit
+  `500a0ea`, sujeto a revisión). No se tocó ninguna huella heredada ni el mecanismo.
+- No se registraron `orders.ts`, `types.ts` ni `Checkout.tsx`: ya estaban en rojo en `main` por el PR #51
+  y anotar su huella aprobaría ese cambio de paso.
+- **Sigue en rojo** por los mismos 15 archivos que en `1e14c36`, ninguno de combos (listas idénticas).
+  Eso se resuelve regularizando `main` en su propia rama (`fix/template-fin0-hashes` hoy cubre 2 de los
+  15), con autorización de Agus. No hay conflicto entre esa rama y este cambio.
+
+## 6. Interruptores: cómo se apagan los combos en la tienda
+
+No hay una llave única, ni por empresa ni general. En la tienda los combos se apagan **combo por combo**, y
+la tienda trata cualquier respuesta rara de la base como «sin combos».
+
+| Llave | Dónde se cambia | Qué hace en la tienda | Prueba (`e2e/combos/interruptores.mjs`) |
+|---|---|---|---|
+| Combo pausado (`is_active = false`) | ERP, Promociones → Pausar; o SQL | La lectura no lo devuelve (filtro de la consulta y regla `anon_read_active_combos`); si llegara igual, la tienda lo descarta (`comboIsLive`) | I1 (no llega) e I10 (llega igual) |
+| Sin publicar en la tienda (`apply_in_store = false`) | Formulario del combo; o SQL | Ídem (`liveCombos`) | I2 e I11 |
+| Vigencia (`starts_at`, `ends_at`) | Formulario del combo | La fila llega y la tienda la descarta por fecha. Baja el motor, no aplica nada | I3 e I4 |
+| Canal (`channel`) | Formulario del combo | Un combo de otro canal no aplica. Baja el motor, no aplica nada | I5 |
+| Sin combos, o catálogo apagado (`companies.catalog_enabled = false`) | Ajustes de la tienda | La regla de lectura no entrega nada: lista vacía | I6 (lista vacía) |
+| Tabla sin crear (migración `20261320` sin aplicar) | — | La lectura da 404: sin combos y sin errores | I7 |
+| Lectura con error o sin permiso (`REVOKE SELECT … FROM anon`) | SQL | Cualquier error de lectura = sin combos | I8 (500) e I9 (403) |
+| El motor no se puede descargar | — | La tienda sigue sin combos | I12 |
+| Combo pausado con el checkout ya abierto | — | El servidor en modo estricto rechaza (`PC_COMBO_NO_VIGENTE`); la tienda avisa, vuelve a leer y el pedido sale sin combo | «pestaña vieja» |
+
+En cada caso se comprobó, en Classic (los 12) y en Atelier, Distrito y Momentum (I1, I3 e I12): ninguna
+pieza de combos ni la palabra «combo» en ficha, carrito lateral, carrito y checkout; `/combo/<slug>` dice
+«Este combo ya no está disponible» y no deja armar nada; el pedido es idéntico campo por campo al del
+código de `main`, no declara ningún combo y cobra precio lleno. El control con el combo vigente muestra
+el combo y cobra $1.500 menos, así que la prueba distingue los dos casos.
+
+**Lo que no es un interruptor.** `combos.config.modo` (`enforce` / `shadow` / `off`) no apaga los combos:
+decide si el servidor rechaza, anota o no mira. En `off` y en `shadow` un pedido que declara un combo
+pausado o con otro precio **entra**. Para apagar hay que pausar los combos y dejar `modo = 'enforce'`.
+S3 tampoco es una llave de combos.
+
+**Caminos que no cumplen «no se descarga el motor»**, sin efecto en precios ni en pantalla:
+
+1. Vigencia y canal (I3, I4, I5): la consulta trae la fila, así que el motor baja y no aplica nada.
+2. `/combo/<slug>` abierta a mano en una tienda sin combos: la página trae el motor en su propio código.
+   Muestra «ya no está disponible». Evitarlo exige partir `ComboPage.tsx` en dos; no se hizo.
+3. Una pestaña ya abierta no se entera de que el combo se pausó hasta recargar. La cubre el servidor en
+   modo estricto (caso «pestaña vieja»); con `shadow` u `off` ese pedido entra al precio del combo.
+
+**No verificado acá:** el lado del servidor se leyó en `20261320_combos_productos.sql` pero no se ejecutó
+contra una base real (la regla de lectura anónima, `combos.verificar_pedido`, el trigger y sus modos). En
+estas pruebas el servidor es simulado. Atelier 2 queda fuera: sólo existe en la vista previa de desarrollo.
