@@ -73,7 +73,8 @@ import {
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
 import { TierPicker, TierUnits } from '../shared/TierPicker';
-import { TemplatePdpReviews } from '../shared/ClassicExtras';
+import { TemplateComboHint, TemplatePdpReviews } from '../shared/ClassicExtras';
+import { useComboHints } from '@/components/combo/ComboProductHint';
 import { merchantPurchaseSteps } from '../shared/storeFacts';
 import { StoreSurface, type TemplateInk } from '../shared/StoreContent';
 import { Atelier2Card } from './Card';
@@ -297,6 +298,7 @@ function ProductView({ product }: { product: Product }) {
   const promo = promoForProduct(product, pdp.color);
   const qtyPromo = quantityPromoFor(product, pdp.color);
   const qtyMsg = useQtyPromoMessage(product, pdp.color);
+  const comboHints = useComboHints(product, pdp.color);
   const price = useTplPrice(product, { color: pdp.color, size: pdp.size });
   const { badges } = useProductBadges(product, { color: pdp.color });
   const { sections } = useProductDetailCustomSections(product.id);
@@ -389,6 +391,8 @@ function ProductView({ product }: { product: Product }) {
         )}
       </div>
     ) : null;
+  // Combo del que participa el producto: el cartel de Classic con la paleta de Atelier 2.
+  const comboNote = comboHints.length > 0 ? <TemplateComboHint ink={ink} product={product} color={pdp.color} /> : null;
   const choices = (colors: string[], sizes: string[]) => (
     <Atelier2Choices
       colors={colors}
@@ -405,7 +409,12 @@ function ProductView({ product }: { product: Product }) {
     switch (token) {
       // Con escalones, el texto de la promoción va dentro de su bloque (ancla de quantity_promo).
       case 'quantity_promo':
-        return tierShown ? null : qtyNote(false);
+        return (tierShown ? null : qtyNote(false)) || comboNote ? (
+          <>
+            {tierShown ? null : qtyNote(false)}
+            {comboNote}
+          </>
+        ) : null;
       case 'colors':
         return !tier.perUnitOpen && pdp.colors.length > 0 ? choices(pdp.colors, []) : null;
       case 'sizes':

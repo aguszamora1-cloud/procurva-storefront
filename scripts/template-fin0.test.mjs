@@ -231,6 +231,24 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  *       main es la de ef66fe0, sin cambios agregados en los merges (#43 ni #44).
  *     · lib/clarity/primerPintado.ts: nuevo en ef66fe0. Sólo demora lo que se ve (aviso y enlace del pie); no
  *       decide si Clarity carga, no toca el consentimiento y en una tienda sin Clarity no instala nada.
+ *  - Combos de productos (feat/promociones-combos, 11/12/2026). REGISTRO PEDIDO por Agus («revisar y actualizar
+ *    justificadamente la guarda, preservando todas las protecciones»), SUJETO A SU REVISIÓN: TODAVÍA NO ESTÁ
+ *    APROBADO. La justificación archivo por archivo, con la prueba que respalda a cada uno, está en
+ *    docs/combos/GUARDA-TEMPLATE-FIN0.md. Son 20 archivos, todos con la marca «combos» más abajo:
+ *     · 4 que ya estaban en la lista y la rama modifica (App, CartDrawer, Cart, ProductDetail): la versión
+ *       anterior es EXACTAMENTE la aprobada acá (misma huella en 1e14c36, la base de la rama) y la nueva es
+ *       esa más sólo las líneas de combos (+6, +8/−2, +8/−2 y +3);
+ *     · 2 de Classic que no estaban en la lista porque no habían cambiado desde la base de la guarda
+ *       (useCartCoupon.ts y cart.ts): idénticos a 6feaeac hasta esta rama;
+ *     · 14 archivos nuevos, que sólo se usan si la tienda tiene combos vigentes.
+ *    Sin combos vigentes Classic queda igual: mismo pedido y mismo texto que main (e2e/combos/paridad.mjs y
+ *    e2e/combos/interruptores.mjs) y el motor ni se descarga (e2e/combos/rendimiento.mjs).
+ *    A PROPÓSITO NO se registran src/lib/orders.ts, src/lib/types.ts ni src/pages/Checkout.tsx, que la rama
+ *    también toca: ya estaban fuera de lo aprobado en main por el PR #51 (pack de modelos surtidos) y anotar
+ *    su huella completa aprobaría de paso ese cambio, que es de otro frente y se regulariza aparte
+ *    (fix/template-fin0-hashes). Hasta entonces la guarda sigue en rojo por los mismos 15 archivos que en
+ *    1e14c36, y por ninguno de combos. El aporte de combos a orders.ts y Checkout.tsx queda controlado línea
+ *    por línea por classic-fix-01-cobros.mjs (ciclo «Combos de productos»).
  */
 const CLASSIC_APPROVED = {
   // Categorías en Diseño › Categorías (30/11/2026): + la clave layout sólo si no es grilla.
@@ -250,12 +268,16 @@ const CLASSIC_APPROVED = {
   'src/hooks/useStorePayments.ts': 'e58853b88d89988a93e9b03215141efb6f28274705e632f4afae17573b39233d',
   'src/components/PurchaseFlow.tsx': '6236a4ed4498bbdc8757e4b81d68b6e8d608a8d3cb7c5e2d4d315ee17abd130c',
   'src/hooks/useTierPurchase.ts': '3dcb410a9350160ddd8f28b9a9cd7927dc794cfde510d7617d1de5552a894638', // 05/12: 75b23ce + c9e7c8c (#40)
-  'src/pages/ProductDetail.tsx': '50812144ad514810a27bfcc64002e80ffbe48673b4a2b74f5655e23b609355bc', // 05/12: a110134 + c9e7c8c (#40)
+  // combos (11/12/2026, sujeto a revisión de Agus): +3, el cartel del combo (ComboProductHint) al final del bloque de promos; sin combos no pinta nada.
+  // Antes 50812144…9355bc (05/12: a110134 + c9e7c8c (#40)).
+  'src/pages/ProductDetail.tsx': '224f1799a0575e0af308bf84ab8677bf24a3ab01a31092809249969c3da94594',
   'src/components/TrustBadges.tsx': '0bba8e56b7e46a565830feb59ca727e9382d3396a4a85f373fc5cda2f8e5bc6c',
   'src/components/PriceStack.tsx': '8f795069fd3f88ee1826a1a60288179aaac26edc127bbb60a7ee9f6f04322e79', // 05/12: bd6af7e + c9e7c8c (#40)
   'src/lib/productLayoutPlan.ts': '73978dd8a5bfc76a4ccc60d32bec893d4bed1d514b1271f1d5628a93ecd87617',
   // De main (PR #33 Clarity y #34), idénticos a origin/main 617354b.
-  'src/App.tsx': '5747f11c704643373a4e6abd20647d347e7e6ae4ea98fb497e1ccaf1f9da165d',
+  // combos (11/12/2026, sujeto a revisión de Agus): +6, CombosProvider alrededor de la tienda y la ruta /combo/:slug (página en diferido).
+  // Antes 5747f11c…da165d.
+  'src/App.tsx': 'c20266911b1a48ebb21a08dd0e338bbae17f55254fec066a69834e51d604c719',
   'src/main.tsx': '748b669eab8ff66706b38a47641e262bd32bb6392ef02e59ba4ea296a11d8b9f',
   'src/components/AvisoPrivacidad.tsx': '09c161c99db219ab5012eaf36e3e270b5f5193d11cd9bdc011321799a8ed2b43', // 05/12: 78f7e1c + a4fa5f5 (#38)
   'src/components/AvisoPrivacidadGestor.tsx': 'fd3bf008d27f27d1e54490323fdca566e81c7506875083690757bc56c9d308cb',
@@ -302,7 +324,9 @@ const CLASSIC_APPROVED = {
   // (aprobado por Agus el 05/12/2026). Apagada, cada vista es idéntica a lo publicado (f2-validacion: 32 de 32 y
   // checkout 6 de 6). Los que ya estaban arriba (categorías, ProductList, StoreProvider, Checkout) se actualizaron
   // ahí. OrderBumpOffer y StoreProvider llevan además el contenido de main al 38e8be1.
-  'src/components/CartDrawer.tsx': '26e86fcbd0c899c1e1542dfaeafa5c712c7c51a0f5efdbe82f95ae85b629b8a7',
+  // combos (11/12/2026, sujeto a revisión de Agus): +8/−2, nota «Combo: …» por fila, sugerencias y renglón «Combos»; sin combos, las mismas filas.
+  // Antes 26e86fcb…29b8a7.
+  'src/components/CartDrawer.tsx': 'dbf64e237e94cf289489f5311edbbde958ef9e508266d2b5bc705095845ceb29',
   'src/components/ComplementaryBlock.tsx': 'c5691641c9a429878d2d299709c81e9b94d62fcfb66b874424eb4cfd638be284',
   'src/components/FotoMiniatura.tsx': 'cfe71c43934fc77d055a08cf60075ee3f5838767bc5bc0659e077a3c44fba4a3',
   'src/components/OrderBumpOffer.tsx': '74b49c06cc52b39caa8d358ae56b57c5be42c4463ee7cdd03b6ba4408c299a5b',
@@ -321,8 +345,32 @@ const CLASSIC_APPROVED = {
   'src/lib/fotoContrato.ts': 'c1a5ac06503bea486f1425349bc90cd887d2b82ba6ac64a3e96f980945a76916',
   'src/lib/fotoIndice.ts': '3458b42d7e94351b19ed3f55341dab631197fac787f8a7746ba23005d7dd1320',
   'src/lib/fotoTamanos.ts': 'dc31380e53019c30dd33b3974777b7b7413079e3a01a403641b76cd0e833f940',
-  'src/pages/Cart.tsx': 'ca69a9ba470a134fefb57ce4ea021442d49201a5202c47cc1de08b7b809acdab',
+  // combos (11/12/2026, sujeto a revisión de Agus): +8/−2, lo mismo que CartDrawer en la página del carrito.
+  // Antes ca69a9ba…9acdab.
+  'src/pages/Cart.tsx': 'eefaced7afc200b96caf89479ea57862c59da7e098ec18245f60f0c617ce7fc9',
   'src/pages/CategoriesIndex.tsx': '9aa5a2627d0114380327076c4241bee6c90d1b2f9d56f69d12e7e45982dc6bf7',
+  // combos · Combos de productos (11/12/2026). Registro pedido por Agus, SUJETO A SU REVISIÓN (no aprobado
+  // todavía); detalle por archivo en docs/combos/GUARDA-TEMPLATE-FIN0.md. Los cuatro que ya estaban en la
+  // lista (App, CartDrawer, Cart, ProductDetail) se actualizaron en su lugar.
+  // combos · Classic que no había cambiado desde la base de la guarda (idénticos a 6feaeac hasta la rama):
+  'src/hooks/useCartCoupon.ts': '0991fce1f24a3431b27ff1ebd7ced0e92ce77d77c3d657d7dc2ebc8b598295e8', // +28/−12: suma los combos después de las promos; sin combos devuelve las mismas líneas (noCombos)
+  'src/lib/cart.ts': 'a9af1d0c4a5e9c5f9a15a3ba1a7c42182d819f128dedbd715cca064a1e3bcd3e', // +21: groupCartItems junta los tramos de un combo en una fila; sin `combo` no entra
+  // combos · archivos nuevos. Livianos, van en la carga inicial y no hacen cuentas:
+  'src/context/CombosContext.tsx': '753873e9b70280e15366d2ce94f1dbb86584f9b00cd972b69cd77fd6453cef94', // una lectura; el motor se pide sólo si vino algún combo
+  'src/lib/comboLines.ts': '747fe3d620a4462d25962c645c308b32b6b4cd6bde1161f25429eb00afa321de', // lee lo que el motor dejó en cada línea; noCombos()
+  'src/lib/cartComboRows.ts': '379bbcbf046101e39f39e35c099acada64e09ccaff670678f5046908fe3c44b0', // nombre del combo y tachado por fila (presentación)
+  'src/components/combo/ComboProductHint.tsx': '2223c3b55b407b15e87cdbaa3e073b3e155a3e67d0ec53faa071f0420f4c8d57', // cartel de la ficha
+  'src/components/combo/ComboCartSuggestions.tsx': '8f513c8dbb6b7aa57a5f7e86f7a6fb9dcba1e6950b8145f9b6aee14446c9d25e', // sugerencias (en diferido) y renglón «Combos»
+  // combos · archivos nuevos que se descargan aparte, sólo con combos vigentes:
+  'src/lib/cartCombos.ts': 'd4fea8498c1b3a511bf1b07f4b4b5bb5b889dd22bc769a5df8220ad9b0e7ee09', // capa del carrito sobre el motor
+  'src/lib/comboPromotions.mjs': 'e96554ef81710564e498ee9080c68ad5a3e37c251d8ec23605f71159b695d292', // motor, espejo byte a byte del ERP (check-combo-engine-mirror)
+  'src/lib/comboPromotions.d.mts': '1f4b8e2ca29343a795b035b41f9dadcb2766f4a08014e1985a2ff6d8b937fe6c', // tipos del motor (espejo)
+  'src/lib/comboTexts.mjs': '2a542ab0259451f645b09ca4a3bafefd1ab8b0d93e904d53483fa667b38d642c', // textos de combos (espejo)
+  'src/lib/comboTexts.d.mts': '1c1556fd9a7d232c437722c0df105e5cb5eb7cb5ea0c99814e4e897ad6789453', // tipos de los textos (espejo)
+  'src/lib/comboPick.ts': '3fd2f966178d15b3b25903ba8fc6f68e9cb9309975a222ad18409280729884ae', // qué prendas completan un grupo, con stock real
+  'src/components/combo/ComboSuggestionList.tsx': 'a71b461f2819ac792c162a739f441a87fa1496967ba42b849e92bfacdf897be2', // lista de combos a completar
+  'src/components/combo/ComboGroupPicker.tsx': '51060de79f5a06ea393d09e0ea2b2bae920fcfc93fb88ed9f46435acb561df0b', // selector de producto, color y talle
+  'src/pages/ComboPage.tsx': '7e99b3f945a62b6243f5308d3ab1afb60d9190860f298cff7a86237ca463897d', // /combo/:slug
   // LEG A1 (aprobado por Agus el 06/12/2026): datos del comprador en el navegador sólo
   // con «Recordar mis datos» (casilla desmarcada), copia de la pestaña para la compra en
   // curso y limpieza del formato anterior. Checkout = main d2ba6e9 + la casilla y el

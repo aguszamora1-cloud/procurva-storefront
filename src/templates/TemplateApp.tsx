@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, type ComponentType, type ReactNode } from 'r
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { WholesalePricingProvider } from '@/context/WholesalePricingContext';
 import { PromotionsProvider } from '@/context/PromotionsContext';
+import { CombosProvider } from '@/context/CombosContext';
 import { CategoryTiersProvider } from '@/context/CategoryTiersContext';
 import { CartProvider } from '@/context/CartContext';
 import { CouponProvider } from '@/context/CouponContext';
@@ -77,6 +78,7 @@ const ClassicCheckoutSuccess = lazy(() => import('@/pages/CheckoutResult').then(
 const ClassicCheckoutFailure = lazy(() => import('@/pages/CheckoutResult').then((m) => ({ default: m.CheckoutFailure })));
 const ClassicCheckoutPending = lazy(() => import('@/pages/CheckoutResult').then((m) => ({ default: m.CheckoutPending })));
 const ClassicPromoPage = lazy(() => import('@/pages/PromoPage').then((m) => ({ default: m.PromoPage })));
+const ClassicComboPage = lazy(() => import('@/pages/ComboPage').then((m) => ({ default: m.ComboPage })));
 const ClassicResena = lazy(() => import('@/pages/Resena').then((m) => ({ default: m.Resena })));
 
 /**
@@ -133,6 +135,7 @@ function KitRoutes({ kit, id }: { kit: TemplateKit; id: DevTemplateId }) {
           <Route path="/pagina/:slug" element={<ClassicCustomPage />} />
           {/* T3: mismas rutas y mismas páginas que Classic (App.tsx). */}
           <Route path="/promo/:slug" element={<ClassicSurface contrast><ClassicPromoPage /></ClassicSurface>} />
+          <Route path="/combo/:slug" element={<ClassicSurface contrast><ClassicComboPage /></ClassicSurface>} />
           <Route path="/checkout" element={<ClassicSurface pay><ClassicCheckout /></ClassicSurface>} />
           <Route path="/checkout/success" element={<ClassicSurface pay><ClassicCheckoutSuccess /></ClassicSurface>} />
           <Route path="/checkout/failure" element={<ClassicSurface pay><ClassicCheckoutFailure /></ClassicSurface>} />
@@ -166,6 +169,7 @@ export function TemplateApp({ id, devPreview = false }: { id: DevTemplateId; dev
       <CouponProvider>
         <WholesalePricingProvider>
           <PromotionsProvider>
+           <CombosProvider>
             <CategoryTiersProvider>
               <CartCashRecoveryProvider>
                 <BrowserRouter>
@@ -188,6 +192,7 @@ export function TemplateApp({ id, devPreview = false }: { id: DevTemplateId; dev
                 </BrowserRouter>
               </CartCashRecoveryProvider>
             </CategoryTiersProvider>
+           </CombosProvider>
           </PromotionsProvider>
         </WholesalePricingProvider>
       </CouponProvider>

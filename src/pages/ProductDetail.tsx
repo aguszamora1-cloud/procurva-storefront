@@ -20,6 +20,7 @@ import { PriceStack } from '@/components/PriceStack';
 import { CouponPdpChip } from '@/components/CouponChip';
 import { WholesalePurchasePanel } from '@/components/WholesalePurchasePanel';
 import { PromoCountdown } from '@/components/PromoCountdown';
+import { ComboProductHint } from '@/components/combo/ComboProductHint';
 import { QuantityTierSelector } from '@/components/QuantityTierSelector';
 import { CardBadge } from '@/components/CardBadge';
 import { ProductDetailCustomSlot, CustomSectionNode } from '@/components/ProductDetailCustomSlot';
@@ -518,6 +519,8 @@ export function ProductDetail() {
               </div>
             )}
             {qtyPromo?.show_countdown && <PromoCountdown endsAt={qtyPromo.ends_at} color={qtyPromo.badge_color} />}
+            {/* Combo del que participa el producto: cartel con enlace a su página. */}
+            <ComboProductHint product={product} color={selectedColor} />
           </>
         );
 
