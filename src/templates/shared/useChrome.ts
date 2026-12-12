@@ -13,6 +13,8 @@
  * menú. `useMenuLinks`, `useContact` y `usePolicies` de commerce.ts siguen
  * iguales para las plantillas que ya los usan.
  */
+import { useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
 import { useHeaderNav } from '@/components/header/useHeaderNav';
 import { useStorePayments } from '@/hooks/useStorePayments';
@@ -34,4 +36,32 @@ export function useFooter(): FooterData {
   const contact = useContact();
   const privacy = usePrivacyPreferences();
   return footerData(config, payments, contact, privacy);
+}
+
+/**
+ * Entrada «Outfits» del menú (A.9): Outfits no tiene página propia, es una sección
+ * de la portada (ancla `#outfits`). Mismo comportamiento que `goToOutfits` de Classic
+ * (HeaderContext): en la portada baja hasta la sección; desde otra página vuelve a la
+ * portada y reintenta hasta que la sección se monte (sus datos llegan después).
+ */
+export function useOutfitsJump(): () => void {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  return useCallback(() => {
+    const scroll = () => {
+      const el = document.getElementById('outfits');
+      if (!el) return false;
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return true;
+    };
+    if (pathname === '/') {
+      scroll();
+      return;
+    }
+    navigate('/');
+    let tries = 0;
+    const iv = window.setInterval(() => {
+      if (scroll() || ++tries > 20) window.clearInterval(iv);
+    }, 150);
+  }, [navigate, pathname]);
 }

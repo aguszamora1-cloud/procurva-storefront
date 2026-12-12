@@ -15,7 +15,8 @@
  *  - cupón con validación real (CouponCartBox), con los ítems con precio de
  *    useCartCoupon (el hook de lectura que usa useCartView);
  *  - complementarios (ComplementaryBlock contexto="carrito").
- * «Finalizar compra» lleva al checkout de Classic, sin cambios.
+ * «Finalizar compra» lleva al checkout de Classic, sin cambios. «Vaciar bolsa»
+ * (A.9) está donde Classic tiene «Vaciar carrito»: en la página, bajo las líneas.
  */
 
 import { useRef } from 'react';
@@ -255,7 +256,7 @@ export function Atelier2Bag() {
 /** Página /carrito: las mismas líneas y el mismo resumen, a dos columnas en escritorio. */
 export function Atelier2CartPage() {
   const config = useStore();
-  const { rows, itemCount } = useCartView();
+  const { rows, itemCount, clear } = useCartView();
   return (
     <div className="a2-wrap a2-cartp">
       <Seo title={`Bolsa · ${config.name}`} slug={config.slug} siteName={config.name} path="/carrito" noindex />
@@ -273,6 +274,9 @@ export function Atelier2CartPage() {
         <div className="a2-cartp__g">
           <div className="a2-cartp__l">
             <BagLines />
+            <button type="button" className="a2-cartp__clear" onClick={clear}>
+              Vaciar bolsa
+            </button>
             <BagExtras />
           </div>
           <div className="a2-cartp__s">

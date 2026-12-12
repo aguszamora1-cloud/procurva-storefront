@@ -443,8 +443,13 @@ import { useProducts } from '@/hooks/useProducts';
 import { useCategories } from '@/hooks/useCategories';
 import { listPriceInfo, productCategories, sortSizes, toCatalogCards } from '@/lib/utils';
 ${grab('sizesInStock')}
-${grab('useCatalog')}`);
-  const base = await bundleCatalog('base-catalog', `import { useCatalog as HOOK } from ${JSON.stringify(dest.split('\\').join('/'))};`);
+${grab('useCatalog')}
+// A.9: Classic manda las agotadas al fondo después de ordenar (ProductGrid → toCatalogCards);
+// la base de Atelier 2 lo hacía antes de ordenar y los órdenes las volvían a mezclar. Se aplica
+// la misma regla sobre la salida de la base: todo lo demás se sigue comparando igual.
+import { hasStock as __hasStock } from '@/lib/utils';
+export function useCatalogA9(...args) { const v = useCatalog(...args); return { ...v, products: [...v.products].sort((a, b) => Number(__hasStock(b)) - Number(__hasStock(a))) }; }`);
+  const base = await bundleCatalog('base-catalog', `import { useCatalogA9 as HOOK } from ${JSON.stringify(dest.split('\\').join('/'))};`);
   const now = await bundleCatalog('now-catalog', `import { useCatalogView as HOOK } from './src/templates/shared/useCatalogView';`);
   return { base, now };
 }
@@ -480,7 +485,9 @@ function runCatalog(mod, scene) {
   // Cambios de orden y talle: la URL nueva que pide cada versión.
   for (const s of ['relevancia', 'nuevos', 'menor', 'mayor']) view.setSort(s);
   for (const s of [null, 'M', ...view.sizes.slice(0, 2)]) view.setSize(s);
-  const { products, all, categories, setSort, setSize, ...rest } = view;
+  // A.9 suma a la vista lo que la base no tenía (órdenes ofrecidos, error, reintento y
+  // sección): se comparan aparte (a9Extras), no contra la base.
+  const { products, all, categories, setSort, setSize, sorts, error, reload, section, ...rest } = view;
   return {
     ...rest,
     tarjetas: products.map((p) => `${p.card_key ?? p.id}|${p.name}`),
@@ -488,6 +495,13 @@ function runCatalog(mod, scene) {
     categories,
     url: globalThis.__cat.log,
   };
+}
+
+/** Lo que A.9 agregó a la vista, sin sección y con la lectura simulada (sin error). */
+function a9Extras(mod, scene) {
+  globalThis.__cat = { params: scene.params, search: scene.search, products: scene.products, isLoading: scene.isLoading, log: [] };
+  const { sorts, error, reload, section } = mod.run();
+  return { sorts, error, reload: typeof reload, section };
 }
 
 test('C11 · A.5a · useCatalogView da lo mismo que useCatalog de la base (productos, orden, conteo, talles y URL)', async () => {
@@ -504,6 +518,9 @@ test('C11 · A.5a · useCatalogView da lo mismo que useCatalog de la base (produ
   assert.ok(seen.some((x) => x.tarjetas.length === 0) && seen.some((x) => x.tarjetas.length > 5));
   assert.ok(seen.some((x) => x.sizes.length === 0) && seen.some((x) => x.sizes.length > 12));
   assert.ok(new Set(seen.map((x) => x.sort)).size === 4);
+  // A.9: fuera de una sección, los cuatro órdenes de la base más A-Z; sin error, con reintento.
+  for (const scene of CAT_SCENES)
+    assert.deepEqual(a9Extras(mods.now, scene), { sorts: ['relevancia', 'nuevos', 'menor', 'mayor', 'az'], error: null, reload: 'function', section: null });
 });
 
 test('C11 · A.5a · tandas y lo guardado para volver: el núcleo hace lo mismo que Atelier 2 en la base', async () => {
@@ -653,7 +670,7 @@ test('C11 · A.6a · core/home/plan da lo mismo que la portada de Atelier 2 en l
   assert.ok(cases > 2000, `${cases} casos`);
 });
 
-test('C11 · A.6a · Atelier 2 usa core/home/plan; la lógica ya no está en el kit y Classic queda como en la base', async () => {
+test('C11 · A.6a/A.9 · Atelier 2 usa core/home/plan; la lógica ya no está en el kit y Classic queda como en la base', async () => {
   const { read } = await import('./lib.mjs');
   const home = read('src/templates/atelier2/Home.tsx');
   assert.match(home, /from '\.\.\/core\/home\/plan';/);
@@ -662,9 +679,11 @@ test('C11 · A.6a · Atelier 2 usa core/home/plan; la lógica ya no está en el 
   // Lo que es del kit: qué producto se ve bien en «recién llegados» (la misma condición de la base).
   assert.match(home, /const freshUsable = \(p: Product\) => mainImage\(p\) && !isSoldOut\(p\);/);
   assert.match(code, /homeNativeOrder\(config\.sectionsOrder\)\.map\(\(k\) => \[k\]\)/);
-  assert.match(code, /homeFeatured\(featured, products\.length\)/);
+  // A.9: la cantidad de cada sección es la del comercio (homeSectionCards, el corte de Classic);
+  // recién llegados en grilla conserva la composición de Atelier 2 dentro de esa cantidad.
+  assert.match(code, /const max = config\.sectionMaxItems;/);
+  for (const k of ['featured', 'newArrivals', 'offers']) assert.match(code, new RegExp(`homeSectionCards\\(sections\\.${k}, max\\)\\.cards`), k);
   assert.match(code, /homeFresh\(newArrivals, feat, freshUsable\)/);
-  assert.match(code, /homeOffers\(offers\)/);
   const SAME = ['src/lib/homeOrder.ts', 'src/lib/homeSections.ts', 'src/pages/Home.tsx', 'src/hooks/useHomeSections.ts', 'src/hooks/useTopSelling.ts', 'src/components/Hero.tsx', 'src/templates/shared/StoreContent.tsx'];
   assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
 });

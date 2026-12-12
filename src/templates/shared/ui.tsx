@@ -118,14 +118,15 @@ export { unitsLabel } from './cartRows';
  * existe en los productos sueltos.
  */
 export function useCartView() {
-  const { items, isOpen, open, close, itemCount, updateQty, removeItem } = useCart();
+  const { items, isOpen, open, close, itemCount, updateQty, removeItem, clear } = useCart();
   const config = useStore();
   const { byLine } = useCartPromos();
   // Los mismos precios y cupón que Classic y el checkout (lib/cartAmounts).
   const coupon = useCartCoupon();
   const { savedCoupon } = useCoupon();
   const rows = buildCartRows(items, coupon.pricedItems, byLine, config, { updateQty, removeItem });
-  return { isOpen, open, close, itemCount, rows, ...cartTotals(coupon, config, savedCoupon?.code ?? null) };
+  // clear (A.9): el «Vaciar carrito» de la página /carrito de Classic, sin pasos extra.
+  return { isOpen, open, close, itemCount, rows, clear, ...cartTotals(coupon, config, savedCoupon?.code ?? null) };
 }
 
 /**

@@ -89,6 +89,56 @@ test('C12 · sólo se agrupan mayúsculas, tildes y espacios: ningún parecido m
   assert.equal(opts.find((o) => o.key === 'azul').n, 3);
 });
 
+// ── A.9 · ?categoria= como en Classic ─────────────────────────────────────────
+test('C12 · A.9 · ?categoria= se resuelve igual que en Classic (resolveFilterValues con keepUnknown)', async () => {
+  const V = await bundle('view', "export * from './src/templates/core/catalog/view';");
+  const L = await bundle('list-filters', "export * from './src/lib/listFilters';");
+  // Classic: pages/ProductList resuelve la categoría así (y la página no cambia).
+  assert.match(read('src/pages/ProductList.tsx'), /resolveFilterValues\(searchParams\.getAll\(FILTER_PARAMS\.cats\), categoryNames, true\)/);
+  const names = ['Remeras', 'Shorts y bermudas', 'Chombas', 'Ñandú', 'Remeras, musculosas', 'ACCESORIOS'];
+  const products = names.map((c, i) => P(`p${i}`, { categories: [c] }));
+  const asks = ['Remeras', 'remeras', 'REMERAS', ' Remeras ', 'remerás', 'shorts  y bermudas', 'ñandu', 'NANDU', 'remeras, musculosas', 'accesorios', 'Pantalones', 'Rem', '', 'Remeras​'];
+  for (const a of asks) {
+    const classic = [...L.resolveFilterValues([a], names, true)];
+    const want = classic.length ? classic[0] : a;
+    assert.equal(V.catalogResolveCategory(a, products), want, `«${a}»`);
+  }
+  // La vista toma ?categoria= cuando no hay ruta ni ?cat (la ruta y ?cat mandan, como siempre).
+  const get = (q) => (k) => new URLSearchParams(q).get(k);
+  assert.equal(V.catalogParams(undefined, get('categoria=Remeras')).category, 'Remeras');
+  assert.equal(V.catalogParams(undefined, get('cat=Chombas&categoria=Remeras')).category, 'Chombas');
+  assert.equal(V.catalogParams('Chombas', get('categoria=Remeras')).category, 'Chombas');
+  assert.equal(V.catalogParams(undefined, get('')).category, null);
+});
+
+test('C12 · A.9 · A-Z y agotadas al fondo en el mismo orden que Classic (ordena productos y después arma tarjetas)', async () => {
+  const V = await bundle('view', "export * from './src/templates/core/catalog/view';");
+  const U = await bundle('utils', "export * from './src/lib/utils';");
+  // Classic: pages/ProductList ordena productos por nombre y ProductGrid arma las tarjetas.
+  assert.match(read('src/pages/ProductList.tsx'), /case 'az':\s*return arr\.sort\(\(a, b\) => a\.name\.localeCompare\(b\.name, 'es'\)\);/);
+  assert.match(read('src/components/ProductGrid.tsx'), /toCatalogCards\(products\)/);
+  const raw = [
+    P('z', { name: 'Zapatilla', product_variants: [v('Negro', '40', 1)] }),
+    P('c', { name: 'Chomba', display_variants_separately: true, product_variants: [v('Rojo', 'S', 1), v('Azul', 'M', 1), v('Blanco', 'L', 2)] }),
+    P('a', { name: 'Árbol', product_variants: [v('Verde', 'S', 0)] }),
+    P('b', { name: 'buzo', display_variants_separately: true, product_variants: [v('Negro', 'S', 0), v('Gris', 'M', 1)] }),
+    P('c2', { name: 'Chomba', product_variants: [v('Negro', 'S', 3)] }),
+    P('m', { name: 'Medias', product_variants: [] }),
+  ];
+  const keys = (l) => l.map((p) => p.card_key ?? p.id);
+  const classic = keys(U.toCatalogCards([...raw].sort((a, b) => a.name.localeCompare(b.name, 'es'))));
+  const now = keys(V.catalogList(V.catalogBase(raw, null, ''), null, 'az', () => 0));
+  assert.deepEqual(now, classic);
+  // La matriz no es trivial: hay tarjetas por color y agotadas que bajan.
+  assert.ok(classic.some((k) => k.includes('::')) && classic.at(-1) !== 'z', classic.join(','));
+  // Cualquier orden deja las agotadas al fondo (sort estable).
+  for (const s of ['relevancia', 'nuevos', 'menor', 'mayor', 'az']) {
+    const l = V.catalogList(V.catalogBase(raw, null, ''), null, s, (p) => p.retail_price ?? 0);
+    const firstOut = l.findIndex((p) => !U.hasStock(p));
+    assert.ok(firstOut < 0 || l.slice(firstOut).every((p) => !U.hasStock(p)), `${s}: ${keys(l).join(',')}`);
+  }
+});
+
 // ── Filtrado ────────────────────────────────────────────────────────────────
 const CAT = [
   P('a', { brand: 'Norte', segment: 'Masculino', retail_price: 10000, product_variants: [v('Negro', 'S', 2), v('Rojo', 'M', 1), v('Blanco', 'L', 0)] }),

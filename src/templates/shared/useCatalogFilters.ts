@@ -52,7 +52,10 @@ export interface CatalogFiltersView {
   clear: () => void;
 }
 
-export function useCatalogFilters(view: CatalogView, enabled: boolean, sheetOpen: boolean): CatalogFiltersView | null {
+/** Lo que los filtros leen de la vista (A.9: el orden puede ser también A-Z o el de una sección). */
+export type CatalogFilterSource = Pick<CatalogView, 'all' | 'category' | 'query' | 'size'> & { sort: CatalogSort };
+
+export function useCatalogFilters(view: CatalogFilterSource, enabled: boolean, sheetOpen: boolean): CatalogFiltersView | null {
   const [params, setParams] = useSearchParams();
   const search = params.toString();
   const base = useMemo(() => (enabled ? catalogBase(view.all, view.category, view.query) : null), [enabled, view.all, view.category, view.query]);
@@ -62,7 +65,7 @@ export function useCatalogFilters(view: CatalogView, enabled: boolean, sheetOpen
     [facets, search],
   );
   const products = useMemo(
-    () => (base ? catalogList(applyFilters(base, selection, view.size, catalogSortPrice), view.size, view.sort as CatalogSort, catalogSortPrice) : null),
+    () => (base ? catalogList(applyFilters(base, selection, view.size, catalogSortPrice), view.size, view.sort, catalogSortPrice) : null),
     [base, selection, view.size, view.sort],
   );
   const counts = useMemo(

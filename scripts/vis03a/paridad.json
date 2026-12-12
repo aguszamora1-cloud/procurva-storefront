@@ -30,12 +30,13 @@
         "patron": "CategoriesIndex"
       },
       "atelier2": {
-        "estado": "falta",
-        "nota": "TemplateApp lleva /categorias al catálogo",
+        "estado": "cumple",
+        "nota": "A.9: el host lleva /categorias al catálogo del kit (RecipeApp, sin cambios) y el catálogo de Atelier 2 pinta su índice (Categories.tsx): categorías del comercio en su orden, foto propia o del primer producto, volanta y título de la sección, error con «Reintentar»",
         "deteccion": {
-          "ambito": "host",
-          "patron": "CategoriesIndex",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Catalog.tsx",
+          "patron": "pathname === '/categorias' \\? <Atelier2Categories",
+          "espera": true
         }
       }
     },
@@ -49,16 +50,13 @@
         "patron": "onRetry=\\{reload\\}"
       },
       "atelier2": {
-        "estado": "dato-listo",
-        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
-        "dato": {
-          "archivo": "src/templates/core/states/page.ts",
-          "patron": "status: 'error', message: facts[.]error, retry"
-        },
+        "estado": "cumple",
+        "nota": "A.9: catálogo e índice de categorías con «No pudimos cargar…» y «Reintentar» (usePageState del núcleo); la ficha ya lo tenía (A.7a)",
         "deteccion": {
           "ambito": "kit",
-          "patron": "onRetry|Reintentar|InlineError",
-          "espera": false
+          "archivo": "src/templates/atelier2/Catalog.tsx",
+          "patron": "onClick=\\{page\\.retry\\}[\\s\\S]{0,40}Reintentar",
+          "espera": true
         }
       }
     },
@@ -258,16 +256,12 @@
         "patron": "kind: 'tracking'"
       },
       "atelier2": {
-        "estado": "dato-listo",
-        "nota": "useMenuLinks descarta kind:'tracking'. A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
-        "dato": {
-          "archivo": "src/templates/core/chrome/menu.ts",
-          "patron": "export function trackingData[(]"
-        },
+        "estado": "cumple",
+        "nota": "A.9: encabezado (desplegable) y menú del celular con el TrackingForm de Classic",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "TrackingForm",
-          "espera": false
+          "ambito": "kit",
+          "patron": "<TrackingForm",
+          "espera": true
         }
       }
     },
@@ -281,16 +275,13 @@
         "patron": "'promociones'"
       },
       "atelier2": {
-        "estado": "dato-listo",
-        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
-        "dato": {
-          "archivo": "src/templates/shared/useChrome.ts",
-          "patron": "menuData[(]useHeaderNav[(][)], promoPath[)]"
-        },
+        "estado": "cumple",
+        "nota": "A.9: desplegable de promociones en el encabezado, el menú del celular y el pie",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "promociones",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "kind === 'promos'",
+          "espera": true
         }
       }
     },
@@ -304,16 +295,13 @@
         "patron": "newTab"
       },
       "atelier2": {
-        "estado": "dato-listo",
-        "nota": "los externos siempre abren _blank. A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
-        "dato": {
-          "archivo": "src/templates/core/chrome/menu.ts",
-          "patron": "entry[.]newTab [?]"
-        },
+        "estado": "cumple",
+        "nota": "A.9: los enlaces externos usan externalLinkProps del núcleo (newTab del comercio)",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "newTab",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "externalLinkProps",
+          "espera": true
         }
       }
     },
@@ -382,12 +370,13 @@
         "patron": "maxItems=\\{config\\.sectionMaxItems\\}"
       },
       "atelier2": {
-        "estado": "falta",
-        "nota": "cortes fijos 4/8, 3/5 y 4",
+        "estado": "cumple",
+        "nota": "A.9: la cantidad del comercio en tarjetas por color (homeSectionCards, corte de Classic); recién llegados en grilla mantiene la composición de 5 o 3 dentro de esa cantidad",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "sectionMaxItems",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Home.tsx",
+          "patron": "config\\.sectionMaxItems",
+          "espera": true
         }
       }
     },
@@ -401,11 +390,13 @@
         "patron": "sectionListPath\\("
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "cumple",
+        "nota": "A.9: «Ver todo» lleva a /productos?seccion=, que el catálogo lista con el mismo conjunto de la sección (useCatalogSection)",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "sectionListPath|seccion",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Home.tsx",
+          "patron": "homeSectionLink\\(",
+          "espera": true
         }
       }
     },
@@ -419,11 +410,13 @@
         "patron": "sectionDisplayModes"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "cumple",
+        "nota": "A.9: grilla o carrusel por sección (Rail.tsx: desplazamiento con encaje y botones, sin avance automático)",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "sectionDisplayModes",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Home.tsx",
+          "patron": "config\\.sectionDisplayModes",
+          "espera": true
         }
       }
     },
@@ -437,13 +430,13 @@
         "patron": "subtitle"
       },
       "atelier2": {
-        "estado": "parcial",
-        "nota": "sólo el título (useHeading)",
+        "estado": "cumple",
+        "nota": "A.9: volanta y título del comercio (homeHeading)",
         "deteccion": {
           "ambito": "kit",
           "archivo": "src/templates/atelier2/Home.tsx",
-          "patron": "subtitle|.label\b",
-          "espera": false
+          "patron": "heading\\.label",
+          "espera": true
         }
       }
     },
@@ -513,11 +506,11 @@
         "patron": "cats: 'categoria'"
       },
       "atelier2": {
-        "estado": "falta",
-        "nota": "usa /categoria/:name o ?cat=. Desde H0.4 (main 3de43db) Classic lee ?categoria= de la URL vía lib/listFilters (FILTER_PARAMS.cats)",
+        "estado": "parcial",
+        "nota": "A.9: el listado acepta ?categoria= como Classic: mismo conjunto de tarjetas (58 de 58 en Rosario) y el valor se resuelve sin tildes ni mayúsculas igual que resolveFilterValues (C12). Falta: Classic acepta el parámetro repetido (varias categorías a la vez) y ordena como el listado completo filtrado; la vista de Atelier 2 muestra una categoría, con el orden de /categoria/X (que coincide con el de Classic en esa ruta). Diferencia abierta aparte: los filtros de precio de Classic usan precio_min/precio_max y los de Atelier 2 precio",
         "deteccion": {
           "ambito": "kit+shared",
-          "patron": "get\\('categoria'\\)",
+          "patron": "getAll\\('categoria'\\)",
           "espera": false
         }
       }
@@ -588,12 +581,12 @@
         "patron": "'az'"
       },
       "atelier2": {
-        "estado": "parcial",
-        "nota": "4 opciones, sin A-Z ni orden de sección",
+        "estado": "cumple",
+        "nota": "A.9: A-Z y, dentro de una sección, «Orden de la sección» (core/catalog/view · catalogSorts). Mismo orden que Classic: A-Z por el nombre del producto (los colores de una tarjeta por color, en el orden de sus variantes) y agotadas al fondo después de ordenar, en todos los órdenes (C12; en el navegador, A-Z, menor y mayor precio iguales a Classic en Rosario y desdeabajo). Hasta A.9 la base de Atelier 2 ordenaba las tarjetas ya armadas y mezclaba agotadas y colores",
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "'az'",
-          "espera": false
+          "espera": true
         }
       }
     },
@@ -663,12 +656,13 @@
         "patron": "CardBadge"
       },
       "atelier2": {
-        "estado": "falta",
-        "nota": "sólo «Agotado»",
+        "estado": "cumple",
+        "nota": "A.9: la etiqueta de mayor prioridad del comercio (texto, colores, ícono y esquina de useProductBadges) con estilo propio; «Agotado» la reemplaza",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "CardBadge",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Card.tsx",
+          "patron": "useProductBadges\\(",
+          "espera": true
         }
       }
     },
@@ -682,11 +676,13 @@
         "patron": "siblingColors"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "cumple",
+        "nota": "A.9: con showVariantColors y tarjeta por color, hasta 5 colores y «+N», como Classic",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "sibling_colors|siblingColors",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Card.tsx",
+          "patron": "sibling_colors",
+          "espera": true
         }
       }
     },
@@ -700,14 +696,14 @@
         "patron": "RatingLine"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "cumple",
+        "nota": "A.9: en la tarjeta (sin reseñas no se ve) y en la ficha",
         "deteccion": {
           "ambito": "kit",
           "archivo": "src/templates/atelier2/Card.tsx",
-          "patron": "RatingLine",
-          "espera": false
-        },
-        "nota": "en la tarjeta no; en la ficha sí (RatingLine variant detail)"
+          "patron": "<RatingLine",
+          "espera": true
+        }
       }
     },
     {
@@ -919,11 +915,13 @@
         "patron": "ImageLightbox"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "cumple",
+        "nota": "A.9: tocar una foto de la galería abre el visor de Classic; al cerrarlo la galería queda en la foto vista",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "ImageLightbox|[Ll]ightbox",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Product.tsx",
+          "patron": "<ImageLightbox",
+          "espera": true
         }
       }
     },
@@ -1065,11 +1063,13 @@
         "patron": "Vaciar carrito"
       },
       "atelier2": {
-        "estado": "falta",
+        "estado": "cumple",
+        "nota": "A.9: en la página /carrito, bajo las líneas, como «Vaciar carrito» de Classic (useCartView.clear)",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "Vaciar|clearCart",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Cart.tsx",
+          "patron": "Vaciar bolsa",
+          "espera": true
         }
       }
     },
@@ -1086,9 +1086,11 @@
         "estado": "cumple",
         "deteccion": {
           "ambito": "kit",
-          "patron": "usePolicies[\\s\\S]*useContact|useContact[\\s\\S]*usePolicies",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "footer\\.policies\\.map[\\s\\S]*footer\\.contact\\.map",
           "espera": true
-        }
+        },
+        "nota": "A.9: políticas, contacto y redes del pie por useFooter (core/chrome/footer: los mismos datos que el pie de Classic, C14)"
       }
     },
     {
@@ -1101,16 +1103,13 @@
         "patron": "useStorePayments"
       },
       "atelier2": {
-        "estado": "dato-listo",
-        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
-        "dato": {
-          "archivo": "src/templates/shared/useChrome.ts",
-          "patron": "const payments = useStorePayments[(][)];"
-        },
+        "estado": "cumple",
+        "nota": "A.9: fila de medios de pago del pie, sólo los que el comercio tiene configurados",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "useStorePayments",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "footer\\.payments",
+          "espera": true
         }
       }
     },
@@ -1124,16 +1123,13 @@
         "patron": "footerText"
       },
       "atelier2": {
-        "estado": "dato-listo",
-        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
-        "dato": {
-          "archivo": "src/templates/core/chrome/footer.ts",
-          "patron": "config[.]footerText"
-        },
+        "estado": "cumple",
+        "nota": "A.9: texto propio del comercio en el pie",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "footerText",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "footer\\.text",
+          "espera": true
         }
       }
     },
@@ -1147,16 +1143,13 @@
         "patron": "showPoweredBy"
       },
       "atelier2": {
-        "estado": "dato-listo",
-        "nota": "A.7a: el dato ya está en el núcleo, igual al de Classic (C14); Atelier 2 todavía no lo pinta (A.9)",
-        "dato": {
-          "archivo": "src/templates/core/chrome/footer.ts",
-          "patron": "config[.]showPoweredBy === true"
-        },
+        "estado": "cumple",
+        "nota": "A.9: «Powered by» en la línea legal, si el comercio lo deja encendido",
         "deteccion": {
-          "ambito": "kit+shared",
-          "patron": "showPoweredBy",
-          "espera": false
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "footer\\.poweredBy",
+          "espera": true
         }
       }
     },

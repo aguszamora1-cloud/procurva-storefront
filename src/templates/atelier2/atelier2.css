@@ -123,7 +123,37 @@ span.a2-logo__mark { font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
 .a2-ft__priv { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; color: var(--a2-on-secondary); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .a2-ft__legal { padding-top: 18px; padding-bottom: 28px; font-size: 12.5px; border-top: 1px solid color-mix(in srgb, var(--a2-on-secondary) 12%, var(--a2-secondary)); color: var(--a2-foot-muted); }
 /* Con el enlace de privacidad: en una línea si entra, y si no, debajo y alineado con el texto. Sin el enlace la línea no cambia. */
-.a2-ft__legal:has(.a2-ft__priv) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; }
+.a2-ft__legal:has(.a2-ft__priv, .a2-ft__pw) { display: flex; flex-wrap: wrap; align-items: center; column-gap: 20px; }
+
+/* ── A.9 · Navegación completa y pie con datos del comercio ───────────────── */
+/* Entradas que despliegan un panel (categorías de más, promociones, seguimiento). */
+.a2-hd__nav button { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; font: inherit; cursor: pointer; }
+.a2-hd__nav button .lucide { width: 15px; height: 15px; transition: transform 0.2s; }
+.a2-hd__nav button[aria-expanded="true"] { color: var(--a2-header-text); }
+.a2-hd__nav button[aria-expanded="true"] .lucide { transform: rotate(180deg); }
+.a2-hd__pn { position: absolute; left: 0; right: 0; top: 100%; background: var(--a2-header-bg); color: var(--a2-header-text); border-bottom: 1px solid var(--a2-line); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.08); padding: 22px 0 28px; }
+.a2-pnl { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 2px 32px; font-size: 14px; }
+.a2-pnl a { display: flex; align-items: center; min-height: 44px; border-bottom: 1px solid var(--a2-line-soft); }
+.a2-pnl a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.a2-pnl__more a { font-weight: 500; }
+/* Formulario de seguimiento de Classic (TrackingForm) dentro de la plantilla. */
+.a2-track { display: grid; gap: 10px; max-width: 420px; font-size: 14px; }
+.a2-track select, .a2-track input { width: 100%; min-height: 44px; padding: 0 12px; border: 1px solid var(--a2-edge); border-radius: var(--a2-r); background: var(--a2-bg); color: var(--a2-text); font: inherit; }
+.a2-track button { min-height: 44px; padding: 0 18px; border: 0; border-radius: var(--a2-r); background: var(--a2-primary); color: var(--a2-on-primary); font: inherit; font-weight: 500; cursor: pointer; }
+.a2-track p { font-size: 13px; color: var(--a2-muted); }
+.a2-mnu__d { margin-top: 10px; }
+.a2-mnu__d summary { font-size: 16px; }
+.a2-mnu__d .a2-pnl { grid-template-columns: 1fr; padding-bottom: 8px; }
+.a2-mnu__d .a2-track { padding-bottom: 14px; }
+.a2-mnu__o { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 10px 0; border: 0; border-bottom: 1px solid var(--a2-line); background: none; color: inherit; font: inherit; font-size: 16px; text-align: left; cursor: pointer; }
+.a2-mnu__x .a2-acc { margin-top: 0; }
+.a2-ft__b p.a2-ft__txt { white-space: pre-line; }
+.a2-ft__pay { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding-top: 22px; padding-bottom: 22px; border-top: 1px solid color-mix(in srgb, var(--a2-on-secondary) 12%, var(--a2-secondary)); }
+.a2-ft__pay .a2-ft__t { margin-bottom: 0; }
+.a2-ft .a2-ft__pay ul { display: flex; flex-wrap: wrap; gap: 8px; }
+.a2-ft__pay li { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--a2-on-secondary) 18%, var(--a2-secondary)); border-radius: var(--a2-r); font-size: 13px; }
+.a2-ft__pw { display: inline-flex; align-items: center; min-height: 44px; color: var(--a2-foot-muted); }
+.a2-ft__pw:hover { color: var(--a2-on-secondary); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ── Páginas provisorias (A2 a A6) ────────────────────────────────────────── */
 .a2-notice { padding-top: 64px; padding-bottom: 64px; }
@@ -653,6 +683,52 @@ span.a2-logo__mark { font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
 @media (max-width: 899px), (pointer: coarse) {
   .a2-sum__classic button.inline-flex.text-accent { min-height: 44px; }
 }
+
+/* A.9 · Secciones de la portada: volanta del comercio y fila horizontal (carrusel). */
+.a2-sh__h { display: grid; gap: 6px; min-width: 0; }
+.a2-sh__l { margin: 0; font-size: 14px; color: var(--a2-muted); }
+.a2-rail { position: relative; }
+.a2-rail__t { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 3 * 20px) / 4); gap: 20px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; padding-bottom: 4px; }
+.a2-rail__t::-webkit-scrollbar { display: none; }
+.a2-rail__i { scroll-snap-align: start; min-width: 0; }
+.a2-rail__c { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+.a2-rail__b { border: 1px solid var(--a2-line); }
+.a2-rail__b:disabled { opacity: .35; cursor: default; }
+.a2-rail__b:disabled:hover { background: none; }
+.a2-rail__b svg { width: 20px; height: 20px; }
+@media (max-width: 1023px) { .a2-rail__t { grid-auto-columns: calc((100% - 2 * 16px) / 2.6); gap: 16px; } }
+@media (max-width: 639px) { .a2-rail__t { grid-auto-columns: 72%; gap: 12px; margin-inline: calc(-1 * var(--a2-g)); padding-inline: var(--a2-g); scroll-padding-inline: var(--a2-g); } }
+.a2-cartp__clear { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 14px; color: var(--a2-muted); text-decoration: underline; text-underline-offset: 3px; }
+.a2-cartp__clear:hover { color: var(--a2-text); }
+.a2-gal__z { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.a2-gal__z:focus-visible { outline: 2px solid var(--a2-text); outline-offset: -4px; }
+
+/* A.9 · Tarjeta: etiqueta del comercio (en su esquina), calificación y otros colores. */
+.a2-card__flag--m { display: inline-flex; align-items: center; gap: 4px; max-width: calc(100% - 20px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.a2-card__flag--m svg { width: 12px; height: 12px; flex: none; }
+.a2-card__flag--m[data-pos='top-right'] { left: auto; right: 10px; }
+.a2-card__flag--m[data-pos='bottom-left'] { top: auto; bottom: 10px; }
+.a2-card__flag--m[data-pos='bottom-right'] { top: auto; left: auto; bottom: 10px; right: 10px; }
+.a2-card__r:empty { display: none; }
+.a2-card__r { margin-top: 4px; }
+.a2-card__sw { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: 6px 0 0 -6px; padding: 0; list-style: none; }
+.a2-card__sw a { display: grid; place-items: center; width: 28px; height: 28px; }
+.a2-card__sw a::before { content: ''; width: 16px; height: 16px; border-radius: 50%; background: var(--sw); box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25), 0 0 0 1px rgb(255 255 255 / .5); }
+.a2-card__sw a:hover::before { box-shadow: inset 0 0 0 1px rgb(0 0 0 / .25), 0 0 0 2px var(--a2-text); }
+.a2-card__swn { font-size: 12px; color: var(--a2-muted); padding-left: 4px; }
+
+/* A.9 · Índice de categorías (/categorias). */
+.a2-cats { padding-bottom: 72px; }
+.a2-cats__g { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px 20px; margin: 0; padding: 0; list-style: none; }
+.a2-cats__i { display: grid; gap: 4px; }
+.a2-cats__m { display: block; aspect-ratio: 4 / 5; overflow: hidden; margin-bottom: 10px; background: var(--a2-frame); border-radius: var(--a2-r); }
+.a2-cats__m img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.a2-cats__n { font-size: 17px; line-height: 1.3; }
+.a2-cats__i:hover .a2-cats__n { text-decoration: underline; text-underline-offset: 3px; }
+.a2-cats__c { font-size: 13.5px; }
+.a2-cats__sk { aspect-ratio: 4 / 5; background: var(--a2-frame); border-radius: var(--a2-r); }
+@media (max-width: 1023px) { .a2-cats__g { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; } }
+@media (max-width: 639px) { .a2-cats__n { font-size: 15px; } .a2-cats { padding-bottom: 48px; } }
 
 /* A.5b: filtros de color, marca, segmento y precio (sólo con la opción filters). */
 .a2-opt--f { display: inline-flex; align-items: center; gap: 8px; }

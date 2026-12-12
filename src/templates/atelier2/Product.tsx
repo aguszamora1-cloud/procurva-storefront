@@ -44,6 +44,7 @@ import { useRelatedProducts } from '@/hooks/useRelatedProducts';
 import { useProductReviews } from '@/hooks/useProductReviews';
 import { Seo } from '@/components/Seo';
 import { StoreImage } from '@/components/StoreImage';
+import { ImageLightbox } from '@/components/ImageLightbox';
 import { ProductJsonLd } from '@/components/ProductJsonLd';
 import { RatingLine } from '@/components/RatingLine';
 import { PromoCountdown } from '@/components/PromoCountdown';
@@ -100,11 +101,14 @@ interface Media {
  * Escritorio: la primera foto grande y el resto de a dos. Celular: carrusel de
  * borde a borde con deslizamiento y contador. Fotos del color elegido primero
  * (usePdp.images); los videos del producto (product_media) van al final.
+ * Tocar una foto abre el visor a pantalla completa de Classic (ImageLightbox,
+ * A.9), con zoom de dedos; al cerrarlo la galería queda en la foto vista.
  */
 function Gallery({ images, videos, name }: { images: string[]; videos: Media[]; name: string }) {
   const items: Media[] = [...images.map((src) => ({ kind: 'image' as const, src })), ...videos];
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
+  const [viewer, setViewer] = useState<number | null>(null);
   const first = items[0]?.src;
   // Otro color: vuelve a la primera foto (la del color elegido).
   useEffect(() => {
@@ -130,14 +134,16 @@ function Gallery({ images, videos, name }: { images: string[]; videos: Media[]; 
         {items.map((m, i) => (
           <figure key={m.src} className="a2-gal__i">
             {m.kind === 'image' ? (
-              <StoreImage
-                src={m.src}
-                alt={n > 1 ? `${name}, foto ${i + 1} de ${n}` : name}
-                transformWidth={1200}
-                width={900}
-                height={1125}
-                loading={i < 2 ? 'eager' : 'lazy'}
-              />
+              <button type="button" className="a2-gal__z" onClick={() => setViewer(i)} aria-label={`Ampliar foto ${i + 1} de ${name}`}>
+                <StoreImage
+                  src={m.src}
+                  alt={n > 1 ? `${name}, foto ${i + 1} de ${n}` : name}
+                  transformWidth={1200}
+                  width={900}
+                  height={1125}
+                  loading={i < 2 ? 'eager' : 'lazy'}
+                />
+              </button>
             ) : (
               <video src={m.src} poster={m.poster} controls playsInline preload="metadata" style={m.position ? { objectPosition: m.position } : undefined} aria-label={`Video de ${name}`} />
             )}
@@ -148,6 +154,21 @@ function Gallery({ images, videos, name }: { images: string[]; videos: Media[]; 
         <p className="a2-gal__n" aria-hidden="true">
           {index + 1} / {n}
         </p>
+      )}
+      {viewer != null && (
+        <ImageLightbox
+          images={images}
+          alt={name}
+          startIndex={viewer}
+          onIndexChange={(i) => {
+            // Las fotos van primero en la galería: el índice del visor es el mismo.
+            const el = track.current;
+            const item = el?.children[i] as HTMLElement | undefined;
+            if (el && item && el.scrollWidth > el.clientWidth + 4) el.scrollTo({ left: item.offsetLeft - (el.children[0] as HTMLElement).offsetLeft });
+            setIndex(i);
+          }}
+          onClose={() => setViewer(null)}
+        />
       )}
     </div>
   );

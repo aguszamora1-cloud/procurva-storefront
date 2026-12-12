@@ -8,6 +8,8 @@
  * bien en «recién llegados») llega como función.
  */
 import { orderHomeKeys, type FixedHomeKey } from '@/lib/homeOrder';
+import type { Product } from '@/lib/types';
+import { limitSectionCards, sectionListPath, type HomeSectionKey, type LimitedSectionCards } from '@/lib/homeSections';
 
 /** Bloques propios de la portada. Su orden en pantalla sale de sections_order. */
 export const HOME_NATIVE_KEYS: readonly FixedHomeKey[] = ['hero', 'categories', 'featured', 'new_arrivals', 'offers'];
@@ -36,4 +38,36 @@ export function homeFresh<T extends { id: string }>(newArrivals: T[], featured: 
 /** Ofertas: una fila de 4. */
 export function homeOffers<T>(offers: T[]): T[] {
   return offers.slice(0, 4);
+}
+
+// ── A.9 · Secciones configurables (las mismas reglas que pages/Home.tsx de Classic) ──
+
+/**
+ * Tarjetas de una sección de productos con la cantidad que eligió el comercio
+ * (`sectionMaxItems`): se expanden por color y RECIÉN AHÍ se cortan, con
+ * `limitSectionCards` de Classic (el corte cuenta tarjetas, que es lo que se ve).
+ */
+export function homeSectionCards(products: Product[], maxItems: number): LimitedSectionCards {
+  return limitSectionCards(products, maxItems);
+}
+
+/** Encabezado de una sección: la volanta y el título ya resueltos por la tienda; el título del kit si el comercio lo dejó vacío. */
+export interface HomeHeading {
+  label: string;
+  title: string;
+}
+
+export function homeHeading(headings: Record<string, { label?: string; title?: string } | undefined>, key: HomeSectionKey, fallback: string): HomeHeading {
+  const h = headings[key];
+  return { label: (h?.label ?? '').trim(), title: (h?.title ?? '').trim() || fallback };
+}
+
+/** Grilla o carrusel, como lo eligió el comercio para esa sección (resuelto por la tienda). */
+export function homeDisplay(modes: Record<string, 'grid' | 'carousel' | undefined>, key: HomeSectionKey): 'grid' | 'carousel' {
+  return modes[key] === 'carousel' ? 'carousel' : 'grid';
+}
+
+/** «Ver todo» de una sección: el listado con el mismo conjunto (`?seccion=`, sectionListPath de Classic). */
+export function homeSectionLink(key: HomeSectionKey): string {
+  return sectionListPath(key);
 }

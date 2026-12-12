@@ -11,7 +11,14 @@
  *     igual que en las otras plantillas. El newsletter aparece SÓLO ahí, cuando
  *     está habilitado: no hay uno fijo en el pie.
  *     La barra de insignias (beneficios) no se pinta: ver facts.ts.
- *   - títulos: los que escribió el comercio (useHeading), o uno corto.
+ *   - títulos (A.9): volanta y título que escribió el comercio, ya resueltos por la
+ *     tienda (core/home/plan · homeHeading), o uno corto si lo dejó vacío;
+ *   - cantidad (A.9): la que eligió el comercio (sectionMaxItems), en tarjetas por
+ *     color, con el corte de Classic (homeSectionCards);
+ *   - grilla o carrusel (A.9): como lo eligió el comercio para cada sección
+ *     (sectionDisplayModes); el carrusel es propio (Rail.tsx);
+ *   - «Ver todo» (A.9): el listado con el mismo conjunto de la sección
+ *     (`/productos?seccion=`, homeSectionLink).
  * Datos: productos, fijados y más vendidos (useHomeSections), categorías con su
  * imagen. Sin textos, etiquetas ni promociones inventadas.
  */
@@ -30,21 +37,25 @@ import { PreviewSection } from '@/components/PreviewSection';
 import type { FixedHomeKey } from '@/lib/homeOrder';
 import { mainImage } from '@/lib/utils';
 import type { Product } from '@/lib/types';
-import { homeFeatured, homeFresh, homeNativeOrder, homeOffers } from '../core/home/plan';
-import { categoryHref, categoryImage, isSoldOut, useHeading } from '../shared/commerce';
+import { homeDisplay, homeFresh, homeHeading, homeNativeOrder, homeSectionCards, homeSectionLink, type HomeHeading } from '../core/home/plan';
+import { categoryHref, categoryImage, isSoldOut } from '../shared/commerce';
 import { useStoreHomeExtras, type TemplateNatives } from '../shared/StoreContent';
 import { Atelier2Card, Atelier2CardSkeleton } from './Card';
 import { Atelier2Hero } from './Hero';
+import { Atelier2Rail } from './Rail';
 import { useAtelier2Palette } from './palette';
 import { trustBadgesBacked } from './facts';
 
 /** Recién llegados: con foto y con stock (el corte y el orden, en core/home/plan). */
 const freshUsable = (p: Product) => mainImage(p) && !isSoldOut(p);
 
-function SectionHead({ id, title, to }: { id: string; title: string; to?: string }) {
+function SectionHead({ id, heading, to }: { id: string; heading: HomeHeading; to?: string }) {
   return (
     <div className="a2-sh">
-      <h2 id={id}>{title}</h2>
+      <div className="a2-sh__h">
+        {heading.label && <p className="a2-sh__l">{heading.label}</p>}
+        <h2 id={id}>{heading.title}</h2>
+      </div>
       {to && (
         <Link to={to} className="a2-sh__a">
           Ver todo
@@ -102,7 +113,7 @@ export function Atelier2Home() {
   const config = useStore();
   const { ink, newsletterInk } = useAtelier2Palette();
   const { products, isLoading } = useProducts();
-  const { featured, newArrivals, offers } = useHomeSections(products);
+  const sections = useHomeSections(products);
   const { categories } = useCategories(products);
   useFirstPaintGate('tpl-home', isLoading);
 
@@ -113,14 +124,29 @@ export function Atelier2Home() {
   // Insignias de confianza: ocultas en Atelier 2 (facts.ts · trustBadgesBacked).
   const store = useStoreHomeExtras(natives, ink, { newsletterInk, hideTrustBadges: !trustBadgesBacked() });
 
-  const featTitle = useHeading('featured', 'Destacados');
-  const newTitle = useHeading('new_arrivals', 'Recién llegados');
-  const offersTitle = useHeading('offers', 'Ofertas');
+  const featHead = homeHeading(config.sectionHeadings, 'featured', 'Destacados');
+  const newHead = homeHeading(config.sectionHeadings, 'new_arrivals', 'Recién llegados');
+  const offersHead = homeHeading(config.sectionHeadings, 'offers', 'Ofertas');
 
-  // Cortes de cada sección (core/home/plan): destacados 4 u 8, recién llegados 5/3 sin repetir, ofertas 4.
-  const feat = useMemo(() => homeFeatured(featured, products.length), [featured, products.length]);
+  // Cantidad de cada sección: la del comercio, en tarjetas por color (core/home/plan · homeSectionCards).
+  const max = config.sectionMaxItems;
+  const feat = useMemo(() => homeSectionCards(sections.featured, max).cards, [sections.featured, max]);
+  const newArrivals = useMemo(() => homeSectionCards(sections.newArrivals, max).cards, [sections.newArrivals, max]);
+  const offerRow = useMemo(() => homeSectionCards(sections.offers, max).cards, [sections.offers, max]);
+  // Recién llegados en grilla: la composición de Atelier 2 (5 o 3, sin repetir destacados), dentro de esa cantidad.
   const fresh = useMemo(() => homeFresh(newArrivals, feat, freshUsable), [newArrivals, feat]);
-  const offerRow = useMemo(() => homeOffers(offers), [offers]);
+
+  /** Grilla del kit o carrusel, según el comercio. */
+  const sectionBody = (key: 'featured' | 'new_arrivals' | 'offers', list: Product[], label: string, grid: ReactNode) =>
+    homeDisplay(config.sectionDisplayModes, key) === 'carousel' ? (
+      <Atelier2Rail label={label}>
+        {list.map((p) => (
+          <Atelier2Card key={p.card_key ?? p.id} product={p} />
+        ))}
+      </Atelier2Rail>
+    ) : (
+      grid
+    );
 
   const block = (key: FixedHomeKey) => {
     if (!store.on(key)) return null;
@@ -134,36 +160,51 @@ export function Atelier2Home() {
         if (isLoading) return <Atelier2CardSkeleton />;
         return feat.length > 0 ? (
           <section className="a2-wrap a2-sec" aria-labelledby="a2-feat-t">
-            <SectionHead id="a2-feat-t" title={featTitle} to="/productos" />
-            <div className="a2-grid">
-              {feat.map((p, i) => (
-                <Atelier2Card key={p.card_key ?? p.id} product={p} priority={i < 2} />
-              ))}
-            </div>
+            <SectionHead id="a2-feat-t" heading={featHead} to={homeSectionLink('featured')} />
+            {sectionBody(
+              'featured',
+              feat,
+              featHead.title,
+              <div className="a2-grid">
+                {feat.map((p, i) => (
+                  <Atelier2Card key={p.card_key ?? p.id} product={p} priority={i < 2} />
+                ))}
+              </div>,
+            )}
           </section>
         ) : null;
       case 'new_arrivals':
         if (isLoading) return null;
         return fresh.length > 0 ? (
           <section className="a2-wrap a2-sec" aria-labelledby="a2-new-t">
-            <SectionHead id="a2-new-t" title={newTitle} to="/productos?orden=nuevos" />
-            <div className="a2-fresh" data-n={fresh.length}>
-              {fresh.map((p, i) => (
-                <Atelier2Card key={p.card_key ?? p.id} product={p} big={i === 0 && fresh.length >= 3} />
-              ))}
-            </div>
+            <SectionHead id="a2-new-t" heading={newHead} to={homeSectionLink('new_arrivals')} />
+            {sectionBody(
+              'new_arrivals',
+              newArrivals,
+              newHead.title,
+              <div className="a2-fresh" data-n={fresh.length}>
+                {fresh.map((p, i) => (
+                  <Atelier2Card key={p.card_key ?? p.id} product={p} big={i === 0 && fresh.length >= 3} />
+                ))}
+              </div>,
+            )}
           </section>
         ) : null;
       case 'offers':
         if (isLoading) return null;
         return offerRow.length > 0 ? (
           <section className="a2-wrap a2-sec" aria-labelledby="a2-off-t">
-            <SectionHead id="a2-off-t" title={offersTitle} to="/productos" />
-            <div className="a2-grid a2-grid--row">
-              {offerRow.map((p) => (
-                <Atelier2Card key={p.card_key ?? p.id} product={p} />
-              ))}
-            </div>
+            <SectionHead id="a2-off-t" heading={offersHead} to={homeSectionLink('offers')} />
+            {sectionBody(
+              'offers',
+              offerRow,
+              offersHead.title,
+              <div className="a2-grid a2-grid--row">
+                {offerRow.map((p) => (
+                  <Atelier2Card key={p.card_key ?? p.id} product={p} />
+                ))}
+              </div>,
+            )}
           </section>
         ) : null;
       default:

@@ -1,7 +1,7 @@
 /**
  * VIS-03.A · C14 · Encabezado, pie y estados de página (A.7a).
  *
- * Datos para las plantillas, sin nada pintado todavía:
+ * Datos para las plantillas (A.7a); desde A.9 los pinta sólo Atelier 2:
  *  - menú (core/chrome/menu.ts): mismas entradas y mismo orden que la navegación
  *    de Classic (`desktopNavEntries`), «pestaña nueva» según el comercio y
  *    seguimiento de pedido con sus datos (CH-1 a CH-4);
@@ -12,7 +12,7 @@
  *  - adaptadores (shared/useChrome.ts, shared/usePageState.ts): corren como hooks
  *    reales (react-dom/server) con la tienda simulada y dan lo mismo que los
  *    hooks de Classic en el mismo render;
- *  - nadie los usa todavía: ni Atelier 2, ni las v1, ni el montaje. El pintado es A.9.
+ *  - A.9: los usa sólo Atelier 2 (su kit); ni las v1, ni Classic, ni el montaje.
  *
  * Límite conocido: react-dom/server no corre efectos, así que las categorías del
  * menú, Outfits y el efectivo (que Classic lee en efectos) se prueban en el
@@ -418,14 +418,22 @@ test('C14 · shared/commerce.ts sigue igual a la base (useMenuLinks, useContact 
   assert.equal(read('src/templates/shared/commerce.ts').replace(/\r\n/g, '\n'), gitShow(BASE, 'src/templates/shared/commerce.ts'), `commerce.ts cambió respecto de ${BASE}`);
 });
 
-test('C14 · nadie usa todavía los datos nuevos: nada se pinta en A.7a', () => {
+test('C14 · A.9 · sólo Atelier 2 usa los datos nuevos: ni las v1, ni Classic, ni el montaje', () => {
   const users = [];
+  const outside = [];
   const targets = /(^|\/)(useChrome|usePageState)$|core\/(chrome|states)\//;
   const own = new Set([MENU, FOOTER, PAGE, USE_CHROME, USE_PAGE]);
+  // Adaptadores compartidos que sólo se los entregan al kit (no pintan nada).
+  const relay = new Set(['src/templates/shared/useCatalogView.ts']);
   for (const f of files('src', /\.tsx?$/)) {
     if (own.has(f)) continue;
-    for (const spec of importsOf(read(f))) if (targets.test(spec)) users.push(`${f} → ${spec}`);
+    for (const spec of importsOf(read(f))) {
+      if (!targets.test(spec)) continue;
+      users.push(f);
+      if (!f.startsWith('src/templates/atelier2/') && !relay.has(f)) outside.push(`${f} → ${spec}`);
+    }
   }
-  assert.deepEqual(users, [], 'el pintado del encabezado, del pie y de los errores es A.9, con aprobación visual');
+  assert.deepEqual(outside, [], 'el encabezado, el pie y los errores del núcleo los pinta sólo Atelier 2 (A.9)');
+  assert.ok(users.some((f) => f.startsWith('src/templates/atelier2/')), 'Atelier 2 los usa');
   assert.ok(V1_KITS.every((k) => files(`src/templates/${k}`).length > 0));
 });

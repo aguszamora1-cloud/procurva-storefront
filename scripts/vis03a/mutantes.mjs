@@ -43,7 +43,8 @@ const MUTANTS = [
   ['C3.3 · una plantilla importa Supabase', 'src/templates/atelier2/Home.tsx', (s) => `import { supabase } from '@/lib/supabase';\n${s}`, T('c3-aislamiento.test.mjs'), 'falla'],
   ['C3.6 · CSS de un kit que alcanza a Classic', 'src/templates/atelier2/atelier2.css', (s) => `${s}\nbutton { outline: 0; }\n`, T('c3-aislamiento.test.mjs'), 'falla'],
   ['C5.1 · una plantilla dispara un evento', 'src/templates/atelier2/Product.tsx', (s) => `${s}\nexport const w = () => fbq('track', 'Lead');\ndeclare function fbq(...a: unknown[]): void;\n`, T('c5-eventos.test.mjs'), 'falla'],
-  ['C2 · aparece una función y el manifiesto no se actualiza', 'src/templates/atelier2/Home.tsx', (s) => `${s}\nexport const v = 'sectionMaxItems';\n`, T('c2-paridad.test.mjs'), 'falla'],
+  // A.9: las filas pendientes que quedan son capacidades (P18 outfits, P19 mayorista) y una decisión (P9.trust-badges).
+  ['C2 · aparece una función y el manifiesto no se actualiza', 'src/templates/atelier2/Home.tsx', (s) => `${s}\nexport const v = 'OutfitsSection';\n`, T('c2-paridad.test.mjs'), 'falla'],
   ['C6.2 · las secciones extra dejan de ser seleccionables', 'src/templates/shared/StoreContent.tsx', (s) => s.replaceAll('<PreviewSection', '<Section'), T('c6-editor.test.mjs'), 'falla'],
   ['C11 · el núcleo cambia un resultado de la paleta', 'src/templates/core/palette/colors.ts', (s) => s.replace('export const SOFT_MIN = 1.08;', 'export const SOFT_MIN = 1.09;'), T('c11-extracciones.test.mjs'), 'falla'],
   ['C11 · el núcleo cambia el orden de las variables', 'src/templates/core/palette/colors.ts', (s) => s.replace(/(\n\s+)bg,(\r?\n\s+)text,/, '$1text,$2bg,'), T('c11-extracciones.test.mjs'), 'falla'],
@@ -107,7 +108,23 @@ const MUTANTS = [
   ['Catálogo · la búsqueda no mira la marca', 'src/templates/core/catalog/view.ts', (s) => s.replace(" || (p.brand ?? '').toLocaleLowerCase('es').includes(q)", ''), T('c11-extracciones.test.mjs'), 'falla'],
   ['Catálogo · «Más nuevos» al revés', 'src/templates/core/catalog/view.ts', (s) => s.replace("(b.created_at ?? '').localeCompare(a.created_at ?? '')", "(a.created_at ?? '').localeCompare(b.created_at ?? '')"), T('c11-extracciones.test.mjs'), 'falla'],
   ['Catálogo · «Menor precio» ordena de mayor a menor', 'src/templates/core/catalog/view.ts', (s) => s.replace("if (sort === 'menor') list = [...list].sort((a, b) => price(a) - price(b));", "if (sort === 'menor') list = [...list].sort((a, b) => price(b) - price(a));"), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Catálogo · se ignora ?cat', 'src/templates/core/catalog/view.ts', (s) => s.replace(": get('cat');", ': null;'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Catálogo · se ignora ?cat', 'src/templates/core/catalog/view.ts', (s) => s.replace("get('cat') ?? get('categoria')", "get('categoria')"), T('c11-extracciones.test.mjs'), 'falla'],
+  // A.9 · P11.param-categoria: ?categoria= como Classic (lib/listFilters).
+  ['C12 · A.9 · se ignora ?categoria', 'src/templates/core/catalog/view.ts', (s) => s.replace("get('cat') ?? get('categoria')", "get('cat')"), T('c12-filtros.test.mjs'), 'falla'],
+  ['C2 · A.9 · P11: aparecen varias categorías y el manifiesto no se entera', 'src/templates/shared/useCatalogView.ts', (s) => `${s}\nexport const multi = (p: URLSearchParams) => p.getAll('categoria');\n`, T('c2-paridad.test.mjs'), 'falla'],
+  ['C12 · A.9 · ?categoria= deja de resolver sin tildes ni mayúsculas', 'src/templates/core/catalog/view.ts', (s) => s.replace('for (const n of names) if (groupKey(n) === k) return n;', 'void k;'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C11 · A.9 · las agotadas dejan de ir al fondo al ordenar (como en Classic)', 'src/templates/core/catalog/view.ts', (s) => s.replace('return [...list].sort((a, b) => Number(hasStock(b)) - Number(hasStock(a)));', 'return list;'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C12 · A.9 · A-Z vuelve a ordenar por el nombre con el color', 'src/templates/core/catalog/view.ts', (s) => s.replace('catalogBaseName(a).localeCompare(catalogBaseName(b), \'es\')', 'a.name.localeCompare(b.name, \'es\')'), T('c12-filtros.test.mjs'), 'falla'],
+  ['C12 · A.9 · las agotadas dejan de ir al fondo después de ordenar', 'src/templates/core/catalog/view.ts', (s) => s.replace('return [...list].sort((a, b) => Number(hasStock(b)) - Number(hasStock(a)));', 'return list;'), T('c12-filtros.test.mjs'), 'falla'],
+  // A.9 · cada función que Atelier 2 pasó a pintar: si el kit la pierde, C2 lo ve.
+  ['C2 · A.9 · P1: /categorias vuelve al listado', 'src/templates/atelier2/Catalog.tsx', (s) => s.replace("pathname === '/categorias' ? <Atelier2Categories />", "false ? <Atelier2Categories />"), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · A.9 · P2: el catálogo pierde «Reintentar»', 'src/templates/atelier2/Catalog.tsx', (s) => s.replaceAll('Reintentar', 'Volver'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · A.9 · P9: la portada ignora la cantidad del comercio', 'src/templates/atelier2/Home.tsx', (s) => s.replace('const max = config.sectionMaxItems;', 'const max = 8;'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · A.9 · P9: la portada ignora grilla o carrusel', 'src/templates/atelier2/Home.tsx', (s) => s.replace('homeDisplay(config.sectionDisplayModes, key)', "homeDisplay({}, key)"), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · A.9 · P13: la tarjeta pierde las etiquetas del comercio', 'src/templates/atelier2/Card.tsx', (s) => s.replace('useProductBadges(product, { includeQuantityPromo: false })', '({ badges: [], position: \'top-left\', showIcons: false })'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · A.9 · P14: la tarjeta pierde los colores hermanos', 'src/templates/atelier2/Card.tsx', (s) => s.replace('product.sibling_colors ?? []', '[] as string[]'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · A.9 · P16: la galería pierde el visor', 'src/templates/atelier2/Product.tsx', (s) => s.replace('<ImageLightbox', '<LightboxOff').replace("import { ImageLightbox } from '@/components/ImageLightbox';", "const LightboxOff = (_p: Record<string, unknown>) => null;"), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · A.9 · P20: la bolsa pierde «Vaciar»', 'src/templates/atelier2/Cart.tsx', (s) => s.replace('Vaciar bolsa\n', 'Limpiar\n').replace('Vaciar bolsa\r\n', 'Limpiar\r\n'), T('c2-paridad.test.mjs'), 'falla'],
   ['Catálogo · cambiar el talle deja el valor viejo en la URL', 'src/templates/core/catalog/view.ts', (s) => s.replace('  else next.delete(key);\n', '').replace('  else next.delete(key);\r\n', ''), T('c11-extracciones.test.mjs'), 'falla'],
   ['Catálogo · se ordena por otro precio', 'src/templates/shared/Price.tsx', (s) => s.replace('return listPriceInfo(p).mainPrice;', 'return listPriceInfo(p).cashPrice ?? 0;'), T('c11-extracciones.test.mjs'), 'falla'],
   ['Catálogo · tandas de 23', 'src/templates/core/catalog/paged.ts', (s) => s.replace('export const CATALOG_PAGE = 24;', 'export const CATALOG_PAGE = 23;'), T('c11-extracciones.test.mjs'), 'falla'],
@@ -115,7 +132,7 @@ const MUTANTS = [
   ['Catálogo · otra vista no vuelve a la primera tanda', 'src/templates/core/catalog/paged.ts', (s) => s.replace('return paging.key === viewKey ? paging.shown : page;', 'return paging.shown;'), T('c11-extracciones.test.mjs'), 'falla'],
   ['Catálogo · al volver puede mostrar menos de una tanda', 'src/templates/core/catalog/paged.ts', (s) => s.replace('saved ? Math.max(page, saved.shown) : page', 'saved ? saved.shown : page'), T('c11-extracciones.test.mjs'), 'falla'],
   ['Catálogo · acepta un guardado con texto', 'src/templates/core/catalog/paged.ts', (s) => s.replace("typeof v.shown === 'number' && typeof v.y === 'number'", "v.shown != null && v.y != null"), T('c11-extracciones.test.mjs'), 'falla'],
-  ['Catálogo · Atelier 2 vuelve a useCatalog', 'src/templates/atelier2/Catalog.tsx', (s) => s.replace('const view = useCatalogView();', 'const view = useCatalog();').replace("import { SORT_LABELS, categoryHref, type SortKey } from '../shared/commerce';", "import { SORT_LABELS, categoryHref, useCatalog, type SortKey } from '../shared/commerce';"), T('c11-extracciones.test.mjs'), 'falla'],
+  ['Catálogo · Atelier 2 vuelve a useCatalog', 'src/templates/atelier2/Catalog.tsx', (s) => s.replace('const view = useCatalogView(section);', 'const view = useCatalog();').replace("import { SORT_LABELS, categoryHref } from '../shared/commerce';", "import { SORT_LABELS, categoryHref, useCatalog } from '../shared/commerce';"), T('c11-extracciones.test.mjs'), 'falla'],
   ['Catálogo · el núcleo calcula el precio', 'src/templates/core/catalog/view.ts', (s) => `${s}\nexport const lp = (p: Product) => listPriceInfo(p);\ndeclare function listPriceInfo(p: Product): number;\n`, T('c4-precio.test.mjs'), 'falla'],
   ['Catálogo · el núcleo usa la sessionStorage', 'src/templates/core/catalog/paged.ts', (s) => `${s}\nexport const ss = () => sessionStorage.getItem('x');\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
   ['Catálogo · el núcleo usa estado de React', 'src/templates/core/catalog/paged.ts', (s) => `import { useState } from 'react';\n${s}\nexport const us = () => useState(0);\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
@@ -175,7 +192,7 @@ export const z = () => sessionStorage.length;
   ['C11 · A.6a · se pierde un bloque propio (ofertas)', 'src/templates/core/home/plan.ts', (s) => s.replace("'new_arrivals', 'offers'];", "'new_arrivals'];"), T('c11-extracciones.test.mjs'), 'falla'],
   ['C11 · A.6a · los bloques salen en otro orden', 'src/templates/core/home/plan.ts', (s) => s.replace('HOME_NATIVE_KEYS.includes(k as FixedHomeKey));', 'HOME_NATIVE_KEYS.includes(k as FixedHomeKey)).reverse();'), T('c11-extracciones.test.mjs'), 'falla'],
   ['C11 · A.6a · el kit deja de excluir agotados en recién llegados', 'src/templates/atelier2/Home.tsx', (s) => s.replace('mainImage(p) && !isSoldOut(p);', 'mainImage(p);'), T('c11-extracciones.test.mjs'), 'falla'],
-  ['C11 · A.6a · el kit vuelve a cortar ofertas por su cuenta', 'src/templates/atelier2/Home.tsx', (s) => s.replace('homeOffers(offers)', 'offers.slice(0, 4)'), T('c11-extracciones.test.mjs'), 'falla'],
+  ['C11 · A.6a · el kit vuelve a cortar ofertas por su cuenta', 'src/templates/atelier2/Home.tsx', (s) => s.replace('homeSectionCards(sections.offers, max).cards', 'sections.offers.slice(0, 4)'), T('c11-extracciones.test.mjs'), 'falla'],
   ['C3.7 · el núcleo de portada usa estado de React', 'src/templates/core/home/plan.ts', (s) => `import { useMemo } from 'react';\n${s}\nexport const u = () => useMemo(() => 1, []);\n`, 'scripts/atelier2-guards.test.mjs', 'falla'],
   ['C11 · A.6a · control: un comentario en core/home/plan', 'src/templates/core/home/plan.ts', (s) => `${s}\n// vis03a control\n`, T('c11-extracciones.test.mjs'), 'pasa'],
   // VIS-03.A.6b · bloques propios de la portada seleccionables en el diseñador.
@@ -223,7 +240,8 @@ export const z = () => sessionStorage.length;
   ['C14 · el adaptador de estados nunca carga', 'src/templates/shared/usePageState.ts', (s) => s.replace('loading: isLoading,', 'loading: false,'), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · el adaptador de estados cambia el reintento', 'src/templates/shared/usePageState.ts', (s) => s.replace('count, exists }, reload)', 'count, exists }, () => {})'), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · un adaptador importa Supabase', 'src/templates/shared/useChrome.ts', (s) => `import { supabase } from '@/lib/supabase';\n${s}\nexport const sb = supabase;\n`, T('c3-aislamiento.test.mjs'), 'falla'],
-  ['C14 · A.7a · Atelier 2 empieza a usar el menú nuevo (pintar es A.9)', 'src/templates/atelier2/Chrome.tsx', (s) => `import { useMenu } from '../shared/useChrome';\n${s}\nexport const um = useMenu;\n`, T('c14-chrome.test.mjs'), 'falla'],
+  // A.9: Atelier 2 ya pinta el menú del núcleo; una v1 no puede.
+  ['C14 · A.9 · una v1 empieza a usar el menú nuevo', 'src/templates/distrito/Distrito.tsx', (s) => `import { useMenu } from '../shared/useChrome';\n${s}\nexport const um = useMenu;\n`, T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · A.7a · se toca commerce.ts de las v1', 'src/templates/shared/commerce.ts', (s) => s.replace("if (m.kind === 'link') return", "if (m.kind === 'link' || m.kind === 'tracking') return"), T('c14-chrome.test.mjs'), 'falla'],
   ['C14 · control: un comentario en el núcleo del menú', 'src/templates/core/chrome/menu.ts', (s) => `${s}\n// vis03a control\n`, T('c14-chrome.test.mjs'), 'pasa'],
   // VIS-03.A.7b · host de recetas (C15), privacidad por el pie (C14 CF-5) y entrada de desarrollo.
@@ -303,11 +321,12 @@ export const z = () => sessionStorage.length;
   ['C15 · control: un comentario en el host', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\n// vis03a control\n`, T('c15-host.test.mjs'), 'pasa'],
   ['C15 · control: un comentario en la entrada', 'dev/recipe/RecipeDevApp.tsx', (s) => `${s}\n// vis03a control\n`, T('c15-host.test.mjs'), 'pasa'],
   // D-A7-4 · «dato listo, falta pintar» en la matriz de paridad.
-  ['C2 · dato-listo · el dato del pie desaparece y el manifiesto no se entera', 'src/templates/core/chrome/footer.ts', (s) => s.replace('config.showPoweredBy === true ?', 'false ?'), T('c2-paridad.test.mjs'), 'falla'],
-  ['C2 · dato-listo · el adaptador deja de leer los medios de Classic', 'src/templates/shared/useChrome.ts', (s) => s.replace('const payments = useStorePayments();', 'const payments: string[] = [];'), T('c2-paridad.test.mjs'), 'falla'],
-  ['C2 · dato-listo · el kit empieza a pintar el dato sin actualizar el manifiesto', 'src/templates/atelier2/Chrome.tsx', (s) => `${s}\nexport const pw = (c: { showPoweredBy: boolean }) => c.showPoweredBy;\n`, T('c2-paridad.test.mjs'), 'falla'],
-  ['C2 · dato-listo · se declara sin la evidencia del dato', 'scripts/vis03a/paridad.json', (s) => s.replace(/"dato": \{\r?\n\s*"archivo": "src\/templates\/core\/states\/page\.ts",\r?\n\s*"patron": "[^\n]*"\r?\n\s*\},\r?\n/, ''), T('c2-paridad.test.mjs'), 'falla'],
-  ['C2 · dato-listo · se usa para dar por cumplida una función que no se pinta', 'scripts/vis03a/paridad.json', (s) => s.replace(/("id": "P21\.powered-by"[\s\S]*?"estado": )"dato-listo"/, '$1"cumple"'), T('c2-paridad.test.mjs'), 'falla'],
+  // A.9: los datos del pie ya se pintan; si el núcleo o el adaptador los pierden, C14 lo ve.
+  ['C14 · A.9 · el núcleo deja de entregar «Powered by»', 'src/templates/core/chrome/footer.ts', (s) => s.replace('config.showPoweredBy === true ?', 'false ?'), T('c14-chrome.test.mjs'), 'falla'],
+  ['C14 · A.9 · el adaptador deja de leer los medios de Classic', 'src/templates/shared/useChrome.ts', (s) => s.replace('const payments = useStorePayments();', 'const payments: string[] = [];'), T('c14-chrome.test.mjs'), 'falla'],
+  ['C2 · A.9 · el pie deja de pintar «Powered by» y el manifiesto no se entera', 'src/templates/atelier2/Chrome.tsx', (s) => s.replaceAll('footer.poweredBy', 'null'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · dato-listo · se declara sin la evidencia del dato', 'scripts/vis03a/paridad.json', (s) => s.replace(/("id": "P21\.powered-by"[\s\S]*?"estado": )"cumple"/, '$1"dato-listo"'), T('c2-paridad.test.mjs'), 'falla'],
+  ['C2 · se da por cumplida una función que el kit no pinta', 'scripts/vis03a/paridad.json', (s) => s.replace(/("id": "P18\.outfits"[\s\S]*?"estado": )"capacidad-no"([\s\S]*?"espera": )false/, '$1"cumple"$2true'), T('c2-paridad.test.mjs'), 'falla'],
   ['C2 · dato-listo · control: un comentario en el pie del núcleo', 'src/templates/core/chrome/footer.ts', (s) => `${s}\n// vis03a control\n`, T('c2-paridad.test.mjs'), 'pasa'],
   // ── A.8 · C16 · Registro de plantillas ───────────────────────────────────────
   // RG-1 · validez de cada entrada.
