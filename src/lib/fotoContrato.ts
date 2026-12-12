@@ -1,6 +1,7 @@
 // Lector del contrato de imágenes v1 (VIS-02 + ADS Studio, 30/11/2026), lado Tienda (VIS-02 F2).
 //
-// COPIA EXACTA de procurva2/lib/fotoContrato.ts (ERP) salvo esta cabecera. La especificación es
+// COPIA de procurva2/lib/fotoContrato.ts (ERP) salvo esta cabecera y la regla de la revisión 3 (la marca cede el ancho
+// que el índice declara; ver resolverFoto). La especificación es
 // VIS-02-CONTRATO-IMAGENES-V1.md del repositorio exterior. Lo prueban, sin cambiarlos, los casos compartidos:
 // scripts/contratos/imagenes-v1.casos.json (`npm run test:foto-contrato`). Cambiar una regla acá sin cambiar el contrato es un error.
 //
@@ -21,7 +22,9 @@
 export const VERSION_DE_INDICE = 1;
 /** Anchos que garantiza cada versión de la marca. */
 export const ESCALERA_DE_MARCA: Readonly<Record<number, readonly number[]>> = { 1: [160, 320, 640], 2: [160, 320, 480, 640, 960] };
-const BUCKETS: readonly string[] = ['logos', 'company-logos'];
+// Revisión 3 (sólo la Tienda): también `product-images/{empresa}/…` (fotos de la sincronización con Tiendanube y del
+// agente de WhatsApp). Sin entrada en el índice, esas fotos siguen mostrando el original.
+const BUCKETS: readonly string[] = ['logos', 'company-logos', 'product-images'];
 const PUBLICO = '/storage/v1/object/public/';
 const EXT: Readonly<Record<string, string>> = { w: 'webp', j: 'jpg' };
 const MARCA = /^([A-Za-z0-9][A-Za-z0-9-]{0,80})__p(\d)([wj])-([1-9]\d{1,4})x([1-9]\d{1,4})\.(webp|jpg|png)$/;
@@ -142,7 +145,9 @@ export function resolverFoto(url: string | null | undefined, c: ContextoDeFotos)
         if (typeof entrada[5] === 'string' && COLOR.test(entrada[5])) color = entrada[5];
     }
 
-    // La marca manda: sus medidas reemplazan a las del índice y, para un mismo ancho, se usa su archivo.
+    // La marca manda en las medidas y, para un mismo ancho, se usa su archivo, SALVO que el índice declare ese ancho
+    // (contrato revisión 3, sólo la Tienda): el índice lo declara únicamente cuando la copia de la marca no llegó a la
+    // calidad r4 (SSIM ≥ 0,98) y la copia r4 en `_v` ya está verificada. El lector del ERP (Ads Studio) sigue con la regla v1.
     const m = MARCA.exec(archivo);
     const escalera = m ? ESCALERA_DE_MARCA[Number(m[2])] : undefined;
     if (m && escalera) {
@@ -150,7 +155,7 @@ export function resolverFoto(url: string | null | undefined, c: ContextoDeFotos)
         ancho = anchoMarca;
         alto = Number(m[5]);
         for (const a of [...porAncho.keys()]) if (a >= anchoMarca) porAncho.delete(a);
-        for (const a of escalera) if (a < anchoMarca) porAncho.set(a, urlDe([...carpeta, `${m[1]}__${a}.${EXT[m[3]]}`], c.origen));
+        for (const a of escalera) if (a < anchoMarca && !entrada?.[4].includes(a)) porAncho.set(a, urlDe([...carpeta, `${m[1]}__${a}.${EXT[m[3]]}`], c.origen));
     }
 
     if (ancho === undefined || alto === undefined) return nada;
