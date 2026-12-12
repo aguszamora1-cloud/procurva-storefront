@@ -1,0 +1,39 @@
+.christmas-snow {
+  position: absolute;
+  inset: 0;
+  /* Above banner slides (10), below the Classic hero text and CTA (20). */
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.christmas-snow > span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  animation: christmas-snow-fall linear infinite;
+}
+
+.christmas-snow > span::before {
+  content: '';
+  display: block;
+  width: var(--flake-size);
+  height: var(--flake-size);
+  border-radius: 50%;
+  background: white;
+  /* Aro y sombra grises: sin esto el copo blanco se pierde sobre banners claros. */
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 12%), 0 1px 3px rgb(0 0 0 / 45%);
+}
+
+@keyframes christmas-snow-fall {
+  from { transform: translate(0, -12px); }
+  to { transform: translate(var(--flake-drift), 100%); }
+}
+
+@media (max-width: 640px) {
+  .christmas-snow > span:nth-child(n + 25) { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .christmas-snow { display: none; }
+}

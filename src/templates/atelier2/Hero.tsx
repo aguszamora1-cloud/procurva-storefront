@@ -1,3 +1,4 @@
+import { ChristmasSnow } from '@/components/home/ChristmasSnow';
 /**
  * Atelier 2 · A2: portada a ancho completo (aprobada en la maqueta v2.1).
  *
@@ -175,6 +176,7 @@ export function Atelier2Hero({ products, categories }: { products: Product[]; ca
         <SlideLink link={slides[safeIdx].link ?? (config.heroCtaLink || null)} label={label}>
           <div className="a2-hero__stack">{images}</div>
         </SlideLink>
+        <ChristmasSnow />
         {dots}
       </section>
     );
@@ -199,6 +201,7 @@ export function Atelier2Hero({ products, categories }: { products: Product[]; ca
             ))}
         </div>
       </div>
+      <ChristmasSnow />
       {dots}
     </section>
   );
