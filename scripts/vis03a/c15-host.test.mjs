@@ -36,6 +36,10 @@
  *  EN-3  Las pantallas previas de la entrada son las de Classic, con los mismos
  *        estados que el Gate de App.tsx.
  *
+ * A.8: el montaje de la entrada es dev/recipe/RecipeMount.tsx, que llega a
+ * Atelier 2 por el registro, con el catálogo de prueba de dev/recipe/devCatalog.ts.
+ * Lo que exige el registro está en c16-registro.test.mjs.
+ *
  * Lo que se ve en el navegador (consentimiento, Clarity, vista previa, fuentes en
  * el documento) está en scripts/vis03a/recipe-privacidad.mjs.
  */
@@ -50,7 +54,7 @@ const TEMPLATE_APP = norm(read('src/templates/TemplateApp.tsx'));
 const APP = norm(read('src/App.tsx'));
 const ENTRY_FILE = 'dev/recipe/RecipeDevApp.tsx';
 const ENTRY = norm(read(ENTRY_FILE));
-const MOUNT_FILE = 'dev/recipe/Atelier2Mount.tsx';
+const MOUNT_FILE = 'dev/recipe/RecipeMount.tsx';
 const MOUNT = norm(read(MOUNT_FILE));
 const GUARD = norm(read('dev/recipe/guard.ts'));
 const FONTS = norm(read('src/templates/host/useRecipeFonts.ts'));
@@ -332,17 +336,23 @@ test('C15 · EN-3: las pantallas previas de la entrada son las de Classic, con l
 
 test('C15 · EN-4: la entrada carga el montaje en diferido, como App carga TemplateApp (los estilos de la plantilla van después que los de Classic)', () => {
   assert.match(APP, /lazy\(\(\) => import\('@\/templates\/TemplateApp'\)/, 'Classic: TemplateApp en diferido');
-  assert.match(ENTRY, /const Atelier2Mount = lazy\(\(\) => import\('\.\/Atelier2Mount'\)\);/);
-  assert.match(ENTRY, /<Suspense fallback=\{<LoadingScreen \/>\}> <Atelier2Mount \/> <\/Suspense>/, 'con la misma pantalla de espera que App');
+  assert.match(ENTRY, /const RecipeMount = lazy\(\(\) => import\('\.\/RecipeMount'\)\);/);
+  assert.match(ENTRY, /<Suspense fallback=\{<LoadingScreen \/>\}> <RecipeMount \/> <\/Suspense>/, 'con la misma pantalla de espera que App');
   // Nada de src/templates entra de forma directa: ni el host, ni la receta, ni sus estilos.
-  const statics = importsOf(read(ENTRY_FILE)).filter((x) => x !== './Atelier2Mount');
+  const statics = importsOf(read(ENTRY_FILE)).filter((x) => x !== './RecipeMount');
   assert.ok(statics.length >= 8, 'leí los imports de la entrada');
   assert.deepEqual(statics.filter((x) => /templates\/|\.css$/.test(x)), [], 'imports directos de la entrada');
-  assert.equal(count(ENTRY, 'Atelier2Mount'), 3, 'el montaje sólo aparece en la carga diferida y en su uso');
-  // El montaje trae primero el host (estilos compartidos) y después la receta (estilos del kit): el orden de TemplateApp.
+  assert.equal(count(ENTRY, 'RecipeMount'), 3, 'el montaje sólo aparece en la carga diferida y en su uso');
+  // El montaje trae el host (estilos compartidos) de forma directa y la receta (estilos del kit) baja después, por el
+  // registro (A.8): el orden de TemplateApp. Ni el montaje ni el catálogo de prueba importan una plantilla de forma directa.
   const order = importsOf(read(MOUNT_FILE));
-  assert.ok(order.indexOf('@/templates/host/RecipeApp') >= 0 && order.indexOf('@/templates/host/RecipeApp') < order.indexOf('@/templates/atelier2/recipe'), 'host antes que la receta');
-  assert.match(MOUNT, /export default function Atelier2Mount\(\)/);
+  assert.ok(order.includes('@/templates/host/RecipeApp'), 'el montaje importa el host');
+  const kitImport = /^\s*import\s[^;]*?from\s+'@\/templates\/(?!host\/|shared\/|registry\/)[^']+'/m;
+  assert.doesNotMatch(stripComments(read(MOUNT_FILE)), kitImport, 'el montaje no importa la receta de forma directa');
+  assert.doesNotMatch(stripComments(read('dev/recipe/devCatalog.ts')), kitImport, 'el catálogo de prueba tampoco');
+  assert.match(norm(read('dev/recipe/devCatalog.ts')), /atelier2: \(\) => import\('@\/templates\/atelier2\/recipe'\)/, 'la receta baja en diferido');
+  assert.match(MOUNT, /const recipe = use\(recipePromise\);/, 'el montaje espera la receta con la pantalla de carga de la entrada');
+  assert.match(MOUNT, /export default function RecipeMount\(\)/);
 });
 
 test('C15 · el host es genérico: no nombra ninguna plantilla', () => {

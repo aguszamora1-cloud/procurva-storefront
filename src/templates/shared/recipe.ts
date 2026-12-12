@@ -34,4 +34,12 @@ export interface Recipe {
    *  - 'host': el host pinta un enlace mínimo debajo de la plantilla.
    */
   privacy: 'footer' | 'host';
+  /**
+   * Secciones propias que la plantilla ofrece al editor (A.8). Sólo las claves:
+   *  - exclusive: existen sólo en esta plantilla y siempre se pintan;
+   *  - optional: el comercio las puede prender o apagar.
+   * Tienen que ser las mismas que declara su entrada del catálogo
+   * (registry/catalog): el registro lo comprueba al cargar la receta.
+   */
+  sections: { exclusive: readonly string[]; optional: readonly string[] };
 }

@@ -19,16 +19,16 @@ import { PaginaEnConstruccion } from '@/pages/PaginaEnConstruccion';
  * lugar de App. Así el arranque (guardas, atribución, canal de vista previa,
  * Clarity) es el mismo código, sin copia, y App.tsx no se toca.
  *
- * Monta Atelier 2 con RecipeApp sobre la tienda del servidor de desarrollo
+ * Monta Atelier 2 con RecipeApp, a través del registro (A.8: ver RecipeMount), sobre la tienda del servidor de desarrollo
  * (VITE_DEV_SLUG). Las pantallas previas (cargando, no encontrada, error, en
  * construcción, código mayorista) son las de Classic, con las mismas
  * condiciones que el Gate de App.tsx.
  *
  * El montaje se carga en diferido, como App.tsx carga TemplateApp: esta entrada
  * no importa nada de `src/templates` de forma directa, para que los estilos de
- * la plantilla entren después que los de Classic (ver Atelier2Mount).
+ * la plantilla entren después que los de Classic (ver RecipeMount).
  */
-const Atelier2Mount = lazy(() => import('./Atelier2Mount'));
+const RecipeMount = lazy(() => import('./RecipeMount'));
 
 function Gate() {
   const { status, pendingStore } = useStoreStatus();
@@ -39,7 +39,7 @@ function Gate() {
   if (status === 'needs-password') return <WholesalePasswordGate />;
   return (
     <Suspense fallback={<LoadingScreen />}>
-      <Atelier2Mount />
+      <RecipeMount />
     </Suspense>
   );
 }

@@ -15,4 +15,6 @@ export const atelier2Recipe: Recipe = {
   // La portada, el listado y la ficha de Atelier 2 anotan sus bloques (useFirstPaintGate): la ruta se retiene como en Classic.
   paint: 'retenido',
   privacy: 'footer',
+  // Atelier 2 no trae secciones propias: pinta las de la tienda.
+  sections: { exclusive: [], optional: [] },
 };

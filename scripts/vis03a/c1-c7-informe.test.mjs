@@ -1,7 +1,8 @@
 /**
  * VIS-03.A · C1 (registro) y C7 (accesibilidad) en modo INFORME (A.1).
  *
- * C1: estado del registro respecto del esquema 4 (`components.recipe`, A.8).
+ * C1: estado del registro de las v1 (storeTemplates.ts). A.8 (D-A8-1) NO lo amplió al esquema 4: las
+ *     plantillas nuevas van a un catálogo aparte (src/templates/registry, contrato C16).
  *     Estricto ya: cada versión del registro tiene su huella en el lock y nada
  *     del registro nombra una receta todavía.
  * C7: qué kits tienen prueba de contraste AA en paletas y reglas de 44 px.
@@ -25,8 +26,8 @@ test('C1 · informe: esquema del registro y recetas', () => {
   const schema = Number((REG.match(/export const STORE_TEMPLATES_SCHEMA = (\d+);/) || [])[1]);
   const kits = (REG.match(/export const APP_KITS = \[([^\]]*)\]/) || [])[1];
   const recipe = /components\.recipe|TemplateRecipeComponent/.test(REG);
-  assert.equal(recipe, false, 'A.1: el registro todavía no nombra recetas (eso es A.8)');
-  report('C1 · registro', table([{ esquema: schema, kits: kits?.replace(/\s+/g, ' '), recetas: recipe ? 'sí' : 'no (A.8)', recetas_dir: files('src/templates/recipes').length ? 'sí' : 'no (A.10)', lock: Object.keys(LOCK).join(', ') }], ['esquema', 'kits', 'recetas', 'recetas_dir', 'lock']));
+  assert.equal(recipe, false, 'el registro de las v1 no nombra recetas: van al catálogo aparte (A.8, D-A8-1, contrato C16)');
+  report('C1 · registro', table([{ esquema: schema, kits: kits?.replace(/\s+/g, ' '), recetas: recipe ? 'sí' : 'no (catálogo aparte, C16)', recetas_dir: files('src/templates/recipes').length ? 'sí' : 'no (A.10)', lock: Object.keys(LOCK).join(', ') }], ['esquema', 'kits', 'recetas', 'recetas_dir', 'lock']));
 });
 
 test('C7 · la prueba de Atelier 2 conserva su cobertura (paletas y 44 px)', () => {

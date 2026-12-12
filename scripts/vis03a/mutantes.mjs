@@ -22,6 +22,13 @@ const jsx = (s, tag, to) => {
   return i < 0 ? s : s.slice(0, i) + to + s.slice(i + tag.length);
 };
 
+// A.8 · C16 · archivos del registro de plantillas.
+const C16 = T('c16-registro.test.mjs');
+const CATALOG = 'src/templates/registry/catalog.ts';
+const RECIPES = 'src/templates/registry/recipes.ts';
+const GATE = 'src/templates/registry/gate.ts';
+const DEV_CATALOG = 'dev/recipe/devCatalog.ts';
+
 /** [nombre, archivo, (texto) => texto mutado, prueba, se espera: 'falla' | 'pasa'] */
 const MUTANTS = [
   ['C9 · un comentario en TemplateApp', 'src/templates/TemplateApp.tsx', (s) => `// vis03a\n${s}`, T('v1-congeladas.test.mjs'), 'falla'],
@@ -240,8 +247,8 @@ export const z = () => sessionStorage.length;
   ['P3.3 · el adaptador de privacidad consulta a Clarity', 'src/templates/shared/usePrivacy.ts', (s) => `import { useClarityDisponible } from '@/lib/clarity/useDisponible';\n${s}\nexport const ud = useClarityDisponible;\n`, T('privacidad.test.mjs'), 'falla'],
   ['C15 · PV-3 · la disponibilidad del aviso pasa a ser opcional', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('privacyAvailable: boolean;', 'privacyAvailable?: boolean;'), T('c15-host.test.mjs'), 'falla'],
   ['C15 · PV-3 · el host ignora la disponibilidad que le entregan', 'src/templates/host/RecipeApp.tsx', (s) => s.replace('<PrivacyAvailableContext.Provider value={privacyAvailable}>', '<PrivacyAvailableContext.Provider value>'), T('c15-host.test.mjs'), 'falla'],
-  ['C15 · PV-3 · la entrada dice siempre que hay aviso', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace('privacyAvailable={privacyAvailable}', 'privacyAvailable'), T('c15-host.test.mjs'), 'falla'],
-  ['C15 · PV-3 · la entrada usa otra condición que el pie de Classic', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace('const privacyAvailable = useClarityDisponible();', 'const privacyAvailable = import.meta.env.DEV;'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PV-3 · la entrada dice siempre que hay aviso', 'dev/recipe/RecipeMount.tsx', (s) => s.replace('privacyAvailable={privacyAvailable}', 'privacyAvailable'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PV-3 · la entrada usa otra condición que el pie de Classic', 'dev/recipe/RecipeMount.tsx', (s) => s.replace('const privacyAvailable = useClarityDisponible();', 'const privacyAvailable = import.meta.env.DEV;'), T('c15-host.test.mjs'), 'falla'],
   ['C15 · PV-3 · el pie muestra el enlace aunque no haya aviso', 'src/templates/atelier2/Chrome.tsx', (s) => s.replace('{privacy && (', '{('), T('c15-host.test.mjs'), 'falla'],
   ['C15 · PV-3 · el enlace del pie no abre nada', 'src/templates/atelier2/Chrome.tsx', (s) => s.replace('onClick={privacy.open}', 'onClick={() => {}}'), T('c15-host.test.mjs'), 'falla'],
   ['C15 · PV-3 · la receta dice «host» y el pie también lo ofrece', 'src/templates/atelier2/recipe.ts', (s) => s.replace("privacy: 'footer'", "privacy: 'host'"), T('c15-host.test.mjs'), 'falla'],
@@ -274,8 +281,8 @@ export const z = () => sessionStorage.length;
   ['C15 · EN-2 · la salvedad deja pasar cualquier RPC', 'dev/recipe/guard.ts', (s) => s.replace('clarity_config_tienda(', '[a-z_]+('), T('c15-host.test.mjs'), 'falla'],
   ['C15 · EN-2 · la salvedad deja pasar cualquier método', 'dev/recipe/guard.ts', (s) => s.replace("method.toUpperCase() === 'POST' && CLARITY_CONFIG.test(url)", 'CLARITY_CONFIG.test(url)'), T('c15-host.test.mjs'), 'falla'],
   ['C15 · EN-2 · la entrada reemplaza la guarda compartida por una propia', 'dev/recipe/guard.ts', (s) => s.replace("installWriteGuard(recipeBlockedRequests, '[recetas]');", ''), T('c15-host.test.mjs'), 'falla'],
-  ['C15 · EN-2 · el montaje como tienda activada se puede pedir por URL', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace('devPreview={!comoTiendaActivada()}', "devPreview={!comoTiendaActivada() && !new URLSearchParams(window.location.search).has('activada')}"), T('c15-host.test.mjs'), 'falla'],
-  ['C15 · EN-2 · la entrada siempre monta la analítica', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace('devPreview={!comoTiendaActivada()}', 'devPreview={false}'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · el montaje como tienda activada se puede pedir por URL', 'dev/recipe/RecipeMount.tsx', (s) => s.replace('devPreview={!comoTiendaActivada()}', "devPreview={!comoTiendaActivada() && !new URLSearchParams(window.location.search).has('activada')}"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-2 · la entrada siempre monta la analítica', 'dev/recipe/RecipeMount.tsx', (s) => s.replace('devPreview={!comoTiendaActivada()}', 'devPreview={false}'), T('c15-host.test.mjs'), 'falla'],
   ['C15 · EN-3 · la entrada saltea la pantalla del código mayorista', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("  if (status === 'needs-password') return <WholesalePasswordGate />;", ''), T('c15-host.test.mjs'), 'falla'],
   ['C15 · EN-5 · la salvedad de Clarity se puede pedir con una cookie', 'dev/recipe/guard.ts', (s) => s.replace('__pcRecipeArnes?.clarity === true;', "__pcRecipeArnes?.clarity === true || document.cookie.includes('arnes');"), T('c15-host.test.mjs'), 'falla'],
   ['C15 · EN-5 · la salvedad de Clarity se puede pedir por variable de entorno', 'dev/recipe/guard.ts', (s) => s.replace('if (arnesPruebaClarity()) {', "if (arnesPruebaClarity() || import.meta.env.VITE_RECIPE_CLARITY === '1') {"), T('c15-host.test.mjs'), 'falla'],
@@ -285,10 +292,12 @@ export const z = () => sessionStorage.length;
   ['C15 · EN-5 · la configuración de recetas define la marca', 'vite.recipe.config.ts', (s) => s.replace('plugins: [recipeEntry()],', "plugins: [recipeEntry()],\n    define: { 'window.__pcRecipeArnes': '({ clarity: true })' },"), T('c15-host.test.mjs'), 'falla'],
   ['C15 · EN-5 · un script compila la entrada de recetas', 'package.json', (s) => s.replace('"dev:recipe": "vite --config vite.recipe.config.ts",', '"dev:recipe": "vite --config vite.recipe.config.ts",\n    "build:recipe": "vite build --config vite.recipe.config.ts",'), T('c15-host.test.mjs'), 'falla'],
   ['C15 · EN-5 · la guarda compartida suma la lectura de Clarity', 'src/lib/writeGuard.ts', (s) => `${s}\n// clarity_config_tienda\n`, T('c15-host.test.mjs'), 'falla'],
-  ['C15 · EN-4 · la entrada importa el montaje de forma directa (estilos antes que los de Classic)', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("const Atelier2Mount = lazy(() => import('./Atelier2Mount'));", "import Atelier2Mount from './Atelier2Mount';"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-4 · la entrada importa el montaje de forma directa (estilos antes que los de Classic)', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("const RecipeMount = lazy(() => import('./RecipeMount'));", "import RecipeMount from './RecipeMount';"), T('c15-host.test.mjs'), 'falla'],
   ['C15 · EN-4 · la entrada importa el host de forma directa', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("import { Suspense, lazy } from 'react';", "import { Suspense, lazy } from 'react';\nimport { RecipeApp } from '@/templates/host/RecipeApp';\nexport const ra = RecipeApp;"), T('c15-host.test.mjs'), 'falla'],
   ['C15 · EN-4 · la entrada importa estilos de una plantilla', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("import { Suspense, lazy } from 'react';", "import { Suspense, lazy } from 'react';\nimport '@/templates/shared/shared.css';"), T('c15-host.test.mjs'), 'falla'],
-  ['C15 · EN-4 · el montaje trae la receta antes que el host', 'dev/recipe/Atelier2Mount.tsx', (s) => s.replace("import { RecipeApp } from '@/templates/host/RecipeApp';", '').replace("import { atelier2Recipe } from '@/templates/atelier2/recipe';", "import { atelier2Recipe } from '@/templates/atelier2/recipe';\nimport { RecipeApp } from '@/templates/host/RecipeApp';"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-4 · el montaje trae la receta de forma directa (sus estilos antes que los compartidos)', 'dev/recipe/RecipeMount.tsx', (s) => s.replace("import { RecipeApp } from '@/templates/host/RecipeApp';", "import { atelier2Recipe } from '@/templates/atelier2/recipe';\nimport { RecipeApp } from '@/templates/host/RecipeApp';\nexport const directa = atelier2Recipe;"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-4 · el catálogo de prueba importa la receta de forma directa', 'dev/recipe/devCatalog.ts', (s) => s.replace("import type { RecipeLoaders } from '@/templates/registry/recipes';", "import type { RecipeLoaders } from '@/templates/registry/recipes';\nimport { atelier2Recipe } from '@/templates/atelier2/recipe';").replace("atelier2: () => import('@/templates/atelier2/recipe').then((m) => m.atelier2Recipe),", 'atelier2: async () => atelier2Recipe,'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · EN-4 · el montaje no espera la receta', 'dev/recipe/RecipeMount.tsx', (s) => s.replace('const recipe = use(recipePromise);', 'const recipe = use(recipePromise.then((r) => r));'), T('c15-host.test.mjs'), 'falla'],
   ['C15 · el host nombra una plantilla', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\nexport const kt = 'a2-ft';\n`, T('c15-host.test.mjs'), 'falla'],
   ['C2 · el host pierde el banner y el manifiesto no se entera', 'src/templates/host/RecipeApp.tsx', (s) => s.replaceAll('PreviewBanner', 'PreviewBann3r'), T('c2-paridad.test.mjs'), 'falla'],
   ['C15 · control: un comentario en el host', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\n// vis03a control\n`, T('c15-host.test.mjs'), 'pasa'],
@@ -300,9 +309,103 @@ export const z = () => sessionStorage.length;
   ['C2 · dato-listo · se declara sin la evidencia del dato', 'scripts/vis03a/paridad.json', (s) => s.replace(/"dato": \{\r?\n\s*"archivo": "src\/templates\/core\/states\/page\.ts",\r?\n\s*"patron": "[^\n]*"\r?\n\s*\},\r?\n/, ''), T('c2-paridad.test.mjs'), 'falla'],
   ['C2 · dato-listo · se usa para dar por cumplida una función que no se pinta', 'scripts/vis03a/paridad.json', (s) => s.replace(/("id": "P21\.powered-by"[\s\S]*?"estado": )"dato-listo"/, '$1"cumple"'), T('c2-paridad.test.mjs'), 'falla'],
   ['C2 · dato-listo · control: un comentario en el pie del núcleo', 'src/templates/core/chrome/footer.ts', (s) => `${s}\n// vis03a control\n`, T('c2-paridad.test.mjs'), 'pasa'],
+  // ── A.8 · C16 · Registro de plantillas ───────────────────────────────────────
+  // RG-1 · validez de cada entrada.
+  ['C16 · RG-1 · el validador acepta una capacidad inventada', CATALOG, (s) => s.replace("out.push(...listErrors('capabilities', raw.capabilities, TEMPLATE_CAPABILITIES, 0));", ''), C16, 'falla'],
+  ['C16 · RG-1 · una sección propia puede pisar una de la tienda', CATALOG, (s) => s.replace('if (oneOf(STORE_SECTIONS, item.key)) out.push(', 'if (false) out.push('), C16, 'falla'],
+  ['C16 · RG-1 · dos secciones propias con la misma clave', CATALOG, (s) => s.replace('if (keys.has(item.key)) out.push(', 'if (false) out.push('), C16, 'falla'],
+  ['C16 · RG-1 · la lista de secciones de la tienda se aparta de lib/homeOrder', CATALOG, (s) => s.replace(/  'social_proof',\r?\n/, ''), C16, 'falla'],
+  ['C16 · RG-1 · la búsqueda deja de mirar la versión', CATALOG, (s) => s.replace('e.id === ref.id && e.version === ref.version && isValidCatalogEntry(e)', 'e.id === ref.id && isValidCatalogEntry(e)'), C16, 'falla'],
+  ['C16 · RG-1 · mayorista sin la capacidad', CATALOG, (s) => s.replace('if (wholesale !== mayorista) out.push(', 'if (false) out.push('), C16, 'falla'],
+  ['C16 · RG-1 · la misma versión dos veces', CATALOG, (s) => s.replace('if (seen.has(name)) out.push(', 'if (false) out.push('), C16, 'falla'],
+  // RG-2 · sin campos de diseño.
+  ['C16 · RG-2 · el validador deja pasar claves de más', CATALOG, (s) => s.replace('for (const k of got) if (!expected.includes(k)) out.push(', 'for (const k of got) if (false) out.push('), C16, 'falla'],
+  ['C16 · RG-2 · la entrada gana un campo de diseño en el tipo', CATALOG, (s) => s.replace('  capabilities: readonly TemplateCapability[];', '  capabilities: readonly TemplateCapability[];\n  layout?: string;'), C16, 'falla'],
+  ['C16 · RG-2 · la entrada gana un campo de diseño en el validador', CATALOG, (s) => s.replace("const ENTRY_KEYS = ['capabilities',", "const ENTRY_KEYS = ['layout', 'capabilities',"), C16, 'falla'],
+  ['C16 · RG-2 · una sección gana un campo de diseño', CATALOG, (s) => s.replace("const SECTION_KEYS = ['key', 'label'];", "const SECTION_KEYS = ['columns', 'key', 'label'];"), C16, 'falla'],
+  // RG-3 · vacío en A.8 y registro de las v1 intacto.
+  ['C16 · RG-3 · se registra una plantilla en el catálogo de la tienda', CATALOG, (s) => s.replace('export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [];', "export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [{ id: 'atelier-dos', version: 1, status: 'piloto', stores: ['retail'], capabilities: [], sections: { exclusive: [], optional: [], shared: ['hero'] }, identity: { name: 'A', description: 'B', family: 'C', thumb: { paper: '#ffffff', ink: '#111111', accent: '#111111', line: '#dddddd', face: 'sans', dark: false } }, recipe: 'atelier2' }];"), C16, 'falla'],
+  ['C16 · RG-3 · se registra una receta en la tabla de la tienda', RECIPES, (s) => s.replace('export const RECIPE_LOADERS: RecipeLoaders = {};', "export const RECIPE_LOADERS: RecipeLoaders = { atelier2: () => import('../atelier2/recipe').then((m) => m.atelier2Recipe) };"), C16, 'falla'],
+  ['C16 · RG-3 · aparece una huella en el lock del catálogo', 'scripts/template-catalog.lock.json', (s) => s.replace('"versions": {}', '"versions": { "atelier-dos@1": "00" }'), C16, 'falla'],
+  ['C16 · RG-3 · cambia el registro de las v1', 'src/lib/storeTemplates.ts', (s) => `${s}\n// vis03a\n`, C16, 'falla'],
+  ['C16 · RG-3 · cambia la decisión de las v1', 'src/lib/templateApp.ts', (s) => `${s}\n// vis03a\n`, C16, 'falla'],
+  ['C16 · RG-3 · el host de recetas se conecta al registro', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\n// vis03a\n`, C16, 'falla'],
+  // RG-4 · versión publicada inmutable.
+  ['C16 · RG-4 · el estado entra a la huella', CATALOG, (s) => s.replace('    id: entry.id,', '    id: entry.id,\n    status: entry.status,'), C16, 'falla'],
+  ['C16 · RG-4 · la receta sale de la huella', CATALOG, (s) => s.replace('    recipe: entry.recipe,', ''), C16, 'falla'],
+  ['C16 · RG-4 · las capacidades salen de la huella', CATALOG, (s) => s.replace('    capabilities: [...entry.capabilities].sort(),', ''), C16, 'falla'],
+  ['C16 · RG-4 · el orden de una lista cambia la huella', CATALOG, (s) => s.replace('shared: [...entry.sections.shared].sort(),', 'shared: [...entry.sections.shared],'), C16, 'falla'],
+  ['C16 · RG-4 · el valor inicial de una opcional sale de la huella', CATALOG, (s) => s.replace('.map((s) => ({ key: s.key, default: s.default })),', '.map((s) => ({ key: s.key })),'), C16, 'falla'],
+  // RG-5 · capacidades ↔ matriz de paridad.
+  ['C16 · RG-5 · se inventa una capacidad', CATALOG, (s) => s.replace(/  'mayorista',(\r?\n)\] as const;/, "  'mayorista',$1  'resenas',$1] as const;"), C16, 'falla'],
+  ['C16 · RG-5 · se quita una capacidad de la lista', CATALOG, (s) => s.replace(/  'probador',\r?\n/, ''), C16, 'falla'],
+  ['C16 · RG-5 · la matriz deja de tener una capacidad', 'scripts/vis03a/paridad.json', (s) => s.replace(/("id": "P17\.reels"[\s\S]*?"cat": )"C"/, '$1"L"'), C16, 'falla'],
+  ['C16 · RG-5 · la entrada de prueba declara algo que Atelier 2 no cumple', DEV_CATALOG, (s) => s.replace("capabilities: ['clarity', ", "capabilities: ['trust-badges', 'clarity', "), C16, 'falla'],
+  ['C16 · RG-5 · la entrada de prueba calla algo que Atelier 2 cumple', DEV_CATALOG, (s) => s.replace("'probador', 'reels'],", "'probador'],"), C16, 'falla'],
+  // RG-6 · compatibilidad calculada.
+  ['C16 · RG-6 · la tienda usa algo no declarado y se monta igual', GATE, (s) => s.replace("if (missing.length) return { mount: false, block: 'capacidad', missing };", ''), C16, 'falla'],
+  ['C16 · RG-6 · lo que no se leyó cuenta como no usado', GATE, (s) => s.replace("return v === 'usa' || v === 'no-usa' || v === 'leyendo' ? v : 'sin-verificar';", "return v === 'usa' || v === 'no-usa' || v === 'leyendo' ? v : 'no-usa';"), C16, 'falla'],
+  ['C16 · RG-6 · no mira el tipo de tienda', GATE, (s) => s.replace('if (!(entry.stores as readonly string[]).includes(String(usage.storeType))) return', 'if (false) return'), C16, 'falla'],
+  ['C16 · RG-6 · monta mientras todavía se está leyendo', GATE, (s) => s.replace("if (undeclared.some((c) => state(c) === 'leyendo')) return { mount: false, block: 'verificando', missing: [] };", ''), C16, 'falla'],
+  ['C16 · RG-6 · monta con una lectura fallida', GATE, (s) => s.replace("if (undeclared.some((c) => state(c) === 'sin-verificar')) return { mount: false, block: 'sin-verificar', missing: [] };", ''), C16, 'falla'],
+  ['C16 · RG-6 · exige leer también lo que la plantilla declara', GATE, (s) => s.replace('const undeclared = TEMPLATE_CAPABILITIES.filter((c) => !entry.capabilities.includes(c));', 'const undeclared = [...TEMPLATE_CAPABILITIES];'), C16, 'falla'],
+  ['C16 · RG-6 · acepta una entrada inválida', GATE, (s) => s.replace("if (!isValidCatalogEntry(entry)) return { mount: false, block: 'entrada-invalida', missing: [] };", ''), C16, 'falla'],
+  ['C16 · RG-6 · outfits con otro criterio que lib/templateApp (superficie del inicio)', GATE, (s) => s.replace('sections: { outfits: i.outfitsSection !== false },', 'sections: { outfits: i.outfitsSection === true },'), C16, 'falla'],
+  ['C16 · RG-6 · outfits con otro criterio que lib/templateApp (lectura pendiente)', GATE, (s) => s.replace("if (i.outfits === 'sin-leer' || i.outfits === 'leyendo') return 'leyendo';", "if (i.outfits === 'leyendo') return 'leyendo';"), C16, 'falla'],
+  ['C16 · RG-6 · un tipo de tienda desconocido cuenta como minorista', GATE, (s) => s.replace("return storeType === 'retail' ? 'no-usa' : storeType === 'wholesale' ? 'usa' : 'sin-verificar';", "return storeType === 'wholesale' ? 'usa' : 'no-usa';").replace('if (!(entry.stores as readonly string[]).includes(String(usage.storeType))) return', "if (usage.storeType === 'wholesale' && !(entry.stores as readonly string[]).includes('wholesale')) return"), C16, 'falla'],
+  ['C16 · RG-6 · control: un comentario en la compatibilidad', GATE, (s) => `${s}\n// vis03a control\n`, C16, 'pasa'],
+  // RG-7 · aislamiento.
+  ['C16 · RG-7 · Classic importa el catálogo', 'src/components/Footer.tsx', (s) => `import { TEMPLATE_CATALOG } from '@/templates/registry/catalog';\n${s}\nexport const rg = TEMPLATE_CATALOG;\n`, C16, 'falla'],
+  ['C16 · RG-7 · el núcleo importa el registro', 'src/templates/core/palette/colors.ts', (s) => `import '../../registry/catalog';\n${s}`, C16, 'falla'],
+  ['C16 · RG-7 · un kit importa el registro', 'src/templates/atelier2/facts.ts', (s) => `import { TEMPLATE_CATALOG } from '../registry/catalog';\n${s}\nexport const rg = TEMPLATE_CATALOG;\n`, C16, 'falla'],
+  ['C16 · RG-7 · el catálogo importa algo', CATALOG, (s) => `import type { Recipe } from '../shared/recipe';\n${s}\nexport type Rx = Recipe;\n`, C16, 'falla'],
+  ['C16 · RG-7 · la tabla importa una receta de forma directa', RECIPES, (s) => `import { atelier2Recipe } from '../atelier2/recipe';\n${s}\nexport const directa = atelier2Recipe;\n`, C16, 'falla'],
+  ['C16 · RG-7 · la compatibilidad usa React', GATE, (s) => `import { useMemo } from 'react';\n${s}\nexport const um = useMemo;\n`, C16, 'falla'],
+  ['C16 · RG-7 · el registro gana un archivo de estilos', CATALOG, (s) => `import './registry.css';\n${s}`, C16, 'falla'],
+  // RG-8 · entrada ↔ receta.
+  ['C16 · RG-8 · la receta de prueba queda con otro nombre', DEV_CATALOG, (s) => s.replace('atelier2: () => import(', 'atelierdos: () => import('), C16, 'falla'],
+  ['C16 · RG-8 · la entrada de prueba apunta a otra receta', DEV_CATALOG, (s) => s.replace("recipe: 'atelier2',", "recipe: 'atelier',"), C16, 'falla'],
+  ['C16 · RG-8 · el nombre no coincide con la carpeta que baja', DEV_CATALOG, (s) => s.replace("import('@/templates/atelier2/recipe').then((m) => m.atelier2Recipe)", "import('@/templates/atelier2/recipe' as string).then((m) => m.atelier2Recipe)"), C16, 'falla'],
+  ['C16 · RG-8 · un nombre heredado de Object resuelve como receta', RECIPES, (s) => s.replace('if (!entry || !Object.prototype.hasOwnProperty.call(loaders, entry.recipe)) return null;', 'if (!entry) return null;'), C16, 'falla'],
+  ['C16 · RG-8 · resuelve sin mirar el catálogo', RECIPES, (s) => s.replace('const entry = findCatalogEntry(ref, catalog);', 'const entry = catalog[0] ?? null;'), C16, 'falla'],
+  // RG-9 · secciones declaradas = secciones de la receta.
+  ['C16 · RG-9 · la receta se monta aunque no coincida', RECIPES, (s) => s.replace('if (diff.length) throw new Error(', 'if (false) throw new Error('), C16, 'falla'],
+  ['C16 · RG-9 · no compara las secciones opcionales', RECIPES, (s) => s.replace('if (keys(declared.optional) !== keys(recipe.sections.optional)) out.push(', 'if (false) out.push('), C16, 'falla'],
+  ['C16 · RG-9 · no compara las secciones exclusivas', RECIPES, (s) => s.replace('if (keys(declared.exclusive) !== keys(recipe.sections.exclusive)) out.push(', 'if (false) out.push('), C16, 'falla'],
+  ['C16 · RG-9 · Atelier 2 ofrece una sección que el catálogo no declara', 'src/templates/atelier2/recipe.ts', (s) => s.replace('sections: { exclusive: [], optional: [] },', "sections: { exclusive: ['lookbook'], optional: [] },"), C16, 'falla'],
+  ['C16 · RG-9 · la entrada de prueba declara una sección que Atelier 2 no ofrece', DEV_CATALOG, (s) => s.replace('      optional: [],', "      optional: [{ key: 'manifiesto', label: 'Manifiesto', default: true }],"), C16, 'falla'],
+  ['C16 · RG-9 · la entrada de prueba dice pintar outfits', DEV_CATALOG, (s) => s.replace("shared: ['hero', ", "shared: ['outfits', 'hero', "), C16, 'falla'],
+  ['C16 · RG-9 · las secciones de la receta pasan a ser optativas', 'src/templates/shared/recipe.ts', (s) => s.replace('  sections: { exclusive: readonly string[]; optional: readonly string[] };', '  sections?: { exclusive: readonly string[]; optional: readonly string[] };'), C16, 'falla'],
+  // RG-10 · espejo.
+  ['C16 · RG-10 · el catálogo usa TypeScript que hay que compilar', CATALOG, (s) => `${s}\nexport enum Rara { A }\n`, C16, 'falla'],
+  ['C16 · RG-10 · el chequeo de espejo mira otro archivo', 'scripts/check-template-catalog-mirror.mjs', (s) => s.replace("'components/catalog/editor/templateCatalog.ts'", "'components/catalog/editor/storeTemplates.ts'"), C16, 'falla'],
+  // RG-11 · estados.
+  ['C16 · RG-11 · una retirada se puede elegir', CATALOG, (s) => s.replace("if (entry.status === 'piloto') return viewer.esPiloto === true;", "if (entry.status === 'piloto') return viewer.esPiloto === true;\n  if (entry.status === 'retirada') return true;"), C16, 'falla'],
+  ['C16 · RG-11 · una piloto se ofrece a todos', CATALOG, (s) => s.replace("return isValidCatalogEntry(entry) && entry.status === 'disponible';", "return isValidCatalogEntry(entry) && entry.status !== 'retirada';"), C16, 'falla'],
+  ['C16 · RG-11 · cualquier empresa elige una piloto', CATALOG, (s) => s.replace("if (entry.status === 'piloto') return viewer.esPiloto === true;", "if (entry.status === 'piloto') return true;"), C16, 'falla'],
+  ['C16 · RG-11 · quien tiene una retirada deja de verla', CATALOG, (s) => s.replace("if (sameRef(viewer.actual, entry)) return 'en-uso';", ''), C16, 'falla'],
+  ['C16 · RG-11 · tener otra versión cuenta como en uso', CATALOG, (s) => s.replace('!!a && a.id === e.id && a.version === e.version;', '!!a && a.id === e.id;'), C16, 'falla'],
+  ['C16 · RG-11 · una entrada inválida se ofrece', CATALOG, (s) => s.replace("return isValidCatalogEntry(entry) && entry.status === 'disponible';", "return entry.status === 'disponible';"), C16, 'falla'],
+  ['C16 · RG-11 · la entrada de prueba pasa a disponible', DEV_CATALOG, (s) => s.replace("status: 'piloto',", "status: 'disponible',"), C16, 'falla'],
+  // RG-12 · sin escrituras ni servidor.
+  ['C16 · RG-12 · el registro llama al servidor', GATE, (s) => `${s}\nexport const srv = (c: { rpc: (n: string) => unknown }) => c.rpc('storefront_template_apply');\n`, C16, 'falla'],
+  ['C16 · RG-12 · el montaje de desarrollo guarda la plantilla', 'dev/recipe/RecipeMount.tsx', (s) => `${s}\nexport const g = () => localStorage.setItem('tpl', '1');\n`, C16, 'falla'],
+  ['C16 · RG-12 · la tabla de recetas pide algo por red', RECIPES, (s) => `${s}\nexport const red = () => fetch('/x');\n`, C16, 'falla'],
+  ['C16 · RG-12 · la entrada deja de instalar la guarda primero', 'dev/recipe/RecipeDevApp.tsx', (s) => s.replace("import './guard';", '').replace("import { Suspense, lazy } from 'react';", "import { Suspense, lazy } from 'react';\nimport './guard';"), C16, 'falla'],
+  // RG-13 · borradores fuera de src/.
+  ['C16 · RG-13 · la entrada de prueba aparece en la tienda', 'src/templates/shared/recipe.ts', (s) => `${s}\nexport const borrador = 'atelier-2';\n`, C16, 'falla'],
+  ['C16 · RG-13 · la tienda nombra el catálogo de prueba', 'src/templates/atelier2/recipe.ts', (s) => `${s}\n// usar con DEV_CATALOG\n`, C16, 'falla'],
+  ['C16 · RG-13 · el montaje saltea el registro', 'dev/recipe/RecipeMount.tsx', (s) => s.replace('const registered = resolveRecipe(DEV_RECIPE_REF, DEV_CATALOG, DEV_RECIPE_LOADERS);', 'const registered = { load: DEV_RECIPE_LOADERS.atelier2 };'), C16, 'falla'],
+  ['C16 · RG-13 · otra plantilla entra al catálogo de prueba', DEV_CATALOG, (s) => s.replace("    recipe: 'atelier2',\n  },", "    recipe: 'atelier2',\n  },\n  { id: 'mostrador', version: 1, status: 'piloto', stores: ['retail'], capabilities: [], sections: { exclusive: [], optional: [], shared: [] }, identity: { name: 'M', description: 'M', family: 'M', thumb: { paper: '#ffffff', ink: '#111111', accent: '#111111', line: '#dddddd', face: 'sans', dark: false } }, recipe: 'atelier2' },").replace("    recipe: 'atelier2',\r\n  },", "    recipe: 'atelier2',\r\n  },\r\n  { id: 'mostrador', version: 1, status: 'piloto', stores: ['retail'], capabilities: [], sections: { exclusive: [], optional: [], shared: [] }, identity: { name: 'M', description: 'M', family: 'M', thumb: { paper: '#ffffff', ink: '#111111', accent: '#111111', line: '#dddddd', face: 'sans', dark: false } }, recipe: 'atelier2' },"), C16, 'falla'],
+  ['C16 · control: un comentario en la tabla de recetas', RECIPES, (s) => `${s}\n// vis03a control\n`, C16, 'pasa'],
+  ['C16 · control: un comentario en el catálogo de prueba', DEV_CATALOG, (s) => `${s}\n// vis03a control\n`, C16, 'pasa'],
+  ['C16 · control: un comentario en el montaje de desarrollo', 'dev/recipe/RecipeMount.tsx', (s) => `${s}\n// vis03a control\n`, C16, 'pasa'],
+  // RG-10 con el ERP al alcance (PROCURVA2_DIR): un cambio en el canónico sin copiar al espejo.
+  ...(process.env.PROCURVA2_DIR ? [['C16 · RG-10 · el catálogo cambia y el espejo del ERP no', CATALOG, (s) => `${s}\n// vis03a\n`, C16, 'falla']] : [['C16 · control: sin el ERP al alcance, un comentario en el catálogo', CATALOG, (s) => `${s}\n// vis03a control\n`, C16, 'pasa']]),
 ];
 const BUILD_MUTANTS = [
   ['C8 · cambia un texto de Classic (pie)', 'src/components/Footer.tsx', (s) => s.replace('Preferencias de privacidad', 'Preferencias de privacidad.'), 'node scripts/vis03a/classic-bundle.mjs', 'falla'],
+  ['C8 · cambia sólo el registro de plantillas (A.8: no entra al build)', 'src/templates/registry/catalog.ts', (s) => `${s}\nexport const VIS03A_SOLO_REGISTRO = 1;\n`, 'node scripts/vis03a/classic-bundle.mjs', 'pasa'],
   ['C8 · cambia sólo código de plantillas (no puede tocar el build apagado)', 'src/templates/shared/storeFacts.ts', (s) => `${s}\nexport const VIS03A_SOLO_PLANTILLAS = 1;\n`, 'node scripts/vis03a/classic-bundle.mjs', 'pasa'],
 ];
 
@@ -312,9 +415,12 @@ function run(cmd) {
   return { ok: r.status === 0, out: `${r.stdout}\n${r.stderr}` };
 }
 
-const before = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'package.json']);
+const before = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'package.json', 'scripts/template-catalog.lock.json', 'scripts/check-template-catalog-mirror.mjs', 'scripts/vis03a/paridad.json']);
 const rows = [];
-for (const [name, file, mutate, test, expect] of [...MUTANTS, ...(withBuild ? BUILD_MUTANTS : [])]) {
+// --solo <texto>: corre sólo los mutantes cuyo nombre contiene el texto (para iterar; el cierre de una etapa los corre todos).
+const soloAt = process.argv.indexOf('--solo');
+const solo = soloAt > 0 ? process.argv[soloAt + 1] : null;
+for (const [name, file, mutate, test, expect] of [...MUTANTS, ...(withBuild ? BUILD_MUTANTS : [])].filter(([n]) => !solo || n.includes(solo))) {
   const abs = resolve(repoRoot, file);
   const original = readFileSync(abs);
   const mutated = mutate(original.toString('utf8'));
@@ -331,8 +437,10 @@ for (const [name, file, mutate, test, expect] of [...MUTANTS, ...(withBuild ? BU
   }
   const got = res.ok ? 'pasa' : 'falla';
   rows.push([name, got === expect ? `OK (${got}, se esperaba ${expect})` : `MAL (${got}, se esperaba ${expect})`]);
+  // Un MAL sin salida no se puede diagnosticar después: se deja el final de lo que imprimió la prueba.
+  if (got !== expect) console.error(`── salida de «${name}» ──\n${res.out.split('\n').slice(-40).join('\n')}`);
 }
-const after = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'package.json']);
+const after = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'package.json', 'scripts/template-catalog.lock.json', 'scripts/check-template-catalog-mirror.mjs', 'scripts/vis03a/paridad.json']);
 for (const [n, r] of rows) console.log(`${r.startsWith('OK') ? '✔' : '✖'} ${n}: ${r}`);
 console.log(after === before ? 'Árbol restaurado: igual que antes de los mutantes.' : `ATENCIÓN: el árbol quedó distinto:\n${after}`);
 const bad = rows.filter(([, r]) => !r.startsWith('OK')).length;
