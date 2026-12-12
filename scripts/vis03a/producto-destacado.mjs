@@ -25,6 +25,8 @@
  *   7. Contraste de cada texto de la sección contra su fondo (4,5:1; 3:1 en texto grande), con la opacidad aplicada.
  *   8. Tamaño de los controles táctiles (44 px) en celular: se informa como AVISO (el componente es de Classic).
  *   9. Sin errores de la página.
+ *  10. Compra encadenada: en esa ficha, primer color y talle libres y agregar; misma línea de carrito y mismos
+ *      eventos del píxel (ViewContent, AddToCart) que Classic. Sólo toca el carrito del navegador de la prueba.
  * Sale con código 1 si hay alguna FALLA.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -200,6 +202,17 @@ try {
       const page = await ctx.newPage();
       const errors = [];
       page.on('pageerror', (e) => errors.push(String(e.message).slice(0, 160)));
+      if (process.env.VIS03A_DEBUG) {
+        const t0 = Date.now();
+        const log = (s) => console.error(`  dbg [${donde}] ${String(Date.now() - t0).padStart(6)} ms ${s}`);
+        const corto = (u) => { const x = new URL(u); return `${x.hostname === 'localhost' ? '' : x.hostname}${x.pathname}${x.search.slice(0, 80)}`; };
+        const interesa = (u) => /supabase\.co/.test(u) || /\/producto\//.test(u);
+        page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') log(`consola ${m.type()}: ${m.text().slice(0, 240)}`); });
+        page.on('framenavigated', (f) => { if (f === page.mainFrame()) log(`navegación → ${corto(f.url())}`); });
+        page.on('request', (q) => { if (interesa(q.url())) log(`pide ${q.method()} ${corto(q.url())}`); });
+        page.on('requestfinished', async (q) => { if (interesa(q.url())) log(`llegó ${(await q.response())?.status()} ${corto(q.url())}`); });
+        page.on('requestfailed', (q) => { if (!/\.(png|jpe?g|webp|avif|woff2?)(\?|$)/.test(q.url())) log(`FALLÓ ${q.method()} ${corto(q.url())} ${q.failure()?.errorText}`); });
+      }
       try {
         await openHome(page, base);
       } catch (e) {
@@ -225,19 +238,60 @@ try {
       const expected = second ? second.hrefs.at(-1) : first.hrefs.at(-1);
       let nav = { ok: false, url: '' };
       if (await buy.count()) {
+        const tClick = Date.now();
         await buy.click();
         await page.waitForURL(/\/producto\//, { timeout: 15000 }).catch(() => {});
         await page.waitForLoadState('networkidle', { timeout: 15000 }).catch(() => {});
         const url = new URL(page.url());
         // El título de la ficha no es el mismo elemento en cada diseño: se busca el NOMBRE del producto en un encabezado.
         const wanted = (second ? second.name : first.name) || '';
-        const h1 = await page.locator('h1, h2').filter({ hasText: wanted }).first().innerText({ timeout: 15000 }).catch(() => '');
+        // La ficha se monta OCULTA hasta que abre la compuerta de pintado de Classic (RouteGate, `invisible`): el título
+        // cuenta cuando se ve, no cuando está en el DOM. Leerlo apenas cambia la URL daba una ficha «en blanco» (H0.3).
+        const titulo = page.locator('h1, h2').filter({ hasText: wanted }).first();
+        await titulo.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+        const msVisible = Date.now() - tClick;
+        const h1 = (await titulo.isVisible().catch(() => false)) ? await titulo.innerText().catch(() => '') : '';
         const tpl = await page.evaluate(() => document.documentElement.dataset.tplPreview || '');
         const visto = h1 ? '' : await page.evaluate(() => [...document.querySelectorAll('h1,h2')].slice(0, 4).map((h) => h.tagName + ':' + h.innerText.trim().slice(0, 40)).join(' | ') + ' · ' + document.body.innerText.split(/\s+/).join(' ').slice(0, 200));
+        if (!h1 && process.env.VIS03A_DEBUG) {
+          // Qué oculta el título: de cada ancestro, lo que lo saca de la vista.
+          const cadena = await page.evaluate((w) => {
+            const h = [...document.querySelectorAll('h1, h2')].find((x) => (x.textContent || '').includes(w));
+            if (!h) return `no hay ningún h1/h2 con «${w}» en el DOM`;
+            const out = [];
+            for (let n = h; n && n !== document.documentElement; n = n.parentElement) {
+              const cs = getComputedStyle(n);
+              const r = n.getBoundingClientRect();
+              out.push(`${n.tagName.toLowerCase()}${n.id ? `#${n.id}` : ''}.${String(n.className).split(' ').slice(0, 3).join('.')} display=${cs.display} visibility=${cs.visibility} opacity=${cs.opacity} ${Math.round(r.width)}×${Math.round(r.height)}${n.hasAttribute('hidden') ? ' [hidden]' : ''}${n.getAttribute('aria-hidden') ? ' [aria-hidden]' : ''}`);
+            }
+            return out.join('\n      ');
+          }, wanted);
+          console.error(`  dbg [${donde}] título oculto:\n      ${cadena}`);
+        }
         if (!h1 && OUT) await page.screenshot({ path: resolve(OUT, `${lado}-${vp.id}-ficha-sin-titulo.png`) }).catch(() => {});
-        nav = { ok: url.pathname === expected, url: url.pathname, h1: h1.trim(), visto, tpl, cart: await page.evaluate(() => localStorage.getItem('procurva_storefront_cart_v1') || '') };
+        nav = { ok: url.pathname === expected, url: url.pathname, ms: msVisible, h1: h1.trim(), visto, tpl, cart: await page.evaluate(() => localStorage.getItem('procurva_storefront_cart_v1') || '') };
       }
-      lados[lado] = { first, second, nav, errors };
+      // 10. Compra encadenada (H0.3): en la ficha a la que llevó «Comprar», primer color libre, primer talle libre y agregar.
+      //     La misma regla en los dos lados; se compara lo que queda en el carrito y lo que recibió el píxel.
+      let compra = null;
+      if (nav.h1) {
+        try {
+          const tpl = lado === 'plantilla';
+          const libre = (sel) => page.locator(sel).filter({ hasNot: page.locator('input:disabled') });
+          const color = tpl ? page.locator('.a2-pdp button[aria-pressed]:not([aria-label^="Talle"]):not([disabled]):not([aria-label*="sin stock"])').first() : libre('[role="radiogroup"][aria-label="Color"] label').first();
+          const elegido = { color: null, talle: null };
+          if (await color.count()) { elegido.color = tpl ? await color.getAttribute('aria-label') : await color.getAttribute('title'); await color.click(); await page.waitForTimeout(200); }
+          const talle = tpl ? page.locator('.a2-pdp button[aria-label^="Talle "]:not([disabled]):not([aria-label*="sin stock"])').first() : libre('[role="radiogroup"][aria-label="Talle"] label').first();
+          if (await talle.count()) { elegido.talle = tpl ? (await talle.getAttribute('aria-label')).replace(/^Talle /, '') : await talle.getAttribute('title'); await talle.click(); await page.waitForTimeout(200); }
+          await page.getByRole('button', { name: tpl ? 'Agregar a la bolsa' : 'AGREGAR AL CARRITO' }).locator('visible=true').first().click({ timeout: 10000 });
+          await page.waitForTimeout(700);
+          const out = await page.evaluate(() => ({ cart: JSON.parse(localStorage.getItem('procurva_storefront_cart_v1') || '[]'), fbq: window.__pdFbq || [] }));
+          compra = { elegido, cart: out.cart, events: out.fbq.filter((c) => c[0] === 'track' && ['ViewContent', 'AddToCart'].includes(c[1])).map((c) => ({ evento: c[1], params: c[2] })) };
+        } catch (e) {
+          compra = { error: String(e.message).split('\n')[0].slice(0, 200) };
+        }
+      }
+      lados[lado] = { first, second, nav, compra, errors };
       await ctx.close();
     }
     const c = lados.classic;
@@ -252,9 +306,24 @@ try {
     if (c.second && p.second) {
       add(donde, '3 carrusel: segundo producto igual que Classic', p.second.text === c.second.text && p.second.name !== p.first.name ? 'OK' : 'FALLA', `«${p.first.name}» → «${p.second.name}»${p.second.text === c.second.text ? '' : ` (Classic «${c.second.text.slice(0, 80)}»)`}`);
     } else add(donde, '3 carrusel: segundo producto', 'FALLA', 'no se pudo pasar al segundo producto');
-    add(donde, '4 «Comprar» lleva a la ficha del producto, con la plantilla montada', p.nav.ok && p.nav.url === c.nav.url && p.nav.h1 && c.nav.h1 && p.nav.tpl ? 'OK' : 'FALLA', `${p.nav.url} · título «${p.nav.h1}» (Classic «${c.nav.h1}») · plantilla «${p.nav.tpl}»${p.nav.visto ? ` · en pantalla: ${p.nav.visto}` : ''}`);
+    add(donde, '4 «Comprar» lleva a la ficha del producto, con la plantilla montada', p.nav.ok && p.nav.url === c.nav.url && p.nav.h1 && p.nav.h1 === c.nav.h1 && p.nav.tpl ? 'OK' : 'FALLA', `${p.nav.url} · título «${p.nav.h1}» (Classic «${c.nav.h1}») · plantilla «${p.nav.tpl}» · visible a los ${p.nav.ms} ms (Classic ${c.nav.ms} ms)${p.nav.visto ? ` · en pantalla: ${p.nav.visto}` : ''}`);
+    // La compuerta de pintado retiene la ficha hasta 1,5 s en una navegación interna: más que eso, sobre lo que tarda Classic, se avisa.
+    add(donde, '4 la ficha se ve sin demora de más', p.nav.ms <= c.nav.ms + 2000 ? 'OK' : 'AVISO', `${p.nav.ms} ms contra ${c.nav.ms} ms de Classic`);
     const last = p.second || p.first;
     add(donde, '5 no toca el carrito ni dispara eventos de compra', last.cart === p.first.cart && p.nav.cart === p.first.cart && last.events === 0 ? 'OK' : 'FALLA', `carrito ${p.first.cart.length} B → ${String(p.nav.cart ?? '').length} B, eventos ${last.events}`);
+    {
+      const j = (x) => JSON.stringify(x);
+      const pc = p.compra;
+      const cc = c.compra;
+      if (!pc || !cc || pc.error || cc.error) add(donde, '10 compra encadenada desde la ficha', 'FALLA', `plantilla: ${pc?.error || (pc ? 'ok' : 'sin ficha')} · Classic: ${cc?.error || (cc ? 'ok' : 'sin ficha')}`);
+      else {
+        const linea = pc.cart[0] || {};
+        const mismaLinea = pc.cart.length === 1 && j(pc.cart) === j(cc.cart);
+        add(donde, '10 compra encadenada: misma línea de carrito que Classic', mismaLinea ? 'OK' : 'FALLA', mismaLinea ? `${linea.name || ''} · ${linea.color || 'sin color'} · ${linea.size || 'sin talle'} · $${linea.unit_price} × ${linea.qty}` : `plantilla ${j(pc.elegido)} ${j(pc.cart).slice(0, 300)} / Classic ${j(cc.elegido)} ${j(cc.cart).slice(0, 300)}`);
+        const mismosEventos = pc.events.length >= 2 && j(pc.events) === j(cc.events);
+        add(donde, '10 compra encadenada: mismos eventos del píxel que Classic', mismosEventos ? 'OK' : 'FALLA', mismosEventos ? pc.events.map((e) => e.evento).join(', ') : `plantilla ${j(pc.events).slice(0, 300)} / Classic ${j(cc.events).slice(0, 300)}`);
+      }
+    }
     add(donde, '6 sin desborde horizontal', p.first.overflow <= 0 && p.first.secOverflow <= 0 && last.overflow <= 0 ? 'OK' : 'FALLA', `página ${p.first.overflow}px, sección ${p.first.secOverflow}px`);
     const low = (snap) => snap.texts.filter((t) => !t.tachado && t.ratio < (t.grande ? 3 : 4.5));
     const lowP = [...low(p.first), ...(p.second ? low(p.second) : [])];

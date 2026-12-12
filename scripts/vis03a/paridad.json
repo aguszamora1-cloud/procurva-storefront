@@ -363,8 +363,8 @@
         "patron": "CustomFeaturedProductSection"
       },
       "atelier2": {
-        "estado": "parcial",
-        "nota": "H0.2/A.8: llegó con main (PR #50 a #55). En las plantillas la pinta el componente de Classic, por shared/StoreContent → customSectionNode, igual que las demás secciones propias. Falta la prueba real en navegador (talle, color, agregar al carrito, eventos y contraste dentro de Atelier 2): scripts/vis03a/producto-destacado.mjs, pendiente de correr antes de A.9. Hasta entonces no se da por cumplida",
+        "estado": "cumple",
+        "nota": "H0.2/A.8: llegó con main (PR #50 a #55). En las plantillas la pinta el componente de Classic, por shared/StoreContent → customSectionNode, igual que las demás secciones propias. H0.3 (12/12): recorrido completo verificado en navegador con scripts/vis03a/producto-destacado.mjs, en dos tiendas, escritorio y celular, Classic contra el montaje por registro: sección una vez, mismo texto, enlaces y foto, carrusel, «Comprar» lleva a la ficha (visible), color, talle, misma línea de carrito y mismos eventos del píxel (ViewContent, AddToCart), sin desborde y contraste suficiente. Queda un aviso que también tiene Classic: los puntos del carrusel miden menos de 44 px en celular (es su componente)",
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "customSectionNode[(]",

@@ -20,7 +20,8 @@
  *   3. Modificado desde el pie: el aviso reabre con la elección actual.
  *   4. Revocado: se corta, se recarga y el documento nuevo no pide Clarity.
  *   5. Rechazado de entrada: nunca se pide.
- *   6. Rutas y parámetros excluidos: no se pide aunque esté aceptado.
+ *   6. Rutas y parámetros excluidos: no se pide aunque esté aceptado. Cada pedido se atribuye a su documento (CDP);
+ *      6z es el control: en una ruta no excluida el documento nuevo sí lo pide y el arnés lo ve (H0.3).
  *   7. Host sin Clarity: ni aviso, ni enlace, ni el código del aviso.
  *   7c. Sin arnés, la salvedad de Clarity no se prende por URL, almacenamiento, cookie ni marca tardía (H0.2).
  *   8. Vista previa: banner del onboarding, sin Clarity, sin analítica y sin escrituras.
@@ -68,7 +69,7 @@ const igual = (a, b, m) => { if (a !== b) throw new Error(`${m}: ${JSON.stringif
  */
 async function contexto(browser, { clarity = true, activada = false, movil = false, marca = true } = {}) {
   const ctx = await browser.newContext(movil ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: 'es-AR' } : { viewport: { width: 1440, height: 900 }, locale: 'es-AR' });
-  const red = { tag: [], clarityOtros: [], terceros: [], escrituras: [], consultas: 0, gestor: 0, cortadasPorGuarda: [] };
+  const red = { tag: [], origen: [], clarityOtros: [], terceros: [], escrituras: [], consultas: 0, gestor: 0, cortadasPorGuarda: [] };
   // Chromium automatizado se anuncia con navigator.webdriver y Clarity no carga ahí: para probar el camino real se apaga la marca.
   await ctx.addInitScript(({ activada, marca }) => {
     Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false });
@@ -97,6 +98,13 @@ async function contexto(browser, { clarity = true, activada = false, movil = fal
     return r.continue();
   });
   const page = await ctx.newPage();
+  // De cada pedido a Clarity se guarda QUÉ DOCUMENTO lo hizo (CDP): un pedido que sale del inicio aceptado y llega
+  // a la red cuando el arnés ya navegó no es un pedido de la ruta excluida (H0.3).
+  const cdp = await ctx.newCDPSession(page);
+  await cdp.send('Network.enable');
+  cdp.on('Network.requestWillBeSent', (e) => {
+    if (/clarity\.ms/.test(e.request.url)) red.origen.push({ url: e.request.url, documento: e.documentURL, iniciador: e.initiator?.stack?.callFrames?.[0]?.functionName || e.initiator?.type || '' });
+  });
   const errores = [];
   page.on('pageerror', (e) => errores.push(String(e).slice(0, 300)));
   page.on('console', (msg) => {
@@ -114,6 +122,12 @@ const abrir = async (page, ruta = '/') => {
 const oportunidad = (page) => page.waitForTimeout(5000);
 const diag = (page) => page.evaluate(() => window.__pcClarityDiag ?? null).catch(() => null);
 const tieneTag = (page) => page.evaluate(() => !!document.getElementById('pc-clarity-tag')).catch(() => false);
+/**
+ * La etiqueta <script> aparece en el documento ANTES de que su pedido llegue al contador del arnés (son dos avisos
+ * distintos del navegador). Leer el contador apenas aparece la etiqueta es una carrera: se espera hasta 5 s a que
+ * el pedido esté contado. No afirma nada: el número exacto lo comprueba cada caso después.
+ */
+const esperarPedidos = async (page, red, n) => { for (let i = 0; i < 100 && red.tag.length < n; i++) await page.waitForTimeout(50); };
 const visible = (page, sel) => page.locator(sel).first().isVisible().catch(() => false);
 const consentimiento = (page) => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('pc_consent') || 'null')?.c?.comportamiento?.e ?? null; } catch { return null; } });
 const esperarAviso = (page) => page.waitForSelector(AVISO, { state: 'visible', timeout: 15000 });
@@ -165,6 +179,7 @@ const browser = await chromium.launch();
     await page.waitForSelector(AVISO, { state: 'detached', timeout: 5000 });
     igual(await consentimiento(page), 'granted', 'consentimiento');
     await page.waitForFunction(() => !!document.getElementById('pc-clarity-tag'), null, { timeout: 12000 });
+    await esperarPedidos(page, red, 1);
     igual(red.tag.length, 1, 'pedidos al script');
     cierto(red.tag[0].endsWith(`/tag/${PROYECTO}`), `proyecto pedido: ${red.tag[0]}`);
     igual(await page.evaluate(() => document.body.getAttribute('data-clarity-mask')), 'true', 'el documento va enmascarado');
@@ -208,6 +223,7 @@ const browser = await chromium.launch();
     cierto(/Tu elección actual: rechazaste/.test(await page.locator(AVISO).innerText()), 'no muestra «rechazaste»');
     await boton(page, 'Aceptar').click();
     await page.waitForFunction(() => !!document.getElementById('pc-clarity-tag'), null, { timeout: 12000 });
+    await esperarPedidos(page, red, 2);
     igual(red.tag.length, 2, 'pedidos al script (uno por documento con consentimiento)');
     igual(await consentimiento(page), 'granted', 'consentimiento');
     return 'vuelve a cargar';
@@ -264,6 +280,8 @@ for (const ruta of ['/checkout', '/resena/abc123', '/?coupon=HOLA', '/productos?
     await esperarAviso(page);
     await boton(page, 'Aceptar').click();
     await page.waitForFunction(() => !!document.getElementById('pc-clarity-tag'), null, { timeout: 12000 });
+    await esperarPedidos(page, red, 1);
+    igual(red.tag.length, 1, 'pedidos al script en el inicio aceptado');
     const pedidos = red.tag.length;
     await page.goto(`${URL_BASE}${ruta}`, { waitUntil: 'load' });
     await page.waitForTimeout(1500);
@@ -275,7 +293,33 @@ for (const ruta of ['/checkout', '/resena/abc123', '/?coupon=HOLA', '/productos?
     await irPorSpa(page, '/');
     await oportunidad(page);
     igual(red.tag.length, pedidos, 'pedidos al script al volver al inicio en el mismo documento');
+    // Además del conteo: ningún pedido a Clarity pudo salir de otro documento que no sea el inicio aceptado.
+    const ajenos = red.origen.filter((o) => o.documento !== `${URL_BASE}/`);
+    igual(ajenos.length, 0, `pedidos a Clarity hechos por otro documento (${ajenos.map((o) => o.documento).join(', ')})`);
+    igual(red.origen.length, red.tag.length + red.clarityOtros.length, 'pedidos vistos por CDP y por el arnés');
     return `motivo ${d?.motivo}${d?.contaminado ? ' · documento marcado' : ''}`;
+  });
+  await ctx.close();
+}
+
+// ── 6z · control del propio arnés (H0.3): un documento nuevo que SÍ puede cargar Clarity se cuenta y se atribuye ──
+{
+  const { ctx, page, red } = await contexto(browser);
+  await caso('6z · control: aceptado, entrada directa a /productos (no excluida): el documento nuevo sí pide Clarity y queda atribuido', async () => {
+    await abrir(page, '/');
+    await esperarAviso(page);
+    await boton(page, 'Aceptar').click();
+    await page.waitForFunction(() => !!document.getElementById('pc-clarity-tag'), null, { timeout: 12000 });
+    await esperarPedidos(page, red, 1);
+    igual(red.tag.length, 1, 'pedidos al script en el inicio aceptado');
+    await page.goto(`${URL_BASE}/productos`, { waitUntil: 'load' });
+    await page.waitForFunction(() => !!document.getElementById('pc-clarity-tag'), null, { timeout: 12000 });
+    await esperarPedidos(page, red, 2);
+    igual(red.tag.length, 2, 'pedidos al script con el documento nuevo');
+    const ajenos = red.origen.filter((o) => o.documento !== `${URL_BASE}/`);
+    igual(ajenos.length, 1, 'pedidos atribuidos a otro documento');
+    igual(ajenos[0].documento, `${URL_BASE}/productos`, 'documento que hizo el pedido');
+    return 'el conteo y la atribución ven el pedido de un documento nuevo';
   });
   await ctx.close();
 }

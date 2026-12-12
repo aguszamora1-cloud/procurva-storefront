@@ -28,6 +28,12 @@ import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync }
 import { resolve } from 'node:path';
 import { BASE, git, hasGit, repoRoot } from './lib.mjs';
 
+// Un error del propio script (no poder borrar la carpeta temporal, un build que no arranca) no es «el build cambió»:
+// sale con 2 y lo dice, para que nadie (tampoco mutantes.mjs) lo lea como un veredicto. 1 queda sólo para «cambió».
+process.on('uncaughtException', (e) => {
+  console.error(`C8 · ERROR del script, sin veredicto: ${e?.stack || e}`);
+  process.exit(2);
+});
 const args = new Set(process.argv.slice(2));
 const BASELINE = resolve(repoRoot, 'scripts/vis03a/classic-bundle.base.json');
 const WORK = resolve(repoRoot, 'node_modules/.cache/vis03a/bundle');
@@ -63,7 +69,17 @@ async function buildOnce(mode, tag) {
   Object.assign(process.env, FIXED_ENV);
   if (mode === 'prendido') process.env.VITE_TEMPLATE_APPS = '1';
   const outDir = resolve(WORK, `${mode}-${tag}`);
-  rmSync(outDir, { recursive: true, force: true });
+  // En Windows otro proceso (antivirus, indexador) puede retener un momento un archivo recién escrito y el
+  // borrado da EPERM/EBUSY (el reintento propio de rmSync no cubre EPERM): se reintenta hasta 10 s y, si sigue, es un error del script.
+  for (let i = 0; ; i++) {
+    try {
+      rmSync(outDir, { recursive: true, force: true });
+      break;
+    } catch (e) {
+      if (i >= 20 || !['EPERM', 'EBUSY', 'ENOTEMPTY'].includes(e.code)) throw e;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+    }
+  }
   mkdirSync(EMPTY_ENV, { recursive: true });
   await build({
     root: repoRoot,

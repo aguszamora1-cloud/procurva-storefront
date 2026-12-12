@@ -412,7 +412,9 @@ const BUILD_MUTANTS = [
 function run(cmd) {
   const [bin, ...args] = cmd.includes(' ') ? cmd.split(' ') : ['node', '--test', cmd];
   const r = spawnSync(bin === 'node' ? process.execPath : bin, args, { cwd: repoRoot, encoding: 'utf8', env: { ...process.env, VIS03A_SILENCIO: '1' } });
-  return { ok: r.status === 0, out: `${r.stdout}\n${r.stderr}` };
+  // status null = el proceso no terminó solo (señal, tope de salida o no arrancó): queda dicho para poder diagnosticarlo.
+  const how = `\n[proceso: status=${r.status} señal=${r.signal} error=${r.error ? r.error.message : 'ninguno'}]`;
+  return { ok: r.status === 0, status: r.status, out: `${r.stdout}\n${r.stderr}${how}` };
 }
 
 const before = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'package.json', 'scripts/template-catalog.lock.json', 'scripts/check-template-catalog-mirror.mjs', 'scripts/vis03a/paridad.json']);
@@ -435,7 +437,8 @@ for (const [name, file, mutate, test, expect] of [...MUTANTS, ...(withBuild ? BU
   } finally {
     writeFileSync(abs, original);
   }
-  const got = res.ok ? 'pasa' : 'falla';
+  // C8 sale con 1 si el build cambió y con otro código si el script no pudo decidir: eso es «error», nunca un resultado esperado.
+  const got = res.ok ? 'pasa' : test.includes('classic-bundle') && res.status !== 1 ? 'error' : 'falla';
   rows.push([name, got === expect ? `OK (${got}, se esperaba ${expect})` : `MAL (${got}, se esperaba ${expect})`]);
   // Un MAL sin salida no se puede diagnosticar después: se deja el final de lo que imprimió la prueba.
   if (got !== expect) console.error(`── salida de «${name}» ──\n${res.out.split('\n').slice(-40).join('\n')}`);
