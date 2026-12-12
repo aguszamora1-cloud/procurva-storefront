@@ -509,12 +509,12 @@
       "nombre": "Filtro por ?categoria=",
       "cat": "O",
       "classic": {
-        "archivo": "src/pages/ProductList.tsx",
-        "patron": "categoria"
+        "archivo": "src/lib/listFilters.ts",
+        "patron": "cats: 'categoria'"
       },
       "atelier2": {
         "estado": "falta",
-        "nota": "usa /categoria/:name o ?cat=",
+        "nota": "usa /categoria/:name o ?cat=. Desde H0.4 (main 3de43db) Classic lee ?categoria= de la URL vía lib/listFilters (FILTER_PARAMS.cats)",
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "get\\('categoria'\\)",

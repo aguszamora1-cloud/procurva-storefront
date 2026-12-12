@@ -41,16 +41,22 @@ async function bundle(name, contents) {
 
 const F = await bundle('filters', "export * from './src/templates/core/catalog/filters';");
 
-/** groupFreeValues de Classic, tal cual está en pages/ProductList.tsx (Classic no cambia). */
+/**
+ * groupFreeValues de Classic, tal cual está en pages/ProductList.tsx (Classic no cambia).
+ * Desde H0.4 (main 3de43db, PR #59) `norm` y `groupKey` viven en lib/listFilters.ts, con el
+ * mismo código, y la página los importa de ahí; groupFreeValues sigue en la página.
+ */
 async function classicGroup() {
-  const src = read('src/pages/ProductList.tsx').replace(/\r\n/g, '\n');
-  const pick = (start, end) => {
+  const list = read('src/pages/ProductList.tsx').replace(/\r\n/g, '\n');
+  const lib = read('src/lib/listFilters.ts').replace(/\r\n/g, '\n');
+  assert.match(list, /import \{[^}]*\bgroupKey\b[^}]*\bnorm\b[^}]*\} from '@\/lib\/listFilters'/, 'Classic: ProductList toma norm y groupKey de lib/listFilters');
+  const pick = (src, start, end) => {
     const i = src.indexOf(start);
     const j = src.indexOf(end, i);
     assert.ok(i >= 0 && j > i, `Classic: ${start}`);
     return src.slice(i, j + end.length);
   };
-  const code = [pick('const norm = ', ';\n'), pick('const groupKey = ', ';\n'), pick('function groupFreeValues(', '\n}\n')].join('\n');
+  const code = [pick(lib, 'const norm = ', ';\n'), pick(lib, 'const groupKey = ', ';\n'), pick(list, 'function groupFreeValues(', '\n}\n')].join('\n');
   return bundle('classic-group', `${code}\nexport { groupFreeValues, groupKey };`);
 }
 

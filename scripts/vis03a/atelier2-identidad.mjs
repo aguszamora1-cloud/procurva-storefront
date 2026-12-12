@@ -214,6 +214,18 @@ async function newContext(browser, vp, { isCandidate = false, seedCart = null } 
       document.head.appendChild(s);
     };
     if (document.head) style(); else document.addEventListener('DOMContentLoaded', style);
+    // H0.4 (autorizado por Agus el 12/12): el desplazamiento suave pedido por JS
+    // (scrollIntoView/scrollTo con behavior 'smooth') no lo frena `scroll-behavior:auto` del
+    // estilo de arriba. Se vuelve instantáneo, igual en los dos lados: mismo destino y misma
+    // alineación, sin carrera con la compactación del encabezado a mitad del recorrido. No
+    // cambia a dónde se lleva la página: eso se sigue comparando.
+    const instant = (o) => (o && typeof o === 'object' && o.behavior === 'smooth' ? { ...o, behavior: 'auto' } : o);
+    const siv = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (o) { return siv.call(this, instant(o)); };
+    for (const [obj, name] of [[window, 'scrollTo'], [window, 'scrollBy'], [Element.prototype, 'scrollTo'], [Element.prototype, 'scrollBy']]) {
+      const f = obj[name];
+      obj[name] = function (a, ...rest) { return f.call(this, instant(a), ...rest); };
+    }
     const si = window.setInterval;
     window.setInterval = (fn, ms, ...rest) => (ms >= 3000 ? 0 : si(fn, ms, ...rest));
     if (mutant === 'texto' && isCandidate) {
@@ -322,6 +334,37 @@ async function settle(page) {
   await page.evaluate(() => document.querySelectorAll('[role="dialog"]').forEach((d) => d.remove()));
 }
 
+/**
+ * H0.4 (autorizado por Agus el 12/12): espera a que la pantalla quede quieta después de una
+ * interacción, igual en los dos lados. Hasta `ms` (un vencimiento no falla: se compara lo que haya):
+ *  - animaciones del documento (Web Animations y CSS que hayan quedado) terminadas;
+ *  - fotos dentro de `sel` (o de toda la página) cargadas y decodificadas, como `settle`;
+ *  - posición y tamaño de `sel`, el scroll y el alto del documento iguales en 4 cuadros seguidos.
+ * No oculta nada ni cambia tolerancias: sólo elige el momento de la captura.
+ */
+async function quiet(page, sel = null, ms = 5000) {
+  await page.evaluate(async ([sel, ms]) => {
+    const t0 = performance.now();
+    const left = () => Math.max(0, ms - (performance.now() - t0));
+    const within = (p) => Promise.race([p, new Promise((r) => setTimeout(r, left()))]);
+    const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
+    const scope = (sel && document.querySelector(sel)) || document;
+    const anims = document.getAnimations ? document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getTiming?.().iterations !== Infinity) : [];
+    await within(Promise.all(anims.map((a) => a.finished.catch(() => {}))));
+    const imgs = [...scope.querySelectorAll('img')].filter((i) => i.getAttribute('src'));
+    await within(Promise.all(imgs.map((i) => (i.complete ? null : new Promise((r) => { i.addEventListener('load', r, { once: true }); i.addEventListener('error', r, { once: true }); })))));
+    await within(Promise.all(imgs.map((i) => (i.complete && i.naturalWidth > 0 && i.decode ? i.decode().catch(() => {}) : null))));
+    const key = () => {
+      const el = sel && document.querySelector(sel);
+      const r = el ? el.getBoundingClientRect() : null;
+      return `${Math.round(window.scrollY)}|${document.documentElement.scrollHeight}|${r ? [r.x, r.y, r.width, r.height].map(Math.round).join(',') : '-'}`;
+    };
+    let last = key();
+    // Tope también por cuadros: con el reloj de Playwright fijo (recorridos), el tiempo puede no avanzar.
+    for (let same = 0, n = 0; same < 4 && n < 300 && left() > 0; n++) { await frame(); const k = key(); same = k === last ? same + 1 : 0; last = k; }
+  }, [sel, ms]);
+}
+
 async function snapshot(page) {
   return page.evaluate(() => {
     const root = document.getElementById('root') || document.body;
@@ -377,6 +420,8 @@ async function capture(browser, url, vp, isCandidate, { seed = null, action = nu
       if (await plus.count()) { await plus.click(); await page.waitForTimeout(600); } else errors.push('sin botón «+» en la bolsa');
     }
   }
+  // H0.4: con la bolsa abierta, esperar a que quede quieta (animaciones, fotos de las líneas, posición).
+  if (action) await quiet(page, '.a2-bag');
   const snap = await snapshot(page);
   const png = await page.screenshot({ fullPage: !action });
   const cart = await page.evaluate(() => localStorage.getItem('procurva_storefront_cart_v1'));
@@ -619,6 +664,7 @@ async function journey(base, prod, vp, isCandidate, steps) {
   }
   await page.waitForTimeout(600);
   await scrollStill(page);
+  await quiet(page);
   const after = await observe(page);
   await ctx.close();
   return { ...after, agrego: after.carrito.length - before.carrito.length, errors };
@@ -735,6 +781,7 @@ async function catJourney(base, start, vp, isCandidate, steps) {
     await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => {});
     await page.waitForTimeout(500);
     await scrollStill(page);
+    await quiet(page);
     snaps.push(await observeCat(page));
   }
   await ctx.close();
