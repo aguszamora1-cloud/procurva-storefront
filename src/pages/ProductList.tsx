@@ -19,6 +19,17 @@ import { Seo } from '@/components/Seo';
 import { availableColors, availableSizes, listPriceInfo, productCategories, sortSizes } from '@/lib/utils';
 import { useTypography } from '@/hooks/useTypography';
 import { useSelectFits } from '@/hooks/useSelectFits';
+import {
+  FILTER_PARAMS,
+  PRICE_MAX_PARAM,
+  PRICE_MIN_PARAM,
+  groupKey,
+  norm,
+  priceParam,
+  resolveFilterValues,
+  toggleFilterValue,
+  withoutFilters,
+} from '@/lib/listFilters';
 
 /**
  * Opciones de orden: etiqueta completa y etiqueta corta. La corta se usa SOLO
@@ -34,20 +45,6 @@ const SORT_OPTIONS: ReadonlyArray<{ value: string; label: string; short: string 
   { value: 'az', label: 'Alfabético (A-Z)', short: 'A-Z' },
 ];
 
-/** Helper para togglear un valor dentro de un Set en el estado. */
-const toggleInSet = (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (value: string) =>
-  setter((prev) => {
-    const next = new Set(prev);
-    if (next.has(value)) next.delete(value);
-    else next.add(value);
-    return next;
-  });
-
-/** Normaliza texto para buscar sin distinguir acentos ni mayúsculas. */
-const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
-
-/** Clave para agrupar valores cargados a mano: "JORDAN", "Jordan " y "jordán" son la misma marca. */
-const groupKey = (s: string) => norm(s).replace(/[​-‍﻿]/g, '').replace(/\s+/g, ' ').trim();
 
 /**
  * Agrupa los valores de un campo libre (marca, segmento) por groupKey y elige
@@ -130,7 +127,6 @@ export function ProductList() {
   // El listado aparece de una sola vez: esperamos el catálogo, los filtros
   // (categorías) y el orden de Destacados/Nuevos, que reordena la grilla.
   useFirstPaintGate('product-list', isLoading || categoriesLoading || home.loading);
-  const preCat = searchParams.get('categoria');
   // Búsqueda por texto (?q=). Filtra por nombre/marca/descripción sin acentos.
   const query = (searchParams.get('q') ?? '').trim();
   // Criterio de orden del listado (?orden=). Default: el de la sección cuando se
@@ -146,14 +142,6 @@ export function ProductList() {
     [seccion, home, products],
   );
 
-  // La categoría que viene en la URL (?categoria=) queda preseleccionada.
-  const [selectedCats, setSelectedCats] = useState<Set<string>>(() => new Set(preCat ? [preCat] : []));
-  const [selectedSegments, setSelectedSegments] = useState<Set<string>>(new Set());
-  const [selectedBrands, setSelectedBrands] = useState<Set<string>>(new Set());
-  const [selectedSizes, setSelectedSizes] = useState<Set<string>>(new Set());
-  const [selectedColors, setSelectedColors] = useState<Set<string>>(new Set());
-  const [priceMin, setPriceMin] = useState('');
-  const [priceMax, setPriceMax] = useState('');
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const categoryNames = useMemo(() => categories.map((c) => c.name), [categories]);
@@ -190,6 +178,44 @@ export function ProductList() {
     if (prices.length === 0) return { min: 0, max: 0 };
     return { min: Math.floor(Math.min(...prices)), max: Math.ceil(Math.max(...prices)) };
   }, [baseProducts]);
+
+  // Los filtros viven en la URL (lib/listFilters): el link que se ve en la barra
+  // abre el listado igual a como está, y se puede compartir. Lo que viene en la
+  // URL se traduce a las opciones reales del filtro sin distinguir mayúsculas,
+  // tildes ni espacios (?talle=xl marca "XL"). La categoría conserva el valor
+  // aunque no esté entre las opciones: ya se aceptaba así desde el home.
+  const selectedCats = useMemo(
+    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.cats), categoryNames, true),
+    [searchParams, categoryNames],
+  );
+  const selectedSegments = useMemo(
+    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.segments), allSegments),
+    [searchParams, allSegments],
+  );
+  const selectedBrands = useMemo(
+    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.brands), allBrands),
+    [searchParams, allBrands],
+  );
+  const selectedSizes = useMemo(
+    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.sizes), allSizes),
+    [searchParams, allSizes],
+  );
+  const selectedColors = useMemo(
+    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.colors), allColors),
+    [searchParams, allColors],
+  );
+  const priceMin = priceParam(searchParams.get(PRICE_MIN_PARAM));
+  const priceMax = priceParam(searchParams.get(PRICE_MAX_PARAM));
+
+  const toggleFilter = (param: string, selected: Set<string>) => (value: string) =>
+    setSearchParams(toggleFilterValue(searchParams, param, selected, value), { replace: true });
+
+  const setPrice = (param: string) => (value: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (priceParam(value) === '') next.delete(param);
+    else next.set(param, value.trim());
+    setSearchParams(next, { replace: true });
+  };
 
   const min = priceMin.trim() === '' ? null : Number(priceMin);
   const max = priceMax.trim() === '' ? null : Number(priceMax);
@@ -289,15 +315,7 @@ export function ProductList() {
     selectedColors.size +
     (min != null || max != null ? 1 : 0);
 
-  const clearAll = () => {
-    setSelectedCats(new Set());
-    setSelectedSegments(new Set());
-    setSelectedBrands(new Set());
-    setSelectedSizes(new Set());
-    setSelectedColors(new Set());
-    setPriceMin('');
-    setPriceMax('');
-  };
+  const clearAll = () => setSearchParams(withoutFilters(searchParams), { replace: true });
 
   // Bloquear scroll del body + Escape mientras el drawer de filtros está abierto.
   useEffect(() => {
@@ -327,13 +345,13 @@ export function ProductList() {
     selectedColors,
     priceMin,
     priceMax,
-    onToggleCat: toggleInSet(setSelectedCats),
-    onToggleSegment: toggleInSet(setSelectedSegments),
-    onToggleBrand: toggleInSet(setSelectedBrands),
-    onToggleSize: toggleInSet(setSelectedSizes),
-    onToggleColor: toggleInSet(setSelectedColors),
-    onPriceMin: setPriceMin,
-    onPriceMax: setPriceMax,
+    onToggleCat: toggleFilter(FILTER_PARAMS.cats, selectedCats),
+    onToggleSegment: toggleFilter(FILTER_PARAMS.segments, selectedSegments),
+    onToggleBrand: toggleFilter(FILTER_PARAMS.brands, selectedBrands),
+    onToggleSize: toggleFilter(FILTER_PARAMS.sizes, selectedSizes),
+    onToggleColor: toggleFilter(FILTER_PARAMS.colors, selectedColors),
+    onPriceMin: setPrice(PRICE_MIN_PARAM),
+    onPriceMax: setPrice(PRICE_MAX_PARAM),
   };
 
   const countLabel = `${filtered.length} ${filtered.length === 1 ? 'producto' : 'productos'}`;
