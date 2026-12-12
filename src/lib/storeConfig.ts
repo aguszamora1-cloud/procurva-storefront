@@ -13,6 +13,7 @@ import { resolveProductLayoutOrNull } from './productLayout';
 import { resolveTitleCase, savedTypographyVersion } from './typography';
 import { TYPOGRAPHY_V2_STAGE } from './typographyRollout';
 import { resolveTemplateRef } from './storeTemplates';
+import { resolveChristmasSnow } from './christmasSnow';
 import { resolveCategoriesLayout } from './categoryLayouts';
 import { resolveQuantityTiersSettings } from '../components/QuantityTierSelector';
 
@@ -677,6 +678,7 @@ export function normalizeStoreConfig(resolved: ResolvedStorefront): StoreConfig 
     // servidor, así que un show_powered_by=false escrito con otro plan no oculta
     // nada, y si la tienda baja de plan el pie vuelve a aparecer solo.
     showPoweredBy: !isPro || bool(s.show_powered_by, true),
+    christmasSnowUntil: resolveChristmasSnow(s.christmas_snow, s.christmas_snow_until),
     paymentMethods: Array.isArray(s.payment_methods_icons) ? s.payment_methods_icons : [],
     mercadopagoEnabled: bool(s.mercadopago_enabled, false),
     gocuotasEnabled: bool(s.gocuotas_enabled, false),

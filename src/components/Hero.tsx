@@ -1,3 +1,4 @@
+import { ChristmasSnow } from '@/components/home/ChristmasSnow';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
@@ -232,6 +233,7 @@ export function Hero() {
     if (!hasText) return null;
     return (
       <section className="relative bg-primary text-[var(--color-on-primary)]">
+        <ChristmasSnow />
         <div className="mx-auto max-w-none px-6 py-24 md:px-12 md:py-40">
           <h1 className={ty('max-w-3xl font-heading text-[calc(44px_*_var(--font-scale,1))] font-extrabold uppercase leading-[1] tracking-[-0.5px] md:text-[calc(88px_*_var(--font-scale,1))]', 'display', 'max-w-3xl')}>
             {config.heroTitle}
@@ -326,6 +328,7 @@ export function Hero() {
 
   return (
     <section ref={sectionRef} className="relative">
+      <ChristmasSnow />
       {/* Link del banner: ruta de la tienda en la misma pestaña, URL de afuera
           en otra (SectionLink, CLASSIC-FIX-01). Antes todo abría otra pestaña. */}
       {slide.link ? (

@@ -1,3 +1,4 @@
+import { ChristmasSnowBanner } from '@/components/home/ChristmasSnow';
 import type { ReactNode } from 'react';
 import type { CustomSection } from '@/lib/types';
 import { CustomBannerSection } from '@/components/home/CustomBannerSection';
@@ -32,7 +33,7 @@ import { CustomFeaturedProductSection } from '@/components/home/CustomFeaturedPr
 export function customSectionNode(cs: CustomSection): ReactNode {
   switch (cs.section_type) {
     case 'banner':
-      return <CustomBannerSection section={cs} />;
+      return <ChristmasSnowBanner><CustomBannerSection section={cs} /></ChristmasSnowBanner>;
     case 'text':
       return <CustomTextSection section={cs} />;
     case 'marquee':
