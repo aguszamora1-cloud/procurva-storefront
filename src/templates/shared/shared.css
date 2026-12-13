@@ -107,6 +107,41 @@
   white-space: nowrap;
 }
 
+/* ── «Elegí cómo comprar» (shared/TierPicker): la fila de un combo es un botón
+   con las clases de la fila de cantidad de cada plantilla. Sólo se le saca el
+   aspecto de botón del navegador; el resto lo pone la plantilla. */
+[data-purchase-options] button[data-combo-hint] {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+[data-purchase-options] button[data-combo-hint]::before {
+  visibility: hidden; /* el punto del radio no va: abre el panel, no se elige */
+}
+[data-purchase-options] .tpl-combo-thumbs {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 52px;
+  height: 40px;
+  vertical-align: middle;
+}
+[data-purchase-options] .tpl-combo-thumbs img {
+  position: absolute;
+  top: 0;
+  width: 32px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+[data-purchase-options] .tpl-combo-thumbs img + img {
+  left: 20px;
+}
+
 /* ── T5 · contenido del comercio dentro de la plantilla (shared/StoreContent) ──
    Las variables del tema llegan por `style` (themeVars con la paleta de la
    plantilla). Acá sólo se devuelve a los componentes de Classic lo que las reglas

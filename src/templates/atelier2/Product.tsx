@@ -45,7 +45,7 @@ import { StoreImage } from '@/components/StoreImage';
 import { ProductJsonLd } from '@/components/ProductJsonLd';
 import { RatingLine } from '@/components/RatingLine';
 import { PromoCountdown } from '@/components/PromoCountdown';
-import { CouponPdpChip } from '@/components/CouponChip';
+import { CouponPdpLine } from '@/components/CouponPdpLine';
 import { SizeFinder } from '@/components/SizeFinder';
 import { VirtualTryOn, mapFashnCategory } from '@/components/VirtualTryOn';
 import { ComplementaryBlock } from '@/components/ComplementaryBlock';
@@ -70,11 +70,11 @@ import {
   usePolicies,
   useTplPrice,
   useTplTiers,
+  useTplPurchase,
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
 import { TierPicker, TierUnits } from '../shared/TierPicker';
-import { TemplateComboHint, TemplatePdpReviews } from '../shared/ClassicExtras';
-import { useComboHints } from '@/components/combo/ComboProductHint';
+import { TemplatePdpReviews } from '../shared/ClassicExtras';
 import { merchantPurchaseSteps } from '../shared/storeFacts';
 import { StoreSurface, type TemplateInk } from '../shared/StoreContent';
 import { Atelier2Card } from './Card';
@@ -293,12 +293,13 @@ function ProductView({ product }: { product: Product }) {
   const { close: closeCart } = useCartView();
   const pdp = usePdp(product);
   const tier = useTplTiers(product, pdp);
+  // «Elegí cómo comprar»: cantidades (escalones o promo por cantidad) y combos.
+  const purchase = useTplPurchase(product, pdp, tier);
   const notice = tierStockNotice(tier);
   const { promoForProduct, quantityPromoFor } = usePromotions();
   const promo = promoForProduct(product, pdp.color);
   const qtyPromo = quantityPromoFor(product, pdp.color);
   const qtyMsg = useQtyPromoMessage(product, pdp.color);
-  const comboHints = useComboHints(product, pdp.color);
   const price = useTplPrice(product, { color: pdp.color, size: pdp.size });
   const { badges } = useProductBadges(product, { color: pdp.color });
   const { sections } = useProductDetailCustomSections(product.id);
@@ -323,7 +324,9 @@ function ProductView({ product }: { product: Product }) {
   const cta = pdp.soldOut
     ? 'Agotado'
     : pdp.canAdd
-      ? 'Agregar a la bolsa'
+      ? pdp.units > 1
+        ? `Agregar ${pdp.units} a la bolsa`
+        : 'Agregar a la bolsa'
       : pdp.missing === 'ambos'
         ? 'Elegí color y talle'
         : pdp.missing === 'color'
@@ -376,7 +379,7 @@ function ProductView({ product }: { product: Product }) {
   }, []);
 
   // ── Cada bloque del editor, con el diseño de Atelier 2 (null = no hay nada que mostrar) ──
-  const tierShown = tier.hasTiers && !pdp.soldOut;
+  const tierShown = purchase.show && !pdp.soldOut;
   const qtyNote = (inside: boolean) =>
     qtyPromo && qtyMsg ? (
       <div className={inside ? 'a2-qpromo a2-qpromo--in' : 'a2-qpromo'}>
@@ -391,8 +394,6 @@ function ProductView({ product }: { product: Product }) {
         )}
       </div>
     ) : null;
-  // Combo del que participa el producto: el cartel de Classic con la paleta de Atelier 2.
-  const comboNote = comboHints.length > 0 ? <TemplateComboHint ink={ink} product={product} color={pdp.color} /> : null;
   const choices = (colors: string[], sizes: string[]) => (
     <Atelier2Choices
       colors={colors}
@@ -407,14 +408,10 @@ function ProductView({ product }: { product: Product }) {
   );
   const block = (token: string): ReactNode => {
     switch (token) {
-      // Con escalones, el texto de la promoción va dentro de su bloque (ancla de quantity_promo).
+      // Con «Elegí cómo comprar» las cantidades ya dicen el precio y el ahorro: el
+      // texto de la promo sobra (ancla de quantity_promo).
       case 'quantity_promo':
-        return (tierShown ? null : qtyNote(false)) || comboNote ? (
-          <>
-            {tierShown ? null : qtyNote(false)}
-            {comboNote}
-          </>
-        ) : null;
+        return tierShown ? null : qtyNote(false);
       case 'colors':
         return !tier.perUnitOpen && pdp.colors.length > 0 ? choices(pdp.colors, []) : null;
       case 'sizes':
@@ -512,8 +509,12 @@ function ProductView({ product }: { product: Product }) {
       case 'quantity_promo':
         return tierShown ? (
           <div className="a2-blk a2-blk--tier">
-            {anchorVisible && qtyNote(true)}
-            <TierPicker tier={tier} prefix="a2" />
+            {anchorVisible && qtyPromo?.show_countdown && (
+              <Surface ink={ink}>
+                <PromoCountdown endsAt={qtyPromo.ends_at} color={qtyPromo.badge_color} />
+              </Surface>
+            )}
+            <TierPicker tier={tier} prefix="a2" purchase={purchase} product={product} pdp={pdp} ink={ink} />
           </div>
         ) : null;
       case 'shipping_promise':
@@ -659,7 +660,7 @@ function ProductView({ product }: { product: Product }) {
               )}
               <PriceView product={product} cls="a2-pp" color={pdp.color} size={pdp.size} showInstallments={installmentsBacked(config)} />
               <Surface ink={ink}>
-                <CouponPdpChip product={product} hasNonStackablePromo={promo?.stackable_with_coupons === false} color={pdp.color} size={pdp.size} />
+                <CouponPdpLine product={product} color={pdp.color} size={pdp.size} units={purchase.activeUnits} tierTotals={purchase.activeTierTotals} />
               </Surface>
             </div>
 

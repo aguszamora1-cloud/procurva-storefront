@@ -17,7 +17,7 @@ import { SizeFinder } from '@/components/SizeFinder';
 import { TrustBadges } from '@/components/TrustBadges';
 import { ShippingCalculator } from '@/components/ShippingCalculator';
 import { PriceStack } from '@/components/PriceStack';
-import { CouponPdpChip } from '@/components/CouponChip';
+import { CouponPdpLine } from '@/components/CouponPdpLine';
 import { WholesalePurchasePanel } from '@/components/WholesalePurchasePanel';
 import { PromoCountdown } from '@/components/PromoCountdown';
 import { PurchaseOptions } from '@/components/purchase/PurchaseOptions';
@@ -894,7 +894,7 @@ export function ProductDetail() {
               {/* Chip informativo del cupón guardado: cuánto pagarías por este
                   producto con el cupón + copiar el código. No aplica nada (eso
                   pasa en el checkout). */}
-              <CouponPdpChip
+              <CouponPdpLine
                 product={product}
                 color={selectedColor}
                 size={selectedSize}

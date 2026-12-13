@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Check, X } from 'lucide-react';
 import { StoreImage } from '@/components/StoreImage';
 import { useCart } from '@/context/CartContext';
@@ -63,6 +64,11 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
   const { promotions } = usePromotions();
   const buildLine = useComboLine();
   const panelRef = useRef<HTMLDivElement>(null);
+  // Se monta en la superficie de la plantilla (sus colores) o en el body: dentro del
+  // carrito lateral, que se desliza con transform, un panel fijo quedaría encerrado.
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => setHost((anchorRef.current?.closest('.tpl-store') as HTMLElement | null) ?? document.body), []);
   const [color, setColor] = useState<string | null>(own?.color ?? null);
   const [size, setSize] = useState<string | null>(own?.size ?? null);
   const [picked, setPicked] = useState<Record<string, CartItem | null>>({});
@@ -119,17 +125,23 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
     const prev = document.activeElement as HTMLElement | null;
     const body = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    panelRef.current?.focus();
+    // En captura y sin propagar: Escape cierra el panel, no también el carrito lateral.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') closeRef.current();
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      closeRef.current();
     };
-    window.addEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
     return () => {
-      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keydown', onKey, true);
       document.body.style.overflow = body;
       prev?.focus?.();
     };
   }, []);
+  // El panel existe recién cuando el portal tiene dónde montarse.
+  useEffect(() => {
+    if (host) panelRef.current?.focus();
+  }, [host]);
 
   const add = () => {
     if (!complete) return;
@@ -151,7 +163,7 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
       : 'Agregar el combo'
     : (nextMissing ?? (firstEmpty ? `Elegí ${comboGroupLabel(firstEmpty.group, firstEmpty.groupIndex).toLowerCase()}` : 'Elegí cada prenda'));
 
-  return (
+  const sheet = (
     <div className="fixed inset-0 z-[70]" data-combo-sheet={combo.slug}>
       <button type="button" aria-label="Cerrar" tabIndex={-1} onClick={onClose} className="absolute inset-0 h-full w-full cursor-default bg-black/45 animate-fade-in" />
       <div
@@ -293,6 +305,13 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
         </footer>
       </div>
     </div>
+  );
+
+  return (
+    <>
+      <span ref={anchorRef} hidden />
+      {host && createPortal(sheet, host)}
+    </>
   );
 }
 

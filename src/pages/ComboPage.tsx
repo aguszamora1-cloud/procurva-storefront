@@ -1,20 +1,23 @@
 import { useCallback, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Check } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
 import { useCombos } from '@/context/CombosContext';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
+import { usePromotions } from '@/context/PromotionsContext';
 import { useStore, useStoreStatus } from '@/context/StoreProvider';
-import { ComboGroupPicker } from '@/components/combo/ComboGroupPicker';
+import { ComboGroupPicker, groupSizesInStock, useComboCandidates, useComboLine } from '@/components/combo/ComboGroupPicker';
 import { Seo } from '@/components/Seo';
+import { StoreImage } from '@/components/StoreImage';
+import { FotoMiniatura } from '@/components/FotoMiniatura';
 import { useTypography } from '@/hooks/useTypography';
 import { cartLineKey } from '@/lib/cart';
-import { sumCartSubtotals } from '@/lib/cartAmounts';
 import { applyCartCombos } from '@/lib/cartCombos';
-import { pickKey } from '@/lib/comboPick';
-import { comboGroupPhrase, comboHeadline, type ComboRow, type ComboRowGroup } from '@/lib/comboTexts.mjs';
-import { formatPrice, resolvePricePair } from '@/lib/utils';
-import type { CartItem } from '@/lib/types';
+import { groupVariants, pickKey, stockLeft } from '@/lib/comboPick';
+import { comboGroupLabel, comboHeadline, type ComboRow, type ComboRowGroup } from '@/lib/comboTexts.mjs';
+import { comboTotals, lineBig, type CartSimContext } from '@/lib/purchaseOptions';
+import { formatPrice } from '@/lib/utils';
+import type { CartItem, Variant } from '@/lib/types';
 
 /** Vigencia a la vista sólo si el combo termina dentro de estos días. */
 const ENDS_SOON_DAYS = 7;
@@ -27,12 +30,10 @@ function endsSoonText(row: ComboRow, now: number): string | null {
   return `Disponible hasta el ${day}`;
 }
 
-const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
-
 /**
- * Página propia de un combo: qué lleva, cuánto se paga y, grupo por grupo, el
- * selector de producto, color y talle para armarlo y sumarlo entero al carrito.
- * Destino de banners, del cartel de la ficha y de enlaces compartidos.
+ * Página propia de un combo: qué lleva, cuánto se paga y, prenda por prenda, las
+ * opciones con foto grande para armarlo y sumarlo entero al carrito. Destino de
+ * banners, de la ficha y de enlaces compartidos (la URL no cambia).
  *
  * El combo sale de los VIGENTES que ya cargó CombosProvider. Si no existe,
  * venció o no aplica en esta tienda, la página lo dice y manda al catálogo.
@@ -79,9 +80,14 @@ interface Slot {
   n: number;
 }
 
+/** El motor de combos de la página (la ruta ya trae cartCombos en su chunk). */
+const ENGINE = { applyCartCombos };
+
 function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retail' | 'wholesale' }) {
   const config = useStore();
   const { addItem } = useCart();
+  const { promotions } = usePromotions();
+  const { categoriesByProduct } = useCombos();
   const { ty } = useTypography();
   const [picked, setPicked] = useState<Record<string, CartItem | null>>({});
   const [added, setAdded] = useState(false);
@@ -100,31 +106,33 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
   const endsSoon = endsSoonText(combo, Date.now());
   const lines = slots.map((s) => picked[s.key] ?? null);
   const complete = lines.every(Boolean);
+  const chosenCount = lines.filter(Boolean).length;
 
-  // Lo elegido, fusionado por variante, y lo que costaría con el combo aplicado.
-  const total = useMemo(() => {
-    if (!complete) return null;
+  // Lo más barato con stock de cada grupo: foto de portada y precio «desde».
+  const cheapest = useCheapestPerGroup(combo);
+
+  // Total con el combo aplicado: con lo elegido y, en lo que falta, la opción más
+  // barata («desde»). Mismo cálculo que el carrito y el checkout.
+  const ctx: CartSimContext = { promotions, storeType, combos: [combo], engine: ENGINE, accountMoneyAtCard: config.mpCuentaPriceMode === 'card', categoriesByProduct };
+  const summary = useMemo(() => {
+    const fill = slots.map((s) => picked[s.key] ?? cheapest[s.group.id]?.line ?? null);
+    if (fill.some((l) => !l)) return null;
     const merged = new Map<string, CartItem>();
-    for (const l of lines as CartItem[]) {
+    for (const l of fill as CartItem[]) {
       const k = cartLineKey(l);
       const prev = merged.get(k);
-      merged.set(k, prev ? { ...prev, qty: prev.qty + l.qty } : l);
+      merged.set(k, prev ? { ...prev, qty: prev.qty + l.qty } : { ...l, qty: 1 });
     }
     const items = Array.from(merged.values());
-    const before = sumCartSubtotals(items);
-    const after = sumCartSubtotals(
-      applyCartCombos(items, [combo], { storeType, accountMoneyAtCard: config.mpCuentaPriceMode === 'card', rawItems: items }).items,
-    );
-    const pair = resolvePricePair(config, after.cashSubtotal, after.cardSubtotal);
-    const pairBefore = resolvePricePair(config, before.cashSubtotal, before.cardSubtotal);
-    return { items, pair, strike: pairBefore.isCash === pair.isCash && pairBefore.big > pair.big ? pairBefore.big : null };
-    // `lines` se rearma en cada render: alcanza con lo elegido.
+    const t = comboTotals(items, combo, ctx, config);
+    return { items, ...t, estimate: !complete };
+    // `ctx` se rearma en cada render: alcanza con sus datos.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [picked, complete, combo, storeType, config]);
+  }, [picked, cheapest, slots, complete, combo, config, promotions, storeType, categoriesByProduct]);
 
   const addAll = () => {
-    if (!total) return;
-    total.items.forEach(addItem);
+    if (!complete || !summary) return;
+    summary.items.forEach(addItem);
     // Lo sumado ya cuenta como stock tomado por el carrito: los casilleros arrancan de nuevo.
     setPicked({});
     setRound((r) => r + 1);
@@ -132,94 +140,227 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
     window.setTimeout(() => setAdded(false), 2500);
   };
 
+  const firstEmpty = slots.find((s) => !picked[s.key]);
+  const cta = added
+    ? 'Combo agregado'
+    : complete
+      ? 'Sumar el combo al carrito'
+      : firstEmpty
+        ? `Elegí ${slotTitle(firstEmpty, slots).toLowerCase()}`
+        : 'Elegí cada prenda';
+
+  const cover = (combo.image_url ?? '').trim();
+  const collage = slots
+    .filter((s, i, all) => all.findIndex((o) => o.group.id === s.group.id) === i)
+    .map((s) => ({ key: s.group.id, label: comboGroupLabel(s.group, s.groupIndex), src: cheapest[s.group.id]?.image ?? null }));
+
+  const priceBlock = (big: boolean, mark = true) =>
+    summary ? (
+      <div className={big ? 'space-y-1' : 'min-w-0'} data-combo-total={mark ? '' : undefined}>
+        {!summary.estimate && summary.savings > 0 && summary.full > summary.pair.big && (
+          <p className={`tabular-nums text-subtle line-through ${big ? 'text-[calc(15px_*_var(--font-scale,1))]' : 'text-[calc(12px_*_var(--font-scale,1))] leading-none'}`}>{formatPrice(summary.full)}</p>
+        )}
+        <p className={`font-extrabold tabular-nums text-text ${big ? 'text-[calc(30px_*_var(--font-scale,1))] leading-none' : 'text-[calc(20px_*_var(--font-scale,1))] leading-tight'}`}>
+          {summary.estimate && <span className="mr-1 align-middle text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">desde</span>}
+          {formatPrice(summary.pair.big)}
+          {big && summary.pair.bigLabel && <span className="ml-2 align-middle text-[calc(13px_*_var(--font-scale,1))] font-medium text-subtle">{summary.pair.bigLabel}</span>}
+        </p>
+        {big && summary.pair.small != null && (
+          <p className="text-[calc(13px_*_var(--font-scale,1))] tabular-nums text-subtle">
+            {formatPrice(summary.pair.small)} {summary.pair.smallLabel}
+          </p>
+        )}
+        {summary.savings > 0 && (
+          <p className={`inline-block rounded-pill bg-[color:color-mix(in_srgb,var(--color-accent)_12%,transparent)] font-bold tabular-nums text-accent ${big ? 'mt-2 px-3 py-1 text-[calc(14px_*_var(--font-scale,1))]' : 'mt-1 px-2 py-0.5 text-[calc(11px_*_var(--font-scale,1))]'}`}>
+            Ahorrás {summary.estimate ? 'desde ' : ''}
+            {formatPrice(summary.savings)}
+          </p>
+        )}
+      </div>
+    ) : null;
+
+  const ctaButton = (extra: string) => (
+    <button
+      type="button"
+      disabled={!complete && !added}
+      onClick={addAll}
+      data-combo-cta
+      className={`flex min-h-[52px] items-center justify-center gap-2 rounded-button bg-primary px-6 text-[calc(15px_*_var(--font-scale,1))] font-bold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${extra}`}
+    >
+      {added && <Check className="h-4 w-4" aria-hidden="true" />}
+      {cta}
+    </button>
+  );
+
   return (
-    <div className="mx-auto max-w-[1100px] px-6 py-10 md:py-14">
+    <div className="pb-28 md:pb-0" data-combo-page={combo.slug}>
       <Seo
         title={`${combo.name} · ${config.name}`}
         description={description || `${headline} — ${config.name}.`}
-        image={combo.image_url || config.ogImageUrl}
+        image={cover || config.ogImageUrl}
         slug={config.slug}
         siteName={config.name}
       />
 
-      <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-12">
-        <header>
-          {combo.image_url && <img src={combo.image_url} alt={combo.name} className="mb-6 aspect-[4/5] w-full rounded-lg object-cover" loading="eager" />}
-          <span className={ty('text-[calc(11px_*_var(--font-scale,1))] font-semibold uppercase tracking-[2px] text-subtle', 'eyebrow', 'text-subtle')}>
-            {(combo.badge_text ?? '').trim() || 'Combo'}
-          </span>
-          <h1 className={ty('mt-2 font-heading text-[calc(30px_*_var(--font-scale,1))] font-semibold tracking-[-0.5px] text-text md:text-[calc(40px_*_var(--font-scale,1))]', 'page-title', 'mt-2 text-text')}>
-            {headline}
-          </h1>
-          {/* El nombre que le puso el comercio, salvo que el título ya lo diga. */}
-          {combo.name.trim() && !headline.toLowerCase().includes(combo.name.trim().toLowerCase()) && <p className="mt-2 text-[calc(15px_*_var(--font-scale,1))] font-semibold text-text">{combo.name}</p>}
-          {description && <p className="mt-3 max-w-xl whitespace-pre-line text-[calc(15px_*_var(--font-scale,1))] leading-relaxed text-muted">{description}</p>}
-          {endsSoon && <p className="mt-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle">{endsSoon}</p>}
-        </header>
-
-        <div>
-          <ol className="space-y-6">
-            {slots.map((slot, i) => (
-              <SlotPicker
-                key={`${slot.key}:${round}`}
-                slot={slot}
-                step={i + 1}
-                chosen={!!picked[slot.key]}
-                // Unidades que ya eligieron los otros casilleros (para no pasarse del stock).
-                others={slots
-                  .filter((o) => o.key !== slot.key && picked[o.key])
-                  .map((o) => {
-                    const l = picked[o.key] as CartItem;
-                    return pickKey(l.product_id, l.color, l.size);
-                  })
-                  .sort()
-                  .join('\n')}
-                onPick={setPicked}
-              />
-            ))}
-          </ol>
-
-          <div className="mt-8 border-t border-line pt-6">
-            {total && (
-              <p className="mb-4 flex items-baseline justify-between gap-3" data-combo-total>
-                <span className="text-[calc(14px_*_var(--font-scale,1))] text-muted">Total del combo</span>
-                <span className="text-right">
-                  {total.strike != null && <span className="mr-2 text-[calc(14px_*_var(--font-scale,1))] text-subtle line-through">{formatPrice(total.strike)}</span>}
-                  <span className="text-[calc(22px_*_var(--font-scale,1))] font-extrabold text-text">{formatPrice(total.pair.big)}</span>
-                  {total.pair.small != null && (
-                    <span className="block text-[calc(12px_*_var(--font-scale,1))] text-subtle">
-                      {formatPrice(total.pair.small)} {total.pair.smallLabel}
+      {/* Portada: la imagen del combo (cargada en el ERP) o las prendas que lo arman. */}
+      <section className="mx-auto max-w-[1200px] px-4 pt-4 md:px-6 md:pt-8">
+        <div className="grid items-end gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-12">
+          <div className="relative overflow-hidden rounded-xl bg-secondary">
+            {cover ? (
+              <StoreImage src={cover} alt={combo.name} transformWidth={1200} sizes="(min-width: 768px) 56vw, 100vw" proporcionCaja={4 / 3} loading="eager" className="aspect-[4/3] w-full object-cover md:aspect-[5/4]" />
+            ) : (
+              <div className="grid aspect-[4/3] grid-cols-2 md:aspect-[5/4]" aria-hidden="true">
+                {collage.slice(0, 2).map((c, i) => (
+                  <div key={c.key} className="relative h-full overflow-hidden">
+                    {c.src ? (
+                      <StoreImage src={c.src} alt="" transformWidth={700} sizes="(min-width: 768px) 28vw, 50vw" proporcionCaja={3 / 4} loading={i === 0 ? 'eager' : 'lazy'} className="h-full w-full object-cover" />
+                    ) : (
+                      <span className="block h-full w-full bg-secondary" />
+                    )}
+                    <span className="absolute bottom-3 left-3 rounded-pill bg-[color:color-mix(in_srgb,var(--color-background)_90%,transparent)] px-2.5 py-1 text-[calc(12px_*_var(--font-scale,1))] font-semibold text-text backdrop-blur">
+                      {c.label}
                     </span>
-                  )}
-                </span>
-              </p>
+                  </div>
+                ))}
+                {collage.length >= 2 && (
+                  <span className="absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background text-text shadow-lg">
+                    <Plus className="h-5 w-5" />
+                  </span>
+                )}
+              </div>
             )}
-            <button
-              type="button"
-              disabled={!complete}
-              onClick={addAll}
-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-button bg-accent px-6 text-[calc(14px_*_var(--font-scale,1))] font-bold text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {added && <Check className="h-4 w-4" aria-hidden="true" />}
-              {added ? 'Combo agregado' : complete ? 'Sumar el combo al carrito' : 'Elegí cada prenda para sumarlo'}
-            </button>
-            <p className="mt-3 text-[calc(12px_*_var(--font-scale,1))] text-subtle">El descuento se aplica solo en el carrito cuando el combo está completo.</p>
           </div>
+
+          <header className="pb-1">
+            <span className={ty('text-[calc(11px_*_var(--font-scale,1))] font-semibold uppercase tracking-[2px] text-accent', 'eyebrow', 'text-accent')}>
+              {(combo.badge_text ?? '').trim() || 'Combo'}
+            </span>
+            <h1 className={ty('mt-2 font-heading text-[calc(32px_*_var(--font-scale,1))] font-bold leading-[1.05] tracking-[-0.5px] text-text md:text-[calc(44px_*_var(--font-scale,1))]', 'page-title', 'mt-2 text-text')}>
+              {headline}
+            </h1>
+            {/* El nombre que le puso el comercio, salvo que el título ya lo diga. */}
+            {combo.name.trim() && !headline.toLowerCase().includes(combo.name.trim().toLowerCase()) && (
+              <p className="mt-2 text-[calc(14px_*_var(--font-scale,1))] font-semibold uppercase tracking-[1px] text-subtle">{combo.name}</p>
+            )}
+            {description && <p className="mt-3 max-w-md whitespace-pre-line text-[calc(15px_*_var(--font-scale,1))] leading-relaxed text-muted">{description}</p>}
+            <div className="mt-6 hidden md:block">{priceBlock(true, false)}</div>
+            {endsSoon && <p className="mt-4 text-[calc(13px_*_var(--font-scale,1))] text-subtle">{endsSoon}</p>}
+          </header>
+        </div>
+      </section>
+
+      {/* Armado: prenda por prenda; a la derecha, el resumen fijo con el botón. */}
+      <div className="mx-auto mt-10 grid max-w-[1200px] gap-10 px-4 md:mt-14 md:grid-cols-[minmax(0,1fr)_320px] md:px-6 lg:gap-14">
+        <ol className="space-y-12">
+          {slots.map((slot, i) => (
+            <SlotSection
+              key={`${slot.key}:${round}`}
+              slot={slot}
+              step={i + 1}
+              title={slotTitle(slot, slots)}
+              chosen={!!picked[slot.key]}
+              // Unidades que ya eligieron los otros casilleros (para no pasarse del stock).
+              others={slots
+                .filter((o) => o.key !== slot.key && picked[o.key])
+                .map((o) => {
+                  const l = picked[o.key] as CartItem;
+                  return pickKey(l.product_id, l.color, l.size);
+                })
+                .sort()
+                .join('\n')}
+              onPick={setPicked}
+            />
+          ))}
+        </ol>
+
+        <aside className="hidden md:block" aria-label="Tu combo">
+          <div className="sticky top-24 rounded-xl border border-line p-5">
+            <p className="text-[calc(12px_*_var(--font-scale,1))] font-semibold uppercase tracking-[1.5px] text-subtle">Tu combo</p>
+            <ul className="mt-4 space-y-3">
+              {slots.map((s) => {
+                const l = picked[s.key];
+                return (
+                  <li key={s.key} className="flex items-center gap-3">
+                    {l?.image_url ? (
+                      <FotoMiniatura src={l.image_url} alt="" className="h-14 w-11 shrink-0 rounded-md object-cover" />
+                    ) : (
+                      <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-line text-subtle" aria-hidden="true">
+                        <Plus className="h-4 w-4" />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[calc(12px_*_var(--font-scale,1))] text-subtle">{slotTitle(s, slots)}</span>
+                      <span className="block truncate text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">
+                        {l ? [l.name, l.color, l.size].filter(Boolean).join(' · ') : 'Sin elegir'}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-5 border-t border-line pt-4">{priceBlock(true)}</div>
+            {ctaButton('mt-4 w-full')}
+            <p className="mt-2 text-center text-[calc(12px_*_var(--font-scale,1))] text-subtle">
+              {chosenCount} de {slots.length} elegidas
+            </p>
+          </div>
+        </aside>
+      </div>
+
+      {/* Celular: el total y el botón siempre a mano. */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] md:hidden">
+        <div className="flex items-center gap-3">
+          <div className="min-w-0 flex-1">{priceBlock(false)}</div>
+          {ctaButton('min-w-[52%] shrink-0 px-4 text-[calc(14px_*_var(--font-scale,1))]')}
         </div>
       </div>
     </div>
   );
 }
 
-function SlotPicker({
+/** «Tu remera», «Remera 2». */
+function slotTitle(slot: Slot, slots: Slot[]): string {
+  const label = comboGroupLabel(slot.group, slot.groupIndex);
+  return slots.filter((s) => s.group.id === slot.group.id).length > 1 ? `${label} ${slot.n}` : `Tu ${label.toLowerCase()}`;
+}
+
+/** Por grupo: la opción más barata con stock (línea lista para el carrito) y su foto. */
+function useCheapestPerGroup(combo: ComboRow): Record<string, { line: CartItem; image: string | null }> {
+  const config = useStore();
+  const buildLine = useComboLine();
+  const a = useComboCandidates(combo.groups[0] ?? null);
+  const b = useComboCandidates(combo.groups[1] ?? null);
+  const c = useComboCandidates(combo.groups[2] ?? null);
+  const d = useComboCandidates(combo.groups[3] ?? null);
+  return useMemo(() => {
+    const out: Record<string, { line: CartItem; image: string | null }> = {};
+    const lists = [a, b, c, d];
+    combo.groups.slice(0, 4).forEach((g, i) => {
+      const { candidates, taken } = lists[i];
+      let best: { line: CartItem; image: string | null } | null = null;
+      for (const p of candidates) {
+        const v = groupVariants(g, p, p.product_variants ?? []).find((x) => stockLeft(p.id, x, taken) > 0);
+        if (!v) continue;
+        const line = { ...buildLine(p, { ...v, id: v.id ?? '' } as Variant), qty: 1 };
+        if (!best || lineBig(line, config) < lineBig(best.line, config)) best = { line, image: v.image_url || p.image_url || null };
+      }
+      if (best) out[g.id] = best;
+    });
+    return out;
+  }, [combo, a, b, c, d, buildLine, config]);
+}
+
+function SlotSection({
   slot,
   step,
+  title,
   chosen,
   others,
   onPick,
 }: {
   slot: Slot;
   step: number;
+  title: string;
   chosen: boolean;
   others: string;
   onPick: (update: (prev: Record<string, CartItem | null>) => Record<string, CartItem | null>) => void;
@@ -229,18 +370,43 @@ function SlotPicker({
     for (const k of others ? others.split('\n') : []) r[k] = (r[k] ?? 0) + 1;
     return r;
   }, [others]);
+  const { candidates, taken } = useComboCandidates(slot.group, reserved);
+  const sizes = useMemo(() => groupSizesInStock(slot.group, candidates, taken), [slot.group, candidates, taken]);
+  const [size, setSize] = useState<string | null>(null);
   const onChange = useCallback((line: CartItem | null) => onPick((prev) => ({ ...prev, [slot.key]: line })), [onPick, slot.key]);
-  const title = cap(comboGroupPhrase(slot.group, 1, slot.groupIndex));
+
   return (
     <li data-combo-slot={slot.key}>
-      <p className="mb-3 flex items-center gap-2 text-[calc(14px_*_var(--font-scale,1))] font-semibold text-text">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line text-[calc(12px_*_var(--font-scale,1))] text-subtle" aria-hidden="true">
-          {chosen ? <Check className="h-3.5 w-3.5" /> : step}
-        </span>
-        {title}
-        {slot.group.qty > 1 && <span className="font-normal text-subtle">({slot.n} de {slot.group.qty})</span>}
-      </p>
-      <ComboGroupPicker group={slot.group} groupIndex={slot.groupIndex} reserved={reserved} onChange={onChange} pageSize={6} />
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <h2 className="flex items-center gap-3 font-heading text-[calc(22px_*_var(--font-scale,1))] font-bold leading-tight text-text">
+          <span
+            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[calc(14px_*_var(--font-scale,1))] ${chosen ? 'bg-primary text-on-primary' : 'border border-line text-subtle'}`}
+            aria-hidden="true"
+          >
+            {chosen ? <Check className="h-4 w-4" /> : step}
+          </span>
+          {title}
+        </h2>
+        {sizes.length > 1 && (
+          <div role="group" aria-label={`Filtrar ${title.toLowerCase()} por talle`} className="flex flex-wrap items-center gap-1.5" data-combo-size-filter>
+            <span className="mr-1 text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">Tu talle</span>
+            {[null, ...sizes].map((s) => (
+              <button
+                key={s ?? 'todos'}
+                type="button"
+                aria-pressed={size === s}
+                onClick={() => setSize(s)}
+                className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-pill border px-3 text-[calc(12px_*_var(--font-scale,1))] font-semibold transition-colors ${
+                  size === s ? 'border-primary bg-primary text-on-primary' : 'border-line text-text hover:border-text'
+                }`}
+              >
+                {s ?? 'Todos'}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <ComboGroupPicker group={slot.group} groupIndex={slot.groupIndex} reserved={reserved} onChange={onChange} pageSize={8} columns={4} sizeFilter={size} />
     </li>
   );
 }

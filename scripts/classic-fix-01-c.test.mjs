@@ -140,7 +140,9 @@ test('2c. sin mercadopagoEnabled en la config (llamador parcial) no cambia nada'
 
 test('2d. guardas: Classic, plantillas y precios por cantidad usan la regla', () => {
   assert.match(code('src/components/PriceStack.tsx'), /priceDisplay=\{effectivePriceDisplay\(config\)\}/);
-  assert.match(code('src/pages/ProductDetail.tsx'), /showCardPrice=\{config\.quantityTiersShowCardPrice && cardAvailable\(config\)\}/);
+  // Classic: «Elegí cómo comprar» (y el cupón de la ficha) muestran la tarjeta con la misma regla.
+  assert.match(code('src/hooks/usePurchaseOptions.ts'), /showCardLine: !!config\.quantityTiersShowCardPrice && cardAvailable\(config\)/);
+  assert.match(code('src/components/CouponPdpLine.tsx'), /!!config\.quantityTiersShowCardPrice && cardAvailable\(config\)/);
   assert.match(code('src/templates/shared/TierPicker.tsx'), /config\.quantityTiersShowCardPrice && cardAvailable\(config\)/);
   // Todas las llamadas a resolvePricePair, salvo PriceHierarchy (recibe el modo
   // ya resuelto de PriceStack), pasan la config entera de la tienda.

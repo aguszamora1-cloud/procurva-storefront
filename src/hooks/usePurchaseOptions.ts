@@ -63,14 +63,18 @@ export function usePurchaseOptions(args: {
   selectedColor: string | null;
   selectedSize: string | null;
   tier: TierPurchase;
+  /** Unidades de la promo por cantidad, si las guarda otro (la ficha de las plantillas). */
+  units?: { value: number; set: (n: number) => void };
 }): PurchaseOptionsState {
   const { product, variants, selectedColor, selectedSize, tier } = args;
   const config = useStore();
   const storeType = useStoreType() ?? 'retail';
   const { promotions, priceFor, promoForProduct } = usePromotions();
   const comboHints = useComboHints(storeType === 'wholesale' ? null : product, selectedColor);
-  const [qtyUnits, setQtyUnits] = useState(1);
-  useEffect(() => setQtyUnits(1), [product?.id]);
+  const [ownUnits, setOwnUnits] = useState(1);
+  useEffect(() => setOwnUnits(1), [product?.id]);
+  const qtyUnits = args.units?.value ?? ownUnits;
+  const setQtyUnits = args.units?.set ?? setOwnUnits;
 
   const categories = product ? productCategories(product) : [];
   const ownGroupLabel = comboHints[0]?.combo.groups.find((g) => g.items.some((i) => i.type === 'category' && categories.includes(i.id)))?.label ?? null;
@@ -133,6 +137,6 @@ export function usePurchaseOptions(args: {
     selectUnits: (n) => (tier.hasTiers ? tier.setTierUnits(n) : setQtyUnits(n)),
     comboHints,
     noun,
-    showCardLine: config.quantityTiersShowCardPrice !== false && cardAvailable(config),
+    showCardLine: !!config.quantityTiersShowCardPrice && cardAvailable(config),
   };
 }
