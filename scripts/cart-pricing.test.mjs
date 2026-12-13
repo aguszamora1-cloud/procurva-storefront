@@ -157,3 +157,42 @@ test('buildSingleCartItem guarda el contado de lista sólo cuando la promo autom
   const sinContado = T.buildSingleCartItem({ ...base, finalPrice: 28572, finalCash: null, mainPrice: 35715, cashPrice: null, promo: promo({}) });
   assert.equal('unit_price_cash_original' in sinContado, false);
 });
+
+// Base «tarjeta» (discount_base = 'card', migración 20261340, pedido SL Lanús
+// 12/12/2026): el % se calcula sobre el precio de tarjeta y el contado paga el
+// MENOR entre su precio y tarjeta − %. Tarjeta $35.715, contado $25.000 (−30 %).
+test('base tarjeta, promo 40 %: el contado paga tarjeta − 40 %, no contado − 40 %', () => {
+  const [r] = price([plain()], [qtyPromo(40, { discount_base: 'card' })]);
+  // 35.715 × 0,6 = 21.429. Con base «medio de pago» el contado sería 15.000.
+  assert.deepEqual(pick(r), { card: 21429, cash: 21429, promo: 'promo-qty' });
+});
+
+test('base tarjeta, promo menor que el descuento de contado: el contado conserva su precio', () => {
+  const [r] = price([plain()], [qtyPromo(15, { discount_base: 'card' })]);
+  // Tarjeta − 15 % = 30.358 > 25.000: el contado nunca paga más que sin promo.
+  assert.deepEqual(pick(r), { card: 30358, cash: 25000, promo: 'promo-qty' });
+});
+
+test('base tarjeta, sin llegar al mínimo: la línea queda igual', () => {
+  const it = plain({ qty: 1 });
+  assert.equal(price([it], [qtyPromo(40, { discount_base: 'card' })])[0], it);
+});
+
+test('base tarjeta + automática 20 %: el contado queda en el menor, sin acumular', () => {
+  const [r] = price([auto20()], [promo({}), qtyPromo(40, { discount_base: 'card' })]);
+  // Tarjeta: min(28.572, 21.429) = 21.429. Contado: min(20.000, 21.429) = 20.000.
+  assert.deepEqual(pick(r), { card: 21429, cash: 20000, promo: 'promo-qty' });
+});
+
+test('discount_base null o «method»: mismo cálculo que antes', () => {
+  for (const base of [null, 'method', undefined]) {
+    const [r] = price([plain()], [qtyPromo(15, { discount_base: base })]);
+    assert.deepEqual(pick(r), { card: 30358, cash: 21250, promo: 'promo-qty' });
+  }
+});
+
+test('discount_base en una promo automática no cambia nada (sólo vale para las de cantidad)', () => {
+  const it = auto20();
+  const [r] = price([it], [promo({ discount_base: 'card' }), qtyPromo(15)]);
+  assert.deepEqual(pick(r), { card: 28572, cash: 20000, promo: 'promo-auto' });
+});

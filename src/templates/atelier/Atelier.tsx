@@ -45,7 +45,7 @@ import {
   type SortKey,
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
-import { TemplateCartNudges, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
+import { TemplateCartCombos, TemplateCartNudges, TemplateComboHint, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useFitText, useOverlay, useScrolled, useSearchSubmit } from '../shared/ui';
 import './atelier.css';
@@ -263,6 +263,7 @@ function BagLines({ compact }: { compact?: boolean }) {
             ) : (
               row.detail && <p className="at-bag__meta at-bag__meta--group">{row.detail}</p>
             )}
+            {row.combo && <p className="at-bag__meta at-bag__meta--group" data-combo-note>Combo: {row.combo}</p>}
             {row.qty ? (
               <div className="at-bag__qty" role="group" aria-label={`Cantidad de ${row.name}`}>
                 <span className="at-bag__qlabel">Cantidad</span>
@@ -306,6 +307,7 @@ function BagSummary({ onContinue }: { onContinue?: () => void }) {
   const { subtotal, couponCode, freeShippingLeft } = useCartView();
   return (
     <div className="at-bag__summary">
+      <TemplateCartCombos ink={ATELIER_INK} />
       <TemplateCartNudges className="at-bag__nudge" />
       <p className="at-bag__subtotal">
         <span>Subtotal</span>
@@ -324,6 +326,7 @@ function BagSummary({ onContinue }: { onContinue?: () => void }) {
           {formatPrice(subtotal.small)} {subtotal.smallLabel}
         </p>
       )}
+      <TemplateComboSavings className="at-bag__note at-bag__note--price" />
       {couponCode && <p className="at-bag__note at-bag__note--price">Con el cupón {couponCode}</p>}
       {freeShippingLeft != null && (
         <p className="at-bag__note">
@@ -999,6 +1002,7 @@ function AtelierProductView({ product }: { product: Product }) {
           </div>
         </div>
 
+        <TemplateComboHint ink={ATELIER_INK} product={product} color={pdp.color} />
         <TemplatePdpExtras ink={ATELIER_INK} product={product} />
 
         {story.length > 0 && (

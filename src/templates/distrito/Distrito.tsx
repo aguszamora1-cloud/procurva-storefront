@@ -51,7 +51,7 @@ import {
   type SortKey,
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
-import { TemplateCartNudges, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
+import { TemplateCartCombos, TemplateCartNudges, TemplateComboHint, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useFitText, useOverlay, useSearchSubmit } from '../shared/ui';
 import './distrito.css';
@@ -288,6 +288,7 @@ function CartLines() {
             ) : (
               row.detail && <p className="di-line__group">{row.detail}</p>
             )}
+            {row.combo && <p className="di-line__group" data-combo-note>Combo: {row.combo}</p>}
             <div className="di-line__row">
               {row.qty ? (
                 <div className="di-qty">
@@ -337,8 +338,10 @@ function ShipBlock() {
 
 function CartSummary() {
   const { subtotal, couponCode } = useCartView();
+  const ink = useDistritoInk();
   return (
     <div className="di-summary">
+      <TemplateCartCombos ink={ink} />
       <TemplateCartNudges className="di-nudge" />
       <p className="di-summary__row">
         <span>Subtotal</span>
@@ -357,6 +360,7 @@ function CartSummary() {
           {formatPrice(subtotal.small)} {subtotal.smallLabel}
         </p>
       )}
+      <TemplateComboSavings className="di-summary__small" />
       {couponCode && <p className="di-summary__small">Con el cupón {couponCode}</p>}
       <p className="di-meta">Envío y descuentos por medio de pago, en el checkout.</p>
       <Link to="/checkout" className="di-cta di-cta--block">
@@ -984,6 +988,7 @@ function DistritoProductView({ product }: { product: Product }) {
           </div>
         </div>
 
+        <TemplateComboHint ink={ink} product={product} color={pdp.color} />
         <TemplatePdpExtras ink={ink} product={product} />
 
         {(description || policies.length > 0) && (

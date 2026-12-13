@@ -31,6 +31,8 @@ import { CouponCartBox } from '@/components/CouponCartBox';
 import { ComplementaryBlock } from '@/components/ComplementaryBlock';
 import { freeShippingBase } from '@/lib/cartAmounts';
 import { formatPrice } from '@/lib/utils';
+import { ComboCartSuggestions } from '@/components/combo/ComboCartSuggestions';
+import { TemplateComboSavings } from '../shared/ClassicExtras';
 import { StoreSurface } from '../shared/StoreContent';
 import { unitsLabel, useCartView, useCloseOnRoute, useOverlay } from '../shared/ui';
 import { useAtelier2Palette } from './palette';
@@ -66,6 +68,7 @@ function BagLines() {
             ) : (
               row.detail && <p className="a2-line__m a2-line__m--g">{row.detail}</p>
             )}
+            {row.combo && <p className="a2-line__m a2-line__m--g" data-combo-note>Combo: {row.combo}</p>}
             {(row.unit != null || row.price.small != null) && (
               <p className="a2-line__m">
                 {row.unit != null && <span>{formatPrice(row.unit)} c/u</span>}
@@ -147,6 +150,7 @@ function BagTotals() {
         </p>
       )}
       {quantitySavings > 0 && <p className="a2-sum__save">Ahorrás {formatPrice(quantitySavings)}</p>}
+      <TemplateComboSavings className="a2-sum__save" />
       {couponCode && <p className="a2-sum__note a2-sum__note--r">Con el cupón {couponCode}</p>}
     </div>
   );
@@ -192,6 +196,7 @@ function BagExtras() {
   return (
     <StoreSurface ink={ink}>
       <div className="a2-bagx">
+        <ComboCartSuggestions />
         <ComplementaryBlock contexto="carrito" />
       </div>
     </StoreSurface>
