@@ -371,7 +371,9 @@ test('C11 · A.4 · el destino se busca sólo dentro de la ficha propia (no otra
 test('C11 · A.4 · Atelier 2 compra con useBuy (raíz en .a2-pdp); las v1 y lo comercial quedan como en la base', async () => {
   const { read } = await import('./lib.mjs');
   const product = read('src/templates/atelier2/Product.tsx');
-  assert.match(product, /import \{ useBuy \} from '\.\.\/shared\/useBuy';/);
+  // H6: la ficha común (shared/usePdpView.tsx) arma la compra con useBuy; Atelier 2 la usa.
+  assert.match(product, /\busePdpView\b[^\n]*from '\.\.\/shared\/usePdpView';/);
+  assert.match(read('src/templates/shared/usePdpView.tsx'), /import \{ useBuy \} from '\.\/useBuy';/);
   assert.doesNotMatch(product, /\b(buyAction|tierBuyAction)\b/, 'Atelier 2 ya no usa los selectores globales');
   assert.match(product, /<div ref=\{rootRef\} className="a2-wrap a2-pdp">/, 'la raíz de la búsqueda es la ficha');
   assert.match(read('src/templates/shared/useBuy.ts'), /from '\.\.\/core\/pdp\/buy'/, 'la decisión es la del núcleo');

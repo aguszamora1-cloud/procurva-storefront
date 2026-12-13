@@ -23,8 +23,13 @@
  * Classic no cambia.
  */
 import { useLocation } from 'react-router-dom';
-import { useStore } from '@/context/StoreProvider';
+import { useStore, useStoreType } from '@/context/StoreProvider';
 import { useCartPromos } from '@/hooks/useCartPromos';
+import { useCartCoupon } from '@/hooks/useCartCoupon';
+import { FreeShippingProgress } from '@/components/FreeShippingProgress';
+import { CouponCartBox } from '@/components/CouponCartBox';
+import { ComplementaryBlock } from '@/components/ComplementaryBlock';
+import { freeShippingBase } from '@/lib/cartAmounts';
 import { useProductReviews } from '@/hooks/useProductReviews';
 import { FloatingWhatsApp } from '@/components/FloatingWhatsApp';
 import { ShippingCalculator } from '@/components/ShippingCalculator';
@@ -141,5 +146,34 @@ export function TemplateCartNudges({ className }: { className: string }) {
         </p>
       ))}
     </>
+  );
+}
+
+/**
+ * Envío gratis y cupón de la bolsa (H6, extraído de Atelier 2): los componentes de Classic
+ * con los datos de useCartCoupon (el hook de lectura que usa useCartView): progreso de
+ * envío gratis sobre freeShippingBase y el cupón con validación real.
+ */
+export function TemplateCartTools({ ink, className }: { ink: TemplateInk; className: string }) {
+  const coupon = useCartCoupon();
+  const storeType = useStoreType();
+  return (
+    <StoreSurface ink={ink}>
+      <div className={className}>
+        <FreeShippingProgress subtotal={freeShippingBase(coupon)} />
+        <CouponCartBox items={coupon.pricedItems} storeType={storeType ?? 'retail'} hasNonStackablePromo={coupon.hasNonStackablePromo} />
+      </div>
+    </StoreSurface>
+  );
+}
+
+/** Complementarios del carrito (ComplementaryBlock de Classic; se ocultan solos si no hay nada que sugerir). */
+export function TemplateCartComplementary({ ink, className }: { ink: TemplateInk; className: string }) {
+  return (
+    <StoreSurface ink={ink}>
+      <div className={className}>
+        <ComplementaryBlock contexto="carrito" />
+      </div>
+    </StoreSurface>
   );
 }

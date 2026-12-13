@@ -102,7 +102,7 @@ function topSelectors(css) {
 }
 
 test('C3 · informe: alcance del CSS por kit', () => {
-  const prefixes = { atelier: /\.at-|\.tpl-atelier\b/, atelier2: /\.a2(?![\w-])|\.a2-|\.tpl-atelier2\b/, distrito: /\.di-|\.tpl-distrito\b/, momentum: /\.mo-|\.tpl-momentum\b/, shared: /\.tpl-/ };
+  const prefixes = { atelier: /\.at-|\.tpl-atelier\b/, atelier2: /\.a2(?![\w-])|\.a2-|\.tpl-atelier2\b/, distrito: /\.di-|\.tpl-distrito\b/, momentum: /\.mo-|\.tpl-momentum\b/, mostrador: /\.ms(?![\w-])|\.ms-|\.tpl-mostrador\b/, shared: /\.tpl-/ };
   const rows = [];
   for (const [kit, re] of Object.entries(prefixes)) {
     for (const f of files(`src/templates/${kit}`, /\.css$/)) {
@@ -127,7 +127,7 @@ test('C3.7 · el núcleo (core/) no tiene estilos ni decisiones de una plantilla
       const target = spec.startsWith('.') ? rel(resolve(repoRoot, dirname(f), spec)) : spec.startsWith('@/') ? `src/${spec.slice(2)}` : null;
       if (target?.startsWith('src/templates/') && !/^src\/templates\/(core|shared)\//.test(target)) bad.push(`${f} → ${spec} (el núcleo no depende de kits, piezas, recetas ni hosts)`);
     }
-    if (/--a2-|['"`.\s]a2-[a-z]|['"`.\s](at|di|mo)-[a-z]|tpl-(atelier|distrito|momentum)/.test(src)) bad.push(`${f}: nombre o prefijo de una plantilla`);
+    if (/--a2-|--ms-|['"`.\s]a2-[a-z]|['"`.\s](at|di|mo|ms)-[a-z]|tpl-(atelier|distrito|momentum|mostrador)/.test(src)) bad.push(`${f}: nombre o prefijo de una plantilla`);
   }
   assert.deepEqual(bad, []);
 });

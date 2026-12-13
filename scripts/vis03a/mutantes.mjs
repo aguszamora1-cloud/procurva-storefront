@@ -24,6 +24,21 @@ const jsx = (s, tag, to) => {
 
 // A.8 · C16 · archivos del registro de plantillas.
 const C16 = T('c16-registro.test.mjs');
+// H6/H7 · C17 · núcleo de catálogo de Classic y guardas de Mostrador.
+const C17 = T('c17-mostrador.test.mjs');
+const CORE_CAT = 'src/templates/core/catalog/classic.ts';
+const C17_MUTANTS = [
+  ['C17 · H6 · el orden «precio_asc» se lee como otro', CORE_CAT, (s) => s.replace("  precio_asc: 'menor',", "  precio_asc: 'mayor',"), C17, 'falla'],
+  ['C17 · H6 · el orden se escribe con otro nombre', CORE_CAT, (s) => s.replace("  menor: 'precio_asc',", "  menor: 'precio-asc',"), C17, 'falla'],
+  ['C17 · H6 · el talle exige el color de la tarjeta (sin hermanos)', CORE_CAT, (s) => s.replace('!availableSizes(p).some((s) => sel.sizes.has(s))', '!availableSizes(p).every((s) => sel.sizes.has(s))'), C17, 'falla'],
+  ['C17 · Mostrador lee la bolsa por su cuenta', 'src/templates/mostrador/Cart.tsx', (s) => `import { useCart } from '@/contexts/CartContext';\n${s}\nexport const vis03aBolsa = () => useCart();\n`, C17, 'falla'],
+  ['C17 · Mostrador calcula un precio', 'src/templates/mostrador/Card.tsx', (s) => `${s}\nexport const vis03aPrecio = (f: (x: unknown) => unknown) => getPriceInfo(f);\ndeclare function getPriceInfo(x: unknown): unknown;\n`, C17, 'falla'],
+  ['C17 · Mostrador inventa un texto comercial', 'src/templates/mostrador/Home.tsx', (s) => `${s}\nexport const vis03aTexto = '6 cuotas sin interés';\n`, C17, 'falla'],
+  ['C17 · Mostrador deja de usar la ficha común', 'src/templates/mostrador/Product.tsx', (s) => s.replace("from '../shared/usePdpView'", "from '../shared/usePdpVista'"), C17, 'falla'],
+  ['C17 · CSS de Mostrador con un selector suelto', 'src/templates/mostrador/mostrador.css', (s) => `${s}\n.btn { color: red; }\n`, C17, 'falla'],
+  ['C17 · otra plantilla usa clases de Mostrador', 'src/templates/atelier2/atelier2.css', (s) => `${s}\n.a2 .ms-card { color: red; }\n`, C17, 'falla'],
+  ['C17 · control: un comentario en Mostrador', 'src/templates/mostrador/Mostrador.tsx', (s) => `${s}\n// vis03a control\n`, C17, 'pasa'],
+];
 const CATALOG = 'src/templates/registry/catalog.ts';
 const RECIPES = 'src/templates/registry/recipes.ts';
 const GATE = 'src/templates/registry/gate.ts';
@@ -457,7 +472,7 @@ const rows = [];
 // --solo <texto>: corre sólo los mutantes cuyo nombre contiene el texto (para iterar; el cierre de una etapa los corre todos).
 const soloAt = process.argv.indexOf('--solo');
 const solo = soloAt > 0 ? process.argv[soloAt + 1] : null;
-for (const [name, file, mutate, test, expect] of [...MUTANTS, ...(withBuild ? BUILD_MUTANTS : [])].filter(([n]) => !solo || n.includes(solo))) {
+for (const [name, file, mutate, test, expect] of [...MUTANTS, ...C17_MUTANTS, ...(withBuild ? BUILD_MUTANTS : [])].filter(([n]) => !solo || n.includes(solo))) {
   const abs = resolve(repoRoot, file);
   const original = readFileSync(abs);
   const mutated = mutate(original.toString('utf8'));

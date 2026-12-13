@@ -527,7 +527,10 @@ test('C16 · RG-13: los borradores quedan fuera de `src/`; la entrada de prueba 
   assert.doesNotMatch(read('src/lib/storeTemplates.ts'), /atelier2/);
   assert.doesNotMatch(stripComments(read(RECIPES_FILE)), /import\s*\(/, 'la tabla de la tienda no baja ninguna receta');
   // El catálogo de prueba vive en dev/ y sólo lo usa el montaje de desarrollo.
-  assert.deepEqual(D.DEV_CATALOG.map((e) => `${e.id}@${e.version}`), ['atelier-2@1']);
+  // H7: Mostrador V2 se suma al catálogo de prueba (sólo desarrollo); el montaje sigue con Atelier 2 por defecto.
+  assert.deepEqual(D.DEV_CATALOG.map((e) => `${e.id}@${e.version}`), ['atelier-2@1', 'mostrador@1']);
+  assert.ok(!C.TEMPLATE_CATALOG.some((e) => e.recipe === 'mostrador' || /mostrador/.test(e.id)), 'Mostrador no está en el catálogo de la tienda');
+  assert.ok(!Object.keys(R.RECIPE_LOADERS).includes('mostrador'), 'ni en la tabla de recetas de la tienda');
   assert.deepEqual(D.DEV_RECIPE_REF, { id: 'atelier-2', version: 1 });
   const usan = [...files('src', /\.tsx?$/), ...files('dev', /\.tsx?$/)].filter((f) => f !== DEV_CATALOG_FILE && /devCatalog/.test(stripComments(read(f))));
   assert.deepEqual(usan, [MOUNT_FILE]);

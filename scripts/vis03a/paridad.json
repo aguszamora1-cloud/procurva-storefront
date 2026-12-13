@@ -719,10 +719,11 @@
       "atelier2": {
         "estado": "cumple",
         "deteccion": {
-          "ambito": "kit",
+          "ambito": "kit+shared",
           "patron": "planRightColumn[\\s\\S]*planBelowProduct|planBelowProduct[\\s\\S]*planRightColumn",
           "espera": true
-        }
+        },
+        "nota": "H6: el plan pasó a shared/usePdpView.tsx (planRightColumn) y core/pdp/below.ts (planBelowProduct), que usa Atelier 2."
       }
     },
     {
@@ -900,10 +901,11 @@
       "atelier2": {
         "estado": "cumple",
         "deteccion": {
-          "ambito": "kit",
+          "ambito": "kit+shared",
           "patron": "IntersectionObserver",
           "espera": true
-        }
+        },
+        "nota": "H6: el observador pasó a shared/usePdpView.tsx (useOffscreen), que usa Atelier 2."
       }
     },
     {
@@ -1030,10 +1032,11 @@
       "atelier2": {
         "estado": "cumple",
         "deteccion": {
-          "ambito": "kit",
+          "ambito": "kit+shared",
           "patron": "FreeShippingProgress",
           "espera": true
-        }
+        },
+        "nota": "H6: el componente de Classic se monta desde shared/ClassicExtras.tsx (TemplateCartTools), que usa Atelier 2."
       }
     },
     {
@@ -1048,10 +1051,11 @@
       "atelier2": {
         "estado": "cumple",
         "deteccion": {
-          "ambito": "kit",
+          "ambito": "kit+shared",
           "patron": "CouponCartBox",
           "espera": true
-        }
+        },
+        "nota": "H6: el componente de Classic se monta desde shared/ClassicExtras.tsx (TemplateCartTools), que usa Atelier 2."
       }
     },
     {

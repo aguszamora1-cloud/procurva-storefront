@@ -19,49 +19,16 @@ import { ChristmasSnow } from '@/components/home/ChristmasSnow';
  * proporción, de borde a borde, sin nada encima.
  */
 
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
-import { useFirstPaintGate } from '@/context/FirstPaintContext';
-import { useBanners } from '@/hooks/useBanners';
 import { StoreImage } from '@/components/StoreImage';
 import { mainImage } from '@/lib/utils';
 import type { Product } from '@/lib/types';
 import { cardHref, isSoldOut } from '../shared/commerce';
+import { useHeroSlides } from '../shared/useHeroSlides';
 
-const ROTATE_MS = 6000;
 const MOBILE_QUERY = '(max-width: 899px)';
-
-interface Slide {
-  image: string;
-  link: string | null;
-}
-
-function renderable(url: string | null | undefined): string {
-  if (!url || typeof url !== 'string') return '';
-  const u = url.trim();
-  return u.startsWith('http://') || u.startsWith('https://') || u.startsWith('/') ? u : '';
-}
-
-function first(...urls: (string | null | undefined)[]): string {
-  for (const u of urls) {
-    const r = renderable(u);
-    if (r) return r;
-  }
-  return '';
-}
-
-function useMatch(query: string): boolean {
-  const [match, setMatch] = useState(() => typeof window !== 'undefined' && window.matchMedia(query).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(query);
-    const on = () => setMatch(mq.matches);
-    on();
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, [query]);
-  return match;
-}
 
 function SlideLink({ link, label, children }: { link: string | null; label: string; children: ReactNode }) {
   if (!link) return <>{children}</>;
@@ -112,27 +79,8 @@ function Intro({ products, categories }: { products: Product[]; categories: numb
 
 export function Atelier2Hero({ products, categories }: { products: Product[]; categories: number }) {
   const config = useStore();
-  const { banners, isLoading } = useBanners();
-  const isMobile = useMatch(MOBILE_QUERY);
-  const reduceMotion = useMatch('(prefers-reduced-motion: reduce)');
-  const [idx, setIdx] = useState(0);
-  const [ready, setReady] = useState(false);
-
-  const mobileSlides: Slide[] = banners.map((b) => ({ image: first(b.image_url_mobile, b.image_url), link: b.link_url || null })).filter((s) => s.image);
-  const desktopOwn: Slide[] = banners.map((b) => ({ image: first(b.image_url), link: b.link_url || null })).filter((s) => s.image);
-  const fromBanners = isMobile ? mobileSlides : desktopOwn.length > 0 ? desktopOwn : mobileSlides;
-  const single = isMobile ? first(config.heroImageMobileUrl, config.heroImageUrl) : first(config.heroImageUrl, config.heroImageMobileUrl);
-  const slides: Slide[] = fromBanners.length > 0 ? fromBanners : single ? [{ image: single, link: null }] : [];
-  const safeIdx = idx < slides.length ? idx : 0;
-
-  // Igual que Classic: la tienda no se pinta hasta tener la portada (sin saltos).
-  useFirstPaintGate('a2-hero', isLoading || (slides.length > 0 && !ready));
-
-  useEffect(() => {
-    if (slides.length <= 1 || reduceMotion) return;
-    const t = setInterval(() => setIdx((i) => (i + 1) % slides.length), ROTATE_MS);
-    return () => clearInterval(t);
-  }, [slides.length, reduceMotion]);
+  // Qué imágenes y cuándo rotan: shared/useHeroSlides (la misma regla que tenía este archivo).
+  const { slides, isLoading, index: safeIdx, setIndex: setIdx, firstLoaded } = useHeroSlides('a2-hero', MOBILE_QUERY);
 
   if (isLoading && slides.length === 0) return <div className="a2-hero a2-hero--wait" aria-hidden="true" />;
   if (slides.length === 0) return <Intro products={products} categories={categories} />;
@@ -153,8 +101,8 @@ export function Atelier2Hero({ products, categories }: { products: Product[]; ca
       aria-hidden={i === safeIdx ? undefined : true}
       fetchPriority={i === 0 ? 'high' : undefined}
       loading={i === 0 ? 'eager' : 'lazy'}
-      onLoad={i === 0 ? () => setReady(true) : undefined}
-      onError={i === 0 ? () => setReady(true) : undefined}
+      onLoad={i === 0 ? firstLoaded : undefined}
+      onError={i === 0 ? firstLoaded : undefined}
     />
   ));
 

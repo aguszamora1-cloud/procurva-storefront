@@ -67,6 +67,11 @@ span.a2-logo__mark { font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
 .a2-hd[data-compact] .a2-hd__row { height: 60px; }
 .a2-hd[data-compact] img.a2-logo__mark { height: clamp(24px, calc(38px * var(--mark-k, 0.8)), 40px); }
 .a2-hd[data-compact] .a2-hd__nav { height: 0; opacity: 0; }
+/* H6: compactar no cambia el alto del documento. Lo que pierde el encabezado (fila 76 → 60 y menú 46 → 0)
+   vuelve como margen, con la misma transición: el contenido no salta y el navegador no corrige el
+   scroll (causa del scroll al volver de la ficha, A.10, y de R-A6b-1 en el diseñador). */
+.a2-hd { transition: margin-bottom 0.25s var(--a2-ease); }
+.a2-hd[data-compact] { margin-bottom: 62px; }
 .a2-only-m { display: none; }
 
 /* ── Paneles: menú y buscador ─────────────────────────────────────────────── */
@@ -171,6 +176,7 @@ span.a2-logo__mark { font-size: 22px; font-weight: 600; letter-spacing: -0.02em;
   .a2-hd__n { position: absolute; top: 4px; right: 0; min-width: 17px; height: 17px; font-size: 10.5px; padding: 0 4px; }
   .a2 img.a2-logo__mark { height: clamp(24px, calc(38px * var(--mark-k, 0.8)), 40px); }
   .a2-hd[data-compact] .a2-hd__row { height: 56px; }
+  .a2-hd[data-compact] { margin-bottom: 4px; } /* fila 60 → 56; el menú no se ve en celular */
   span.a2-logo__mark { font-size: 19px; }
   .a2-srch__f input { font-size: 17px; }
   .a2-ft__in { grid-template-columns: 1fr 1fr; gap: 28px 20px; padding-top: 40px; }

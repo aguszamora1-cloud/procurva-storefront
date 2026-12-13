@@ -418,7 +418,7 @@ test('C14 · shared/commerce.ts sigue igual a la base (useMenuLinks, useContact 
   assert.equal(read('src/templates/shared/commerce.ts').replace(/\r\n/g, '\n'), gitShow(BASE, 'src/templates/shared/commerce.ts'), `commerce.ts cambió respecto de ${BASE}`);
 });
 
-test('C14 · A.9 · sólo Atelier 2 usa los datos nuevos: ni las v1, ni Classic, ni el montaje', () => {
+test('C14 · A.9 · sólo las plantillas nuevas (Atelier 2 y, desde H7, Mostrador) usan los datos nuevos: ni las v1, ni Classic, ni el montaje', () => {
   const users = [];
   const outside = [];
   const targets = /(^|\/)(useChrome|usePageState)$|core\/(chrome|states)\//;
@@ -430,10 +430,10 @@ test('C14 · A.9 · sólo Atelier 2 usa los datos nuevos: ni las v1, ni Classic,
     for (const spec of importsOf(read(f))) {
       if (!targets.test(spec)) continue;
       users.push(f);
-      if (!f.startsWith('src/templates/atelier2/') && !relay.has(f)) outside.push(`${f} → ${spec}`);
+      if (!/^src\/templates\/(atelier2|mostrador)\//.test(f) && !relay.has(f)) outside.push(`${f} → ${spec}`);
     }
   }
-  assert.deepEqual(outside, [], 'el encabezado, el pie y los errores del núcleo los pinta sólo Atelier 2 (A.9)');
+  assert.deepEqual(outside, [], 'el encabezado, el pie y los errores del núcleo los pintan sólo las plantillas nuevas (A.9, H7)');
   assert.ok(users.some((f) => f.startsWith('src/templates/atelier2/')), 'Atelier 2 los usa');
   assert.ok(V1_KITS.every((k) => files(`src/templates/${k}`).length > 0));
 });

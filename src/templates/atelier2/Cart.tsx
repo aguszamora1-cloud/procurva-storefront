@@ -22,17 +22,13 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, X } from 'lucide-react';
-import { useStore, useStoreType } from '@/context/StoreProvider';
-import { useCartCoupon } from '@/hooks/useCartCoupon';
+import { useStore } from '@/context/StoreProvider';
 import { useCartPromos } from '@/hooks/useCartPromos';
 import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
-import { FreeShippingProgress } from '@/components/FreeShippingProgress';
-import { CouponCartBox } from '@/components/CouponCartBox';
-import { ComplementaryBlock } from '@/components/ComplementaryBlock';
-import { freeShippingBase } from '@/lib/cartAmounts';
 import { formatPrice } from '@/lib/utils';
-import { StoreSurface } from '../shared/StoreContent';
+import { TemplateCartComplementary, TemplateCartTools } from '../shared/ClassicExtras';
+import { useCartPanel } from '../shared/useCartPanel';
 import { unitsLabel, useCartView, useCloseOnRoute, useOverlay } from '../shared/ui';
 import { useAtelier2Palette } from './palette';
 
@@ -126,8 +122,7 @@ function Nudges() {
 
 /** Subtotal, «Ahorrás» (useCartPromos, igual que Classic) y cupón aplicado. */
 function BagTotals() {
-  const { subtotal, couponCode } = useCartView();
-  const { quantitySavings } = useCartPromos();
+  const { subtotal, couponCode, quantitySavings } = useCartPanel();
   return (
     <div className="a2-sum__t">
       <p className="a2-sum__row">
@@ -155,17 +150,8 @@ function BagTotals() {
 
 /** Envío gratis y cupón: los componentes de Classic con los datos de useCartCoupon. */
 function BagTools() {
-  const coupon = useCartCoupon();
-  const storeType = useStoreType();
   const { ink } = useAtelier2Palette();
-  return (
-    <StoreSurface ink={ink}>
-      <div className="a2-sum__classic">
-        <FreeShippingProgress subtotal={freeShippingBase(coupon)} />
-        <CouponCartBox items={coupon.pricedItems} storeType={storeType ?? 'retail'} hasNonStackablePromo={coupon.hasNonStackablePromo} />
-      </div>
-    </StoreSurface>
-  );
+  return <TemplateCartTools ink={ink} className="a2-sum__classic" />;
 }
 
 function BagCta({ onClose, page }: { onClose?: () => void; page?: boolean }) {
@@ -190,13 +176,7 @@ function BagCta({ onClose, page }: { onClose?: () => void; page?: boolean }) {
 /** Complementarios del carrito (se ocultan solos si no hay nada que sugerir). */
 function BagExtras() {
   const { ink } = useAtelier2Palette();
-  return (
-    <StoreSurface ink={ink}>
-      <div className="a2-bagx">
-        <ComplementaryBlock contexto="carrito" />
-      </div>
-    </StoreSurface>
-  );
+  return <TemplateCartComplementary ink={ink} className="a2-bagx" />;
 }
 
 function Empty({ onClose }: { onClose?: () => void }) {
