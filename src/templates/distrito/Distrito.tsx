@@ -43,6 +43,7 @@ import {
   useMenuLinks,
   usePdp,
   useTplTiers,
+  useTplPurchase,
   tierBuyAction,
   tierStockNotice,
   usePolicies,
@@ -51,7 +52,7 @@ import {
   type SortKey,
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
-import { TemplateCartNudges, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
+import { TemplateCartCombos, TemplateCartNudges, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useFitText, useOverlay, useSearchSubmit } from '../shared/ui';
 import { PieLegal } from '@/components/legal/PieLegal';
@@ -290,6 +291,7 @@ function CartLines() {
             ) : (
               row.detail && <p className="di-line__group">{row.detail}</p>
             )}
+            {row.combo && <p className="di-line__group" data-combo-note>Combo: {row.combo}</p>}
             <div className="di-line__row">
               {row.qty ? (
                 <div className="di-qty">
@@ -339,8 +341,10 @@ function ShipBlock() {
 
 function CartSummary() {
   const { subtotal, couponCode } = useCartView();
+  const ink = useDistritoInk();
   return (
     <div className="di-summary">
+      <TemplateCartCombos ink={ink} />
       <TemplateCartNudges className="di-nudge" />
       <p className="di-summary__row">
         <span>Subtotal</span>
@@ -359,6 +363,7 @@ function CartSummary() {
           {formatPrice(subtotal.small)} {subtotal.smallLabel}
         </p>
       )}
+      <TemplateComboSavings className="di-summary__small" />
       {couponCode && <p className="di-summary__small">Con el cupón {couponCode}</p>}
       <p className="di-meta">Envío y descuentos por medio de pago, en el checkout.</p>
       <Link to="/checkout" className="di-cta di-cta--block">
@@ -898,6 +903,7 @@ function DistritoProductView({ product }: { product: Product }) {
   const config = useStore();
   const pdp = usePdp(product);
   const tier = useTplTiers(product, pdp);
+  const purchase = useTplPurchase(product, pdp, tier);
   const notice = tierStockNotice(tier);
   const policies = usePolicies();
   const promo = useQtyPromoMessage(product, pdp.color);
@@ -909,7 +915,9 @@ function DistritoProductView({ product }: { product: Product }) {
   const cta = pdp.soldOut
     ? 'Agotado'
     : pdp.canAdd
-      ? 'Agregar al carrito'
+      ? pdp.units > 1
+        ? `Agregar ${pdp.units} al carrito`
+        : 'Agregar al carrito'
       : pdp.missing === 'ambos'
         ? 'Elegí color y talle'
         : pdp.missing === 'color'
@@ -937,7 +945,7 @@ function DistritoProductView({ product }: { product: Product }) {
         <div className="di-pdp__info">
           <div className="di-pdp__sticky">
             <div className="di-pdp__choose">
-              <TierPicker tier={tier} prefix="di" />
+              <TierPicker tier={tier} prefix="di" purchase={purchase} product={product} pdp={pdp} ink={ink} />
               {!tier.perUnitOpen && (
                 <DistritoChoices
                   colors={pdp.colors}
@@ -953,7 +961,7 @@ function DistritoProductView({ product }: { product: Product }) {
               <TierUnits tier={tier} pdp={pdp} prefix="di" Choices={DistritoChoices} />
             </div>
             <div className="di-pdp__act">
-              {promo && <p className="di-pdp__promo">{promo}</p>}
+              {promo && !purchase.show && <p className="di-pdp__promo">{promo}</p>}
               {notice && (
                 <p className="di-pdp__notice" role="status">
                   {notice}

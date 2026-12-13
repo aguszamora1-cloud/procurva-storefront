@@ -13,6 +13,8 @@ import { LegPrecio } from './LegComercial';
 import { useStore, useStoreType } from '@/context/StoreProvider';
 import { formatPrice } from '@/lib/utils';
 import { cartAmountRows, cartSubtotalAmount, freeShippingBase } from '@/lib/cartAmounts';
+import { withComboRows } from '@/lib/cartComboRows';
+import { ComboCartSuggestions, ComboSavingsRow } from './combo/ComboCartSuggestions';
 
 export function CartDrawer() {
   const { items, isOpen, close, updateQty, removeItem, itemCount } = useCart();
@@ -23,7 +25,7 @@ export function CartDrawer() {
   // (priceCartItems + cupón, ver lib/cartAmounts.ts). Con cupón aplicado, el
   // subtotal se muestra con el descuento y el de antes queda tachado.
   const coupon = useCartCoupon();
-  const rows = cartAmountRows(items, coupon.pricedItems, byLine, config);
+  const rows = withComboRows(cartAmountRows(items, coupon.pricedItems, byLine, config), coupon.pricedItems, config);
   const shownPair = cartSubtotalAmount(coupon, config);
 
   useEffect(() => {
@@ -73,7 +75,7 @@ export function CartDrawer() {
               </Link>
             </div>
           ) : (
-            rows.map(({ row, price }) => (
+            rows.map(({ row, price, combo }) => (
               <div key={row.key} className="flex gap-3 border-b border-line py-4">
                 <div className="h-24 w-20 shrink-0 overflow-hidden bg-secondary">
                   {row.image && (
@@ -88,6 +90,7 @@ export function CartDrawer() {
                     </button>
                   </div>
                   {row.detail && <p className="text-[calc(12px_*_var(--font-scale,1))] text-subtle">{row.detail}</p>}
+                  {combo && <p className="text-[calc(12px_*_var(--font-scale,1))] font-semibold text-accent" data-combo-note>Combo: {combo}</p>}
                   <div className="mt-auto flex items-center justify-between pt-2">
                     {row.editable ? (
                       <div className="flex items-center border border-line">
@@ -138,6 +141,8 @@ export function CartDrawer() {
 
           {/* Complementarios del carrito (cross-selling): resueltos de todos los
               ítems, dedup, excluyendo lo que ya está. Se autooculta si no hay nada. */}
+          {/* Combos a los que les falta poco: qué sumar, con su selector de talle y color. */}
+          {items.length > 0 && isOpen && <ComboCartSuggestions className="mt-4" />}
           {items.length > 0 && <ComplementaryBlock contexto="carrito" className="my-4" />}
         </div>
 
@@ -170,6 +175,7 @@ export function CartDrawer() {
             )}
             {/* LEG-6: leyenda del precio sin impuestos nacionales. Sin configuración no dibuja nada. */}
             <LegPrecio precio={shownPair.big} className="-mt-3 mb-4 text-right text-[calc(11px_*_var(--font-scale,1))] leading-snug text-muted" />
+            <ComboSavingsRow className="-mt-2 mb-4" />
             {/* Cuánto falta para el envío gratis: acá es donde el cliente decide
                 si suma una prenda más o si cierra el pedido. */}
             <FreeShippingProgress subtotal={freeShippingBase(coupon)} className="mb-4" />

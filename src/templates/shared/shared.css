@@ -109,6 +109,41 @@
   white-space: nowrap;
 }
 
+/* ── «Elegí cómo comprar» (shared/TierPicker): la fila de un combo es un botón
+   con las clases de la fila de cantidad de cada plantilla. Sólo se le saca el
+   aspecto de botón del navegador; el resto lo pone la plantilla. */
+[data-purchase-options] button[data-combo-hint] {
+  width: 100%;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  -webkit-appearance: none;
+  appearance: none;
+}
+[data-purchase-options] button[data-combo-hint]::before {
+  visibility: hidden; /* el punto del radio no va: abre el panel, no se elige */
+}
+[data-purchase-options] .tpl-combo-thumbs {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 52px;
+  height: 40px;
+  vertical-align: middle;
+}
+[data-purchase-options] .tpl-combo-thumbs img {
+  position: absolute;
+  top: 0;
+  width: 32px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+[data-purchase-options] .tpl-combo-thumbs img + img {
+  left: 20px;
+}
+
 /* ── T5 · contenido del comercio dentro de la plantilla (shared/StoreContent) ──
    Las variables del tema llegan por `style` (themeVars con la paleta de la
    plantilla). Acá sólo se devuelve a los componentes de Classic lo que las reglas
@@ -495,4 +530,44 @@
 }
 .tpl-pdp-reviews {
   padding: 0 clamp(16px, 4vw, 56px) 32px;
+}
+
+/* Combos: sugerencias del carrito y cartel de la ficha (componentes de Classic). */
+.tpl-combos {
+  margin: 0 0 16px;
+  background: transparent;
+}
+.tpl-store:has(> .tpl-combos:empty) {
+  display: none;
+}
+.tpl-combo-hint {
+  margin-top: 16px;
+  background: transparent;
+}
+/* El reset de cada plantilla (`button { border: 0 }`) deja sin estilo de borde a
+   los botones; los de combos (Agregar, colores, talles, productos del selector)
+   se dibujan con el borde de Tailwind y sin esto quedaban sin contorno. Sólo
+   repone el estilo: el ancho y el color siguen saliendo de cada botón. */
+[data-combo-suggestion] button,
+[data-combo-picker] button {
+  border-style: solid;
+}
+/* El color y el talle elegidos y «Sumar al carrito» (bg-primary) toman el botón
+   de cada plantilla, igual que el checkout (tpl-classic-surface--pay). En
+   Momentum el primario heredado era un gris casi blanco: lo elegido no se
+   distinguía y el botón parecía apagado. Sólo color y esquina. */
+.tpl-atelier :is([data-combo-suggestion], [data-combo-picker]) {
+  --color-primary: var(--at-ink);
+  --color-on-primary: var(--at-paper);
+  --radius-button: 0px;
+}
+.tpl-distrito :is([data-combo-suggestion], [data-combo-picker]) {
+  --color-primary: var(--di-signal);
+  --color-on-primary: #0e0e0e;
+  --radius-button: 0px;
+}
+.tpl-momentum :is([data-combo-suggestion], [data-combo-picker]) {
+  --color-primary: var(--mo-brand);
+  --color-on-primary: #ffffff;
+  --radius-button: var(--mo-r);
 }

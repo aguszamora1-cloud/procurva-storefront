@@ -7,8 +7,8 @@ const ORIGEN = origenDe(import.meta.env.VITE_SUPABASE_URL);
 
 /**
  * Copias livianas declaradas para una foto (contrato de imágenes v1, §5).
- * `esperar` es true mientras conviene no pintar todavía: la foto está cubierta, no tiene marca propia y el índice de
- * su empresa no llegó ni venció el tope de 800 ms.
+ * `esperar` es true mientras conviene no pintar todavía: la foto está cubierta y el índice de su empresa no llegó ni
+ * venció el tope de 800 ms (con marca o sin ella: ver la revisión 3 del contrato).
  */
 export function useFotoResuelta(src: string | null | undefined): FotoResuelta & { esperar: boolean } {
   const empresa = useEmpresaDeLaTienda();
@@ -22,6 +22,7 @@ export function useFotoResuelta(src: string | null | undefined): FotoResuelta & 
   if (!cubierta) return { src: src ?? '', variantes: [], esperar: false };
   const { indice, esperar } = consultarIndice(empresa);
   const r = resolverFoto(src, { origen: ORIGEN, empresa, indice });
-  // Con marca propia ya se sabe todo lo necesario: no hace falta esperar el índice.
-  return { ...r, esperar: esperar && r.variantes.length === 0 };
+  // También las fotos con marca esperan el índice (con el mismo tope): desde la revisión 3 el índice puede reemplazar
+  // una copia de la marca que no llegó a la calidad r4, y pintar antes haría bajar dos veces la misma foto.
+  return { ...r, esperar };
 }

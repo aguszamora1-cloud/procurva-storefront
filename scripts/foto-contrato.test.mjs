@@ -15,6 +15,8 @@ import {
 import { tamanoDeTarjeta, escalarSizes, factorDeCobertura, tamanoDeCategoria, tamanoDeEditorial, tamanoDeIndiceDeCategorias, TAMANO_MINIATURA, TAMANO_OTROS_COLORES } from '../src/lib/fotoTamanos.ts';
 
 const HUELLA = 'c524bb1afdda4515876c43bdb7587fdff6ffd3d83406f93574f551541997be02';
+// Revisión 3 (scripts/vis/contrato/casos-r3.json de procurva2, 12/12/2026).
+const HUELLA_R3 = '3c2430cf96e7970c5e84599cfa704d749fb0bb1d0a370329ba9394b44085e73a';
 const crudo = readFileSync(new URL('./contratos/imagenes-v1.casos.json', import.meta.url), 'utf8').replace(/\r/g, '');
 const datos = JSON.parse(crudo);
 const empresaDe = (k) => (k === 'A' ? datos.empresaA : k === 'B' ? datos.empresaB : null);
@@ -31,15 +33,21 @@ for (const m of datos.manifiestosInvalidos) {
   test(`índice inválido · ${m.id}: ${m.motivo}`, () => assert.equal(leerIndice(m.manifiesto, m.empresa), null));
 }
 
+// Revisión 3 (VIS-02 AUTOMÁTICO): la Tienda lee con la revisión 3. Los casos de la revisión 1/2 dan lo mismo, salvo
+// los que el archivo de la revisión 3 declara (`cambianEnRevision3`); además, sus propios casos.
+const crudoR3 = readFileSync(new URL('./contratos/imagenes-v1.casos-r3.json', import.meta.url), 'utf8').replace(/\r/g, '');
+const r3 = JSON.parse(crudoR3);
+
 for (const c of datos.casos) {
   test(`${c.id}: ${c.descripcion}`, () => {
     const empresa = empresaDe(c.empresa);
     const indice = c.manifiesto && empresa ? leerIndice(datos.manifiestos[c.manifiesto], empresa) : null;
     const r = resolverFoto(c.url, { origen: datos.origen, empresa, indice });
     assert.equal(r.src, c.url, 'src es siempre el original');
+    const espera = r3.cambianEnRevision3[c.id] ?? c.espera;
     assert.deepEqual(
       { ancho: r.ancho, alto: r.alto, color: r.color, variantes: r.variantes.map((v) => [v.ancho, v.url]) },
-      { ancho: c.espera.ancho, alto: c.espera.alto, color: c.espera.color, variantes: c.espera.variantes },
+      { ancho: espera.ancho, alto: espera.alto, color: espera.color, variantes: espera.variantes },
     );
     for (const v of r.variantes) assert.ok(v.ancho < r.ancho, 'ninguna copia es tan ancha como el original');
     if ('srcset' in c) assert.equal(srcsetDe(r), c.srcset);
@@ -47,9 +55,35 @@ for (const c of datos.casos) {
   });
 }
 
-test('el lector de la Tienda es la misma lógica que el del ERP (sólo cambia la cabecera)', () => {
+for (const c of r3.casos) {
+  test(`revisión 3 · ${c.id}: ${c.descripcion}`, () => {
+    const r = resolverFoto(c.url, { origen: r3.origen, empresa: r3.empresaA, indice: leerIndice(r3.manifiestoA, r3.empresaA) });
+    assert.deepEqual(
+      { ancho: r.ancho, alto: r.alto, color: r.color, variantes: r.variantes.map((v) => [v.ancho, v.url]) },
+      { ancho: c.espera.ancho, alto: c.espera.alto, color: c.espera.color, variantes: c.espera.variantes },
+    );
+  });
+}
+
+test('el archivo de la revisión 3 es la copia exacta del contrato', () => {
+  assert.equal(createHash('sha256').update(crudoR3, 'utf8').digest('hex'), HUELLA_R3);
+  assert.equal(r3.revision, 3);
+});
+
+test('el lector de la Tienda es la misma lógica que el del ERP salvo la cabecera y la revisión 3', () => {
   const tienda = readFileSync(new URL('../src/lib/fotoContrato.ts', import.meta.url), 'utf8').replace(/\r/g, '');
-  const cuerpo = tienda.slice(tienda.indexOf('export const VERSION_DE_INDICE'));
+  // Se deshacen las dos diferencias de la revisión 3 (bucket product-images y la marca que cede el ancho del índice).
+  let cuerpo = tienda.slice(tienda.indexOf('export const VERSION_DE_INDICE'));
+  const r3a = `// Revisión 3 (sólo la Tienda): también \`product-images/{empresa}/…\` (fotos de la sincronización con Tiendanube y del
+// agente de WhatsApp). Sin entrada en el índice, esas fotos siguen mostrando el original.
+const BUCKETS: readonly string[] = ['logos', 'company-logos', 'product-images'];`;
+  const r3b = `    // La marca manda en las medidas y, para un mismo ancho, se usa su archivo, SALVO que el índice declare ese ancho
+    // (contrato revisión 3, sólo la Tienda): el índice lo declara únicamente cuando la copia de la marca no llegó a la
+    // calidad r4 (SSIM ≥ 0,98) y la copia r4 en \`_v\` ya está verificada. El lector del ERP (Ads Studio) sigue con la regla v1.`;
+  assert.ok(cuerpo.includes(r3a) && cuerpo.includes(r3b) && cuerpo.includes(' && !entrada?.[4].includes(a)'), 'las diferencias de la revisión 3 están donde se espera');
+  cuerpo = cuerpo.split(r3a).join(`const BUCKETS: readonly string[] = ['logos', 'company-logos'];`)
+    .split(r3b).join('    // La marca manda: sus medidas reemplazan a las del índice y, para un mismo ancho, se usa su archivo.')
+    .split(' && !entrada?.[4].includes(a)').join('');
   // Huella del cuerpo de procurva2/lib/fotoContrato.ts en main (03/12/2026, PR #257). Si el ERP cambia su lector,
   // esta copia se actualiza en el mismo ciclo.
   assert.equal(createHash('sha256').update(cuerpo).digest('hex'), '605ffde36da2d7738d7c2258948a19963cc70555c200d3f1aab4d5c566407a56');

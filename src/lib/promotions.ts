@@ -58,6 +58,12 @@ export interface Promotion {
   promo_type?: 'automatic' | 'quantity' | null;
   min_quantity?: number | null;
   quantity_message?: string | null;
+  // Base del descuento POR CANTIDAD (migración 20261340):
+  //  - 'method' (o undefined/null, filas viejas): el % se calcula sobre el precio
+  //    de cada medio de pago (contado sobre contado, tarjeta sobre tarjeta).
+  //  - 'card': el % se calcula sobre el precio de tarjeta y el contado paga el
+  //    MENOR entre su precio y tarjeta − %. No se suman los dos descuentos.
+  discount_base?: 'method' | 'card' | null;
   discount_type: 'percentage' | 'fixed';
   discount_value_minorista: number;
   discount_value_mayorista: number;
@@ -91,6 +97,11 @@ export interface PromoResult {
   savings: number;
   /** % de descuento sobre el original (para el badge "-X%"). */
   discountPct: number;
+}
+
+/** ¿La promo por cantidad calcula el contado sobre el precio de tarjeta? */
+export function promoUsesCardBase(promo: Promotion): boolean {
+  return isQuantityPromo(promo) && promo.discount_base === 'card';
 }
 
 /** ¿Es una promo por cantidad? (las viejas sin promo_type son 'automatic'). */
