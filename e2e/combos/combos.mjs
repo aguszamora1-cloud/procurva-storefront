@@ -18,6 +18,8 @@
  *  C4 /combo/<slug> arma el combo y lo suma entero;
  *  C5 el servidor rechaza con PC_COMBO_INVALIDO: aviso, sin perder los datos;
  *  C6 el pedido sale con combo_id, combo_group y combo_sets, y el desglose cierra.
+ * C7 combo de cinco grupos con imagen del ERP: sigue en la ficha, su página muestra
+ *    los cinco casilleros, la estimación antes de elegir y la portada cargada.
  * Sin combos (lista vacía y tabla inexistente): nada de combos a la vista y el
  * pedido sale sin ningún campo de combo.
  * Plantillas (Atelier, Atelier 2, Distrito, Momentum), en celular: el combo en
@@ -314,6 +316,58 @@ try {
     );
     check(`${tag} C6 medio de pago del pedido`, p.payment_method === 'Transferencia', p.payment_method);
     check(`${tag} dos intentos de pedido (rechazo y confirmación)`, pedidos.length === 2, String(pedidos.length));
+    check(`${tag} sin errores de página`, errores.length === 0, errores.join(' | ').slice(0, 300));
+    check(`${tag} sin escrituras a tablas`, log.escrituras.length === 0, log.escrituras.join(', '));
+    await ctx.close();
+  }
+
+  // ── C7 · combo de cinco grupos con imagen del ERP ───────────────────────────
+  // Más de cuatro grupos: no desaparece de la ficha ni de su página, la estimación
+  // sale antes de elegir y el precio es el del motor. La portada es la imagen que
+  // el comercio cargó en el ERP (image_url).
+  for (const [vista, opts] of Object.entries(VIEWPORTS)) {
+    if (SOLO && !SOLO.test(`cinco-${vista}`)) continue;
+    const tag = `[cinco grupos · ${vista}]`;
+    const cinco = {
+      ...combo, id: 'cccccccc-0000-4000-8000-000000000005', name: 'Equipo completo', slug: 'equipo-completo', image_url: `${MOCK_URL}/img/combo.jpg`,
+      groups: [
+        // El quinto grupo pide elegir color: su estimación no puede salir de una elección automática.
+        { id: 'r1', label: 'Remera', qty: 1, items: [{ type: 'category', id: 'Remeras' }] },
+        { id: 'r2', label: 'Remera', qty: 1, items: [{ type: 'category', id: 'Remeras' }] },
+        { id: 'r3', label: 'Remera', qty: 1, items: [{ type: 'category', id: 'Remeras' }] },
+        { id: 's1', label: 'Short', qty: 1, items: [{ type: 'category', id: 'Shorts' }] },
+        { id: 's2', label: 'Short', qty: 1, items: [{ type: 'category', id: 'Shorts' }] },
+      ],
+      benefit_value: 80000,
+    };
+    const ctx = await browser.newContext(opts);
+    const base5 = datos({ combos: [cinco] });
+    const log = await installMock(ctx, { ...base5, imagenes: { ...imagenes, 'combo.jpg': await imagen(1200, 900, 'Combo', 200) } }, { base: BASE });
+    const page = await ctx.newPage();
+    const errores = [];
+    page.on('pageerror', (err) => errores.push(err.message));
+
+    await page.goto(`${BASE}/producto/${REMERA}`);
+    await quieto(page);
+    const fila = page.locator('[data-combo-hint="equipo-completo"]');
+    const filaTxt = await texto(fila);
+    check(`${tag} C7 el combo de 5 grupos sigue en «Elegí cómo comprar»`, (await fila.count()) >= 1 && /\$\s?80\.000/.test(filaTxt), filaTxt);
+
+    await page.goto(`${BASE}/combo/equipo-completo`);
+    await quieto(page, 800);
+    check(`${tag} C7 la página muestra los cinco casilleros`, (await page.locator('[data-combo-slot]').count()) === 5, String(await page.locator('[data-combo-slot]').count()));
+    const estimado = await texto(page.locator('[data-combo-total]:visible'));
+    // 3 remeras ($18.000) + 2 shorts ($13.500) de contado = $81.000 → $80.000.
+    check(`${tag} C7 antes de elegir ya se ve el precio del motor`, /\$\s?80\.000/.test(estimado) && /Ahorrás \$\s?1\.000/.test(estimado), estimado);
+    const portada = await page.locator('[data-combo-page] section img').first().getAttribute('src').catch(() => '');
+    check(`${tag} C7 la portada es la imagen cargada en el ERP`, /combo\.jpg/.test(portada ?? ''), portada ?? '');
+    for (const slot of ['s1#0', 's2#0']) await elegir(page.locator(`[data-combo-slot="${slot}"]`), { color: slot === 's1#0' ? 'Azul' : 'Rojo' });
+    await page.waitForTimeout(400);
+    const cta = page.locator('[data-combo-cta]:visible');
+    check(`${tag} C7 con todo elegido se puede sumar`, !(await cta.isDisabled()), await texto(cta));
+    const total = await texto(page.locator('[data-combo-total]:visible'));
+    check(`${tag} C7 total final del combo`, /\$\s?81\.000/.test(total) && /\$\s?80\.000/.test(total) && /Ahorrás \$\s?1\.000/.test(total), total);
+    await page.screenshot({ path: path.join(OUT, `cinco-${vista}-pagina.png`), fullPage: true });
     check(`${tag} sin errores de página`, errores.length === 0, errores.join(' | ').slice(0, 300));
     check(`${tag} sin escrituras a tablas`, log.escrituras.length === 0, log.escrituras.join(', '));
     await ctx.close();

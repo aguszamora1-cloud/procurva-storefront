@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Check, Plus } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
@@ -110,7 +110,7 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
   const chosenCount = lines.filter(Boolean).length;
 
   // Por grupo, la opción más barata y la más cara con stock: portada y estimación.
-  const cheapest = useCheapestPerGroup(combo);
+  const { cheapest, probes } = useCheapestPerGroup(combo);
 
   // Total con el combo aplicado: con lo elegido y, en lo que falta, la opción más
   // barata y la más cara. Si el total no cambia (combo a precio fijo) se muestra
@@ -204,6 +204,7 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
 
   return (
     <div className="pb-28 md:pb-0" data-combo-page={combo.slug}>
+      {probes}
       <Seo
         title={`${combo.name} · ${config.name}`}
         description={description || `${headline} — ${config.name}.`}
@@ -334,32 +335,46 @@ function slotTitle(slot: Slot, slots: Slot[]): string {
   return slots.filter((s) => s.group.id === slot.group.id).length > 1 ? `${label} ${slot.n}` : `Tu ${label.toLowerCase()}`;
 }
 
-/** Por grupo: la opción más barata y la más cara con stock (líneas listas para el carrito) y la foto de la barata. */
-function useCheapestPerGroup(combo: ComboRow): Record<string, { line: CartItem; high: CartItem; image: string | null }> {
+type GroupPick = { line: CartItem; high: CartItem; image: string | null };
+
+/**
+ * Por grupo: la opción más barata y la más cara con stock (líneas listas para el
+ * carrito) y la foto de la barata. Sin tope de grupos: cada grupo lo calcula su
+ * propio componente invisible (un hook por grupo, sin cantidad fija de hooks).
+ */
+function useCheapestPerGroup(combo: ComboRow): { cheapest: Record<string, GroupPick>; probes: ReactElement[] } {
+  const [cheapest, setCheapest] = useState<Record<string, GroupPick>>({});
+  const report = useCallback((groupId: string, pick: GroupPick | null) => {
+    setCheapest((prev) => {
+      if (prev[groupId] === pick || (!pick && !(groupId in prev))) return prev;
+      const next = { ...prev };
+      if (pick) next[groupId] = pick;
+      else delete next[groupId];
+      return next;
+    });
+  }, []);
+  const probes = (combo.groups ?? []).map((g) => <GroupCheapestProbe key={g.id} group={g} onResult={report} />);
+  return { cheapest, probes };
+}
+
+function GroupCheapestProbe({ group, onResult }: { group: ComboRowGroup; onResult: (groupId: string, pick: GroupPick | null) => void }) {
   const config = useStore();
   const buildLine = useComboLine();
-  const a = useComboCandidates(combo.groups[0] ?? null);
-  const b = useComboCandidates(combo.groups[1] ?? null);
-  const c = useComboCandidates(combo.groups[2] ?? null);
-  const d = useComboCandidates(combo.groups[3] ?? null);
-  return useMemo(() => {
-    const out: Record<string, { line: CartItem; high: CartItem; image: string | null }> = {};
-    const lists = [a, b, c, d];
-    combo.groups.slice(0, 4).forEach((g, i) => {
-      const { candidates, taken } = lists[i];
-      let best: { line: CartItem; image: string | null } | null = null;
-      let top: CartItem | null = null;
-      for (const p of candidates) {
-        const v = groupVariants(g, p, p.product_variants ?? []).find((x) => stockLeft(p.id, x, taken) > 0);
-        if (!v) continue;
-        const line = { ...buildLine(p, { ...v, id: v.id ?? '' } as Variant), qty: 1 };
-        if (!best || lineBig(line, config) < lineBig(best.line, config)) best = { line, image: v.image_url || p.image_url || null };
-        if (!top || lineBig(line, config) > lineBig(top, config)) top = line;
-      }
-      if (best) out[g.id] = { ...best, high: top ?? best.line };
-    });
-    return out;
-  }, [combo, a, b, c, d, buildLine, config]);
+  const { candidates, taken } = useComboCandidates(group);
+  const pick = useMemo<GroupPick | null>(() => {
+    let best: { line: CartItem; image: string | null } | null = null;
+    let top: CartItem | null = null;
+    for (const p of candidates) {
+      const v = groupVariants(group, p, p.product_variants ?? []).find((x) => stockLeft(p.id, x, taken) > 0);
+      if (!v) continue;
+      const line = { ...buildLine(p, { ...v, id: v.id ?? '' } as Variant), qty: 1 };
+      if (!best || lineBig(line, config) < lineBig(best.line, config)) best = { line, image: v.image_url || p.image_url || null };
+      if (!top || lineBig(line, config) > lineBig(top, config)) top = line;
+    }
+    return best ? { ...best, high: top ?? best.line } : null;
+  }, [group, candidates, taken, buildLine, config]);
+  useEffect(() => onResult(group.id, pick), [group.id, pick, onResult]);
+  return null;
 }
 
 function SlotSection({
