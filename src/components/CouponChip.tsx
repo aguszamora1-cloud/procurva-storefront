@@ -1,11 +1,16 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Tag, Check, X, Copy } from 'lucide-react';
 import { useCoupon } from '@/context/CouponContext';
 import { usePromotions } from '@/context/PromotionsContext';
-import { useStoreType } from '@/context/StoreProvider';
-import { evaluateCouponForCart, computeDiscount } from '@/lib/coupons';
-import type { CartItem, Product, StoreType } from '@/lib/types';
-import { formatPrice, getPriceInfo } from '@/lib/utils';
+import { useStore, useStoreType } from '@/context/StoreProvider';
+import { evaluateCouponForCart } from '@/lib/coupons';
+import { couponPreview } from '@/lib/couponPreview';
+import { cardAvailable } from '@/lib/payMethods';
+import { simulateCart } from '@/lib/purchaseOptions';
+import { buildSingleCartItem } from '@/lib/tierPurchase';
+import { representativeVariant } from '@/hooks/usePurchaseOptions';
+import type { CartItem, Product, StoreType, Variant } from '@/lib/types';
+import { formatPrice, getPriceInfo, productCategories } from '@/lib/utils';
 
 interface Props {
   /** Items sobre los que se evalúa el descuento (en el checkout, ya con promos). */
@@ -116,69 +121,71 @@ export function CouponChip({ items, mode, storeType, hasNonStackablePromo, showA
 
 interface PdpProps {
   product: Product;
-  /** El producto tiene una promo automática NO acumulable con cupones. */
+  /**
+   * Compatibilidad: ya no hace falta. El bloqueo por promo no acumulable sale de
+   * la línea valorizada (promo_stackable), igual que en el carrito.
+   */
   hasNonStackablePromo?: boolean;
   /** Color elegido en la ficha: el precio base debe ser el de ESE color. */
   color?: string | null;
   /** Talle elegido: con precio por variante (lib/sizePrice) el precio base es el de ESE talle y color. */
   size?: string | null;
+  /**
+   * Lo elegido en «Elegí cómo comprar»: N unidades sueltas (promo por cantidad) o
+   * un escalón con sus totales ya calculados. Sin esto, 1 unidad.
+   */
+  units?: number;
+  tierTotals?: { cash: number; card: number } | null;
   className?: string;
 }
 
 /**
- * Chip INFORMATIVO del cupón guardado en la ficha de producto (PDP). No aplica
- * nada — el cupón se aplica recién en el carrito/checkout —: solo muestra cuánto
- * pagarías por ESTE producto con el cupón, y un botón para copiar el código.
+ * Renglón INFORMATIVO del cupón guardado en la ficha. No aplica nada (el cupón
+ * se aplica en el carrito o el checkout): dice cuánto pagarías con el cupón por
+ * lo elegido, en el medio de pago del precio grande y, si la tienda lo muestra,
+ * también con tarjeta. Copia el código al tocarlo.
  *
- * El precio base es EXACTAMENTE el que PriceDisplay muestra como principal
- * (lista/tarjeta, o el promocional si hay promo automática vigente): se reusa
- * getPriceInfo + priceFor, sin reinventar el cálculo. El descuento se calcula con
- * computeDiscount() sobre ese precio.
+ * Mismas reglas que el checkout (lib/couponPreview.ts): contado y tarjeta por
+ * separado, promos por cantidad aplicadas y bloqueo por promo no acumulable. Si
+ * el cupón no se suma a la promo de lo elegido, lo dice sin precio: nunca un
+ * total con dos descuentos que no se combinan.
  *
- * Casos (informativo): (a) aplicable → muestra el precio con cupón; (b) no alcanza
- * a este producto → oculto; (c) aplica pero falta el mínimo global → muestra el
- * precio + nota "desde $min"; (d) promo no acumulable → oculto; (e) canal
- * equivocado → oculto.
+ * Va en un solo renglón, sin caja, para no competir con las opciones de compra.
  */
-export function CouponPdpChip({ product, hasNonStackablePromo = false, color = null, size = null, className = '' }: PdpProps) {
+export function CouponPdpChip({ product, color = null, size = null, units = 1, tierTotals = null, className = '' }: PdpProps) {
   const { savedCoupon, couponRecord } = useCoupon();
-  const { priceFor } = usePromotions();
+  const { promotions, priceFor, promoForProduct } = usePromotions();
+  const config = useStore();
   const storeType = useStoreType() ?? 'retail';
   const [copied, setCopied] = useState(false);
 
-  if (!savedCoupon || !couponRecord) return null;
+  const preview = useMemo(() => {
+    if (!savedCoupon || !couponRecord) return null;
+    const { mainPrice, cashPrice } = getPriceInfo(product, { size, color });
+    if (mainPrice <= 0) return null;
+    const categories = productCategories(product);
+    const variant = representativeVariant(product.product_variants ?? [], color, size);
+    const base = buildSingleCartItem({
+      product,
+      categories,
+      variant: variant ?? ({ id: '', size, color, stock: 0 } as Variant),
+      finalPrice: priceFor(mainPrice, product, color).finalPrice,
+      finalCash: cashPrice != null ? priceFor(cashPrice, product, color).finalPrice : null,
+      mainPrice,
+      cashPrice,
+      promo: promoForProduct(product, color),
+      fallbackImage: null,
+    });
+    // Escalón: una línea con el total del escalón (las líneas de escalón no
+    // pasan por las promos por cantidad, como en el carrito).
+    const items: CartItem[] = tierTotals
+      ? [{ ...base, unit_price: tierTotals.card, unit_price_cash: tierTotals.cash, qty: 1, source: 'tier' } as CartItem]
+      : [{ ...base, qty: Math.max(1, units) }];
+    const sim = simulateCart(items, { promotions, storeType });
+    return couponPreview(couponRecord, sim, config, storeType);
+  }, [savedCoupon, couponRecord, product, color, size, units, tierTotals, promotions, priceFor, promoForProduct, config, storeType]);
 
-  const { mainPrice } = getPriceInfo(product, { size, color });
-  if (mainPrice <= 0) return null;
-  // Precio principal EXACTO de PriceDisplay (con promo automática si la hay).
-  const basePrice = priceFor(mainPrice, product, color).finalPrice;
-
-  // Carrito sintético de 1 unidad de este producto: reusa la evaluación (canal,
-  // alcance, promo no acumulable). El mínimo se maneja aparte (es informativo).
-  const synthItem = {
-    product_id: product.id,
-    variant_id: '',
-    name: product.name,
-    categories: product.categories,
-    size: null,
-    color: null,
-    unit_price: basePrice,
-    qty: 1,
-    image_url: null,
-  } as CartItem;
-
-  const ev = evaluateCouponForCart(couponRecord, [synthItem], 'card', storeType, hasNonStackablePromo);
-  // (e) canal, (d) promo no acumulable, (b) no alcanza al producto → oculto.
-  if (!ev.channelOk) return null;
-  if (ev.reason === 'nonstackable' || ev.reason === 'scope' || ev.reason === 'nodiscount') return null;
-
-  const off = Math.round(computeDiscount(couponRecord, basePrice));
-  if (off <= 0) return null;
-  const code = couponRecord.code.toUpperCase();
-  const isPercent = couponRecord.discount_type === 'percent';
-  const discounted = Math.max(0, basePrice - off);
-  // (c) aplica al producto pero todavía no se llegó al mínimo de compra global.
-  const minNote = ev.reason === 'min' && (couponRecord.min_subtotal ?? 0) > 0;
+  if (!preview || !couponRecord) return null;
 
   const copy = async () => {
     try {
@@ -190,27 +197,42 @@ export function CouponPdpChip({ product, hasNonStackablePromo = false, color = n
     }
   };
 
+  const showSmall = preview.kind === 'ok' && preview.pair.small != null && config.quantityTiersShowCardPrice !== false && cardAvailable(config);
+
   return (
-    <div data-clarity-mask="true" className={`flex items-center gap-2.5 rounded-lg border border-dashed border-accent-a50 bg-accent-a05 px-3 py-2.5 ${className}`}>
-      <Tag className="h-4 w-4 shrink-0 text-accent" />
-      <div className="min-w-0 flex-1">
-        <p className="text-[calc(13px_*_var(--font-scale,1))] font-semibold text-accent">
-          {isPercent
-            ? `Con el cupón ${code} pagás ${formatPrice(discounted)}`
-            : `Con el cupón ${code}: ${formatPrice(couponRecord.discount_value)} de descuento`}
-        </p>
-        {minNote && (
-          <p className="text-[calc(11px_*_var(--font-scale,1))] text-subtle">En compras desde {formatPrice(couponRecord.min_subtotal as number)}</p>
+    <div
+      data-clarity-mask="true"
+      data-coupon-pdp={preview.kind}
+      className={`flex items-start gap-2 text-[calc(13px_*_var(--font-scale,1))] leading-snug text-subtle ${className}`}
+    >
+      <Tag className="mt-[3px] h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <p className="min-w-0 flex-1">
+        {preview.kind === 'blocked' ? (
+          <>El cupón <span className="font-semibold text-text">{preview.code}</span> no se suma a la promo de este producto.</>
+        ) : (
+          <>
+            Con el cupón <span className="font-semibold text-text">{preview.code}</span>
+            {units > 1 ? `, llevando ${units}` : ''}:{' '}
+            <span className="font-semibold tabular-nums text-text">{formatPrice(preview.pair.big)}</span>
+            {preview.pair.bigLabel ? ` ${preview.pair.bigLabel}` : ''}
+            {showSmall && preview.pair.small != null && (
+              <>
+                {' · '}
+                <span className="tabular-nums">{formatPrice(preview.pair.small)}</span> {preview.pair.smallLabel}
+              </>
+            )}
+            {preview.minSubtotal != null && <> · en compras desde {formatPrice(preview.minSubtotal)}</>}
+          </>
         )}
-      </div>
+      </p>
       <button
         type="button"
         onClick={copy}
-        aria-label="Copiar código del cupón"
-        className="flex shrink-0 items-center gap-1 rounded-button px-2 py-1 text-[calc(12px_*_var(--font-scale,1))] font-semibold text-accent transition-colors hover:bg-accent-a10"
+        aria-label={`Copiar el código ${couponRecord.code.toUpperCase()}`}
+        className="-my-0.5 flex shrink-0 items-center gap-1 rounded-button px-1.5 py-0.5 text-[calc(12px_*_var(--font-scale,1))] font-semibold text-text underline-offset-2 transition-colors hover:underline"
       >
-        {copied ? <Check size={14} /> : <Copy size={14} />}
-        {copied ? '¡Copiado!' : 'Copiar'}
+        {copied ? <Check size={13} aria-hidden="true" /> : <Copy size={13} aria-hidden="true" />}
+        {copied ? 'Copiado' : 'Copiar'}
       </button>
     </div>
   );
