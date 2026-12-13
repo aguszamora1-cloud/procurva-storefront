@@ -340,9 +340,11 @@ const CLASSIC_APPROVED = {
   'src/components/StoreImage.tsx': '75eae2d9529e1b81bcfc23c2882d73fc1ada7bc552cfee30120b2686a36472f7',
   'src/components/home/ProductsSection.tsx': '66c2103a45ba5f75e415f05752823e33e3104bc4c97e21d158685df314aa7e05',
   'src/components/home/customSectionNode.tsx': 'cbea4c9a01747917351ef4a6798dd86eb9970993e7ece55d42c6e793d1011b60',
-  'src/hooks/useFotoResuelta.ts': '8a7157376ce7d24d805a4a9e39c3d639798ab305a30b26d2d651620fb4bed398',
+  // VIS-02 AUTOMÁTICO (12/12/2026): contrato revisión 3 (product-images y la marca cede el ancho que declara el
+  // índice); las fotos con marca también esperan el índice. Pruebas: test:foto-contrato.
+  'src/hooks/useFotoResuelta.ts': '95c7573eaf681810f85d28c966fc5dc641be13e9ba8625db2911f3cf3e59c02b',
   'src/lib/fotoBandera.ts': '2c0850c79629a590d3e099b08c1b580d5c01e6f8d5dadea0db986821f089af3f',
-  'src/lib/fotoContrato.ts': 'c1a5ac06503bea486f1425349bc90cd887d2b82ba6ac64a3e96f980945a76916',
+  'src/lib/fotoContrato.ts': '1683739c64fec77258a64f17e33a56f44accc6fcd7d34ccd88172196ce781369',
   'src/lib/fotoIndice.ts': '3458b42d7e94351b19ed3f55341dab631197fac787f8a7746ba23005d7dd1320',
   'src/lib/fotoTamanos.ts': 'dc31380e53019c30dd33b3974777b7b7413079e3a01a403641b76cd0e833f940',
   // combos (11/12/2026, sujeto a revisión de Agus): +8/−2, lo mismo que CartDrawer en la página del carrito.
