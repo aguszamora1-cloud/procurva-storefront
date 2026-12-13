@@ -1,5 +1,5 @@
 import type { CartItem, StoreType } from './types';
-import { applyPromoToPrice, type QtyPromoLineResult } from './promotions';
+import { applyPromoToPrice, promoUsesCardBase, type QtyPromoLineResult } from './promotions';
 
 /**
  * Clave de línea del carrito. En mayorista, una misma variante puede estar como
@@ -31,6 +31,10 @@ export function cartLineKey(
  * lista de ESE medio (tarjeta: unit_price_original; contado:
  * unit_price_cash_original). Si la de cantidad no mejora nada, la línea queda
  * igual, con los datos de su promo.
+ *
+ * Excepción: promo con `discount_base = 'card'`. El contado NO recibe el % sobre
+ * su propio precio: paga el menor entre lo que ya tenía y el precio de tarjeta
+ * con la promo (newCard). Así el descuento de contado y el de la promo no se suman.
  */
 export function priceCartItems(
   items: CartItem[],
@@ -51,7 +55,9 @@ export function priceCartItems(
     // base para la promo en contado: conserva su precio, con tope en la tarjeta.
     const newCash = !hasCash
       ? cash
-      : typeof cashBase === 'number'
+      : promoUsesCardBase(r.promo)
+        ? Math.min(cash, newCard)
+        : typeof cashBase === 'number'
         ? Math.min(cash, applyPromoToPrice(cashBase, r.promo, storeType))
         : Math.min(cash, newCard);
     if (newCard >= it.unit_price && (!hasCash || newCash >= cash)) return it;
