@@ -397,8 +397,10 @@ const catalogFakes = {
       '@/hooks/useCategories': `export const useCategories = (raw) => ({ categories: [{ name: 'de', n: raw.length }] });`,
       // El resto de shared/commerce.ts (lo arrastra shared/Price.tsx) no se usa acá: sin cliente real.
       '@/lib/supabase': `export const supabase = {};`,
+      // A.10: fijados del comercio (sin fijados; C12 prueba el orden con fijados y marcas).
+      '@/hooks/useFeaturedSections': `export const useFeaturedSections = () => ({ featured: [], newArrivals: [], offersOrder: [], loading: false, ok: true });`,
     };
-    b.onResolve({ filter: /^(react-router-dom|@\/hooks\/useProducts|@\/hooks\/useCategories|@\/lib\/supabase)$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
+    b.onResolve({ filter: /^(react-router-dom|@\/hooks\/useProducts|@\/hooks\/useCategories|@\/hooks\/useFeaturedSections|@\/lib\/supabase)$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
     b.onLoad({ filter: /.*/, namespace: 'fake' }, (a) => ({ contents: mods[a.path], loader: 'js', resolveDir: repoRoot }));
   },
 };
@@ -447,8 +449,16 @@ ${grab('useCatalog')}
 // A.9: Classic manda las agotadas al fondo después de ordenar (ProductGrid → toCatalogCards);
 // la base de Atelier 2 lo hacía antes de ordenar y los órdenes las volvían a mezclar. Se aplica
 // la misma regla sobre la salida de la base: todo lo demás se sigue comparando igual.
+// A.10: en el listado (sin ruta) el orden implícito es el «destacados» de Classic; sin fijados
+// ni marcas (como acá), los más nuevos primero (sort estable). C12 lo compara con fijados y marcas.
 import { hasStock as __hasStock } from '@/lib/utils';
-export function useCatalogA9(...args) { const v = useCatalog(...args); return { ...v, products: [...v.products].sort((a, b) => Number(__hasStock(b)) - Number(__hasStock(a))) }; }`);
+const __newest = (a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '');
+export function useCatalogA9(...args) {
+  const v = useCatalog(...args);
+  const listing = !globalThis.__cat.params.name;
+  const list = v.sort === 'relevancia' && listing ? [...v.products].sort(__newest) : v.products;
+  return { ...v, products: [...list].sort((a, b) => Number(__hasStock(b)) - Number(__hasStock(a))) };
+}`);
   const base = await bundleCatalog('base-catalog', `import { useCatalogA9 as HOOK } from ${JSON.stringify(dest.split('\\').join('/'))};`);
   const now = await bundleCatalog('now-catalog', `import { useCatalogView as HOOK } from './src/templates/shared/useCatalogView';`);
   return { base, now };
@@ -486,8 +496,9 @@ function runCatalog(mod, scene) {
   for (const s of ['relevancia', 'nuevos', 'menor', 'mayor']) view.setSort(s);
   for (const s of [null, 'M', ...view.sizes.slice(0, 2)]) view.setSize(s);
   // A.9 suma a la vista lo que la base no tenía (órdenes ofrecidos, error, reintento y
-  // sección): se comparan aparte (a9Extras), no contra la base.
-  const { products, all, categories, setSort, setSize, sorts, error, reload, section, ...rest } = view;
+  // sección): se comparan aparte (a9Extras), no contra la base. A.10 suma las categorías
+  // elegidas, los fijados y si es el listado: también aparte.
+  const { products, all, categories, setSort, setSize, sorts, error, reload, section, selectedCategories, pins, listing, ...rest } = view;
   return {
     ...rest,
     tarjetas: products.map((p) => `${p.card_key ?? p.id}|${p.name}`),
@@ -500,8 +511,8 @@ function runCatalog(mod, scene) {
 /** Lo que A.9 agregó a la vista, sin sección y con la lectura simulada (sin error). */
 function a9Extras(mod, scene) {
   globalThis.__cat = { params: scene.params, search: scene.search, products: scene.products, isLoading: scene.isLoading, log: [] };
-  const { sorts, error, reload, section } = mod.run();
-  return { sorts, error, reload: typeof reload, section };
+  const { sorts, error, reload, section, selectedCategories, pins, listing, category } = mod.run();
+  return { sorts, error, reload: typeof reload, section, selectedCategories, sameCategory: selectedCategories.length === 1 ? selectedCategories[0] === category : category === null, pins, listing };
 }
 
 test('C11 · A.5a · useCatalogView da lo mismo que useCatalog de la base (productos, orden, conteo, talles y URL)', async () => {
@@ -519,8 +530,14 @@ test('C11 · A.5a · useCatalogView da lo mismo que useCatalog de la base (produ
   assert.ok(seen.some((x) => x.sizes.length === 0) && seen.some((x) => x.sizes.length > 12));
   assert.ok(new Set(seen.map((x) => x.sort)).size === 4);
   // A.9: fuera de una sección, los cuatro órdenes de la base más A-Z; sin error, con reintento.
-  for (const scene of CAT_SCENES)
-    assert.deepEqual(a9Extras(mods.now, scene), { sorts: ['relevancia', 'nuevos', 'menor', 'mayor', 'az'], error: null, reload: 'function', section: null });
+  // A.10: las categorías elegidas son la de la ruta o la de ?cat (una), y `category` es esa; sin fijados.
+  for (const scene of CAT_SCENES) {
+    const cat = scene.params.name ? decodeURIComponent(scene.params.name) : new URLSearchParams(scene.search).get('cat');
+    assert.deepEqual(a9Extras(mods.now, scene), {
+      sorts: ['relevancia', 'nuevos', 'menor', 'mayor', 'az'], error: null, reload: 'function', section: null,
+      selectedCategories: cat == null ? [] : [cat], sameCategory: true, pins: { featured: [], newArrivals: [] }, listing: !scene.params.name,
+    });
+  }
 });
 
 test('C11 · A.5a · tandas y lo guardado para volver: el núcleo hace lo mismo que Atelier 2 en la base', async () => {

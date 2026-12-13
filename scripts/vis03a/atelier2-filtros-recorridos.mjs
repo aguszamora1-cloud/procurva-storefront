@@ -11,7 +11,7 @@
  *   1 color: elegir y quitar (conteo de la opción = conteo del catálogo; chip; URL con replace)
  *   2 dos marcas (O dentro del filtro)
  *   3 segmento (oculto si la vista tiene menos de 2)
- *   4 precio con los dos extremos, con uno solo, y mínimo > máximo (error, no aplica)
+ *   4 precio con los dos extremos, con uno solo, y mínimo > máximo (error, no aplica); desde A.10 en ?precio_min= / ?precio_max=, como Classic
  *   5 talle + color en la misma variante (conteo cruzado de la hoja = conteo final)
  *   6 filtro + «Mostrar más» + abrir una tarjeta + «atrás» (filtro, tanda y scroll vuelven)
  *   7 URL vieja con un valor que no existe (se ignora)
@@ -232,8 +232,10 @@ async function runStore(browser, store, vp) {
       const alert = await page.locator('.a2-pf__e[role="alert"]').count();
       const p3 = await params(page);
       await closeSheet(page);
-      const ok = typedNoApply && p.precio?.[0] === `${lo}-${mid}` && p1.precio?.[0] === `${mid}-` && alert === 1 && p3.precio?.[0] === `${mid}-` && cBoth > 0 && cBoth <= total && cOne <= total;
-      record(S, V, 4, 'precio', ok ? 'OK' : 'FALLA', `rango ${lo}–${hi}: ${lo}-${mid} → ${cBoth}, desde ${mid} → ${cOne}; mín>máx → aviso ${alert}, URL sin cambio (${p3.precio?.[0]})`);
+      // A.10: el precio se escribe como Classic (precio_min / precio_max) y el `precio` viejo no queda en la URL.
+      const pr = (q) => `${q.precio_min?.[0] ?? ''}-${q.precio_max?.[0] ?? ''}${q.precio ? ' +precio' : ''}`;
+      const ok = typedNoApply && pr(p) === `${lo}-${mid}` && pr(p1) === `${mid}-` && alert === 1 && pr(p3) === `${mid}-` && cBoth > 0 && cBoth <= total && cOne <= total;
+      record(S, V, 4, 'precio', ok ? 'OK' : 'FALLA', `rango ${lo}–${hi}: ${lo}-${mid} → ${cBoth}, desde ${mid} → ${cOne}; mín>máx → aviso ${alert}, URL sin cambio (${pr(p3)})`);
       await page.goto(url(store.url, '/productos'));
       await ready(page);
     }
@@ -318,7 +320,7 @@ async function runStore(browser, store, vp) {
       await ready(page);
       const c8 = await shownCount(page);
       const p8 = await params(page);
-      record(S, V, 8, 'sin resultados + «Quitar filtros»', hasMsg && c8 === total && !p8.color && !p8.precio ? 'OK' : 'FALLA', `mensaje ${hasMsg}; después ${c8}/${total}`);
+      record(S, V, 8, 'sin resultados + «Quitar filtros»', hasMsg && c8 === total && !p8.color && !p8.precio && !p8.precio_min && !p8.precio_max ? 'OK' : 'FALLA', `mensaje ${hasMsg}; después ${c8}/${total}`);
     } else { record(S, V, 8, 'sin resultados', 'no aplica'); await closeSheet(page).catch(() => {}); }
 
     // 9 · «Ver todos» con búsqueda

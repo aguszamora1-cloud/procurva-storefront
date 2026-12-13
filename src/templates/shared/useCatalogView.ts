@@ -12,14 +12,22 @@
  *    portada (`?seccion=`), el mismo que arma la portada. Sin sección, la vista es
  *    exactamente la de siempre;
  *  - `sorts`: los órdenes que ofrece la vista (A-Z y, en una sección, el de la sección).
+ *
+ * A.10:
+ *  - `selectedCategories`: todos los `?categoria=` resueltos como Classic (filtro con O);
+ *    `category` queda con la categoría sólo cuando hay una;
+ *  - fijados del comercio (useFeaturedSections, la misma lectura que usa el listado de
+ *    Classic) para los órdenes «destacados» y «nuevos» de Classic. Mientras llegan, la
+ *    vista está cargando (Classic también espera para pintar el listado).
  */
 import { useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useProducts } from '@/hooks/useProducts';
 import { useCategories } from '@/hooks/useCategories';
+import { useFeaturedSections } from '@/hooks/useFeaturedSections';
 import type { Product } from '@/lib/types';
 import type { HomeSectionKey } from '@/lib/homeSections';
-import { catalogBase, catalogCount, catalogDefaultSort, catalogList, catalogParams, catalogParamsWith, catalogResolveCategory, catalogSizes, catalogSorts, type CatalogSort } from '../core/catalog/view';
+import { catalogBase, catalogCount, catalogDefaultSort, catalogList, catalogParams, catalogParamsWith, catalogResolveCategories, catalogSizes, catalogSorts, type CatalogPins, type CatalogSort } from '../core/catalog/view';
 import { catalogSortPrice } from './Price';
 import type { CatalogView } from './commerce';
 
@@ -39,6 +47,11 @@ export interface CoreCatalogView extends Omit<CatalogView, 'sort' | 'setSort'> {
   /** Vuelve a pedir los productos («Reintentar»). */
   reload: () => void;
   section: HomeSectionKey | null;
+  /** A.10: categorías elegidas (la de la ruta o `?cat`, o todos los `?categoria=` resueltos). */
+  selectedCategories: string[];
+  /** A.10: fijados del comercio y si es el listado (`/productos`): los filtros ordenan igual. */
+  pins: CatalogPins;
+  listing: boolean;
 }
 
 const noop = () => {};
@@ -48,16 +61,24 @@ export function useCatalogView(section: CatalogSection | null = null): CoreCatal
   const [params, setParams] = useSearchParams();
   const { products: all, isLoading, error, reload } = useProducts();
   const { categories } = useCategories(all);
+  const fs = useFeaturedSections();
   const inSection = section !== null;
   const raw = section ? section.products : all;
-  const { category: asked, query, sort, size } = catalogParams(name, (key) => params.get(key), inSection);
-  // Sólo `?categoria=` (el parámetro de Classic) se resuelve sin tildes ni mayúsculas; la ruta y `?cat` quedan como siempre.
-  const loose = !name && params.get('cat') == null && asked !== null;
-  const category = useMemo(() => (loose && asked ? catalogResolveCategory(asked, all) : asked), [loose, asked, all]);
+  const search = params.toString();
+  const { categories: asked, query, sort, size } = catalogParams(name, (key) => params.get(key), inSection, (key) => params.getAll(key));
+  // Sólo `?categoria=` (el parámetro de Classic) se resuelve como Classic; la ruta y `?cat` quedan como siempre.
+  const loose = !name && params.get('cat') == null;
+  const names = useMemo(() => categories.map((c) => c.name), [categories]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `asked` sale de `search`
+  const selected = useMemo(() => (loose ? catalogResolveCategories(asked, names) : asked), [loose, search, name, names]);
+  const category = selected.length === 1 ? selected[0] : null;
+  const pins = useMemo(() => ({ featured: fs.featured, newArrivals: fs.newArrivals }), [fs.featured, fs.newArrivals]);
+  // Los fijados sólo cambian el orden implícito del listado y «nuevos».
+  const needsPins = sort === 'nuevos' || (sort === 'relevancia' && !name);
 
-  const base = useMemo(() => catalogBase(raw, category, query), [raw, category, query]);
-  const sizes = useMemo(() => catalogSizes(base, category), [base, category]);
-  const products = useMemo(() => catalogList(base, size, sort, catalogSortPrice), [base, size, sort]);
+  const base = useMemo(() => catalogBase(raw, selected, query), [raw, selected, query]);
+  const sizes = useMemo(() => catalogSizes(base, selected.length ? selected[0] : null), [base, selected]);
+  const products = useMemo(() => catalogList(base, size, sort, catalogSortPrice, pins, !name), [base, size, sort, pins, name]);
 
   const update = (key: string, value: string | null) => setParams(catalogParamsWith(params, key, value), { replace: true });
 
@@ -74,9 +95,12 @@ export function useCatalogView(section: CatalogSection | null = null): CoreCatal
     sizes,
     size,
     setSize: (s) => update('talle', s),
-    isLoading,
+    isLoading: isLoading || (needsPins && fs.loading),
     error: error || null,
     reload: reload ?? noop,
     section: section ? section.key : null,
+    selectedCategories: selected,
+    pins,
+    listing: !name,
   };
 }

@@ -493,7 +493,8 @@
           "ambito": "kit+shared",
           "patron": "get\\('q'\\)",
           "espera": true
-        }
+        },
+        "nota": "A.10: la de Classic (pages/ProductList): sin tildes ni mayúsculas, en nombre, SKU, marca y descripción (core/catalog/view · catalogBase; C12 compara contra Classic)"
       }
     },
     {
@@ -506,12 +507,12 @@
         "patron": "cats: 'categoria'"
       },
       "atelier2": {
-        "estado": "parcial",
-        "nota": "A.9: el listado acepta ?categoria= como Classic: mismo conjunto de tarjetas (58 de 58 en Rosario) y el valor se resuelve sin tildes ni mayúsculas igual que resolveFilterValues (C12). Falta: Classic acepta el parámetro repetido (varias categorías a la vez) y ordena como el listado completo filtrado; la vista de Atelier 2 muestra una categoría, con el orden de /categoria/X (que coincide con el de Classic en esa ruta). Diferencia abierta aparte: los filtros de precio de Classic usan precio_min/precio_max y los de Atelier 2 precio",
+        "estado": "cumple",
+        "nota": "A.10: como Classic: ?categoria= se puede repetir (O entre categorías), cada valor se resuelve con resolveFilterValues de Classic (keepUnknown) contra las categorías de la tienda y se combina con talle, búsqueda y orden; el orden es el del listado (destacados de Classic). La ruta /categoria/X y ?cat siguen mandando (una categoría). C12 compara categorías y productos contra Classic",
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "getAll\\('categoria'\\)",
-          "espera": false
+          "espera": true
         }
       }
     },
@@ -563,7 +564,7 @@
       },
       "atelier2": {
         "estado": "cumple",
-        "nota": "A.5b: rango ?precio=min-max, se aplica al confirmar (PriceForm en atelier2/Filters.tsx); precio de la lista, el mismo del orden; apagado por defecto: sólo con la opción `filters` del kit (atelier2/options.ts, receta DEV)",
+        "nota": "A.5b: rango que se aplica al confirmar (PriceForm en atelier2/Filters.tsx); precio de la lista, el mismo del orden. A.10: en la URL ?precio_min= y ?precio_max= como Classic (priceParam de lib/listFilters, decimales, cada extremo por su lado, se aplica aunque la vista no ofrezca el filtro); los enlaces con ?precio=min-max se siguen leyendo y al cambiar se pasan a los nuevos. Sigue apagado por defecto: sólo con la opción `filters` del kit (atelier2/options.ts, receta DEV)",
         "deteccion": {
           "ambito": "kit",
           "patron": "<PriceForm",
@@ -582,7 +583,7 @@
       },
       "atelier2": {
         "estado": "cumple",
-        "nota": "A.9: A-Z y, dentro de una sección, «Orden de la sección» (core/catalog/view · catalogSorts). Mismo orden que Classic: A-Z por el nombre del producto (los colores de una tarjeta por color, en el orden de sus variantes) y agotadas al fondo después de ordenar, en todos los órdenes (C12; en el navegador, A-Z, menor y mayor precio iguales a Classic en Rosario y desdeabajo). Hasta A.9 la base de Atelier 2 ordenaba las tarjetas ya armadas y mezclaba agotadas y colores",
+        "nota": "A.9: A-Z y, dentro de una sección, «Orden de la sección» (core/catalog/view · catalogSorts). Mismo orden que Classic: A-Z por el nombre del producto (los colores de una tarjeta por color, en el orden de sus variantes) y agotadas al fondo después de ordenar, en todos los órdenes (C12; en el navegador, A-Z, menor y mayor precio iguales a Classic en Rosario y desdeabajo). Hasta A.9 la base de Atelier 2 ordenaba las tarjetas ya armadas y mezclaba agotadas y colores. A.10: el orden implícito del listado (/productos) es el «destacados» de Classic (fijados del comercio, is_featured, más nuevos) y «nuevos» es el de Classic (fijados de nuevos ingresos, is_new_arrival, más nuevos), con los fijados de useFeaturedSections; en /categoria/X el implícito es el de la consulta, como la página de categoría de Classic (C12)",
         "deteccion": {
           "ambito": "kit+shared",
           "patron": "'az'",

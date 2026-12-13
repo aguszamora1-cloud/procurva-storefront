@@ -69,6 +69,37 @@ Pruebas y scripts para que el núcleo comercial, las piezas y las recetas de pla
 - **Resultado válido:** Classic idéntico a `3de43db`; `test:vis03a` en verde; mutantes 338/338; tipos y builds bien; build del ERP idéntico y espejo del catálogo igual. Navegador: control contra control de la bolsa 0/3 (antes del ajuste, 3/3); compra-a en escritorio de Rosario sigue con ruido de scroll en 2 de 3 corridas (7 y 69 px, base contra base: el ajuste no lo estabilizó en ese recorrido) y es la única diferencia de identidad; host igual en texto, carrito y eventos (la estructura difiere por `RouteGate`, esperado, y los píxeles sueltos son suavizado de texto, verificado con recortes); editor y filtros en verde; `template-atelier2` sólo R13 en Rosario; destacado 30 bien y 1 aviso por tienda; privacidad 20/20.
 - **Rojos heredados:** los tres de siempre (`test:template-fin0`, `test:installments`, `test:shipping-promise`), investigados en la rama aparte `fix/vis03-rojos-heredados` sin actualizar huellas ni expectativas.
 
+## A.10 (12–13/12): paridad comercial acotada y preparación de Mostrador V2
+Rama local `feat/vis03a10-paridad` desde `52141aa` (A.9). Sin cambios en Classic, las v1, `App.tsx`, `TemplateApp.tsx`, `shared/commerce.ts`, `StoreContent.tsx`, guardias ni producción: fuera de `src/templates/` el árbol es igual a `main` (`3de43db`).
+
+- **Qué cambió en el núcleo y el adaptador** (`core/catalog/view.ts`, `core/catalog/filters.ts`, `shared/useCatalogView.ts`, `shared/useCatalogFilters.ts`, `atelier2/Catalog.tsx`):
+  - **`?categoria=` repetido:** varias categorías con O, resueltas como `resolveFilterValues` de Classic (sin tildes ni mayúsculas, se ignoran las que no existen). `catalogResolveCategories` reemplaza a `catalogResolveCategory`. El título y la miga nombran sólo las categorías que existen.
+  - **Orden implícito del listado como Classic:** fijados de la portada (`useFeaturedSections`), después `is_featured`, después el resto, con desempate por más nuevo. «Nuevos» igual, con sus fijados. `/categoria/X` mantiene el orden de la consulta (como `pages/Category.tsx`). Agotadas al fondo en todos los casos (A.9).
+  - **Búsqueda `?q=` como Classic:** nombre, SKU, marca y descripción, sin tildes ni mayúsculas.
+  - **Precio:** se lee y se escribe `precio_min`/`precio_max` (cada extremo por separado y con decimales, con `priceParam` de Classic). El enlace viejo `?precio=a-b` se sigue leyendo y se reescribe al formato nuevo cuando se toca el filtro. Se aplica siempre, aunque la faceta de precio no se ofrezca, como Classic.
+- **Matriz:** `P11.param-categoria` pasa a `cumple` (detector `espera: true`); notas nuevas en `P11.busqueda`, `P11.filtro-precio` y `P11.orden-az`.
+- **Pruebas:**
+  - **Contratos:** `test:vis03a` 141/141 (C12 30/30 con 5 pruebas A.10 contra los algoritmos de Classic; C11 16/16). Mutantes 367/367 con `--build` (15 nuevos de A.10 y 6 puestos al día).
+  - **Tipos y controles:** `tsc`, `typecheck:recipe` y `check` en verde.
+  - **C8:** apagado idéntico a `3de43db` (36 archivos).
+- **Paridad comercial en navegador** (arnés de la sesión `a10-paridad.mjs`; Classic contra receta; Rosario y desdeabajo; escritorio 1440 y celular 390; orden, categorías, búsqueda, precio, chips, cantidades y checkout con importes):
+  - **Corrida 1:** 81 bien, 6 no aplica, 5 fallas: 4 de «categoría + talle» y 1 de «sólo `precio_min`» en Rosario celular, que no se repitió (diagnóstico con dos valores y corridas 2 y 3: iguales).
+  - **Corrida 2** (con el build de mutantes corriendo a la vez): 67 bien, 11 no aplica, 6 fallas: las 3 de talle, más 3 de Rosario celular donde Classic no llegó a pintar (0 tarjetas). En desdeabajo escritorio no se leyeron las categorías (no aplica).
+  - **Corrida 3** (sólo Rosario, sin carga): 40 bien, 4 no aplica, 2 fallas, las dos de talle. Las 3 de la corrida 2 pasan.
+  - **Conclusión:** lo único que se repite es «categoría + talle»; lo demás fue intermitente por carga. Checkout: mismos importes y una línea en las dos tiendas y en los dos tamaños, en todas las corridas.
+- **Diferencia registrada (no es de A.10): talle.** Classic filtra por producto (`availableSizes` en cualquier color, varios valores, sin mayúsculas) y muestra todas las tarjetas de color del producto; el núcleo filtra por tarjeta, con un solo valor exacto (regla de A.5a, igual que las v1). Con `?categoria=Remeras&talle=M`, Rosario: Classic 44, Atelier 2 24 en la primera página, distintas desde la 9.ª (Classic incluye colores sin stock en M). **Decisión pendiente antes de Mostrador:** igualar a Classic o mantener la regla por tarjeta, que es más precisa. Junto con eso, el segmento: Classic acepta varios y el núcleo uno.
+- **Limitación registrada: filtros apagados.** En Atelier 2 la barra de filtros (color, marca, segmento, precio) sólo se prende con `?pc_dev_a2_filtros=1` en desarrollo (`atelier2/options.ts`). Sin eso, Atelier 2 ignora esos parámetros de la URL: un enlace de Classic con `?precio_min=` o `?color=` muestra el listado sin filtrar. El arnés de precio usa la marca.
+- **Scroll al volver de la ficha (69 contra 7 px de H0.4): causa demostrada, sin tocar tolerancias.** En escritorio el encabezado de Atelier 2 mide 122 px y compacto 60 (−62 px; `useScrolled(24)`, encabezado `sticky` dentro del flujo). Experimento con 10 corridas por condición, en el uso real (con transiciones y desplazamiento suave): normal 58 px (10/10). Sin compactar: 69 (10/10). Ya compacto al entrar: 7 (10/10). Con las inyecciones del comparador (sin transiciones, `scrollIntoView` instantáneo), 20 corridas: 69 (12) o 7 (8). Sin el anclaje de scroll del navegador (`overflow-anchor: none`): 69 (20/20). Sin compactar: 69 (20/20). Es una carrera entre el `scrollIntoView` instantáneo, la compactación y el anclaje de scroll. Viene del encabezado de Atelier 2 (misma raíz que R-A6b-1), no de A.9 ni de A.10. El arreglo es reservar el alto del encabezado (H5/H6, con aprobación visual).
+- **Resto de la batería de navegador (receta A.10, 5517/5518):**
+  - editor 32/0/0;
+  - filtros 50 bien, 8 no aplica, 0 fallas, después de poner el paso 4 (precio) al formato `precio_min`/`precio_max`: la primera corrida dio 4 fallas, todas porque el arnés esperaba `?precio=a-b`;
+  - `template-atelier2`: desdeabajo 7/7, Rosario sólo R13 («Shorts y bermudas» 4,04 a 4,06 en 390 px);
+  - producto destacado 30 bien y 1 aviso por tienda (puntos del carrusel de Classic);
+  - privacidad 20/20.
+- **Rendimiento de `/productos`** (servidor de desarrollo, Rosario, 1440 px, 7 cargas por lado en orden alternado, sólo registro): primera tarjeta con foto en 1.910 ms (A.9) contra 1.907 ms (A.10); pedidos a Supabase 27 contra 29. La diferencia es `get_home_section_pins`: 2 contra 4, porque el listado ahora usa `useFeaturedSections` (hook de Classic, sin caché compartida) para ordenar como Classic. Los pedidos salen duplicados por el modo estricto de desarrollo, así que en producción sería 1 pedido más. Classic hace el mismo pedido en `/productos`. No se tocó el hook (es de Classic). La portada no cambia: A.10 no toca su código.
+- **Tamaño (build de la entrada de recetas, gzip, contra A.9):** carga inicial −1 B; JS total +556 B (núcleo del catálogo); CSS igual; producción +0 B (C8).
+- **Inventario para Mostrador V2:** `A10-INVENTARIO-MOSTRADOR.md`.
+
 ## A.9 (12/12): presentación funcional de Atelier 2
 Rama local `feat/vis03a9-atelier2` desde `03700ec` (H0.4). Sin cambios en Classic, las v1, `App.tsx`, `TemplateApp.tsx`, `shared/commerce.ts`, `StoreContent.tsx`, guardias ni producción. Todo el contenido sale del comercio: ningún texto, medio de pago, precio ni producto inventado.
 
@@ -153,3 +184,4 @@ Decisiones de Agus: catálogo aparte sin tocar `storeTemplates.ts` (D-A8-1); el 
 
 ## Deuda registrada para A.10
 - **Lógica del catálogo duplicada (A.5a, aceptado por Agus el 06/12):** está en el núcleo (`core/catalog/view.ts` y `paged.ts`, que usa Atelier 2) y en el `useCatalog` de `shared/commerce.ts`, que usan las v1 y debe quedar igual byte a byte hasta que se autorice tocarlo. Cuesta **+290 B gzip** en Atelier 2 contra A.4 (+430 B contra la base, sumando los +140 de A.4). En producción no cambia nada: C8 da idéntico. En A.10, al pasar las v1 a recetas sobre el núcleo, se revisa quitar el `useCatalog` duplicado y medir de nuevo.
+- **Estado en A.10 (13/12):** sigue abierta. Pasar las v1 a recetas y quitar el `useCatalog` duplicado quedó fuera del alcance acotado de A.10, por decisión de Agus. `shared/commerce.ts` no se tocó.

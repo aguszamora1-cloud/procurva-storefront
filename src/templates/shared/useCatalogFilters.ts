@@ -2,7 +2,8 @@
  * Adaptador de React de los filtros del catálogo (VIS-03.A.5b).
  *
  * Reglas en core/catalog/filters.ts. Acá, el router: lo elegido vive en la URL
- * (`?color=`, `?marca=`, `?segmento=`, `?precio=`) y se escribe con `replace`,
+ * (`?color=`, `?marca=`, `?segmento=`; el precio, A.10, en `?precio_min=` y `?precio_max=`
+ * como Classic, y se sigue leyendo el `?precio=min-max` de antes) y se escribe con `replace`,
  * como el orden y el talle, así que «atrás» desde la ficha lo trae de vuelta y no
  * se llena el historial. Cambiar un filtro cambia la búsqueda de la URL, y con eso
  * la tanda de «Mostrar más» vuelve a la primera (usePaged, misma clave).
@@ -13,7 +14,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { Product } from '@/lib/types';
-import { catalogBase, catalogCount, catalogList, type CatalogSort } from '../core/catalog/view';
+import { catalogBase, catalogCount, catalogList, type CatalogPins, type CatalogSort } from '../core/catalog/view';
 import {
   activeFilterCount,
   applyFilters,
@@ -52,21 +53,30 @@ export interface CatalogFiltersView {
   clear: () => void;
 }
 
-/** Lo que los filtros leen de la vista (A.9: el orden puede ser también A-Z o el de una sección). */
-export type CatalogFilterSource = Pick<CatalogView, 'all' | 'category' | 'query' | 'size'> & { sort: CatalogSort };
+/**
+ * Lo que los filtros leen de la vista (A.9: el orden puede ser también A-Z o el de una sección).
+ * A.10: las categorías elegidas (varias con `?categoria=`) y, para el mismo orden que la vista,
+ * los fijados y si es el listado.
+ */
+export type CatalogFilterSource = Pick<CatalogView, 'all' | 'query' | 'size'> & {
+  sort: CatalogSort;
+  selectedCategories: string[];
+  pins?: CatalogPins | null;
+  listing?: boolean;
+};
 
 export function useCatalogFilters(view: CatalogFilterSource, enabled: boolean, sheetOpen: boolean): CatalogFiltersView | null {
   const [params, setParams] = useSearchParams();
   const search = params.toString();
-  const base = useMemo(() => (enabled ? catalogBase(view.all, view.category, view.query) : null), [enabled, view.all, view.category, view.query]);
+  const base = useMemo(() => (enabled ? catalogBase(view.all, view.selectedCategories, view.query) : null), [enabled, view.all, view.selectedCategories, view.query]);
   const facets = useMemo(() => (base ? catalogFacets(base, catalogSortPrice) : null), [base]);
   const selection = useMemo(
     () => (facets ? effectiveFilters(readFilters((k) => new URLSearchParams(search).getAll(k)), facets) : EMPTY_FILTERS),
     [facets, search],
   );
   const products = useMemo(
-    () => (base ? catalogList(applyFilters(base, selection, view.size, catalogSortPrice), view.size, view.sort, catalogSortPrice) : null),
-    [base, selection, view.size, view.sort],
+    () => (base ? catalogList(applyFilters(base, selection, view.size, catalogSortPrice), view.size, view.sort, catalogSortPrice, view.pins ?? null, view.listing ?? false) : null),
+    [base, selection, view.size, view.sort, view.pins, view.listing],
   );
   const counts = useMemo(
     () => (base && facets && sheetOpen ? facetCounts(base, facets, selection, view.size, catalogSortPrice) : null),

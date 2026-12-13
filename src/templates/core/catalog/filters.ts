@@ -17,6 +17,12 @@
  *  - Marca: sólo `brand`, nunca el proveedor. Segmento: `segment`.
  *  - Precio: el que recibe el núcleo como función (el de la lista, el mismo que
  *    usa el orden; C4.5: el núcleo no calcula precios).
+ *  - Precio en la URL (A.10, como Classic, lib/listFilters): `?precio_min=` y
+ *    `?precio_max=`, cada uno por su lado, validados con `priceParam` de Classic
+ *    (número no negativo, admite decimales; cualquier otra cosa = sin tope). Se aplica
+ *    siempre, aunque la vista no ofrezca el filtro de precio, como en Classic. Enlaces
+ *    viejos: sin ninguno de los dos, se lee `?precio=min-max`; al escribir se pasa a
+ *    los parámetros nuevos y `?precio=` se quita.
  *  - Opciones: salen de la vista (categoría y búsqueda). Un filtro con menos de
  *    2 opciones no se ofrece; los valores de la URL que no son opciones
  *    ofrecidas se ignoran.
@@ -25,6 +31,7 @@
  */
 import type { Product } from '@/lib/types';
 import { catalogCount, catalogSizesInStock } from './view';
+import { PRICE_MAX_PARAM, PRICE_MIN_PARAM, priceParam } from '@/lib/listFilters';
 
 /** Rango de precio; un extremo puede faltar. */
 export interface PriceRange {
@@ -57,8 +64,10 @@ export interface FilterFacets {
   price: { min: number; max: number } | null;
 }
 
-/** Parámetros de la URL. */
+/** Parámetros de la URL. `price` es el de antes (`min-max`): sólo se lee (A.10). */
 export const FILTER_PARAMS = { colors: 'color', brands: 'marca', segment: 'segmento', price: 'precio' } as const;
+/** Precio como Classic (A.10). */
+export const PRICE_PARAMS = { min: PRICE_MIN_PARAM, max: PRICE_MAX_PARAM } as const;
 /** Colores visibles antes de «Ver todos». */
 export const FILTER_TOP_COLORS = 24;
 /** Menos opciones que esto: el filtro no se ofrece. */
@@ -157,6 +166,17 @@ export function formatPriceRange(r: PriceRange | null): string | null {
   return `${r.min ?? ''}-${r.max ?? ''}`;
 }
 
+/**
+ * Precio de la URL (A.10): `precio_min`/`precio_max` como Classic (primer valor de cada
+ * uno, `priceParam`); si no viene ninguno válido, el `precio=min-max` de antes.
+ */
+export function readPrice(getAll: (key: string) => string[]): PriceRange | null {
+  const lo = priceParam(getAll(PRICE_PARAMS.min)[0] ?? null);
+  const hi = priceParam(getAll(PRICE_PARAMS.max)[0] ?? null);
+  if (lo !== '' || hi !== '') return { min: lo === '' ? null : Number(lo), max: hi === '' ? null : Number(hi) };
+  return parsePriceRange(getAll(FILTER_PARAMS.price)[0] ?? null);
+}
+
 /** Lo elegido según la URL (sin validar contra la vista). */
 export function readFilters(getAll: (key: string) => string[]): FilterSelection {
   const seg = uniqSorted(getAll(FILTER_PARAMS.segment));
@@ -164,20 +184,20 @@ export function readFilters(getAll: (key: string) => string[]): FilterSelection 
     colors: uniqSorted(getAll(FILTER_PARAMS.colors)),
     brands: uniqSorted(getAll(FILTER_PARAMS.brands)),
     segment: seg.length === 1 ? seg[0] : null,
-    price: parsePriceRange(getAll(FILTER_PARAMS.price)[0] ?? null),
+    price: readPrice(getAll),
   };
 }
 
 /** Parámetros nuevos de la URL con lo elegido (el resto de los parámetros queda igual). */
 export function writeFilters(params: URLSearchParams, sel: FilterSelection): URLSearchParams {
   const next = new URLSearchParams(params);
-  for (const k of Object.values(FILTER_PARAMS)) next.delete(k);
+  for (const k of [...Object.values(FILTER_PARAMS), ...Object.values(PRICE_PARAMS)]) next.delete(k);
   for (const c of uniqSorted(sel.colors)) next.append(FILTER_PARAMS.colors, c);
   for (const b of uniqSorted(sel.brands)) next.append(FILTER_PARAMS.brands, b);
   const seg = sel.segment ? filterKey(sel.segment) : '';
   if (seg) next.set(FILTER_PARAMS.segment, seg);
-  const price = formatPriceRange(sel.price);
-  if (price) next.set(FILTER_PARAMS.price, price);
+  if (sel.price?.min != null) next.set(PRICE_PARAMS.min, String(sel.price.min));
+  if (sel.price?.max != null) next.set(PRICE_PARAMS.max, String(sel.price.max));
   return next;
 }
 
@@ -188,7 +208,8 @@ export function effectiveFilters(sel: FilterSelection, facets: FilterFacets): Fi
     colors: keep(sel.colors, facets.colors),
     brands: keep(sel.brands, facets.brands),
     segment: sel.segment && facets.segments.some((o) => o.key === sel.segment) ? sel.segment : null,
-    price: facets.price ? sel.price : null,
+    // A.10: como Classic, el precio de la URL se aplica aunque la vista no ofrezca el filtro.
+    price: sel.price,
   };
 }
 

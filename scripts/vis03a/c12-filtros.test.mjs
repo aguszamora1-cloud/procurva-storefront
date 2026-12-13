@@ -89,26 +89,127 @@ test('C12 · sólo se agrupan mayúsculas, tildes y espacios: ningún parecido m
   assert.equal(opts.find((o) => o.key === 'azul').n, 3);
 });
 
-// ── A.9 · ?categoria= como en Classic ─────────────────────────────────────────
-test('C12 · A.9 · ?categoria= se resuelve igual que en Classic (resolveFilterValues con keepUnknown)', async () => {
+// ── A.9/A.10 · ?categoria= como en Classic ────────────────────────────────────
+test('C12 · A.10 · ?categoria= repetido: mismas categorías y mismos productos que Classic (resolveFilterValues con keepUnknown, O entre categorías)', async () => {
   const V = await bundle('view', "export * from './src/templates/core/catalog/view';");
   const L = await bundle('list-filters', "export * from './src/lib/listFilters';");
-  // Classic: pages/ProductList resuelve la categoría así (y la página no cambia).
-  assert.match(read('src/pages/ProductList.tsx'), /resolveFilterValues\(searchParams\.getAll\(FILTER_PARAMS\.cats\), categoryNames, true\)/);
+  const U = await bundle('utils', "export * from './src/lib/utils';");
+  // Classic: pages/ProductList resuelve y filtra así (y la página no cambia).
+  const pl = read('src/pages/ProductList.tsx');
+  assert.match(pl, /resolveFilterValues\(searchParams\.getAll\(FILTER_PARAMS\.cats\), categoryNames, true\)/);
+  assert.match(pl, /if \(selectedCats\.size > 0 && !productCategories\(p\)\.some\(\(c\) => selectedCats\.has\(c\)\)\) return false;/);
   const names = ['Remeras', 'Shorts y bermudas', 'Chombas', 'Ñandú', 'Remeras, musculosas', 'ACCESORIOS'];
-  const products = names.map((c, i) => P(`p${i}`, { categories: [c] }));
-  const asks = ['Remeras', 'remeras', 'REMERAS', ' Remeras ', 'remerás', 'shorts  y bermudas', 'ñandu', 'NANDU', 'remeras, musculosas', 'accesorios', 'Pantalones', 'Rem', '', 'Remeras​'];
+  const products = [...names.map((c, i) => P(`p${i}`, { categories: [c] })), P('px', { categories: ['Remeras', 'Chombas'] }), P('py', { categories: [] })];
+  const asks = [['Remeras'], ['remeras'], ['REMERAS', 'chombas'], [' Remeras ', 'remerás'], ['shorts  y bermudas', 'ñandu'], ['NANDU'], ['remeras, musculosas'], ['accesorios', 'Pantalones'], ['Rem'], [''], ['Remeras​'], [], ['Chombas', 'Remeras', 'chombas']];
+  const ids = (l) => l.map((p) => p.id);
   for (const a of asks) {
-    const classic = [...L.resolveFilterValues([a], names, true)];
-    const want = classic.length ? classic[0] : a;
-    assert.equal(V.catalogResolveCategory(a, products), want, `«${a}»`);
+    const want = [...L.resolveFilterValues(a, names, true)];
+    const got = V.catalogResolveCategories(a, names);
+    assert.deepEqual(got, want, `«${a.join('|')}»`);
+    // Mismos productos: Classic filtra con O entre las categorías elegidas (sin elegidas, todos).
+    const sel = new Set(want);
+    const classic = products.filter((p) => sel.size === 0 || U.productCategories(p).some((c) => sel.has(c)));
+    assert.deepEqual(ids(V.catalogBase(products, got, '')), ids(classic), `productos «${a.join('|')}»`);
   }
-  // La vista toma ?categoria= cuando no hay ruta ni ?cat (la ruta y ?cat mandan, como siempre).
-  const get = (q) => (k) => new URLSearchParams(q).get(k);
-  assert.equal(V.catalogParams(undefined, get('categoria=Remeras')).category, 'Remeras');
-  assert.equal(V.catalogParams(undefined, get('cat=Chombas&categoria=Remeras')).category, 'Chombas');
-  assert.equal(V.catalogParams('Chombas', get('categoria=Remeras')).category, 'Chombas');
-  assert.equal(V.catalogParams(undefined, get('')).category, null);
+  // La vista toma todos los ?categoria= cuando no hay ruta ni ?cat (la ruta y ?cat mandan, como siempre).
+  const sp = (q) => new URLSearchParams(q);
+  const P2 = (route, q) => V.catalogParams(route, (k) => sp(q).get(k), false, (k) => sp(q).getAll(k));
+  assert.deepEqual(P2(undefined, 'categoria=Remeras&categoria=Chombas').categories, ['Remeras', 'Chombas']);
+  assert.deepEqual(P2(undefined, 'cat=Chombas&categoria=Remeras').categories, ['Chombas']);
+  assert.deepEqual(P2('Chombas', 'categoria=Remeras').categories, ['Chombas']);
+  assert.deepEqual(P2(undefined, '').categories, []);
+  assert.equal(P2(undefined, 'categoria=Remeras').category, 'Remeras');
+  assert.equal(P2(undefined, '').category, null);
+});
+
+test('C12 · A.10 · búsqueda ?q= como Classic: sin tildes ni mayúsculas, en nombre, SKU, marca y descripción', async () => {
+  const V = await bundle('view', "export * from './src/templates/core/catalog/view';");
+  const L = await bundle('list-filters', "export * from './src/lib/listFilters';");
+  const pl = read('src/pages/ProductList.tsx');
+  assert.match(pl, /const hay = norm\(\[p\.name, \(p as \{ sku\?: string \}\)\.sku, p\.brand, \(p as \{ description\?: string \}\)\.description\]\.filter\(Boolean\)\.join\(' '\)\);/);
+  const products = [
+    P('a', { name: 'Campera Ñandú', brand: 'Norte', sku: 'CN-01', description: 'Abrigo de invierno' }),
+    P('b', { name: 'REMERA básica', brand: 'Índigo', sku: null, description: null }),
+    P('c', { name: 'Short', brand: null, sku: 'SH-77', description: 'Tela liviana, ideal verano' }),
+  ];
+  for (const q of ['nandu', 'ÑANDÚ', 'remera', 'basica', 'indigo', 'cn-01', 'sh-7', 'verano', 'invierno', 'norte', 'zzz', 'a']) {
+    const nq = L.norm(q);
+    const classic = products.filter((p) => L.norm([p.name, p.sku, p.brand, p.description].filter(Boolean).join(' ')).includes(nq)).map((p) => p.id);
+    assert.deepEqual(V.catalogBase(products, null, q).map((p) => p.id), classic, q);
+  }
+});
+
+test('C12 · A.10 · orden implícito del listado y «nuevos» como Classic (fijados, marca, más nuevos); /categoria/X como la consulta', async () => {
+  const V = await bundle('view', "export * from './src/templates/core/catalog/view';");
+  const U = await bundle('utils', "export * from './src/lib/utils';");
+  const pl = read('src/pages/ProductList.tsx');
+  // Classic: «destacados» (implícito) y «nuevos», con los fijados del comercio y las marcas.
+  assert.match(pl, /const ra = rank\.has\(a\.id\) \? \(rank\.get\(a\.id\) as number\) : a\.is_featured \? featured\.length : Infinity;/);
+  assert.match(pl, /const ra = rank\.has\(a\.id\) \? \(rank\.get\(a\.id\) as number\) : a\.is_new_arrival \? newArrivals\.length : Infinity;/);
+  assert.match(pl, /return ra !== rb \? ra - rb : byNewest\(a, b\);/);
+  assert.match(read('src/pages/Category.tsx'), /products\.filter\(\(p\) => productCategories\(p\)\.includes\(category\)\)/);
+  const classicSort = (list, pins, flag) => {
+    const rank = new Map(pins.map((id, i) => [id, i]));
+    const r = (p) => (rank.has(p.id) ? rank.get(p.id) : p[flag] ? pins.length : Infinity);
+    return [...list].sort((a, b) => { const ra = r(a); const rb = r(b); return ra !== rb ? ra - rb : (b.created_at ?? '').localeCompare(a.created_at ?? ''); });
+  };
+  // Orden de la consulta (created_at DESC, agotados al final), con empates de fecha, marcas, fijados y tarjetas por color.
+  const raw = [
+    P('n1', { created_at: '2026-12-01', product_variants: [v('Negro', 'S', 1)] }),
+    P('f1', { created_at: '2026-11-20', is_featured: true, display_variants_separately: true, product_variants: [v('Rojo', 'S', 1), v('Azul', 'M', 1)] }),
+    P('t1', { created_at: '2026-11-20', is_new_arrival: true, product_variants: [v('Negro', 'M', 2)] }),
+    P('t2', { created_at: '2026-11-20', product_variants: [v('Negro', 'L', 1)] }),
+    P('p1', { created_at: '2026-10-01', product_variants: [v('Verde', 'S', 1)] }),
+    P('x1', { created_at: '2026-09-01', is_featured: true, product_variants: [v('Gris', 'S', 0)] }),
+    P('x2', { created_at: '2026-12-02', product_variants: [v('Gris', 'M', 0)] }),
+  ];
+  const keys = (l) => l.map((p) => p.card_key ?? p.id);
+  for (const pins of [{ featured: [], newArrivals: [] }, { featured: ['p1', 'x2', 'zz'], newArrivals: ['t2', 'p1'] }]) {
+    const base = V.catalogBase(raw, null, '');
+    const want = (pinsFor, flag) => keys(U.toCatalogCards(classicSort(raw, pinsFor, flag)));
+    assert.deepEqual(keys(V.catalogList(base, null, 'relevancia', () => 0, pins, true)), want(pins.featured, 'is_featured'), `destacados ${pins.featured}`);
+    assert.deepEqual(keys(V.catalogList(base, null, 'nuevos', () => 0, pins, true)), want(pins.newArrivals, 'is_new_arrival'), `nuevos ${pins.newArrivals}`);
+    // /categoria/X: la página de categoría de Classic muestra el orden de la consulta.
+    assert.deepEqual(keys(V.catalogList(base, null, 'relevancia', () => 0, pins, false)), keys(U.toCatalogCards(raw)), 'ruta de categoría');
+  }
+  // La matriz no es trivial: con fijados, el primero es un fijado y los agotados siguen al fondo.
+  const withPins = keys(V.catalogList(V.catalogBase(raw, null, ''), null, 'relevancia', () => 0, { featured: ['p1'], newArrivals: [] }, true));
+  assert.equal(withPins[0], 'p1');
+  assert.deepEqual(withPins.slice(-2).sort(), ['x1', 'x2']);
+});
+
+test('C12 · A.10 · precio en ?precio_min= y ?precio_max= como Classic; los enlaces con ?precio= siguen andando', async () => {
+  const L = await bundle('list-filters', "export * from './src/lib/listFilters';");
+  const pl = read('src/pages/ProductList.tsx');
+  assert.match(pl, /const priceMin = priceParam\(searchParams\.get\(PRICE_MIN_PARAM\)\);/);
+  assert.match(pl, /if \(min != null && !Number\.isNaN\(min\) && price < min\) return false;/);
+  assert.match(pl, /if \(max != null && !Number\.isNaN\(max\) && price > max\) return false;/);
+  const read2 = (q) => F.readPrice((k) => new URLSearchParams(q).getAll(k));
+  // Mismo criterio que Classic, valor por valor (incluye decimales, negativos, basura y min > max).
+  const vals = ['', '0', '1500', '1500.5', ' 2000 ', '-1', 'abc', '1e3', '99999999999'];
+  for (const lo of vals) for (const hi of vals) {
+    const q = new URLSearchParams();
+    if (lo) q.set('precio_min', lo);
+    if (hi) q.set('precio_max', hi);
+    const cmin = L.priceParam(q.get('precio_min'));
+    const cmax = L.priceParam(q.get('precio_max'));
+    const want = cmin === '' && cmax === '' ? null : { min: cmin === '' ? null : Number(cmin), max: cmax === '' ? null : Number(cmax) };
+    assert.deepEqual(read2(q.toString()), want, q.toString());
+    // Y filtra los mismos productos que Classic.
+    const sel = { ...F.EMPTY_FILTERS, price: want };
+    const classic = CAT.filter((p) => { const x = price(p); const mn = cmin === '' ? null : Number(cmin); const mx = cmax === '' ? null : Number(cmax); return !(mn != null && x < mn) && !(mx != null && x > mx); });
+    assert.deepEqual(F.applyFilters(CAT, sel, null, price).map((p) => p.card_key ?? p.id), classic.map((p) => p.card_key ?? p.id), q.toString());
+  }
+  // Enlaces viejos: sin los nuevos, ?precio=min-max; con los nuevos, mandan los nuevos.
+  assert.deepEqual(read2('precio=10-20'), { min: 10, max: 20 });
+  assert.deepEqual(read2('precio=-20'), { min: null, max: 20 });
+  assert.equal(read2('precio=20-10'), null);
+  assert.deepEqual(read2('precio=10-20&precio_max=50'), { min: null, max: 50 });
+  // Se escriben siempre los nuevos y se quita el viejo.
+  const w = (q, price) => F.writeFilters(new URLSearchParams(q), { ...F.EMPTY_FILTERS, price }).toString();
+  assert.equal(w('precio=10-20&orden=az', { min: 10, max: 20 }), 'orden=az&precio_min=10&precio_max=20');
+  assert.equal(w('precio_min=5', { min: null, max: 30 }), 'precio_max=30');
+  assert.equal(w('precio=10-20&precio_min=1&precio_max=2&q=x', null), 'q=x');
 });
 
 test('C12 · A.9 · A-Z y agotadas al fondo en el mismo orden que Classic (ordena productos y después arma tarjetas)', async () => {
@@ -283,7 +384,8 @@ test('C12 · valores que no aplican a la vista se ignoran (no filtran ni cuentan
   // Filtro no ofrecido (menos de 2 opciones): su parámetro no filtra.
   const oneSeg = CAT.map((p) => ({ ...p, segment: 'Masculino' }));
   assert.equal(F.effectiveFilters(fromUrl('segmento=masculino'), F.catalogFacets(oneSeg, price)).segment, null);
-  assert.equal(F.effectiveFilters(fromUrl('precio=1-2'), F.catalogFacets([CAT[0]], price)).price, null);
+  // A.10: el precio de la URL se aplica aunque la vista no ofrezca el filtro, como en Classic.
+  assert.deepEqual(F.effectiveFilters(fromUrl('precio=1-2'), F.catalogFacets([CAT[0]], price)).price, { min: 1, max: 2 });
   assert.equal(F.activeFilterCount(eff), 2);
   assert.deepEqual(F.toggleKey(['b'], 'a'), ['a', 'b']);
   assert.deepEqual(F.toggleKey(['a', 'b'], 'a'), ['b']);
@@ -292,8 +394,9 @@ test('C12 · valores que no aplican a la vista se ignoran (no filtran ni cuentan
 // ── Guardas ───────────────────────────────────────────────────────────────────
 test('C12 · el núcleo de filtros no usa React, DOM ni almacenamiento y no calcula precios', () => {
   const src = stripComments(read('src/templates/core/catalog/filters.ts'));
-  const bad = importsOf(src).filter((s) => !/^(@\/lib\/types|\.\/view)$/.test(s));
-  assert.deepEqual(bad, [], 'sólo importa tipos y el núcleo del catálogo');
+  // A.10: también lib/listFilters de Classic (puro: nombres y validación del precio de la URL).
+  const bad = importsOf(src).filter((s) => !/^(@\/lib\/types|\.\/view|@\/lib\/listFilters)$/.test(s));
+  assert.deepEqual(bad, [], 'sólo importa tipos, el núcleo del catálogo y lib/listFilters');
   assert.doesNotMatch(src, /\b(window|document|sessionStorage|localStorage|useState|useMemo|useEffect|React)\b/);
   assert.doesNotMatch(src, /\b(listPriceInfo|getPriceInfo|priceFor|getPromotionalPrice|retail_price|wholesale_price|compare_at_price)\b/);
   assert.doesNotMatch(src, /\bsupplier/i, 'la marca nunca es el proveedor');
@@ -323,10 +426,13 @@ const fakes = {
       'react-router-dom': `export const useParams = () => globalThis.__flt.params;
         export const useSearchParams = () => [new URLSearchParams(globalThis.__flt.search), (next, opts) => globalThis.__flt.log.push([String(next), opts])];`,
       '@/hooks/useProducts': `export const useProducts = () => ({ products: globalThis.__flt.products, isLoading: false });`,
-      '@/hooks/useCategories': `export const useCategories = () => ({ categories: [] });`,
+      // A.10: las categorías salen de los productos (el respaldo de useCategories sin tabla de orden).
+      '@/hooks/useCategories': `export const useCategories = (raw) => ({ categories: [...new Set(raw.flatMap((p) => Array.isArray(p.categories) ? p.categories : []))].sort((a, b) => a.localeCompare(b, 'es')).map((name) => ({ name, count: 1, imageUrl: null })) });`,
+      // A.10: fijados del comercio (sin fijados salvo que la prueba los ponga).
+      '@/hooks/useFeaturedSections': `export const useFeaturedSections = () => globalThis.__flt.pins ?? { featured: [], newArrivals: [], offersOrder: [], loading: false, ok: true };`,
       '@/lib/supabase': `export const supabase = {};`,
     };
-    b.onResolve({ filter: /^(react-router-dom|@\/hooks\/useProducts|@\/hooks\/useCategories|@\/lib\/supabase)$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
+    b.onResolve({ filter: /^(react-router-dom|@\/hooks\/useProducts|@\/hooks\/useCategories|@\/hooks\/useFeaturedSections|@\/lib\/supabase)$/ }, (a) => ({ path: a.path, namespace: 'fake' }));
     b.onLoad({ filter: /.*/, namespace: 'fake' }, (a) => ({ contents: mods[a.path], loader: 'js', resolveDir: repoRoot }));
   },
 };
@@ -366,7 +472,8 @@ test('C12 · adaptador apagado: devuelve null y no escribe la URL', () => {
   const r = hook('color=negro&marca=sur&talle=M', false, true);
   assert.equal(r.flt, null);
   assert.deepEqual(r.log, []);
-  assert.deepEqual(r.view.products.map((p) => p.id), ['a', 'b'], 'sólo el talle filtra; color y marca se ignoran');
+  // A.10: el orden implícito del listado es el «destacados» de Classic: sin fijados ni marcas, los más nuevos primero.
+  assert.deepEqual(r.view.products.map((p) => p.id), ['b', 'a'], 'sólo el talle filtra; color y marca se ignoran');
 });
 
 test('C12 · adaptador: lee la URL, filtra, ordena y escribe con replace', () => {
@@ -386,7 +493,7 @@ test('C12 · adaptador: lee la URL, filtra, ordena y escribe con replace', () =>
     'orden=mayor&q=&color=azul&color=negro',
     'orden=mayor&q=&color=negro&marca=sur',
     'orden=mayor&q=&color=negro&segmento=femenino',
-    'orden=mayor&q=&color=negro&precio=20000-',
+    'orden=mayor&q=&color=negro&precio_min=20000',
     'orden=mayor&q=&color=negro',
     'orden=mayor&q=',
   ]);
@@ -403,6 +510,36 @@ test('C12 · adaptador: valores que no aplican se ignoran; conteos con la hoja a
   assert.equal(r.flt.products.length, 3);
   assert.deepEqual(Object.fromEntries(r.flt.counts.brands), { norte: 1, sur: 2 });
   assert.deepEqual(r.log, []);
+});
+
+test('C12 · A.10 · adaptador: varios ?categoria=, fijados del comercio (espera mientras llegan) y filtros con el mismo orden', () => {
+  const prods = [
+    P('r1', { categories: ['Remeras'], created_at: '2026-11-03', retail_price: 1000, product_variants: [v('Negro', 'S', 1)] }),
+    P('c1', { categories: ['Chombas'], created_at: '2026-11-02', retail_price: 3000, product_variants: [v('Negro', 'M', 1)] }),
+    P('s1', { categories: ['Shorts'], created_at: '2026-11-04', retail_price: 2000, product_variants: [v('Azul', 'S', 1)] }),
+    P('rc', { categories: ['Remeras', 'Chombas'], created_at: '2026-11-01', retail_price: 4000, product_variants: [v('Rojo', 'S', 1)] }),
+  ];
+  const run = (search, pins, enabled = false) => {
+    globalThis.__flt = { params: {}, search, products: prods, log: [], pins };
+    const out = H.run(enabled, false);
+    delete globalThis.__flt.pins;
+    return out;
+  };
+  const noPins = { featured: [], newArrivals: [], offersOrder: [], loading: false, ok: true };
+  let r = run('categoria=remeras&categoria=CHOMBAS', noPins);
+  assert.deepEqual(r.view.selectedCategories.slice().sort(), ['Chombas', 'Remeras'].sort());
+  assert.equal(r.view.category, null, 'con varias, no hay una sola categoría');
+  assert.deepEqual(r.view.products.map((p) => p.id), ['r1', 'c1', 'rc'], 'O entre categorías, los más nuevos primero');
+  // Fijados: el fijado va primero en el listado; mientras llegan, la vista espera.
+  r = run('categoria=Remeras&categoria=Chombas', { ...noPins, featured: ['rc'] });
+  assert.deepEqual(r.view.products.map((p) => p.id), ['rc', 'r1', 'c1']);
+  assert.equal(run('', { ...noPins, loading: true }).view.isLoading, true, 'espera los fijados');
+  assert.equal(run('orden=menor', { ...noPins, loading: true }).view.isLoading, false, 'por precio no los necesita');
+  // Con los filtros prendidos, las mismas categorías y el mismo orden.
+  r = run('categoria=Remeras&categoria=Chombas&color=negro', { ...noPins, featured: ['c1'] }, true);
+  assert.deepEqual(r.flt.products.map((p) => p.id), ['c1', 'r1']);
+  r = run('categoria=Remeras&categoria=Chombas&precio_min=2000', noPins, true);
+  assert.deepEqual(r.flt.products.map((p) => p.id), ['c1', 'rc'], 'precio_min como Classic');
 });
 
 test('C12 · la opción del kit está apagada fuera de la receta DEV y el catálogo la respeta', () => {

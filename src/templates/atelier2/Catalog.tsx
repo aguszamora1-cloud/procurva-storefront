@@ -137,7 +137,12 @@ function CatalogList() {
   // Un error de la lectura nunca se muestra como «no hay productos» (core/states/page).
   const page = usePageState({ isLoading: view.isLoading, error: view.error, reload: view.reload }, { count: total });
   const sectionTitle = view.section ? config.sectionHeadings[view.section]?.title?.trim() || SECTION_TITLES[view.section] : null;
-  const title = view.query ? `Resultados para «${view.query}»` : view.category ?? sectionTitle ?? 'Todos los productos';
+  // A.10: con varios `?categoria=`, el título nombra las que existen en la tienda (los nombres son
+  // del comercio; un valor de la URL que no es una categoría filtra como en Classic, pero no se nombra).
+  const cats = view.selectedCategories;
+  const known = cats.length > 1 ? cats.filter((c) => view.categories.some((x) => x.name === c)) : cats;
+  const catsTitle = known.length > 1 ? `${known.slice(0, -1).join(', ')} y ${known[known.length - 1]}` : known.length === 1 ? known[0] : view.category;
+  const title = view.query ? `Resultados para «${view.query}»` : catsTitle ?? sectionTitle ?? 'Todos los productos';
   const filtersOn = view.sizes.length > 1 || !!flt?.offered;
   // Con filtros: valores elegidos más el talle.
   const nActive = flt ? flt.active + (view.size ? 1 : 0) : 0;
@@ -155,11 +160,11 @@ function CatalogList() {
         <nav className="a2-crumbs" aria-label="Ruta">
           <Link to="/">Inicio</Link>
           <span aria-hidden="true">/</span>
-          {view.category || sectionTitle ? (
+          {catsTitle || sectionTitle ? (
             <>
               <Link to="/productos">Productos</Link>
               <span aria-hidden="true">/</span>
-              <span aria-current="page">{view.category ?? sectionTitle}</span>
+              <span aria-current="page">{catsTitle ?? sectionTitle}</span>
             </>
           ) : (
             <span aria-current="page">Productos</span>
@@ -178,11 +183,11 @@ function CatalogList() {
 
       {!view.query && view.categories.length > 1 && (
         <nav className="a2-wrap a2-catchips" aria-label="Categorías">
-          <Link to="/productos" className="a2-chip" aria-current={!view.category ? 'page' : undefined}>
+          <Link to="/productos" className="a2-chip" aria-current={!cats.length ? 'page' : undefined}>
             Todo
           </Link>
           {view.categories.map((c) => (
-            <Link key={c.name} to={categoryHref(c.name)} className="a2-chip" aria-current={view.category === c.name ? 'page' : undefined}>
+            <Link key={c.name} to={categoryHref(c.name)} className="a2-chip" aria-current={cats.includes(c.name) ? 'page' : undefined}>
               {c.name}
             </Link>
           ))}
