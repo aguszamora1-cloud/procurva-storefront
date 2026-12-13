@@ -22,6 +22,7 @@ const outfile = resolve(CACHE_DIR, `po-${process.pid}.mjs`);
 await build({
   stdin: {
     contents: `export * from './src/lib/purchaseOptions.ts';
+      export * from './src/lib/comboPurchase.ts';
       export { applyCartCombos } from './src/lib/cartCombos.ts';
       export { buildTierOptions, tierCardsFor, buildSingleCartItem } from './src/lib/tierPurchase.ts';
       export { couponPreview } from './src/lib/couponPreview.ts';`,
@@ -70,6 +71,7 @@ const short = line('short', ['Shorts y bermudas'], 25000, 35715);
 const drifit = line('drifit', ['Shorts y bermudas'], 20000, 28572, {
   promo_id: 'auto', promo_name: 'Liquidación', unit_price_original: 35715, unit_price_cash_original: 25000, promo_stackable: true,
 });
+const REMERAS = { one: 'remera', many: 'remeras' };
 const ctx = (extra = {}) => ({ promotions: PROMOS, storeType: 'retail', engine: { applyCartCombos: m.applyCartCombos }, combos: [combo()], ...extra });
 
 // ── Textos ────────────────────────────────────────────────────────────────────
@@ -85,12 +87,18 @@ test('singularNoun: categorías en plural del rubro; lo dudoso queda en «unidad
 });
 
 test('unitsLabel: «1 remera», «2 remeras», sin sustantivo «unidades»', () => {
-  assert.equal(m.unitsLabel(1, 'remera'), '1 remera');
-  assert.equal(m.unitsLabel(3, 'remera'), '3 remeras');
-  assert.equal(m.unitsLabel(2, 'pantalón'), '2 pantalones');
-  assert.equal(m.unitsLabel(2, 'short'), '2 shorts');
+  assert.equal(m.unitsLabel(1, m.nounFromCategory('Remeras')), '1 remera');
+  assert.equal(m.unitsLabel(3, m.nounFromCategory('Remeras')), '3 remeras');
+  assert.equal(m.unitsLabel(2, m.nounFromCategory('Pantalones')), '2 pantalones');
+  assert.equal(m.unitsLabel(2, m.nounFromCategory('Shorts')), '2 shorts');
   assert.equal(m.unitsLabel(1, null), '1 unidad');
   assert.equal(m.unitsLabel(4, null), '4 unidades');
+});
+
+test('nounFromSingular (etiqueta del grupo del combo): sólo lo que no tiene dudas', () => {
+  assert.deepEqual(m.nounFromSingular('Remera'), { one: 'remera', many: 'remeras' });
+  assert.deepEqual(m.nounFromSingular('buzo'), { one: 'buzo', many: 'buzos' });
+  for (const dudoso of ['short', 'pantalón', 'jean', 'Remera oversize', '', null]) assert.equal(m.nounFromSingular(dudoso), null, String(dudoso));
 });
 
 // ── Escalones «Llevá N» ───────────────────────────────────────────────────────
@@ -104,7 +112,7 @@ const tiersRosario = () =>
   });
 
 test('escalones de Rosario: $25.000 · $42.500 ahorrás $7.500 · $60.000 ahorrás $15.000', () => {
-  const opts = m.unitsOptionsFromTiers(tiersRosario(), 'remera', CONFIG);
+  const opts = m.unitsOptionsFromTiers(tiersRosario(), REMERAS, CONFIG);
   assert.deepEqual(opts.map((o) => [o.label, o.pair.big, o.savings, o.strike]), [
     ['1 remera', 25000, 0, null],
     ['2 remeras', 42500, 7500, 50000],
@@ -115,7 +123,7 @@ test('escalones de Rosario: $25.000 · $42.500 ahorrás $7.500 · $60.000 ahorr�
 });
 
 test('escalones con la tarjeta como precio grande: el ahorro se mide en tarjeta', () => {
-  const opts = m.unitsOptionsFromTiers(tiersRosario(), 'remera', CARD_FIRST);
+  const opts = m.unitsOptionsFromTiers(tiersRosario(), REMERAS, CARD_FIRST);
   const tres = opts.find((o) => o.units === 3);
   assert.equal(tres.pair.big, tres.totalCard);
   assert.equal(tres.savings, 35715 * 3 - tres.totalCard);
@@ -125,7 +133,7 @@ test('escalones con la tarjeta como precio grande: el ahorro se mide en tarjeta'
 test('promos por cantidad: los totales salen del carrito simulado (iguales al checkout)', () => {
   const mins = m.quantityThresholds({ id: 'remera', categories: ['Remeras'] }, 'Negro', PROMOS, 'retail');
   assert.deepEqual(mins, [2, 3]);
-  const opts = m.unitsOptionsFromQuantity(remera, mins, 'remera', ctx(), CONFIG);
+  const opts = m.unitsOptionsFromQuantity(remera, mins, REMERAS, ctx(), CONFIG);
   assert.deepEqual(opts.map((o) => [o.label, o.totalCash, o.totalCard, o.savings]), [
     ['1 remera', 25000, 35715, 0],
     ['2 remeras', 42500, 60716, 7500],
@@ -136,12 +144,12 @@ test('promos por cantidad: los totales salen del carrito simulado (iguales al ch
 test('promo por cantidad de otra categoría o de mayorista: no genera opciones', () => {
   assert.deepEqual(m.quantityThresholds({ id: 'short', categories: ['Shorts y bermudas'] }, null, PROMOS, 'retail'), []);
   assert.deepEqual(m.quantityThresholds({ id: 'remera', categories: ['Remeras'] }, null, PROMOS, 'wholesale'), []);
-  assert.deepEqual(m.unitsOptionsFromQuantity(remera, [], 'remera', ctx(), CONFIG), []);
+  assert.deepEqual(m.unitsOptionsFromQuantity(remera, [], REMERAS, ctx(), CONFIG), []);
 });
 
 test('promo por cantidad con base tarjeta: el contado paga el menor (misma regla que el checkout)', () => {
   const card = [promo('pc', 2, 30, { discount_base: 'card' })];
-  const [, dos] = m.unitsOptionsFromQuantity(remera, [2], 'remera', ctx({ promotions: card }), CONFIG);
+  const [, dos] = m.unitsOptionsFromQuantity(remera, [2], REMERAS, ctx({ promotions: card }), CONFIG);
   // Tarjeta − 30 % = 25.000,5 → 25.001 por unidad; el contado ya era 25.000: queda 25.000.
   assert.equal(dos.totalCash, 50000);
   assert.equal(dos.totalCard, 50002);

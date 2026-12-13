@@ -1,111 +1,28 @@
-import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { FotoMiniatura } from '@/components/FotoMiniatura';
-import { useCart } from '@/context/CartContext';
-import { useCombos } from '@/context/CombosContext';
-import { usePromotions } from '@/context/PromotionsContext';
-import { useStore, useStoreType } from '@/context/StoreProvider';
-import { useProducts } from '@/hooks/useProducts';
-import { representativeVariant, type PurchaseOptionsState } from '@/hooks/usePurchaseOptions';
-import { useComboLine } from '@/components/combo/ComboGroupPicker';
+import type { PurchaseOptionsState } from '@/hooks/usePurchaseOptions';
 import type { ComboSheetOwn } from '@/components/combo/ComboSheet';
-import type { ComboHint } from '@/components/combo/ComboProductHint';
-import { groupCandidates, groupVariants, takenUnits } from '@/lib/comboPick';
-import { comboOption, lineBig, type ComboOption, type UnitsOption } from '@/lib/purchaseOptions';
-import { formatPrice, getPriceInfo, productCategories } from '@/lib/utils';
-import type { CartItem, Product, Variant } from '@/lib/types';
+import type { ComboRowsProps } from './ComboRows';
+import type { ComboOption, UnitsOption } from '@/lib/purchaseOptions';
+import { formatPrice } from '@/lib/utils';
+import type { Product, Variant } from '@/lib/types';
 
-// El panel para armar el combo se descarga recién al abrirlo.
+// Las filas de combo (catálogo, selector y cálculo del combo) se descargan sólo
+// si el producto participa de algún combo, y el panel para armarlo, al abrirlo:
+// una tienda sin combos no pide nada de esto.
+const ComboRowsLazy = lazy(() => import('./ComboRows'));
 const ComboSheet = lazy(() => import('@/components/combo/ComboSheet'));
 
-/**
- * Opciones de combo de la ficha, con total y ahorro estimados con las prendas
- * reales que lo completan (la más barata y la más cara con stock). Usa el
- * catálogo: por eso vive en un componente que sólo se monta si el producto
- * participa de algún combo, y una tienda sin combos no lo pide.
- */
-export function useComboOptions(hints: ComboHint[], product: Product, variants: Variant[], color: string | null, size: string | null): ComboOption[] {
-  const config = useStore();
-  const storeType = useStoreType() ?? 'retail';
-  const { products } = useProducts();
-  const { items } = useCart();
-  const { engine, categoriesByProduct } = useCombos();
-  const { promotions } = usePromotions();
-  const buildLine = useComboLine();
-
-  return useMemo(() => {
-    if (!engine || hints.length === 0) return [];
-    const taken = takenUnits(items);
-    const categories = productCategories(product);
-    const out: ComboOption[] = [];
-    for (const { combo } of hints) {
-      const own = combo.groups.find((g) =>
-        color ? engine.lineMatchesComboGroup({ productId: product.id, categories, color }, g) : engine.productMatchesComboGroup({ id: product.id, categories }, g),
-      );
-      if (!own) continue;
-      const ownV = representativeVariant(groupVariants(own, product, variants), color, size);
-      if (!ownV) continue;
-      const ownLine = buildLine(product, ownV);
-      const cheapest: CartItem[] = [];
-      const priciest: CartItem[] = [];
-      const thumbs: string[] = [];
-      let ok = true;
-      for (const g of combo.groups) {
-        const need = g.id === own.id ? g.qty - 1 : g.qty;
-        if (need <= 0) continue;
-        const lines = groupCandidates(g, products, taken)
-          .filter((p) => getPriceInfo(p).mainPrice > 0)
-          .map((p) => {
-            const v = groupVariants(g, p, p.product_variants ?? []).find((x) => (x.stock ?? 0) > 0);
-            return v ? { p, line: { ...buildLine(p, { ...v, id: v.id ?? '' } as Variant), qty: need } } : null;
-          })
-          .filter((x): x is { p: Product; line: CartItem } => !!x)
-          .sort((a, b) => lineBig(a.line, config) - lineBig(b.line, config));
-        if (lines.length === 0) {
-          ok = false;
-          break;
-        }
-        cheapest.push(lines[0].line);
-        priciest.push(lines[lines.length - 1].line);
-        if (lines[0].p.image_url) thumbs.push(lines[0].p.image_url);
-      }
-      if (!ok) continue;
-      const opt = comboOption({
-        combo,
-        ownGroupId: own.id,
-        ownLine,
-        cheapest,
-        priciest,
-        thumbs: [ownV.image_url || product.image_url || '', ...thumbs].filter(Boolean).slice(0, 2),
-        ctx: { promotions, storeType, combos: [combo], engine, accountMoneyAtCard: config.mpCuentaPriceMode === 'card', categoriesByProduct },
-        config,
-      });
-      if (opt) out.push(opt);
-    }
-    return out;
-  }, [engine, hints, items, product, variants, color, size, products, promotions, storeType, config, categoriesByProduct, buildLine]);
+/** Las opciones de combo de la ficha, pintadas con `render` (cada plantilla con lo suyo). */
+export function ComboRows(props: ComboRowsProps) {
+  if (props.hints.length === 0) return null;
+  return (
+    <Suspense fallback={null}>
+      <ComboRowsLazy {...props} />
+    </Suspense>
+  );
 }
-
-/** Calcula las opciones de combo y las pinta con `render` (cada plantilla con lo suyo). */
-export function ComboRows({
-  hints,
-  product,
-  variants,
-  color,
-  size,
-  render,
-}: {
-  hints: ComboHint[];
-  product: Product;
-  variants: Variant[];
-  color: string | null;
-  size: string | null;
-  render: (o: ComboOption) => ReactNode;
-}) {
-  const options = useComboOptions(hints, product, variants, color, size);
-  return <>{options.map(render)}</>;
-}
-
 /** El panel del combo abierto desde la ficha (descarga diferida). */
 export function ComboSheetHost({ option, own, onClose }: { option: ComboOption; own: ComboSheetOwn; onClose: () => void }) {
   return (

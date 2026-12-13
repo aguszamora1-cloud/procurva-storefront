@@ -15,7 +15,8 @@ import { cartLineKey } from '@/lib/cart';
 import { applyCartCombos } from '@/lib/cartCombos';
 import { groupVariants, pickKey, stockLeft } from '@/lib/comboPick';
 import { comboGroupLabel, comboHeadline, type ComboRow, type ComboRowGroup } from '@/lib/comboTexts.mjs';
-import { comboTotals, lineBig, type CartSimContext } from '@/lib/purchaseOptions';
+import { comboTotals } from '@/lib/comboPurchase';
+import { lineBig, type CartSimContext } from '@/lib/purchaseOptions';
 import { formatPrice } from '@/lib/utils';
 import type { CartItem, Variant } from '@/lib/types';
 

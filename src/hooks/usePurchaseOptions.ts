@@ -7,10 +7,12 @@ import { getPriceInfo, productCategories } from '@/lib/utils';
 import { cardAvailable } from '@/lib/payMethods';
 import {
   quantityThresholds,
-  singularNoun,
+  nounFromCategory,
+  nounFromSingular,
   unitsLabel,
   unitsOptionsFromQuantity,
   unitsOptionsFromTiers,
+  type Noun,
   type UnitsOption,
 } from '@/lib/purchaseOptions';
 import { resolvePricePair } from '@/lib/utils';
@@ -30,7 +32,7 @@ export interface PurchaseOptionsState {
   /** Combos de los que participa el producto (con el color elegido). */
   comboHints: ComboHint[];
   /** Sustantivo para contar («remera»), o null («unidad»). */
-  noun: string | null;
+  noun: Noun | null;
   /** Mostrar el precio de tarjeta como renglón chico. */
   showCardLine: boolean;
   /** Totales del escalón elegido (más de 1 unidad), para la vista previa del cupón. */
@@ -78,7 +80,8 @@ export function usePurchaseOptions(args: {
 
   const categories = product ? productCategories(product) : [];
   const ownGroupLabel = comboHints[0]?.combo.groups.find((g) => g.items.some((i) => i.type === 'category' && categories.includes(i.id)))?.label ?? null;
-  const noun = singularNoun(categories[0]) ?? (ownGroupLabel && /^[a-záéíóúñü]+$/i.test(ownGroupLabel.trim()) ? ownGroupLabel.trim().toLowerCase() : null);
+  const firstCategory = categories[0];
+  const noun = useMemo(() => nounFromCategory(firstCategory) ?? nounFromSingular(ownGroupLabel), [firstCategory, ownGroupLabel]);
 
   // Línea suelta de la variante elegida (o la que representa al producto), con el
   // precio de la ficha: la base de las opciones por promo por cantidad.

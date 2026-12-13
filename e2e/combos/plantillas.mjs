@@ -215,8 +215,9 @@ try {
       await quieto(page, 800);
       const h1 = await texto(page.locator('h1'));
       check(`${tag} G título de la página del combo`, /^Remera \+ short por \$\s?30\.000$/i.test(h1), h1);
-      const cta = page.getByRole('button', { name: /sumar el combo al carrito|elegí cada prenda/i });
-      check(`${tag} G no se suma hasta elegir cada prenda`, await cta.isDisabled().catch(() => false), await texto(cta));
+      // Un solo botón a la vista: el del resumen (escritorio) o el de la barra fija (celular).
+      const cta = page.locator('[data-combo-cta]:visible');
+      check(`${tag} G no se suma hasta elegir cada prenda`, (await cta.count()) === 1 && (await cta.isDisabled().catch(() => false)) && /Elegí/i.test(await texto(cta)), await texto(cta));
       await revisar('G combo sin elegir');
       await page.screenshot({ path: shot('8-combo'), fullPage: true });
       await elegir(page.locator('[data-combo-slot="g1#0"]'), { producto: 'Remera estampada' });
@@ -224,8 +225,9 @@ try {
       await elegir(slotShort, { color: 'Rojo' });
       await elegir(slotShort, { size: 'L' });
       await page.waitForTimeout(400);
-      const total = await texto(page.locator('[data-combo-total]'));
-      check(`${tag} G total del combo`, /^Total del combo( \$\s?[\d.]+)? \$\s?30\.000/i.test(total), total);
+      // Precio original (remera estampada + short Rojo L, sin combo), final y ahorro real.
+      const total = await texto(page.locator('[data-combo-total]:visible'));
+      check(`${tag} G total del combo con precio original y ahorro`, /\$\s?33\.300\s?\$\s?30\.000\s?Ahorrás \$\s?3\.300/i.test(total), total);
       await revisar('G combo elegido');
       await page.screenshot({ path: shot('9-combo-elegido'), fullPage: true });
       await page.getByRole('button', { name: 'Sumar el combo al carrito' }).click();

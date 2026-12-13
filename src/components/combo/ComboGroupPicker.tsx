@@ -1,46 +1,22 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { StoreImage } from '@/components/StoreImage';
 import { FotoMiniatura } from '@/components/FotoMiniatura';
 import { useCart } from '@/context/CartContext';
-import { usePromotions } from '@/context/PromotionsContext';
 import { useStore, useStoreType } from '@/context/StoreProvider';
 import { useWholesalePricing } from '@/context/WholesalePricingContext';
 import { useProducts } from '@/hooks/useProducts';
 import { useProductVariants } from '@/hooks/useProductVariants';
 import { groupCandidates, groupUnitsLeft, groupVariants, pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
-import { minUnitKind, wholesaleUnitLine } from '@/lib/complementarios';
+import { minUnitKind } from '@/lib/complementarios';
 import { comboGroupLabel, type ComboRowGroup } from '@/lib/comboTexts.mjs';
 import { applyStockOverrides } from '@/lib/productStatus';
-import { buildSingleCartItem } from '@/lib/tierPurchase';
 import { formatPrice, getPriceInfo, resolvePricePair, sortSizes } from '@/lib/utils';
 import type { CartItem, Product, Variant } from '@/lib/types';
+import { useComboLine } from './useComboLine';
 
-/** Arma la línea del carrito de una unidad suelta, igual que la ficha del producto. */
-export function useComboLine(): (product: Product, variant: Variant) => CartItem {
-  const { priceFor, promoForProduct } = usePromotions();
-  const storeType = useStoreType() ?? 'retail';
-  return useCallback(
-    (product, variant) => {
-      const categories = Array.isArray(product.categories) ? product.categories.filter(Boolean) : [];
-      const img = product.image_url ?? null;
-      if (storeType === 'wholesale') return { ...wholesaleUnitLine(product, variant, img), categories };
-      const { mainPrice, cashPrice } = getPriceInfo(product, { size: variant.size, color: variant.color });
-      return buildSingleCartItem({
-        product,
-        categories,
-        variant,
-        finalPrice: priceFor(mainPrice, product, variant.color).finalPrice,
-        finalCash: cashPrice != null ? priceFor(cashPrice, product, variant.color).finalPrice : null,
-        mainPrice,
-        cashPrice,
-        promo: promoForProduct(product, variant.color),
-        fallbackImage: img,
-      });
-    },
-    [priceFor, promoForProduct, storeType],
-  );
-}
+// La línea suelta vive aparte (la usan también las filas de combo de la ficha).
+export { useComboLine };
 
 /**
  * Productos de la tienda que se pueden sumar sueltos a un grupo del combo, con
