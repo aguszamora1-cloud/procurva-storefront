@@ -43,6 +43,7 @@ import {
   useMenuLinks,
   usePdp,
   useTplTiers,
+  useTplPurchase,
   tierBuyAction,
   tierStockNotice,
   usePolicies,
@@ -51,7 +52,7 @@ import {
   type SortKey,
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
-import { TemplateCartCombos, TemplateCartNudges, TemplateComboHint, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
+import { TemplateCartCombos, TemplateCartNudges, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useFitText, useOverlay, useSearchSubmit } from '../shared/ui';
 import './distrito.css';
@@ -900,6 +901,7 @@ function DistritoProductView({ product }: { product: Product }) {
   const config = useStore();
   const pdp = usePdp(product);
   const tier = useTplTiers(product, pdp);
+  const purchase = useTplPurchase(product, pdp, tier);
   const notice = tierStockNotice(tier);
   const policies = usePolicies();
   const promo = useQtyPromoMessage(product, pdp.color);
@@ -911,7 +913,9 @@ function DistritoProductView({ product }: { product: Product }) {
   const cta = pdp.soldOut
     ? 'Agotado'
     : pdp.canAdd
-      ? 'Agregar al carrito'
+      ? pdp.units > 1
+        ? `Agregar ${pdp.units} al carrito`
+        : 'Agregar al carrito'
       : pdp.missing === 'ambos'
         ? 'Elegí color y talle'
         : pdp.missing === 'color'
@@ -939,7 +943,7 @@ function DistritoProductView({ product }: { product: Product }) {
         <div className="di-pdp__info">
           <div className="di-pdp__sticky">
             <div className="di-pdp__choose">
-              <TierPicker tier={tier} prefix="di" />
+              <TierPicker tier={tier} prefix="di" purchase={purchase} product={product} pdp={pdp} ink={ink} />
               {!tier.perUnitOpen && (
                 <DistritoChoices
                   colors={pdp.colors}
@@ -955,7 +959,7 @@ function DistritoProductView({ product }: { product: Product }) {
               <TierUnits tier={tier} pdp={pdp} prefix="di" Choices={DistritoChoices} />
             </div>
             <div className="di-pdp__act">
-              {promo && <p className="di-pdp__promo">{promo}</p>}
+              {promo && !purchase.show && <p className="di-pdp__promo">{promo}</p>}
               {notice && (
                 <p className="di-pdp__notice" role="status">
                   {notice}
@@ -988,7 +992,6 @@ function DistritoProductView({ product }: { product: Product }) {
           </div>
         </div>
 
-        <TemplateComboHint ink={ink} product={product} color={pdp.color} />
         <TemplatePdpExtras ink={ink} product={product} />
 
         {(description || policies.length > 0) && (

@@ -1,46 +1,22 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
+import { StoreImage } from '@/components/StoreImage';
 import { FotoMiniatura } from '@/components/FotoMiniatura';
-import { PriceStack } from '@/components/PriceStack';
 import { useCart } from '@/context/CartContext';
-import { usePromotions } from '@/context/PromotionsContext';
-import { useStoreType } from '@/context/StoreProvider';
+import { useStore, useStoreType } from '@/context/StoreProvider';
 import { useWholesalePricing } from '@/context/WholesalePricingContext';
 import { useProducts } from '@/hooks/useProducts';
 import { useProductVariants } from '@/hooks/useProductVariants';
-import { groupCandidates, groupVariants, pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
-import { minUnitKind, wholesaleUnitLine } from '@/lib/complementarios';
+import { groupCandidates, groupUnitsLeft, groupVariants, pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
+import { minUnitKind } from '@/lib/complementarios';
 import { comboGroupLabel, type ComboRowGroup } from '@/lib/comboTexts.mjs';
 import { applyStockOverrides } from '@/lib/productStatus';
-import { buildSingleCartItem } from '@/lib/tierPurchase';
-import { formatPrice, getPriceInfo, sortSizes } from '@/lib/utils';
+import { formatPrice, getPriceInfo, resolvePricePair, sortSizes } from '@/lib/utils';
 import type { CartItem, Product, Variant } from '@/lib/types';
+import { useComboLine } from './useComboLine';
 
-/** Arma la línea del carrito de una unidad suelta, igual que la ficha del producto. */
-export function useComboLine(): (product: Product, variant: Variant) => CartItem {
-  const { priceFor, promoForProduct } = usePromotions();
-  const storeType = useStoreType() ?? 'retail';
-  return useCallback(
-    (product, variant) => {
-      const categories = Array.isArray(product.categories) ? product.categories.filter(Boolean) : [];
-      const img = product.image_url ?? null;
-      if (storeType === 'wholesale') return { ...wholesaleUnitLine(product, variant, img), categories };
-      const { mainPrice, cashPrice } = getPriceInfo(product, { size: variant.size, color: variant.color });
-      return buildSingleCartItem({
-        product,
-        categories,
-        variant,
-        finalPrice: priceFor(mainPrice, product, variant.color).finalPrice,
-        finalCash: cashPrice != null ? priceFor(cashPrice, product, variant.color).finalPrice : null,
-        mainPrice,
-        cashPrice,
-        promo: promoForProduct(product, variant.color),
-        fallbackImage: img,
-      });
-    },
-    [priceFor, promoForProduct, storeType],
-  );
-}
+// La línea suelta vive aparte (la usan también las filas de combo de la ficha).
+export { useComboLine };
 
 /**
  * Productos de la tienda que se pueden sumar sueltos a un grupo del combo, con
@@ -65,6 +41,17 @@ export function useComboCandidates(group: ComboRowGroup | null, reserved?: Recor
   return { candidates, taken, isLoading };
 }
 
+/** Talles con stock en alguno de los productos del grupo (para el filtro por talle). */
+export function groupSizesInStock(group: ComboRowGroup, products: Product[], taken: Map<string, number>): string[] {
+  const out = new Set<string>();
+  for (const p of products) {
+    for (const v of groupVariants(group, p, p.product_variants ?? [])) {
+      if (v.size && stockLeft(p.id, v, taken) > 0) out.add(v.size);
+    }
+  }
+  return sortSizes(Array.from(out));
+}
+
 interface Props {
   group: ComboRowGroup;
   groupIndex: number;
@@ -76,6 +63,10 @@ interface Props {
   onChange?: (line: CartItem | null) => void;
   /** Cuántos productos mostrar antes de «Ver más». */
   pageSize?: number;
+  /** Sólo los productos con stock en este talle (y viene elegido). */
+  sizeFilter?: string | null;
+  /** Columnas de la grilla en pantallas anchas (en el celular siempre van 2). */
+  columns?: 2 | 3 | 4;
 }
 
 const chip = (on: boolean, off: boolean): string =>
@@ -83,19 +74,38 @@ const chip = (on: boolean, off: boolean): string =>
     on ? 'border-primary bg-primary text-on-primary' : 'border-line text-text hover:border-text'
   } ${off ? 'cursor-not-allowed opacity-40 line-through' : ''}`;
 
+const COLS: Record<2 | 3 | 4, string> = { 2: 'grid-cols-2', 3: 'grid-cols-2 sm:grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' };
+
+/** Pocas unidades: se avisa en la tarjeta («Últimas 2»). */
+const LOW_STOCK = 3;
+
 /**
- * Elegir una prenda de un grupo del combo: producto, color y talle, con el stock
- * que queda de verdad (el de la tienda menos lo que ya está en el carrito). No
- * navega ni abre otra pantalla.
+ * Elegir una prenda de un grupo del combo: la foto de cada opción grande, y al
+ * tocar una, su color y talle con el stock que queda de verdad (el de la tienda
+ * menos lo que ya está en el carrito y lo elegido en pantalla). No navega ni abre
+ * otra pantalla.
  */
-export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onChange, pageSize = 4 }: Props) {
+export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onChange, pageSize = 6, sizeFilter = null, columns = 2 }: Props) {
+  const config = useStore();
   const storeType = useStoreType() ?? 'retail';
-  const { candidates, taken, isLoading } = useComboCandidates(group, reserved);
+  const { candidates: all, taken, isLoading } = useComboCandidates(group, reserved);
   const buildLine = useComboLine();
   const [productId, setProductId] = useState<string | null>(null);
   const [color, setColor] = useState<string | null>(null);
-  const [size, setSize] = useState<string | null>(null);
+  const [size, setSize] = useState<string | null>(sizeFilter);
   const [showAll, setShowAll] = useState(false);
+
+  // Filtro por talle: sólo lo que tiene ese talle con stock en los colores del grupo.
+  const candidates = useMemo(
+    () =>
+      sizeFilter
+        ? all.filter((p) => groupVariants(group, p, p.product_variants ?? []).some((v) => v.size === sizeFilter && stockLeft(p.id, v, taken) > 0))
+        : all,
+    [all, sizeFilter, group, taken],
+  );
+  useEffect(() => {
+    if (sizeFilter) setSize(sizeFilter);
+  }, [sizeFilter]);
 
   const product = candidates.find((p) => p.id === productId) ?? (candidates.length === 1 ? candidates[0] : null);
   const ids = useMemo(() => (product ? [product.id] : []), [product?.id]);
@@ -116,11 +126,17 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
   const ofColor = variants.filter((v) => colors.length === 0 || v.color === effColor);
   const sizes = sortSizes(Array.from(new Set(ofColor.filter((v) => v.size).map((v) => v.size as string))));
   const sizesLeft = sizes.filter((s) => ofColor.some((v) => v.size === s && left(v) > 0));
-  const effSize = sizes.length === 0 ? null : sizesLeft.length === 1 ? sizesLeft[0] : size != null && sizes.includes(size) ? size : null;
+  const effSize = sizes.length === 0 ? null : sizesLeft.length === 1 ? sizesLeft[0] : size != null && sizesLeft.includes(size) ? size : null;
   const variant =
     product && (colors.length === 0 || effColor != null) && (sizes.length === 0 || effSize != null)
       ? (ofColor.find((v) => (sizes.length === 0 || v.size === effSize) && left(v) > 0) ?? null)
       : null;
+
+  // Al tocar una prenda, su color y talle quedan a la vista (van debajo de la grilla).
+  const choiceRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (productId) choiceRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [productId]);
 
   const line = useMemo(() => (product && variant ? buildLine(product, variant) : null), [product, variant, buildLine]);
   const lineKey = line ? pickKey(line.product_id, line.color, line.size) : '';
@@ -130,17 +146,27 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lineKey]);
 
-  const label = comboGroupLabel(group, groupIndex);
-  if (isLoading && candidates.length === 0) {
-    return <p className="py-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle" aria-busy="true">Buscando opciones…</p>;
+  const label = comboGroupLabel(group, groupIndex).toLowerCase();
+  if (isLoading && all.length === 0) {
+    return (
+      <div className={`grid gap-3 ${COLS[columns]}`} aria-busy="true" aria-label="Buscando opciones">
+        {[0, 1].map((i) => (
+          <span key={i} className="block aspect-[4/5] animate-pulse rounded-lg bg-secondary" />
+        ))}
+      </div>
+    );
   }
   if (candidates.length === 0) {
-    return <p className="py-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle">Por ahora no hay stock de {label} para este combo.</p>;
+    return (
+      <p className="py-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle">
+        {sizeFilter ? `No quedan ${label} en talle ${sizeFilter} para este combo.` : `Por ahora no hay stock de ${label} para este combo.`}
+      </p>
+    );
   }
 
   const shown = showAll ? candidates : candidates.slice(0, pageSize);
   const missing = !product
-    ? 'Elegí un producto'
+    ? `Elegí ${label}`
     : loadingVariants && variants.length === 0
       ? 'Cargando talles…'
       : colors.length > 0 && effColor == null
@@ -151,109 +177,119 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
             ? 'Sin stock'
             : null;
 
+  const priceOf = (p: Product) => {
+    if (storeType === 'wholesale') return { big: p.wholesale_price ?? 0, small: null as number | null, smallLabel: '' };
+    const { mainPrice, cashPrice } = getPriceInfo(p);
+    return resolvePricePair(config, cashPrice, mainPrice);
+  };
+
   return (
-    <div className="space-y-3" data-combo-picker={group.id}>
-      {candidates.length > 1 && (
-        <div>
-          <ul className="space-y-1.5">
-            {shown.map((p) => {
-              const on = product?.id === p.id;
-              return (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => {
-                      setProductId(p.id);
-                      setColor(null);
-                      setSize(null);
-                    }}
-                    className={`flex min-h-[56px] w-full items-center gap-3 rounded-lg border p-2 text-left transition-colors ${
-                      on ? 'border-text' : 'border-line hover:border-text'
-                    }`}
-                  >
-                    {p.image_url ? (
-                      <FotoMiniatura src={p.image_url} alt="" className="h-11 w-11 flex-shrink-0 rounded-md object-cover" />
-                    ) : (
-                      <span className="h-11 w-11 flex-shrink-0 rounded-md bg-secondary" />
-                    )}
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">{p.name}</span>
-                      {storeType === 'wholesale' ? (
-                        <span className="block text-[calc(12px_*_var(--font-scale,1))] font-semibold text-text">{formatPrice(p.wholesale_price ?? 0)}</span>
-                      ) : (
-                        <PriceStack product={p} variant="compact" />
-                      )}
-                    </span>
-                    {on && <Check className="h-4 w-4 flex-shrink-0 text-text" aria-hidden="true" />}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-          {candidates.length > pageSize && !showAll && (
-            <button
-              type="button"
-              onClick={() => setShowAll(true)}
-              className="mt-1 min-h-[44px] text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text underline underline-offset-4"
-            >
-              Ver las {candidates.length} opciones
-            </button>
-          )}
-        </div>
-      )}
-
-      {candidates.length === 1 && product && (
-        <div className="flex items-center gap-3">
-          {product.image_url ? (
-            <FotoMiniatura src={product.image_url} alt="" className="h-11 w-11 flex-shrink-0 rounded-md object-cover" />
-          ) : (
-            <span className="h-11 w-11 flex-shrink-0 rounded-md bg-secondary" />
-          )}
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">{product.name}</span>
-            {storeType === 'wholesale' ? (
-              <span className="block text-[calc(12px_*_var(--font-scale,1))] font-semibold text-text">{formatPrice(product.wholesale_price ?? 0)}</span>
-            ) : (
-              <PriceStack product={product} variant="compact" />
-            )}
-          </span>
-        </div>
-      )}
-
-      {product && colors.length > 1 && (
-        <div role="group" aria-label="Color" className="flex flex-wrap gap-2">
-          {colors.map((c) => {
-            const off = !colorsLeft.includes(c);
-            return (
+    <div className="space-y-4" data-combo-picker={group.id}>
+      <ul className={`grid gap-3 ${COLS[columns]}`}>
+        {shown.map((p) => {
+          const on = product?.id === p.id;
+          const price = priceOf(p);
+          const unitsLeft = groupUnitsLeft(group, p, taken);
+          return (
+            <li key={p.id}>
               <button
-                key={c}
                 type="button"
-                disabled={off}
-                aria-pressed={effColor === c}
+                aria-pressed={on}
                 onClick={() => {
-                  setColor(c);
-                  setSize(null);
+                  setProductId(p.id);
+                  setColor(null);
+                  setSize(sizeFilter);
                 }}
-                className={chip(effColor === c, off)}
+                className="group block w-full text-left"
               >
-                {c}
+                <span
+                  className={`relative block overflow-hidden rounded-lg bg-secondary transition-shadow ${on ? 'ring-2 ring-text ring-offset-2 ring-offset-background' : ''}`}
+                >
+                  {p.image_url ? (
+                    <StoreImage
+                      src={p.image_url}
+                      alt=""
+                      transformWidth={480}
+                      sizes="(min-width: 640px) 240px, 45vw"
+                      proporcionCaja={4 / 5}
+                      className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    />
+                  ) : (
+                    <span className="block aspect-[4/5] w-full" />
+                  )}
+                  {on && (
+                    <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-on-primary" aria-hidden="true">
+                      <Check className="h-4 w-4" />
+                    </span>
+                  )}
+                  {unitsLeft <= LOW_STOCK && (
+                    <span className="absolute bottom-2 left-2 rounded-pill bg-background px-2 py-0.5 text-[calc(11px_*_var(--font-scale,1))] font-semibold text-text">
+                      {unitsLeft === 1 ? 'Última unidad' : `Últimas ${unitsLeft}`}
+                    </span>
+                  )}
+                </span>
+                <span className="mt-2 block text-[calc(13px_*_var(--font-scale,1))] font-semibold leading-snug text-text [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden">
+                  {p.name}
+                </span>
+                <span className="mt-0.5 block text-[calc(13px_*_var(--font-scale,1))] tabular-nums text-muted">
+                  {formatPrice(price.big)}
+                  {price.small != null && <span className="text-subtle"> · {formatPrice(price.small)} {price.smallLabel}</span>}
+                </span>
               </button>
-            );
-          })}
-        </div>
+            </li>
+          );
+        })}
+      </ul>
+      {candidates.length > pageSize && !showAll && (
+        <button
+          type="button"
+          onClick={() => setShowAll(true)}
+          className="min-h-[44px] text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text underline underline-offset-4"
+        >
+          Ver las {candidates.length} opciones
+        </button>
       )}
 
-      {product && sizes.length > 1 && (colors.length === 0 || effColor != null) && (
-        <div role="group" aria-label="Talle" className="flex flex-wrap gap-2">
-          {sizes.map((s) => {
-            const off = !sizesLeft.includes(s);
-            return (
-              <button key={s} type="button" disabled={off} aria-pressed={effSize === s} onClick={() => setSize(s)} className={chip(effSize === s, off)}>
-                {s}
-              </button>
-            );
-          })}
+      {product && (colors.length > 1 || sizes.length > 1) && (
+        <div ref={choiceRef} className="space-y-3 rounded-lg bg-secondary p-3" data-combo-choice={product.id}>
+          <p className="flex items-center gap-2.5 text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">
+            {product.image_url && <FotoMiniatura src={product.image_url} alt="" className="h-10 w-8 shrink-0 rounded object-cover" />}
+            {product.name}
+          </p>
+          {colors.length > 1 && (
+            <div role="group" aria-label="Color" className="flex flex-wrap gap-2">
+              {colors.map((c) => {
+                const off = !colorsLeft.includes(c);
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    disabled={off}
+                    aria-pressed={effColor === c}
+                    onClick={() => {
+                      setColor(c);
+                      setSize(sizeFilter);
+                    }}
+                    className={chip(effColor === c, off)}
+                  >
+                    {c}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {sizes.length > 1 && (colors.length === 0 || effColor != null) && (
+            <div role="group" aria-label="Talle" className="flex flex-wrap gap-2">
+              {sizes.map((s) => {
+                const off = !sizesLeft.includes(s);
+                return (
+                  <button key={s} type="button" disabled={off} aria-pressed={effSize === s} onClick={() => setSize(s)} className={chip(effSize === s, off)}>
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

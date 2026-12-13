@@ -17,11 +17,11 @@ import { SizeFinder } from '@/components/SizeFinder';
 import { TrustBadges } from '@/components/TrustBadges';
 import { ShippingCalculator } from '@/components/ShippingCalculator';
 import { PriceStack } from '@/components/PriceStack';
-import { CouponPdpChip } from '@/components/CouponChip';
+import { CouponPdpLine } from '@/components/CouponPdpLine';
 import { WholesalePurchasePanel } from '@/components/WholesalePurchasePanel';
 import { PromoCountdown } from '@/components/PromoCountdown';
-import { ComboProductHint } from '@/components/combo/ComboProductHint';
-import { QuantityTierSelector } from '@/components/QuantityTierSelector';
+import { PurchaseOptions } from '@/components/purchase/PurchaseOptions';
+import { usePurchaseOptions } from '@/hooks/usePurchaseOptions';
 import { CardBadge } from '@/components/CardBadge';
 import { ProductDetailCustomSlot, CustomSectionNode } from '@/components/ProductDetailCustomSlot';
 import { RelatedProducts } from '@/components/RelatedProducts';
@@ -39,7 +39,6 @@ import { VirtualTryOn, mapFashnCategory } from '@/components/VirtualTryOn';
 import { useProductDetailCustomSections } from '@/hooks/useProductDetailCustomSections';
 import { useProductBadges } from '@/hooks/useProductBadges';
 import { formatPrice, getPriceInfo, productImages, resolvePricePair, sortSizes } from '@/lib/utils';
-import { cardAvailable } from '@/lib/payMethods';
 import { buildWhatsappInquiry } from '@/lib/checkout';
 import { track } from '@/lib/tracking';
 import { DEFAULT_PRODUCT_LAYOUT, resolveProductLayoutOrNull, type ProductLayout } from '@/lib/productLayout';
@@ -299,22 +298,7 @@ export function ProductDetail() {
   // Compra por escalones «Lleva N» (category_volume_tiers): estado, validación y
   // agregado en hooks/useTierPurchase.ts, compartido con las plantillas. Va acá,
   // antes de los returns tempranos, en el lugar de sus dos efectos.
-  const {
-    tierUnits,
-    setTierUnits,
-    tierSelections,
-    hasTiers,
-    tierOptions,
-    inTierMode,
-    perUnitOpen,
-    tierVariantLabel,
-    tierValid,
-    tierCtaLabel,
-    sizeDisabledFor,
-    updateTierUnit,
-    setAllUnitSizes,
-    handleAddTier,
-  } = useTierPurchase({
+  const tier = useTierPurchase({
     product,
     variants,
     colors,
@@ -326,6 +310,23 @@ export function ProductDetail() {
     images,
     trackAddToCart,
   });
+  const {
+    tierUnits,
+    tierSelections,
+    inTierMode,
+    perUnitOpen,
+    tierVariantLabel,
+    tierValid,
+    tierCtaLabel,
+    sizeDisabledFor,
+    updateTierUnit,
+    setAllUnitSizes,
+    handleAddTier,
+  } = tier;
+
+  // «Elegí cómo comprar»: escalones, promos por cantidad y combos en una sola
+  // lista (hooks/usePurchaseOptions). Los escalones siguen en useTierPurchase.
+  const purchase = usePurchaseOptions({ product, variants, selectedColor, selectedSize, tier });
 
   // Color pre-seleccionado vía ?color= (lo setean las "cards por color" del
   // catálogo). Sólo aplica si el color existe en el producto y el usuario todavía
@@ -417,7 +418,11 @@ export function ProductDetail() {
   const needSize = sizes.length > 0;
   // Producto totalmente agotado: ninguna variante con stock.
   const outOfStock = variants.length > 0 && variants.every((v) => (v.stock ?? 0) <= 0);
-  const canAdd = Boolean(variant && (variant.stock ?? 0) > 0 && displayPrice > 0);
+  // Con las cantidades de una promo por cantidad («2 remeras») se agregan N
+  // unidades de la variante elegida; el carrito aplica la promo como siempre.
+  const units = purchase.quantityMode ? purchase.activeUnits : 1;
+  const shortStock = !!variant && (variant.stock ?? 0) > 0 && (variant.stock ?? 0) < units;
+  const canAdd = Boolean(variant && (variant.stock ?? 0) >= units && displayPrice > 0);
   const ctaLabel = outOfStock
     ? 'SIN STOCK'
     : !variant
@@ -428,14 +433,18 @@ export function ProductDetail() {
           : 'ELEGÍ UN TALLE'
       : (variant.stock ?? 0) <= 0
         ? 'SIN STOCK'
-        : 'AGREGAR AL CARRITO';
+        : shortStock
+          ? `QUEDAN ${variant.stock} EN ESTE TALLE`
+          : units > 1
+            ? `AGREGAR ${units} AL CARRITO`
+            : 'AGREGAR AL CARRITO';
 
   const handleAdd = () => {
     if (!variant || !canAdd) return;
     // Precio ya con la promo aplicada (el cliente paga lo que ve), contado si hay
     // descuento y datos de la promo: lib/tierPurchase.ts buildSingleCartItem.
-    addItem(
-      buildSingleCartItem({
+    addItem({
+      ...buildSingleCartItem({
         product,
         categories: cats,
         variant,
@@ -446,9 +455,11 @@ export function ProductDetail() {
         promo,
         fallbackImage: images[0] ?? null,
       }),
-    );
+      qty: units,
+    });
     // Meta Pixel: AddToCart con el precio efectivamente agregado (ya con promo).
-    trackAddToCart({ contentId: product.id, name: product.name, value: finalPrice });
+    trackAddToCart({ contentId: product.id, name: product.name, value: finalPrice * units });
+    if (units > 1) purchase.selectUnits(1);
   };
 
   const inquiry = buildWhatsappInquiry(config, product.name);
@@ -494,7 +505,9 @@ export function ProductDetail() {
           <>
             {/* Promo por cantidad: banner informativo. El precio NO se tacha (el
                 descuento se aplica recién al llegar al mínimo en el carrito). */}
-            {qtyPromo && qtyPromoMsg && (
+            {/* Con «Elegí cómo comprar» visible el banner sobra: las cantidades ya
+                muestran el precio y el ahorro de cada opción. */}
+            {!purchase.show && qtyPromo && qtyPromoMsg && (
               <div
                 className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5"
                 style={
@@ -519,8 +532,6 @@ export function ProductDetail() {
               </div>
             )}
             {qtyPromo?.show_countdown && <PromoCountdown endsAt={qtyPromo.ends_at} color={qtyPromo.badge_color} />}
-            {/* Combo del que participa el producto: cartel con enlace a su página. */}
-            <ComboProductHint product={product} color={selectedColor} />
           </>
         );
 
@@ -715,19 +726,19 @@ export function ProductDetail() {
    * el bloque fijo NO se pierde — se reinserta donde lo pone el default.
    */
   const rightPins: Record<RightAnchor, ReactNode> = {
-    // Escalones por categoría (tarjetas seleccionables). El cálculo de precios
-    // queda afuera (tierPrices); QuantityTierSelector es sólo presentación.
-    quantity_promo: hasTiers ? (
-      <QuantityTierSelector
-        title="Elegí cuántas llevás"
-        options={tierOptions}
-        formatPrice={formatPrice}
-        onSelect={setTierUnits}
-        layout={config.quantityTiersLayout}
-        showSavings={config.quantityTiersShowSavings}
-        // «$X con tarjeta c/u» sólo si el checkout cobra con tarjeta (CLASSIC-FIX-01, H8).
-        showCardPrice={config.quantityTiersShowCardPrice && cardAvailable(config)}
-        legible={typoVersion === 'v2'}
+    // «Elegí cómo comprar»: escalones o promos por cantidad + combos del
+    // producto, cada opción con su total y su ahorro. Los precios salen de los
+    // mismos cálculos del carrito (lib/purchaseOptions.ts); acá sólo se pintan.
+    quantity_promo: purchase.show ? (
+      <PurchaseOptions
+        state={purchase}
+        product={product}
+        variants={variants}
+        color={selectedColor}
+        size={selectedSize}
+        onColor={setSelectedColor}
+        onSize={setSelectedSize}
+        showSavings={config.quantityTiersShowSavings !== false}
       />
     ) : null,
 
@@ -883,12 +894,13 @@ export function ProductDetail() {
               {/* Chip informativo del cupón guardado: cuánto pagarías por este
                   producto con el cupón + copiar el código. No aplica nada (eso
                   pasa en el checkout). */}
-              <CouponPdpChip
+              <CouponPdpLine
                 product={product}
-                hasNonStackablePromo={promo?.stackable_with_coupons === false}
                 color={selectedColor}
                 size={selectedSize}
-                className="mt-3"
+                units={purchase.activeUnits}
+                tierTotals={purchase.activeTierTotals}
+                className="mt-2"
               />
 
               {buildRightColumn()}

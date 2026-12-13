@@ -9,18 +9,21 @@
  *   BASE=http://127.0.0.1:5251 OUT=<carpeta de capturas> node e2e/combos/combos.mjs
  *
  * Classic, en escritorio y celular:
- *  C1 cartel en la ficha con enlace a la página del combo;
- *  C2 con la remera en el carrito aparece la sugerencia; «Agregar» abre el selector,
+ *  C1 el combo es una fila de «Elegí cómo comprar» y se arma en un panel, sin salir de la ficha;
+ *  C2 con la remera en el carrito aparece la sugerencia (cuánto se paga de más y cuánto
+ *     se ahorra); «Agregar» abre el panel encima del carrito,
  *     el talle sin stock no se puede elegir, y al sumar el short el descuento se
  *     aplica solo («Combo: …» en cada línea y renglón «Combos»);
  *  C3 al quitar el short el descuento se va y la sugerencia vuelve;
  *  C4 /combo/<slug> arma el combo y lo suma entero;
  *  C5 el servidor rechaza con PC_COMBO_INVALIDO: aviso, sin perder los datos;
  *  C6 el pedido sale con combo_id, combo_group y combo_sets, y el desglose cierra.
+ * C7 combo de cinco grupos con imagen del ERP: sigue en la ficha, su página muestra
+ *    los cinco casilleros, la estimación antes de elegir y la portada cargada.
  * Sin combos (lista vacía y tabla inexistente): nada de combos a la vista y el
  * pedido sale sin ningún campo de combo.
- * Plantillas (Atelier, Atelier 2, Distrito, Momentum), en celular: cartel en la
- * ficha, sugerencia en el carrito, selector y descuento aplicado.
+ * Plantillas (Atelier, Atelier 2, Distrito, Momentum), en celular: el combo en
+ * «Elegí cómo comprar» con su panel, sugerencia en el carrito, panel y descuento aplicado.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -167,16 +170,28 @@ try {
     const errores = [];
     page.on('pageerror', (err) => errores.push(err.message));
 
-    // C1 · ficha
+    // C1 · ficha: el combo es una opción de «Elegí cómo comprar» y se arma en un panel
     await page.goto(`${BASE}/producto/${REMERA}`);
     await quieto(page);
-    const cartel = page.locator('[data-combo-hint="remera-short"]');
-    const cartelTxt = await texto(cartel);
-    check(`${tag} C1 cartel en la ficha`, /Llevalo con un short y pagá \$\s?30\.000 por el combo/.test(cartelTxt), cartelTxt);
-    check(`${tag} C1 el cartel enlaza a la página del combo`, (await cartel.first().getAttribute('href').catch(() => '')) === '/combo/remera-short');
-    const alto = await cartel.first().boundingBox().then((b) => b?.height ?? 0).catch(() => 0);
-    check(`${tag} C1 cartel táctil (≥ 44 px)`, alto >= 44, `${Math.round(alto)} px`);
+    const fila = page.locator('[data-combo-hint="remera-short"]');
+    const filaTxt = await texto(fila);
+    check(`${tag} C1 «Elegí cómo comprar» con la unidad y el combo`, (await page.locator('[data-purchase-options] [data-option="u1"] input:checked').count()) === 1 && /remera/i.test(filaTxt) && /short/i.test(filaTxt) && /\$\s?30\.000/.test(filaTxt), filaTxt);
+    check(`${tag} C1 la fila del combo abre un panel (no enlaza)`, (await fila.first().getAttribute('aria-haspopup')) === 'dialog' && (await fila.first().getAttribute('href')) === null);
+    const alto = await fila.first().boundingBox().then((b) => b?.height ?? 0).catch(() => 0);
+    check(`${tag} C1 fila táctil (≥ 44 px)`, alto >= 44, `${Math.round(alto)} px`);
     await page.screenshot({ path: path.join(OUT, `classic-${vista}-1-ficha.png`) });
+    await fila.first().click();
+    const panelFicha = page.locator('[data-combo-sheet] [role="dialog"]');
+    await panelFicha.waitFor({ timeout: 10000 }).catch(() => {});
+    check(`${tag} C1 panel abierto sin salir de la ficha`, (await panelFicha.count()) === 1 && page.url().endsWith(`/producto/${REMERA}`), page.url());
+    await elegir(panelFicha, { color: 'Azul' });
+    await page.waitForTimeout(300);
+    const totalPanel = await texto(panelFicha.locator('[data-combo-total]'));
+    check(`${tag} C1 el panel muestra el total del combo y el ahorro`, /\$\s?30\.000/.test(totalPanel) && /Ahorrás \$\s?1\.500/.test(totalPanel), totalPanel);
+    await page.screenshot({ path: path.join(OUT, `classic-${vista}-1b-panel.png`) });
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    check(`${tag} C1 Escape cierra el panel`, (await page.locator('[data-combo-sheet]').count()) === 0);
 
     // C2 · sugerencia en el carrito y selector
     await page.getByRole('button', { name: /agregar al carrito/i }).first().click();
@@ -185,24 +200,32 @@ try {
     await sug.waitFor({ timeout: 10000 }).catch(() => {});
     const sugTxt = await texto(sug);
     check(`${tag} C2 sugerencia en el carrito`, /Sumá un short y pagá \$\s?30\.000 por el combo/.test(sugTxt), sugTxt);
+    // $30.000 del combo − $18.000 de la remera (contado) = $12.000 más; sin combo serían $13.500.
+    check(`${tag} C2 cuánto se paga de más y cuánto se ahorra`, /Pagás \$\s?12\.000 más/.test(sugTxt) && /Ahorrás \$\s?1\.500/.test(sugTxt), sugTxt);
     check(`${tag} C2 sin descuento todavía`, (await drawer.locator('[data-combo-savings]').count()) === 0 && (await drawer.locator('[data-combo-note]').count()) === 0);
     const antes = pesos(await texto(drawer.getByText('Subtotal').locator('..')));
     const btnAgregar = sug.getByRole('button', { name: 'Agregar' });
     const bb = await btnAgregar.boundingBox();
     check(`${tag} C2 botón «Agregar» táctil (≥ 44 px)`, (bb?.height ?? 0) >= 44, `${Math.round(bb?.height ?? 0)} px`);
     await btnAgregar.click();
-    const picker = sug.locator('[data-combo-picker]');
+    // El panel se abre encima del carrito, que sigue abierto debajo.
+    const panel = page.locator('[data-combo-sheet] [role="dialog"]');
+    const picker = panel.locator('[data-combo-picker]');
     await picker.getByRole('group', { name: 'Color' }).waitFor({ timeout: 10000 });
-    const sinColor = picker.getByRole('button', { name: 'Elegí un color' });
-    check(`${tag} C2 sin color no se puede sumar`, (await sinColor.count()) === 1 && (await sinColor.isDisabled()));
-    await elegir(sug, { color: 'Azul' });
+    const sumar = panel.locator('footer button');
+    check(`${tag} C2 sin color no se puede sumar`, (await sumar.isDisabled()) && /Elegí/i.test(await texto(sumar)), await texto(sumar));
+    await elegir(panel, { color: 'Azul' });
     const talles = picker.getByRole('group', { name: 'Talle' });
     check(`${tag} C2 el talle sin stock no se puede elegir`, await talles.getByRole('button', { name: 'L', exact: true }).isDisabled());
     // Del azul sólo queda el M: queda elegido solo.
     check(`${tag} C2 el único talle con stock queda elegido`, (await talles.getByRole('button', { name: 'M', exact: true }).getAttribute('aria-pressed')) === 'true');
+    await panel.locator('[data-combo-total]', { hasText: 'Pagás de más' }).waitFor({ timeout: 5000 }).catch(() => {});
+    const pagas = await texto(panel.locator('[data-combo-total]'));
+    check(`${tag} C2 el panel dice cuánto se paga de más`, /Pagás de más \$\s?12\.000/.test(pagas) && /Ahorrás \$\s?1\.500/.test(pagas), pagas);
     await page.screenshot({ path: path.join(OUT, `classic-${vista}-2-selector.png`) });
-    await picker.getByRole('button', { name: 'Sumar al carrito' }).click();
+    await panel.getByRole('button', { name: 'Sumar al carrito' }).click();
     await page.waitForTimeout(500);
+    check(`${tag} C2 se cierra el panel y el carrito sigue abierto`, (await page.locator('[data-combo-sheet]').count()) === 0 && (await drawer.isVisible()));
     const notas = await drawer.locator('[data-combo-note]').allInnerTexts();
     check(`${tag} C2 «Combo: Remera + short» en las dos líneas`, notas.length === 2 && notas.every((n) => n.trim() === 'Combo: Remera + short'), notas.join(' | '));
     const ahorro = await texto(drawer.locator('[data-combo-savings]'));
@@ -226,14 +249,19 @@ try {
     await quieto(page);
     const h1 = await texto(page.locator('h1'));
     check(`${tag} C4 título de la página del combo`, /^Remera \+ short por \$\s?30\.000$/.test(h1), h1);
-    const cta = page.getByRole('button', { name: /sumar el combo al carrito|elegí cada prenda/i });
+    // Un botón a la vista: en el resumen lateral (escritorio) o en la barra fija (celular).
+    const cta = page.locator('[data-combo-cta]:visible');
+    check(`${tag} C4 un solo botón a la vista, siempre accesible`, (await cta.count()) === 1 && (await cta.boundingBox().then((b) => !!b && b.y + b.height <= opts.viewport.height + 1 || vista === 'escritorio').catch(() => false)));
     check(`${tag} C4 no se suma hasta elegir cada prenda`, await cta.isDisabled(), await texto(cta));
+    const estimado = await texto(page.locator('[data-combo-total]:visible'));
+    check(`${tag} C4 antes de elegir ya se ve el precio (combo a precio fijo: sin «desde»)`, /\$\s?30\.000/.test(estimado) && !/desde/i.test(estimado), estimado);
     await elegir(page.locator('[data-combo-slot="g2#0"]'), { color: 'Rojo' });
     await page.waitForTimeout(300);
-    const total = await texto(page.locator('[data-combo-total]'));
-    check(`${tag} C4 total del combo`, /^Total del combo( \$\s?[\d.]+)? \$\s?30\.000$/.test(total), total);
+    const total = await texto(page.locator('[data-combo-total]:visible'));
+    // $18.000 + $13.500 de contado = $31.500 → $30.000: ahorro real de $1.500.
+    check(`${tag} C4 total del combo con precio original y ahorro real`, /\$\s?31\.500/.test(total) && /\$\s?30\.000/.test(total) && /Ahorrás \$\s?1\.500/.test(total), total);
     await page.screenshot({ path: path.join(OUT, `classic-${vista}-4-pagina.png`), fullPage: true });
-    await page.getByRole('button', { name: 'Sumar el combo al carrito' }).click();
+    await cta.click();
     await page.waitForTimeout(600);
     const carrito = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? '[]'), K_CART);
     const resumen = carrito.map((i) => `${i.name} ${i.color}/${i.size} ×${i.qty}`).join(' · ');
@@ -288,6 +316,58 @@ try {
     );
     check(`${tag} C6 medio de pago del pedido`, p.payment_method === 'Transferencia', p.payment_method);
     check(`${tag} dos intentos de pedido (rechazo y confirmación)`, pedidos.length === 2, String(pedidos.length));
+    check(`${tag} sin errores de página`, errores.length === 0, errores.join(' | ').slice(0, 300));
+    check(`${tag} sin escrituras a tablas`, log.escrituras.length === 0, log.escrituras.join(', '));
+    await ctx.close();
+  }
+
+  // ── C7 · combo de cinco grupos con imagen del ERP ───────────────────────────
+  // Más de cuatro grupos: no desaparece de la ficha ni de su página, la estimación
+  // sale antes de elegir y el precio es el del motor. La portada es la imagen que
+  // el comercio cargó en el ERP (image_url).
+  for (const [vista, opts] of Object.entries(VIEWPORTS)) {
+    if (SOLO && !SOLO.test(`cinco-${vista}`)) continue;
+    const tag = `[cinco grupos · ${vista}]`;
+    const cinco = {
+      ...combo, id: 'cccccccc-0000-4000-8000-000000000005', name: 'Equipo completo', slug: 'equipo-completo', image_url: `${MOCK_URL}/img/combo.jpg`,
+      groups: [
+        // El quinto grupo pide elegir color: su estimación no puede salir de una elección automática.
+        { id: 'r1', label: 'Remera', qty: 1, items: [{ type: 'category', id: 'Remeras' }] },
+        { id: 'r2', label: 'Remera', qty: 1, items: [{ type: 'category', id: 'Remeras' }] },
+        { id: 'r3', label: 'Remera', qty: 1, items: [{ type: 'category', id: 'Remeras' }] },
+        { id: 's1', label: 'Short', qty: 1, items: [{ type: 'category', id: 'Shorts' }] },
+        { id: 's2', label: 'Short', qty: 1, items: [{ type: 'category', id: 'Shorts' }] },
+      ],
+      benefit_value: 80000,
+    };
+    const ctx = await browser.newContext(opts);
+    const base5 = datos({ combos: [cinco] });
+    const log = await installMock(ctx, { ...base5, imagenes: { ...imagenes, 'combo.jpg': await imagen(1200, 900, 'Combo', 200) } }, { base: BASE });
+    const page = await ctx.newPage();
+    const errores = [];
+    page.on('pageerror', (err) => errores.push(err.message));
+
+    await page.goto(`${BASE}/producto/${REMERA}`);
+    await quieto(page);
+    const fila = page.locator('[data-combo-hint="equipo-completo"]');
+    const filaTxt = await texto(fila);
+    check(`${tag} C7 el combo de 5 grupos sigue en «Elegí cómo comprar»`, (await fila.count()) >= 1 && /\$\s?80\.000/.test(filaTxt), filaTxt);
+
+    await page.goto(`${BASE}/combo/equipo-completo`);
+    await quieto(page, 800);
+    check(`${tag} C7 la página muestra los cinco casilleros`, (await page.locator('[data-combo-slot]').count()) === 5, String(await page.locator('[data-combo-slot]').count()));
+    const estimado = await texto(page.locator('[data-combo-total]:visible'));
+    // 3 remeras ($18.000) + 2 shorts ($13.500) de contado = $81.000 → $80.000.
+    check(`${tag} C7 antes de elegir ya se ve el precio del motor`, /\$\s?80\.000/.test(estimado) && /Ahorrás \$\s?1\.000/.test(estimado), estimado);
+    const portada = await page.locator('[data-combo-page] section img').first().getAttribute('src').catch(() => '');
+    check(`${tag} C7 la portada es la imagen cargada en el ERP`, /combo\.jpg/.test(portada ?? ''), portada ?? '');
+    for (const slot of ['s1#0', 's2#0']) await elegir(page.locator(`[data-combo-slot="${slot}"]`), { color: slot === 's1#0' ? 'Azul' : 'Rojo' });
+    await page.waitForTimeout(400);
+    const cta = page.locator('[data-combo-cta]:visible');
+    check(`${tag} C7 con todo elegido se puede sumar`, !(await cta.isDisabled()), await texto(cta));
+    const total = await texto(page.locator('[data-combo-total]:visible'));
+    check(`${tag} C7 total final del combo`, /\$\s?81\.000/.test(total) && /\$\s?80\.000/.test(total) && /Ahorrás \$\s?1\.000/.test(total), total);
+    await page.screenshot({ path: path.join(OUT, `cinco-${vista}-pagina.png`), fullPage: true });
     check(`${tag} sin errores de página`, errores.length === 0, errores.join(' | ').slice(0, 300));
     check(`${tag} sin escrituras a tablas`, log.escrituras.length === 0, log.escrituras.join(', '));
     await ctx.close();
@@ -349,9 +429,19 @@ try {
     await page.goto(`${BASE}/producto/${REMERA}${q}`);
     await quieto(page, 800);
     const cartel = page.locator('[data-combo-hint="remera-short"]');
-    check(`${tag} cartel en la ficha`, /Llevalo con un short/.test(await texto(cartel)), await texto(cartel));
-    if (await cartel.count()) await cartel.first().scrollIntoViewIfNeeded().catch(() => {});
-    await page.screenshot({ path: path.join(OUT, `${tpl}-1-ficha.png`) });
+    const cartelTxt = await texto(cartel);
+    check(`${tag} el combo es una opción de «Elegí cómo comprar»`, (await page.locator('[data-purchase-options] [data-combo-hint="remera-short"]').count()) === 1 && /short/i.test(cartelTxt) && /\$\s?30\.000/.test(cartelTxt), cartelTxt);
+    if (await cartel.count()) {
+      await cartel.first().scrollIntoViewIfNeeded().catch(() => {});
+      await page.screenshot({ path: path.join(OUT, `${tpl}-1-ficha.png`) });
+      await cartel.first().click();
+      const panelFicha = page.locator('[data-combo-sheet] [role="dialog"]');
+      await panelFicha.waitFor({ timeout: 10000 }).catch(() => {});
+      check(`${tag} el panel se abre sin salir de la ficha`, (await panelFicha.count()) === 1 && page.url().includes(`/producto/${REMERA}`), page.url());
+      await page.screenshot({ path: path.join(OUT, `${tpl}-1b-panel.png`) });
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(300);
+    }
 
     await page.goto(`${BASE}/carrito${q}`);
     await quieto(page, 800);
@@ -360,9 +450,10 @@ try {
     if (await sug.count()) {
       await sug.first().scrollIntoViewIfNeeded().catch(() => {});
       await sug.getByRole('button', { name: 'Agregar' }).click();
-      const picker = await elegir(sug, { color: 'Azul', size: 'M' });
-      await page.screenshot({ path: path.join(OUT, `${tpl}-2-selector.png`), fullPage: true });
-      await picker.getByRole('button', { name: 'Sumar al carrito' }).click();
+      const panel = page.locator('[data-combo-sheet] [role="dialog"]');
+      await elegir(panel, { color: 'Azul', size: 'M' });
+      await page.screenshot({ path: path.join(OUT, `${tpl}-2-selector.png`) });
+      await panel.getByRole('button', { name: 'Sumar al carrito' }).click();
       await page.waitForTimeout(600);
     }
     const notas = await page.locator('[data-combo-note]').allInnerTexts();

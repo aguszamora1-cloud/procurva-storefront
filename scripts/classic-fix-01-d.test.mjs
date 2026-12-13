@@ -98,11 +98,14 @@ const walk = (dir) =>
 test('2a. ningún escalón llega destacado a la presentación', () => {
   const hook = code('src/hooks/useTierPurchase.ts');
   assert.match(hook, /buildTierOptions\(\{[\s\S]*?\}\)\.map\(\(o\) => \(\{ \.\.\.o, isFeatured: false \}\)\)/);
-  // Classic: el selector recibe SÓLO las opciones del hook.
+  // Classic: «Elegí cómo comprar» arma las cantidades SÓLO con las opciones del
+  // hook (unitsOptionsFromTiers no lleva «destacado»).
   const pd = code('src/pages/ProductDetail.tsx');
-  assert.equal((pd.match(/<QuantityTierSelector\b/g) ?? []).length, 1);
-  assert.match(pd, /options=\{tierOptions\}/);
+  assert.equal((pd.match(/<PurchaseOptions\b/g) ?? []).length, 1);
   assert.doesNotMatch(pd, /buildTierOptions\(/);
+  const po = code('src/hooks/usePurchaseOptions.ts');
+  assert.match(po, /unitsOptionsFromTiers\(tier\.tierOptions,/);
+  assert.doesNotMatch(code('src/lib/purchaseOptions.ts'), /isFeatured/);
 });
 
 test('2b. el texto «Más elegido» sólo queda en el componente espejado con el ERP y en envíos', () => {

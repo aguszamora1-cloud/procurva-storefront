@@ -44,6 +44,7 @@ import {
   useMenuLinks,
   usePdp,
   useTplTiers,
+  useTplPurchase,
   tierBuyAction,
   tierStockNotice,
   usePolicies,
@@ -55,7 +56,7 @@ import {
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
 import { MarqueeStrip, marqueeMessages } from '@/components/MarqueeStrip';
-import { TemplateCartCombos, TemplateCartNudges, TemplateComboHint, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
+import { TemplateCartCombos, TemplateCartNudges, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useOverlay, type CartAmount } from '../shared/ui';
 import './momentum.css';
@@ -1043,6 +1044,7 @@ function MomentumProductView({ product }: { product: Product }) {
   const ink = useMomentumInk();
   const pdp = usePdp(product);
   const tier = useTplTiers(product, pdp);
+  const purchase = useTplPurchase(product, pdp, tier);
   const notice = tierStockNotice(tier);
   const policies = usePolicies();
   const promo = useQtyPromoMessage(product, pdp.color);
@@ -1070,7 +1072,9 @@ function MomentumProductView({ product }: { product: Product }) {
   const cta = pdp.soldOut
     ? 'Sin stock'
     : pdp.canAdd
-      ? 'Agregar al carrito'
+      ? pdp.units > 1
+        ? `Agregar ${pdp.units} al carrito`
+        : 'Agregar al carrito'
       : pdp.missing === 'ambos'
         ? 'Elegí color y talle'
         : pdp.missing === 'color'
@@ -1095,14 +1099,14 @@ function MomentumProductView({ product }: { product: Product }) {
               {price && price.offPct > 0 && <span className="mo-pdp__off">−{price.offPct}%</span>}
               <PriceView product={product} cls="mo-price mo-price--pdp" color={pdp.color} size={pdp.size} showInstallments />
             </div>
-            {promo && (
+            {promo && !purchase.show && (
               <p className="mo-pdp__promo">
                 <Tag aria-hidden="true" />
                 {promo}
               </p>
             )}
 
-            <TierPicker tier={tier} prefix="mo" />
+            <TierPicker tier={tier} prefix="mo" purchase={purchase} product={product} pdp={pdp} ink={ink} />
             {!tier.perUnitOpen && (
               <MomentumChoices
                 colors={pdp.colors}
@@ -1172,7 +1176,6 @@ function MomentumProductView({ product }: { product: Product }) {
         </div>
       </div>
 
-      <TemplateComboHint ink={ink} product={product} color={pdp.color} />
       <TemplatePdpExtras ink={ink} product={product} />
 
       {(description || policies.length > 0) && (

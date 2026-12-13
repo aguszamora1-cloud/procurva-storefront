@@ -34,6 +34,7 @@ import {
   useMenuLinks,
   usePdp,
   useTplTiers,
+  useTplPurchase,
   tierBuyAction,
   tierStockNotice,
   usePolicies,
@@ -45,7 +46,7 @@ import {
   type SortKey,
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
-import { TemplateCartCombos, TemplateCartNudges, TemplateComboHint, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
+import { TemplateCartCombos, TemplateCartNudges, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useFitText, useOverlay, useScrolled, useSearchSubmit } from '../shared/ui';
 import './atelier.css';
@@ -919,6 +920,7 @@ function AtelierProductView({ product }: { product: Product }) {
   const config = useStore();
   const pdp = usePdp(product);
   const tier = useTplTiers(product, pdp);
+  const purchase = useTplPurchase(product, pdp, tier);
   const notice = tierStockNotice(tier);
   const policies = usePolicies();
   const promo = useQtyPromoMessage(product, pdp.color);
@@ -928,7 +930,9 @@ function AtelierProductView({ product }: { product: Product }) {
   const cta = pdp.soldOut
     ? 'Agotado'
     : pdp.canAdd
-      ? 'Agregar a la bolsa'
+      ? pdp.units > 1
+        ? `Agregar ${pdp.units} a la bolsa`
+        : 'Agregar a la bolsa'
       : pdp.missing === 'ambos'
         ? 'Elegí color y talle'
         : pdp.missing === 'color'
@@ -958,8 +962,8 @@ function AtelierProductView({ product }: { product: Product }) {
             </nav>
             <h1 className="at-pdp__name">{editorialName(product.name)}</h1>
             <PriceView product={product} cls="at-price at-price--pdp" color={pdp.color} size={pdp.size} showInstallments />
-            {promo && <p className="at-pdp__promo">{promo}</p>}
-            <TierPicker tier={tier} prefix="at" />
+            {promo && !purchase.show && <p className="at-pdp__promo">{promo}</p>}
+            <TierPicker tier={tier} prefix="at" purchase={purchase} product={product} pdp={pdp} ink={ATELIER_INK} />
 
             {!tier.perUnitOpen && (
               <AtelierChoices
@@ -1002,7 +1006,6 @@ function AtelierProductView({ product }: { product: Product }) {
           </div>
         </div>
 
-        <TemplateComboHint ink={ATELIER_INK} product={product} color={pdp.color} />
         <TemplatePdpExtras ink={ATELIER_INK} product={product} />
 
         {story.length > 0 && (
