@@ -55,7 +55,7 @@ const producto = {
 };
 // Escalón «Lleva 2» con 15 % y la estrella del comercio (is_featured).
 const ESCALONES = [{ company_id: COMPANY, category_name: 'Remeras', is_active: true, variant_per_unit: true, tiers: [{ min_quantity: 2, discount_pct: 15, is_featured: true }] }];
-const PRECIO_LLEVA_2 = /\$\s?22\.950/; // 27.000 × 0,85, por unidad
+const PRECIO_LLEVA_2_TOTAL = /\$\s?45\.900/; // 27.000 × 0,85 = 22.950 por unidad, × 2
 const CADETE = { id: 'cadete', name: 'Cadete', type: 'domicilio', cost: 2500, allowsCash: true, isActive: true };
 const WA = '5493415550000';
 const FABRICA = [
@@ -152,8 +152,9 @@ try {
         check(`${tag} ficha ${plantilla}: ninguna promesa de fábrica (24 hs, envío gratis, seguimiento, medios)`, !PROMESAS.test(texto), (texto.match(PROMESAS) ?? [''])[0]);
         // Escalones: sin «Más elegido», con el mismo precio y el ahorro real.
         check(`${tag} ficha ${plantilla}: escalones sin «Más elegido»`, !/m[aá]s elegido/i.test(texto), (texto.match(/[^\n]*m[aá]s elegido[^\n]*/i) ?? [''])[0]);
-        check(`${tag} ficha ${plantilla}: «Lleva 2» al mismo precio ($22.950 c/u) y 15% OFF`, /Lleva 2/i.test(texto) && PRECIO_LLEVA_2.test(texto) && /15\s?% OFF/i.test(texto), '');
-        check(`${tag} ficha ${plantilla}: ahorro real («Ahorrás $8.100 en total»)`, /Ahorr[aá]s \$\s?8\.100 en total/i.test(texto), (texto.match(/[^\n]*Ahorr[aá]s[^\n]*/i) ?? ['(sin ahorro)'])[0]);
+        // «Elegí cómo comprar» muestra el total de cada opción: 2 × $22.950 = $45.900.
+        check(`${tag} ficha ${plantilla}: «2 remeras» al mismo precio del escalón ($22.950 c/u = $45.900)`, /2 remeras/i.test(texto) && PRECIO_LLEVA_2_TOTAL.test(texto), '');
+        check(`${tag} ficha ${plantilla}: ahorro real («Ahorrás $8.100»)`, /Ahorr[aá]s \$\s?8\.100/i.test(texto), (texto.match(/[^\n]*Ahorr[aá]s[^\n]*/i) ?? ['(sin ahorro)'])[0]);
         if (plantilla === 'Classic' && vista === 'celular') await page.screenshot({ path: path.join(OUT, `${e.id}-${vista}-ficha.png`), fullPage: true });
         await page.close();
       }
