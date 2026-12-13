@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { StoreImage } from '@/components/StoreImage';
+import { FotoMiniatura } from '@/components/FotoMiniatura';
 import { useCart } from '@/context/CartContext';
 import { usePromotions } from '@/context/PromotionsContext';
 import { useStore, useStoreType } from '@/context/StoreProvider';
@@ -155,6 +156,12 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
       ? (ofColor.find((v) => (sizes.length === 0 || v.size === effSize) && left(v) > 0) ?? null)
       : null;
 
+  // Al tocar una prenda, su color y talle quedan a la vista (van debajo de la grilla).
+  const choiceRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (productId) choiceRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [productId]);
+
   const line = useMemo(() => (product && variant ? buildLine(product, variant) : null), [product, variant, buildLine]);
   const lineKey = line ? pickKey(line.product_id, line.color, line.size) : '';
   useEffect(() => {
@@ -268,8 +275,11 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
       )}
 
       {product && (colors.length > 1 || sizes.length > 1) && (
-        <div className="space-y-3 rounded-lg bg-secondary p-3" data-combo-choice={product.id}>
-          <p className="text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">{product.name}</p>
+        <div ref={choiceRef} className="space-y-3 rounded-lg bg-secondary p-3" data-combo-choice={product.id}>
+          <p className="flex items-center gap-2.5 text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">
+            {product.image_url && <FotoMiniatura src={product.image_url} alt="" className="h-10 w-8 shrink-0 rounded object-cover" />}
+            {product.name}
+          </p>
           {colors.length > 1 && (
             <div role="group" aria-label="Color" className="flex flex-wrap gap-2">
               {colors.map((c) => {

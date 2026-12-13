@@ -17,7 +17,7 @@
  * antes de la guarda, y que la guarda lo corta (no se crea nada).
  *
  * En cada plantilla y pantalla:
- *  F  ficha: cartel del combo con enlace a su página, táctil y sin desbordes;
+ *  F  ficha: el combo como opción de «Elegí cómo comprar» que abre su panel, táctil y sin desbordes;
  *  D  carrito lateral: sugerencia, selector de color y talle con stock real (el
  *     talle sin stock no se puede elegir), descuento aplicado solo;
  *  K  página del carrito: «Combo: …» por línea y «Combos −$X»; 2 remeras + 1 short
@@ -98,8 +98,8 @@ try {
       check(`${tag} la plantilla montada es la pedida`, montada === id, montada);
       const cartel = await visible(page.locator('[data-combo-hint="remera-short"]'));
       const cartelTxt = await texto(cartel);
-      check(`${tag} F cartel en la ficha`, /Llevalo con un short y pagá \$\s?30\.000 por el combo/.test(cartelTxt), cartelTxt);
-      check(`${tag} F el cartel enlaza a la página del combo`, (await cartel.getAttribute('href').catch(() => '')) === '/combo/remera-short');
+      check(`${tag} F el combo es una opción de «Elegí cómo comprar»`, (await cartel.evaluate((el) => !!el.closest('[data-purchase-options]')).catch(() => false)) && /short/i.test(cartelTxt) && /\$\s?30\.000/.test(cartelTxt), cartelTxt);
+      check(`${tag} F la opción abre el panel del combo (no enlaza)`, (await cartel.getAttribute('aria-haspopup').catch(() => '')) === 'dialog' && (await cartel.getAttribute('href').catch(() => null)) === null);
       const cb = await cartel.boundingBox().catch(() => null);
       check(`${tag} F cartel táctil (≥ 44 px) y dentro de la pantalla`, (cb?.height ?? 0) >= 44 && (cb?.x ?? -1) >= 0 && (cb?.x ?? 0) + (cb?.width ?? 9999) <= opts.viewport.width + 1, cb ? `${Math.round(cb.height)} px · ${Math.round(cb.x)}..${Math.round(cb.x + cb.width)}` : 'sin cartel');
       await cartel.scrollIntoViewIfNeeded().catch(() => {});
@@ -121,11 +121,13 @@ try {
       const bb = await btnAgregar.boundingBox().catch(() => null);
       check(`${tag} D botón «Agregar» táctil (≥ 44 px)`, (bb?.height ?? 0) >= 44, `${Math.round(bb?.height ?? 0)} px`);
       await btnAgregar.click();
-      const picker = sug.locator('[data-combo-picker]');
+      // El panel del combo se abre encima del carrito lateral (en portal).
+      const panel = page.locator('[data-combo-sheet] [role="dialog"]');
+      const picker = panel.locator('[data-combo-picker]');
       await picker.getByRole('group', { name: 'Color' }).waitFor({ timeout: 10000 }).catch(() => {});
-      const sinColor = picker.getByRole('button', { name: 'Elegí un color' });
-      check(`${tag} D sin color no se puede sumar`, (await sinColor.count()) === 1 && (await sinColor.isDisabled()));
-      await elegir(sug, { color: 'Azul' });
+      const sumarPanel = panel.locator('footer button');
+      check(`${tag} D sin color no se puede sumar`, (await sumarPanel.isDisabled().catch(() => false)) && /Elegí/i.test(await texto(sumarPanel)), await texto(sumarPanel));
+      await elegir(panel, { color: 'Azul' });
       const talles = picker.getByRole('group', { name: 'Talle' });
       check(`${tag} D el talle sin stock (Azul L) no se puede elegir`, await talles.getByRole('button', { name: 'L', exact: true }).isDisabled().catch(() => false));
       check(`${tag} D el único talle con stock queda elegido`, (await talles.getByRole('button', { name: 'M', exact: true }).getAttribute('aria-pressed').catch(() => '')) === 'true');
@@ -136,7 +138,7 @@ try {
       // Con las transiciones de color ya terminadas: el talle elegido y el botón de
       // sumar se tienen que leer (contraste texto/fondo ≥ 4,5) y distinguirse del resto.
       await page.waitForTimeout(450);
-      const tonos = await picker.evaluate((el) => {
+      const tonos = await panel.evaluate((el) => {
         const lum = (c) => {
           const [r, g, b] = c.match(/[\d.]+/g).slice(0, 3).map((v) => {
             const s = Number(v) / 255;
@@ -162,8 +164,9 @@ try {
         JSON.stringify(tonos),
       );
       await page.screenshot({ path: shot('3-cajon-selector') });
-      await picker.getByRole('button', { name: 'Sumar al carrito' }).click();
+      await panel.getByRole('button', { name: 'Sumar al carrito' }).click();
       await page.waitForTimeout(600);
+      check(`${tag} D se cierra el panel y el carrito sigue abierto`, (await page.locator('[data-combo-sheet]').count()) === 0 && (await cajon.isVisible().catch(() => false)));
       const notasD = await cajon.locator('[data-combo-note]').allInnerTexts();
       check(`${tag} D «Combo: Remera + short» en las dos líneas`, notasD.length === 2 && notasD.every((n) => /^Combo: Remera \+ short$/i.test(n.trim())), notasD.join(' | '));
       const ahorroD = await texto(cajon.locator('[data-combo-savings]'));

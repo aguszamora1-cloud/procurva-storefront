@@ -70,8 +70,8 @@ export default function ComboSuggestionList({ list, className }: { list: CartCom
         if (lines.length === 0) continue;
         low.push(lines[0].line);
         high.push(lines[lines.length - 1].line);
-        // Hasta tres fotos de opciones distintas para mostrar qué se puede sumar.
-        for (const l of lines.slice(0, 3)) if (l.img && thumbs.length < 3) thumbs.push(l.img);
+        // Dos fotos de opciones distintas para mostrar qué se puede sumar.
+        for (const l of lines.slice(0, 2)) if (l.img && thumbs.length < 2) thumbs.push(l.img);
       }
       let extra = 0;
       let savings = 0;
@@ -97,7 +97,7 @@ export default function ComboSuggestionList({ list, className }: { list: CartCom
     <section className={`space-y-2 ${className}`} aria-label="Combos para completar">
       {rows.map(({ s, thumbs, extra, savings, from, upTo }) => (
         <div key={s.combo.id} className="flex items-center gap-3 rounded-lg bg-secondary p-2.5" data-combo-suggestion={s.combo.slug}>
-          <span className="relative flex h-14 shrink-0" style={{ width: `${40 + Math.max(0, thumbs.length - 1) * 16}px` }} aria-hidden="true">
+          <span className="relative flex h-14 shrink-0" style={{ width: `${40 + Math.max(0, thumbs.length - 1) * 24}px` }} aria-hidden="true">
             {thumbs.length > 0 ? (
               thumbs.map((src, i) => (
                 <FotoMiniatura
@@ -105,7 +105,7 @@ export default function ComboSuggestionList({ list, className }: { list: CartCom
                   src={src}
                   alt=""
                   className="absolute top-0 h-14 w-10 rounded-md border-2 border-secondary object-cover"
-                  style={{ left: `${i * 16}px`, zIndex: thumbs.length - i }}
+                  style={{ left: `${i * 24}px`, zIndex: thumbs.length - i }}
                 />
               ))
             ) : (
@@ -118,8 +118,10 @@ export default function ComboSuggestionList({ list, className }: { list: CartCom
             <p className="text-[calc(13px_*_var(--font-scale,1))] font-semibold leading-snug text-text">{s.text}</p>
             {engine && extra > 0 && (
               <p className="mt-0.5 text-[calc(12px_*_var(--font-scale,1))] tabular-nums text-subtle" data-combo-extra>
-                {from ? 'Desde ' : ''}
-                {formatPrice(extra)} más
+                <span className="font-semibold text-text">
+                  {from ? 'Desde ' : 'Pagás '}
+                  {formatPrice(extra)} más
+                </span>
                 {savings > 0 && (
                   <>
                     {' · '}
@@ -133,7 +135,7 @@ export default function ComboSuggestionList({ list, className }: { list: CartCom
             type="button"
             aria-haspopup="dialog"
             onClick={() => setOpen(s)}
-            className="min-h-[40px] shrink-0 rounded-button bg-primary px-3.5 text-[calc(13px_*_var(--font-scale,1))] font-bold text-on-primary transition-opacity hover:opacity-90"
+            className="min-h-[44px] shrink-0 rounded-button bg-primary px-4 text-[calc(13px_*_var(--font-scale,1))] font-bold text-on-primary transition-opacity hover:opacity-90"
           >
             Agregar
           </button>

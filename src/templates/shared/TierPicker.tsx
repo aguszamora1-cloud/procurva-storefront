@@ -136,7 +136,7 @@ function TplPurchaseOptions({ state, prefix, name, product, pdp, ink }: { state:
                     <span className={`${prefix}-tier__units`}>{o.label}</span>
                   </span>
                   <span className={`${prefix}-tier__price`}>
-                    {o.totalFrom ? <small>desde </small> : o.strike != null && <s>{formatPrice(o.strike)}</s>}
+                    {o.totalFrom ? <small>desde </small> : o.strike != null && !o.savingsUpTo && <s>{formatPrice(o.strike)}</s>}
                     <b>{formatPrice(o.pair.big)}</b>
                   </span>
                   <span className={`${prefix}-tier__save`}>{savingsText(o) ?? 'Combo'}</span>

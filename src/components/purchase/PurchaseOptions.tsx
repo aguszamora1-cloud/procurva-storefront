@@ -216,7 +216,8 @@ export function PurchaseOptions({ state, product, variants, color, size, onColor
                   <span className="block text-[calc(12px_*_var(--font-scale,1))] font-semibold text-accent">{savingsText(o) ?? 'Combo'}</span>
                 </span>
                 <span className="shrink-0 text-right leading-tight">
-                  {o.strike != null && !o.totalFrom && <span className="block text-[calc(12px_*_var(--font-scale,1))] tabular-nums text-subtle line-through">{formatPrice(o.strike)}</span>}
+                  {/* Tachado sólo si el número es uno solo: con «desde» o «hasta» no cerraría la cuenta. */}
+                  {o.strike != null && !o.totalFrom && !o.savingsUpTo && <span className="block text-[calc(12px_*_var(--font-scale,1))] tabular-nums text-subtle line-through">{formatPrice(o.strike)}</span>}
                   <span className="block text-[calc(16px_*_var(--font-scale,1))] font-bold tabular-nums text-text">
                     {o.totalFrom && <span className="mr-1 text-[calc(11px_*_var(--font-scale,1))] font-semibold text-subtle">desde</span>}
                     {formatPrice(o.pair.big)}

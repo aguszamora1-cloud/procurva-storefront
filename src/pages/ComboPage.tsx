@@ -108,24 +108,33 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
   const complete = lines.every(Boolean);
   const chosenCount = lines.filter(Boolean).length;
 
-  // Lo más barato con stock de cada grupo: foto de portada y precio «desde».
+  // Por grupo, la opción más barata y la más cara con stock: portada y estimación.
   const cheapest = useCheapestPerGroup(combo);
 
   // Total con el combo aplicado: con lo elegido y, en lo que falta, la opción más
-  // barata («desde»). Mismo cálculo que el carrito y el checkout.
+  // barata y la más cara. Si el total no cambia (combo a precio fijo) se muestra
+  // tal cual; si cambia, «desde». El ahorro, «hasta» si depende de la elección.
+  // Mismo cálculo que el carrito y el checkout.
   const ctx: CartSimContext = { promotions, storeType, combos: [combo], engine: ENGINE, accountMoneyAtCard: config.mpCuentaPriceMode === 'card', categoriesByProduct };
   const summary = useMemo(() => {
-    const fill = slots.map((s) => picked[s.key] ?? cheapest[s.group.id]?.line ?? null);
-    if (fill.some((l) => !l)) return null;
-    const merged = new Map<string, CartItem>();
-    for (const l of fill as CartItem[]) {
-      const k = cartLineKey(l);
-      const prev = merged.get(k);
-      merged.set(k, prev ? { ...prev, qty: prev.qty + l.qty } : { ...l, qty: 1 });
-    }
-    const items = Array.from(merged.values());
-    const t = comboTotals(items, combo, ctx, config);
-    return { items, ...t, estimate: !complete };
+    const totalsWith = (pick: 'line' | 'high') => {
+      const fill = slots.map((s) => picked[s.key] ?? cheapest[s.group.id]?.[pick] ?? null);
+      if (fill.some((l) => !l)) return null;
+      const merged = new Map<string, CartItem>();
+      for (const l of fill as CartItem[]) {
+        const k = cartLineKey(l);
+        const prev = merged.get(k);
+        merged.set(k, prev ? { ...prev, qty: prev.qty + l.qty } : { ...l, qty: 1 });
+      }
+      const items = Array.from(merged.values());
+      return { items, ...comboTotals(items, combo, ctx, config) };
+    };
+    const low = totalsWith('line');
+    if (!low) return null;
+    if (complete) return { ...low, estimate: false, from: false, upTo: false };
+    const high = totalsWith('high') ?? low;
+    const upTo = high.savings !== low.savings;
+    return { ...low, savings: Math.max(low.savings, high.savings), estimate: true, from: high.pair.big !== low.pair.big, upTo };
     // `ctx` se rearma en cada render: alcanza con sus datos.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [picked, cheapest, slots, complete, combo, config, promotions, storeType, categoriesByProduct]);
@@ -157,11 +166,11 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
   const priceBlock = (big: boolean, mark = true) =>
     summary ? (
       <div className={big ? 'space-y-1' : 'min-w-0'} data-combo-total={mark ? '' : undefined}>
-        {!summary.estimate && summary.savings > 0 && summary.full > summary.pair.big && (
+        {!summary.from && !summary.upTo && summary.savings > 0 && summary.full > summary.pair.big && (
           <p className={`tabular-nums text-subtle line-through ${big ? 'text-[calc(15px_*_var(--font-scale,1))]' : 'text-[calc(12px_*_var(--font-scale,1))] leading-none'}`}>{formatPrice(summary.full)}</p>
         )}
         <p className={`font-extrabold tabular-nums text-text ${big ? 'text-[calc(30px_*_var(--font-scale,1))] leading-none' : 'text-[calc(20px_*_var(--font-scale,1))] leading-tight'}`}>
-          {summary.estimate && <span className="mr-1 align-middle text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">desde</span>}
+          {summary.from && <span className="mr-1 align-middle text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">desde</span>}
           {formatPrice(summary.pair.big)}
           {big && summary.pair.bigLabel && <span className="ml-2 align-middle text-[calc(13px_*_var(--font-scale,1))] font-medium text-subtle">{summary.pair.bigLabel}</span>}
         </p>
@@ -172,7 +181,7 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
         )}
         {summary.savings > 0 && (
           <p className={`inline-block rounded-pill bg-[color:color-mix(in_srgb,var(--color-accent)_12%,transparent)] font-bold tabular-nums text-accent ${big ? 'mt-2 px-3 py-1 text-[calc(14px_*_var(--font-scale,1))]' : 'mt-1 px-2 py-0.5 text-[calc(11px_*_var(--font-scale,1))]'}`}>
-            Ahorrás {summary.estimate ? 'desde ' : ''}
+            Ahorrás {summary.upTo ? 'hasta ' : ''}
             {formatPrice(summary.savings)}
           </p>
         )}
@@ -308,7 +317,7 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
       </div>
 
       {/* Celular: el total y el botón siempre a mano. */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-background px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] md:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-background px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] md:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">{priceBlock(false)}</div>
           {ctaButton('min-w-[52%] shrink-0 px-4 text-[calc(14px_*_var(--font-scale,1))]')}
@@ -324,8 +333,8 @@ function slotTitle(slot: Slot, slots: Slot[]): string {
   return slots.filter((s) => s.group.id === slot.group.id).length > 1 ? `${label} ${slot.n}` : `Tu ${label.toLowerCase()}`;
 }
 
-/** Por grupo: la opción más barata con stock (línea lista para el carrito) y su foto. */
-function useCheapestPerGroup(combo: ComboRow): Record<string, { line: CartItem; image: string | null }> {
+/** Por grupo: la opción más barata y la más cara con stock (líneas listas para el carrito) y la foto de la barata. */
+function useCheapestPerGroup(combo: ComboRow): Record<string, { line: CartItem; high: CartItem; image: string | null }> {
   const config = useStore();
   const buildLine = useComboLine();
   const a = useComboCandidates(combo.groups[0] ?? null);
@@ -333,18 +342,20 @@ function useCheapestPerGroup(combo: ComboRow): Record<string, { line: CartItem; 
   const c = useComboCandidates(combo.groups[2] ?? null);
   const d = useComboCandidates(combo.groups[3] ?? null);
   return useMemo(() => {
-    const out: Record<string, { line: CartItem; image: string | null }> = {};
+    const out: Record<string, { line: CartItem; high: CartItem; image: string | null }> = {};
     const lists = [a, b, c, d];
     combo.groups.slice(0, 4).forEach((g, i) => {
       const { candidates, taken } = lists[i];
       let best: { line: CartItem; image: string | null } | null = null;
+      let top: CartItem | null = null;
       for (const p of candidates) {
         const v = groupVariants(g, p, p.product_variants ?? []).find((x) => stockLeft(p.id, x, taken) > 0);
         if (!v) continue;
         const line = { ...buildLine(p, { ...v, id: v.id ?? '' } as Variant), qty: 1 };
         if (!best || lineBig(line, config) < lineBig(best.line, config)) best = { line, image: v.image_url || p.image_url || null };
+        if (!top || lineBig(line, config) > lineBig(top, config)) top = line;
       }
-      if (best) out[g.id] = best;
+      if (best) out[g.id] = { ...best, high: top ?? best.line };
     });
     return out;
   }, [combo, a, b, c, d, buildLine, config]);

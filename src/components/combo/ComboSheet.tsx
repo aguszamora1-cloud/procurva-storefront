@@ -188,7 +188,9 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
           {own && (
             <section aria-label="Tu prenda" className="flex gap-4">
               {own.product.image_url ? (
-                <StoreImage src={ownVariant?.image_url || own.product.image_url} alt="" transformWidth={240} sizes="96px" proporcionCaja={4 / 5} className="aspect-[4/5] w-24 shrink-0 rounded-lg object-cover" />
+                <StoreImage
+                  src={ownVariant?.image_url || own.variants.find((v) => v.color === effColor && v.image_url)?.image_url || own.product.image_url}
+                  alt="" transformWidth={240} sizes="96px" proporcionCaja={4 / 5} className="aspect-[4/5] w-24 shrink-0 rounded-lg object-cover" />
               ) : (
                 <span className="block aspect-[4/5] w-24 shrink-0 rounded-lg bg-secondary" />
               )}
@@ -279,7 +281,7 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
                 )
               ) : estimate ? (
                 <>
-                  {estimate.strike != null && !estimate.from && <p className="text-[calc(13px_*_var(--font-scale,1))] tabular-nums text-subtle line-through">{formatPrice(estimate.strike)}</p>}
+                  {estimate.strike != null && !estimate.from && !estimate.upTo && <p className="text-[calc(13px_*_var(--font-scale,1))] tabular-nums text-subtle line-through">{formatPrice(estimate.strike)}</p>}
                   <p className="text-[calc(22px_*_var(--font-scale,1))] font-extrabold tabular-nums text-text">
                     {estimate.from && <span className="mr-1 text-[calc(13px_*_var(--font-scale,1))] font-semibold text-subtle">desde</span>}
                     {formatPrice(estimate.big)}
