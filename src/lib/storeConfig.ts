@@ -622,6 +622,13 @@ export function normalizeStoreConfig(resolved: ResolvedStorefront): StoreConfig 
     // Default 'cash': las tiendas existentes siguen cobrando "Dinero en cuenta" a
     // precio de contado. Solo el valor exacto 'card' lo pasa a precio de tarjeta.
     mpCuentaPriceMode: s.mp_cuenta_price_mode === 'card' ? 'card' : 'cash',
+    // Default 'cash': las tiendas existentes siguen cobrando transferencia y
+    // efectivo con el descuento de contado. Solo el valor exacto 'card' lo saca.
+    onlineCashPriceMode: s.online_cash_price_mode === 'card' ? 'card' : 'cash',
+    // Default false: las tiendas existentes siguen ofreciendo transferencia. Sólo
+    // el true exacto la saca del checkout (ver storePayMethods). Sin interruptor
+    // en el ERP: se prende por SQL a pedido (LAS POPAS, 14/12/2026).
+    hideTransferOnline: s.hide_transfer_online === true,
 
     // Badges de las product cards. Defaults pensados para no cambiar el aspecto
     // de tiendas existentes: lowStock/discount/freeShipping activos (freeShipping

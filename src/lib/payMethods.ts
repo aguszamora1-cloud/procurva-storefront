@@ -13,7 +13,8 @@
 import type { CheckoutPayMethod, StoreConfig } from './types';
 import type { ShippingOption } from './shipping';
 
-export type PayConfig = Pick<StoreConfig, 'mercadopagoEnabled' | 'gocuotasEnabled' | 'whatsapp' | 'transferAccount'>;
+export type PayConfig = Pick<StoreConfig, 'mercadopagoEnabled' | 'gocuotasEnabled' | 'whatsapp' | 'transferAccount'> &
+  Partial<Pick<StoreConfig, 'hideTransferOnline'>>;
 
 /**
  * Medios que ofrece el checkout según la configuración, SIN mirar la entrega
@@ -24,12 +25,18 @@ export type PayConfig = Pick<StoreConfig, 'mercadopagoEnabled' | 'gocuotasEnable
  *    ver `cashScope`;
  *  - dinero en cuenta y tarjeta: sólo con Mercado Pago;
  *  - GoCuotas: sólo con GoCuotas.
+ *
+ * `hideTransferOnline` (setting `hide_transfer_online`, LAS POPAS 14/12/2026):
+ * el comercio no quiere transferencias en la tienda online (evita el paso del
+ * comprobante). Sólo se oculta si queda Mercado Pago o GoCuotas, que no dependen
+ * de la entrega: una tienda nunca se queda sin ningún medio de pago.
  */
 export function storePayMethods(c: PayConfig): CheckoutPayMethod[] {
   const mp = c.mercadopagoEnabled;
   const wa = Boolean(c.whatsapp);
   const list: CheckoutPayMethod[] = [];
-  if (mp || wa || Boolean(c.transferAccount)) list.push('transferencia');
+  const transferHidden = c.hideTransferOnline === true && (mp || c.gocuotasEnabled);
+  if ((mp || wa || Boolean(c.transferAccount)) && !transferHidden) list.push('transferencia');
   if (wa) list.push('efectivo');
   if (mp) list.push('mp_cuenta');
   if (mp) list.push('tarjeta');

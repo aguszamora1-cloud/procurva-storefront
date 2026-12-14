@@ -31,7 +31,14 @@ export function ComboSheetHost({ option, own, onClose }: { option: ComboOption; 
         combo={option.combo}
         own={own}
         onClose={onClose}
-        estimate={{ big: option.pair.big, strike: option.strike, savings: option.savings, from: option.totalFrom, upTo: option.savingsUpTo }}
+        estimate={{
+          big: option.pair.big,
+          strike: option.strike,
+          savings: option.savings,
+          from: option.totalFrom,
+          upTo: option.savingsUpTo,
+          pay: { pair: option.pair, cash: option.totalCash, card: option.totalCard },
+        }}
       />
     </Suspense>
   );

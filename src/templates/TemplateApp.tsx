@@ -14,6 +14,7 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { Analytics } from '@/components/Analytics';
 import { MetaPixelPageView } from '@/components/MetaPixelPageView';
 import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
+import { CatalogoFrescoEnCarrito } from '@/components/CatalogoFrescoEnCarrito';
 import { useStoreType } from '@/context/StoreProvider';
 import type { DevTemplateId } from '@/lib/devTemplate';
 import { PreviewSwitcher } from './shared/PreviewSwitcher';
@@ -175,6 +176,7 @@ export function TemplateApp({ id, devPreview = false }: { id: DevTemplateId; dev
                 <BrowserRouter>
                   <FirstPaintProvider>
                     <ScrollToTop />
+                    <CatalogoFrescoEnCarrito />
                     {/* La vista previa de desarrollo mira una tienda REAL: sin
                         analítica, para no cargar su píxel ni contar visitas. */}
                     {!devPreview && (

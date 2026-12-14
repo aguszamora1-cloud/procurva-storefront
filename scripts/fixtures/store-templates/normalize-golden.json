@@ -157,6 +157,8 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -416,6 +418,8 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -680,6 +684,8 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "glass",
       "position": "top-right",
@@ -939,6 +945,8 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1198,6 +1206,8 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1457,6 +1467,8 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1716,6 +1728,8 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1975,6 +1989,8 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -2234,6 +2250,8 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",

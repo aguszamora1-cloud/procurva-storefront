@@ -19,6 +19,7 @@ import { Analytics } from '@/components/Analytics';
 import { MetaPixelPageView } from '@/components/MetaPixelPageView';
 import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
 import { ClarityLoader } from '@/components/ClarityLoader';
+import { CatalogoFrescoEnCarrito } from '@/components/CatalogoFrescoEnCarrito';
 import { AvisoPrivacidad } from '@/components/AvisoPrivacidad';
 import { StoreNotFound } from '@/pages/StoreNotFound';
 import { RouteNotFound } from '@/pages/RouteNotFound';
@@ -126,6 +127,7 @@ function StoreRoutes() {
         <MetaPixelPageView />
         <StorefrontAnalytics />
         <ClarityLoader />
+        <CatalogoFrescoEnCarrito />
         <Layout>
           {/* El contenido de la ruta queda retenido hasta que sus bloques estén
               listos; el header y el footer nunca parpadean. */}

@@ -264,7 +264,7 @@ const CLASSIC_APPROVED = {
   'src/components/Footer.tsx': '87d8bf64a84d82178ff78c7bfa129d50a91fa179709bb055b0af3570e44def59', // 05/12: a110134 + a4fa5f5 (#38)
   'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
   'src/lib/utils.ts': 'd82119300e704d85b4401175e370de35ce384aecbef4f64d14da716758c64025', // 05/12: bd6af7e + c9e7c8c (#40)
-  'src/lib/payMethods.ts': '375ca2dca824a3a8eef1781945c5008339a4dbe349e7893053631796bf57a64e',
+  'src/lib/payMethods.ts': '132283586274d8f472b3abd13d16f242e9cd70ac2fc57ca1db3eed33ebdccf4c',
   'src/hooks/useStorePayments.ts': 'e58853b88d89988a93e9b03215141efb6f28274705e632f4afae17573b39233d',
   'src/components/PurchaseFlow.tsx': '6236a4ed4498bbdc8757e4b81d68b6e8d608a8d3cb7c5e2d4d315ee17abd130c',
   'src/hooks/useTierPurchase.ts': '3dcb410a9350160ddd8f28b9a9cd7927dc794cfde510d7617d1de5552a894638', // 05/12: 75b23ce + c9e7c8c (#40)

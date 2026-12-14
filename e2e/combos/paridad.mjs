@@ -127,6 +127,9 @@ try {
       check(`[${c.id}] ${variante}: mismo checkout a la vista`, rama.resumen === ref.resumen, rama.resumen === ref.resumen ? `${rama.resumen.length} caracteres` : `rama «${rama.resumen.slice(0, 200)}» ≠ main «${ref.resumen.slice(0, 200)}»`);
     }
   }
+} catch (e) {
+  // Sin esto, un error a mitad de camino terminaba en «N/N OK» con salida 0 (cerrar() sale con el resultado).
+  check('el arnés corre todos los casos sin errores', false, String(e?.stack ?? e).slice(0, 600));
 } finally {
   await cerrar(browser);
 }
