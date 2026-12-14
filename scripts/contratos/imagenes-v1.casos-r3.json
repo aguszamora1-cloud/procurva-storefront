@@ -1,0 +1,284 @@
+{
+ "contrato": "imagenes-v1",
+ "revision": 3,
+ "descripcion": "Casos de la revisión 3 (VIS-02 AUTOMÁTICO, 12/12/2026). `espera` = lector de la revisión 3 (Tienda); `esperaRevision2` = lector de la revisión 2 (ERP / Ads Studio), que no cambia. `cambianEnRevision3` = casos de casos.json cuyo resultado cambia con la revisión 3.",
+ "origen": "https://ejemplo.supabase.co",
+ "empresaA": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+ "empresaB": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+ "manifiestoA": {
+  "v": 1,
+  "empresa": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+  "gen": "2026-12-12T00:00:00Z",
+  "receta": "r4",
+  "img": {
+   "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000100-r3__p1w-900x1200.webp": [
+    900,
+    1200,
+    "webp",
+    "w",
+    [
+     160,
+     480,
+     640
+    ],
+    "eeeeee"
+   ],
+   "logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000101-r3j__p1j-800x1000.jpg": [
+    800,
+    1000,
+    "jpg",
+    "w",
+    [
+     160,
+     320,
+     480,
+     640
+    ]
+   ],
+   "product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tiendanube/55/foto-tn.jpg": [
+    1024,
+    1024,
+    "jpg",
+    "w",
+    [
+     160,
+     320,
+     480,
+     640,
+     960
+    ],
+    "aabbcc"
+   ],
+   "product-images/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/tiendanube/55/ajena.jpg": [
+    1024,
+    1024,
+    "jpg",
+    "w",
+    [
+     160
+    ]
+   ],
+   "product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/_v/no-es-foto.jpg": [
+    1024,
+    1024,
+    "jpg",
+    "w",
+    [
+     160
+    ]
+   ]
+  }
+ },
+ "casos": [
+  {
+   "id": "r3-marca-cede-anchos",
+   "descripcion": "Foto p1 con índice que declara 160 y 640 (la copia de la marca no llegó a r4) y 480: esos tres desde _v; 320 de la marca",
+   "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000100-r3__p1w-900x1200.webp",
+   "espera": {
+    "ancho": 900,
+    "alto": 1200,
+    "color": "eeeeee",
+    "variantes": [
+     [
+      160,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000100-r3__p1w-900x1200.webp__160.webp"
+     ],
+     [
+      320,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000100-r3__320.webp"
+     ],
+     [
+      480,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000100-r3__p1w-900x1200.webp__480.webp"
+     ],
+     [
+      640,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000100-r3__p1w-900x1200.webp__640.webp"
+     ]
+    ]
+   },
+   "esperaRevision2": {
+    "ancho": 900,
+    "alto": 1200,
+    "color": "eeeeee",
+    "variantes": [
+     [
+      160,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000100-r3__160.webp"
+     ],
+     [
+      320,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000100-r3__320.webp"
+     ],
+     [
+      480,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000100-r3__p1w-900x1200.webp__480.webp"
+     ],
+     [
+      640,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000100-r3__640.webp"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "r3-marca-jpeg-toda-del-indice",
+   "descripcion": "Foto p1 en JPEG: el índice declara 160, 320, 480 y 640: todas desde _v en WebP",
+   "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000101-r3j__p1j-800x1000.jpg",
+   "espera": {
+    "ancho": 800,
+    "alto": 1000,
+    "variantes": [
+     [
+      160,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000101-r3j__p1j-800x1000.jpg__160.webp"
+     ],
+     [
+      320,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000101-r3j__p1j-800x1000.jpg__320.webp"
+     ],
+     [
+      480,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000101-r3j__p1j-800x1000.jpg__480.webp"
+     ],
+     [
+      640,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000101-r3j__p1j-800x1000.jpg__640.webp"
+     ]
+    ]
+   },
+   "esperaRevision2": {
+    "ancho": 800,
+    "alto": 1000,
+    "variantes": [
+     [
+      160,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000101-r3j__160.jpg"
+     ],
+     [
+      320,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000101-r3j__320.jpg"
+     ],
+     [
+      480,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/_v/1790000000101-r3j__p1j-800x1000.jpg__480.webp"
+     ],
+     [
+      640,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000101-r3j__640.jpg"
+     ]
+    ]
+   }
+  },
+  {
+   "id": "r3-product-images",
+   "descripcion": "Foto de Tiendanube en product-images de la empresa: copias desde _v",
+   "url": "https://ejemplo.supabase.co/storage/v1/object/public/product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tiendanube/55/foto-tn.jpg",
+   "espera": {
+    "ancho": 1024,
+    "alto": 1024,
+    "color": "aabbcc",
+    "variantes": [
+     [
+      160,
+      "https://ejemplo.supabase.co/storage/v1/object/public/product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tiendanube/55/_v/foto-tn.jpg__160.webp"
+     ],
+     [
+      320,
+      "https://ejemplo.supabase.co/storage/v1/object/public/product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tiendanube/55/_v/foto-tn.jpg__320.webp"
+     ],
+     [
+      480,
+      "https://ejemplo.supabase.co/storage/v1/object/public/product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tiendanube/55/_v/foto-tn.jpg__480.webp"
+     ],
+     [
+      640,
+      "https://ejemplo.supabase.co/storage/v1/object/public/product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tiendanube/55/_v/foto-tn.jpg__640.webp"
+     ],
+     [
+      960,
+      "https://ejemplo.supabase.co/storage/v1/object/public/product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/tiendanube/55/_v/foto-tn.jpg__960.webp"
+     ]
+    ]
+   },
+   "esperaRevision2": {
+    "variantes": []
+   }
+  },
+  {
+   "id": "r3-product-images-otra-empresa",
+   "descripcion": "Foto de product-images de B vista desde A: original",
+   "url": "https://ejemplo.supabase.co/storage/v1/object/public/product-images/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/tiendanube/55/ajena.jpg",
+   "espera": {
+    "variantes": []
+   },
+   "esperaRevision2": {
+    "variantes": []
+   }
+  },
+  {
+   "id": "r3-product-images-copia",
+   "descripcion": "Ruta con un tramo _ en product-images: nunca es foto con copias",
+   "url": "https://ejemplo.supabase.co/storage/v1/object/public/product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/_v/no-es-foto.jpg",
+   "espera": {
+    "variantes": []
+   },
+   "esperaRevision2": {
+    "variantes": []
+   }
+  },
+  {
+   "id": "r3-marca-sin-indice",
+   "descripcion": "Foto p1 sin entrada en el índice: igual que la revisión 2 (la marca)",
+   "url": "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000102-solo__p1w-900x1200.webp",
+   "espera": {
+    "ancho": 900,
+    "alto": 1200,
+    "variantes": [
+     [
+      160,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000102-solo__160.webp"
+     ],
+     [
+      320,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000102-solo__320.webp"
+     ],
+     [
+      640,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000102-solo__640.webp"
+     ]
+    ]
+   },
+   "esperaRevision2": {
+    "ancho": 900,
+    "alto": 1200,
+    "variantes": [
+     [
+      160,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000102-solo__160.webp"
+     ],
+     [
+      320,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000102-solo__320.webp"
+     ],
+     [
+      640,
+      "https://ejemplo.supabase.co/storage/v1/object/public/logos/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/product-images/1790000000102-solo__640.webp"
+     ]
+    ]
+   }
+  }
+ ],
+ "cambianEnRevision3": {
+  "otro-bucket": {
+   "ancho": 900,
+   "alto": 1200,
+   "variantes": [
+    [
+     160,
+     "https://ejemplo.supabase.co/storage/v1/object/public/product-images/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/_v/1787000000010-otro-bucket.jpg__160.webp"
+    ]
+   ]
+  }
+ }
+}
