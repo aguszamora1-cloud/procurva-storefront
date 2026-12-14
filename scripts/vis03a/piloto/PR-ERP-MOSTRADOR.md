@@ -10,7 +10,7 @@
   - hoy ningún componente de la interfaz importa `templateCatalog.ts` ni `templateGallery.ts` (solo los usan las pruebas), así que el diseñador no la muestra;
   - aun cuando se conecte la galería, una piloto solo es elegible con `es_piloto` del servidor (`canSelectTemplate`, RG-11).
   - La activación del piloto es un SQL aparte.
-- Incluye el merge de main 5df69dad (8b65ddc2).
+- Incluye los merges de main 5df69dad (8b65ddc2) y 192b5bdd (17dd6f1a), los dos sin conflictos.
 
 ## Protecciones
 
