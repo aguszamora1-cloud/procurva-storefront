@@ -32,7 +32,8 @@ El resto de la diferencia en el build minificado es solo el renombre de variable
 
 - Actualizadas con OK de Agus: C3.1, C15 EN-1/PV-3, C16 RG-3/RG-7/RG-13 (+ sus mutantes), template-app caché v25, store-templates referencia inválida, C11, C3.4, C17.
 - Las excepciones nuevas son exactas: un bloque o una línea literal, en un archivo nombrado. 13 sondas de borde (abrir el hueco de al lado) quedan atrapadas.
-- **No incluido, pendiente de OK separado:** huellas heredadas de main (template-fin0, installments-explicit) y la parte H9 de template-fin0. Ver `scripts/vis03a/piloto/huellas/`.
+- Huellas heredadas de main y del H9 aplicadas con OK de Agus (template-fin0 grupos A y B + H9, installments-explicit, shipping-promise-explicit). Evidencia y revisión del grupo B en `scripts/vis03a/piloto/huellas/`.
+- **C8 (classic-bundle)**: la línea base necesita regrabarse (quedó desde main 3de43db y el H9 cambia `index`); pendiente de OK separado.
 
 ## Pruebas
 

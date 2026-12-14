@@ -200,3 +200,17 @@ C3.1 (lista cerrada con los 4 imports del montaje + carga diferida obligatoria +
 - Con el interruptor encendido, Classic descarga más archivos chicos (por ejemplo productLayoutPlan, storeFacts y listFilters en la ficha). Ya pasa en main encendido por TemplateApp; la rama suma el reparto de la ficha (+1,4 KB gz, un pedido más).
 - **Huellas heredadas**: propuesta separada en `huellas/` (05 template-fin0 main, 06 installments, 07 shipping-promise opcional, 08 parte H9 de la rama). Sin aplicar.
 - **Textos de los PR**: `PR-TIENDA-MOSTRADOR.md` y `PR-ERP-MOSTRADOR.md`.
+
+## 13. Huellas aplicadas y bloqueo de C8 (14/12, LOCAL, sin push)
+
+- Huellas aplicadas (c225ec4): template-fin0 grupo A (21) + grupo B (17, revisado, controles-grupo-b 10/10) + parche 08 (H9), installments (06) y shipping-promise (07). Las tres en verde. Detalle en `huellas/VIS03-HUELLAS-HEREDADAS-PROPUESTA.md` §6.
+- Batería completa de la tienda en verde, salvo:
+  - `test:atelier2-identidad`: es un comparador de navegador que necesita `--par`, no una falla.
+  - `test:cache`: e2e con servidor, no corrido.
+  - turnstile: 33/33 con PW_DEPS.
+- Mutantes 386/386. ERP: 42/42, 23/23, typecheck y build OK.
+- **C8 (`check:classic-bundle`) en ROJO: bloquea la publicación (decisión de Agus: no publicar todavía).**
+  - La línea base `classic-bundle.base.json` sigue grabada desde main **3de43db**: no se regrabó al integrar main 9d480f9 (434768b).
+  - Con una línea base de 9d480f9 grabada en un clon descartable (`huellas/c8-base-9d480f9-evidencia.json`), la rama da 73 archivos distintos con el interruptor apagado. Todos vienen de `index`: el +24 B del H9 (templateRef + caché v25) cambia su hash, y con él el de cada chunk que lo importa.
+  - Con nombres normalizados, la única diferencia es `index` (§12).
+  - Para ponerlo en verde hay que regrabar la línea base, que es una referencia protegida y necesita OK aparte. El mecanismo del script, sin cambiarlo: `VIS03A_BASE=<commit de la rama> node scripts/vis03a/classic-bundle.mjs --escribir` (solo graba si src, index.html, public, vite.config y lock son idénticos a ese commit).
