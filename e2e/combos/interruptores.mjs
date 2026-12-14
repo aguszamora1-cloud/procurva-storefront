@@ -368,6 +368,9 @@ try {
     check(`${tag} y ese pedido es idéntico al del código de main`, JSON.stringify(r.cuerpo) === JSON.stringify(ref.cuerpo), `total ${r.pedidos[0]?.p_order?.total}`);
     check(`${tag} sin errores de página`, r.errores.length === 0, r.errores.join(' | ').slice(0, 200));
   }
+} catch (e) {
+  // Sin esto, un error a mitad de camino terminaba en «N/N OK» con salida 0 (cerrar() sale con el resultado).
+  check('el arnés corre todos los casos sin errores', false, String(e?.stack ?? e).slice(0, 600));
 } finally {
   await cerrar(browser);
 }

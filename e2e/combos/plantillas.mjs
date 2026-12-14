@@ -227,7 +227,7 @@ try {
       await page.waitForTimeout(400);
       // Precio original (remera estampada + short Rojo L, sin combo), final y ahorro real.
       const total = await texto(page.locator('[data-combo-total]:visible'));
-      check(`${tag} G total del combo con precio original y ahorro`, /\$\s?33\.300\s?\$\s?30\.000\s?Ahorrás \$\s?3\.300/i.test(total), total);
+      check(`${tag} G total del combo con precio original y ahorro`, /\$\s?33\.300\s?\$\s?30\.000\s?Con transferencia o efectivo\s?Ahorrás \$\s?3\.300/i.test(total), total);
       await revisar('G combo elegido');
       await page.screenshot({ path: shot('9-combo-elegido'), fullPage: true });
       await page.getByRole('button', { name: 'Sumar el combo al carrito' }).click();
@@ -278,6 +278,9 @@ try {
       await ctx.close();
     }
   }
+} catch (e) {
+  // Sin esto, un error a mitad de camino terminaba en «N/N OK» con salida 0 (cerrar() sale con el resultado).
+  check('el arnés corre todos los casos sin errores', false, String(e?.stack ?? e).slice(0, 600));
 } finally {
   await cerrar(browser, OUT);
 }
