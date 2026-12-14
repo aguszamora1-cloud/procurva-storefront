@@ -1,0 +1,115 @@
+--- a/scripts/vis03a/c11-extracciones.test.mjs
++++ b/scripts/vis03a/c11-extracciones.test.mjs
+@@ -11,7 +11,7 @@
+  */
+ import { test } from 'node:test';
+ import assert from 'node:assert/strict';
+-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
++import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+ import { tmpdir } from 'node:os';
+ import { dirname, resolve } from 'node:path';
+ import { pathToFileURL } from 'node:url';
+@@ -240,7 +240,14 @@
+   // Si lib/ cambia, la comparación de arriba ya no aísla la extracción. Además: en A.3
+   // ninguna regla de precio, promo, cupón ni carrito puede cambiar.
+   const LIB = ['src/lib/contrast.ts', 'src/lib/theme.ts', 'src/lib/cart.ts', 'src/lib/cartAmounts.ts', 'src/lib/promotions.ts', 'src/lib/types.ts', 'src/lib/utils.ts', 'src/lib/tierPurchase.ts', 'src/lib/coupons.ts', 'src/hooks/useTierPurchase.ts', 'src/hooks/useCartPromos.ts', 'src/hooks/useCartCoupon.ts', 'src/context/CartContext.tsx', 'src/context/PromotionsContext.tsx'];
+-  assert.equal(git(['diff', '--name-only', BASE, '--', ...LIB]).trim(), '');
++  // VIS-03 · H9 (propuesta, pendiente de OK de Agus): types.ts suma SOLO el campo opcional
++  // `templateRef` de StoreConfig (la referencia del catálogo nuevo). Ninguna regla cambia:
++  // el resto de la lista sigue idéntico a la base y types.ts, sin ese bloque exacto, también.
++  assert.equal(git(['diff', '--name-only', BASE, '--', ...LIB.filter((f) => f !== 'src/lib/types.ts')]).trim(), '');
++  const H9_TYPES = '  /**\n   * H9: la referencia guardada {id, version} tal cual, validada sólo en su forma,\n   * para el catálogo nuevo de plantillas (templates/registry). `template` sigue\n   * siendo sólo de las v1 y no cambia. Puede faltar en una entrada de caché\n   * anterior: leer con guarda.\n   */\n  templateRef?: StoreTemplateRef | null;\n';
++  const types = readFileSync(resolve(repoRoot, 'src/lib/types.ts'), 'utf8').replace(/\r\n/g, '\n');
++  assert.equal(types.split(H9_TYPES).length, 2, 'types.ts: el bloque de templateRef, exactamente una vez');
++  assert.equal(types.replace(H9_TYPES, ''), gitShow(BASE, 'src/lib/types.ts'), 'types.ts cambió además de templateRef');
+ });
+ 
+ // ── A.4 · Compra desde la ficha (core/pdp/buy.ts + shared/useBuy.ts) ─────────────
+--- a/scripts/vis03a/c3-aislamiento.test.mjs
++++ b/scripts/vis03a/c3-aislamiento.test.mjs
+@@ -83,7 +83,12 @@
+     if (neutral.has(own) || f === 'src/templates/TemplateApp.tsx') continue;
+     for (const spec of importsOf(read(f))) {
+       const m = spec.match(/^\.\.\/([^/]+)\//) || spec.match(/^@\/templates\/([^/]+)\//);
+-      if (m && !neutral.has(m[1]) && m[1] !== own && !/^TemplateApp/.test(m[1])) bad.push(`${f} → ${spec}`);
++      // VIS-03 · H9 (propuesta, pendiente de OK de Agus): la tabla de recetas de la tienda baja
++      // cada receta publicada con import() diferido (C16 RG-7/RG-13 exigen que sea el único import
++      // de una plantilla y que no haya estáticos). Única excepción: ese archivo y '../<kit>/recipe'.
++      const recipeLoader = f === 'src/templates/registry/recipes.ts' && /^\.\.\/[a-z0-9]+\/recipe$/.test(spec)
++        && read(f).includes(`() => import('${spec}')`);
++      if (m && !neutral.has(m[1]) && m[1] !== own && !/^TemplateApp/.test(m[1]) && !recipeLoader) bad.push(`${f} → ${spec}`);
+     }
+     if (f.startsWith('src/templates/recipes/')) {
+       for (const spec of importsOf(read(f))) if (/recipes\/(?!.*\/definition$)/.test(spec) && !spec.startsWith('./')) bad.push(`${f} → ${spec}`);
+--- a/scripts/vis03a/c17-mostrador.test.mjs
++++ b/scripts/vis03a/c17-mostrador.test.mjs
+@@ -233,7 +233,12 @@
+     if (!dir.isDirectory() || dir.name === 'mostrador') continue;
+     for (const f of readdirSync(resolve(repoRoot, 'src/templates', dir.name))) {
+       if (!/\.(tsx?|css)$/.test(f)) continue;
+-      assert.doesNotMatch(read(`src/templates/${dir.name}/${f}`), /mostrador\/|['"`.\s]ms-[a-z]/, `${dir.name}/${f} no usa Mostrador`);
++      // VIS-03 · H9 (propuesta, pendiente de OK de Agus): la tabla de recetas nombra la carpeta de
++      // Mostrador sólo en su cargador diferido (una línea exacta); nada más fuera del kit la usa.
++      const LOADER = "  mostrador: () => import('../mostrador/recipe').then((m) => m.mostradorRecipe),\n";
++      let src = read(`src/templates/${dir.name}/${f}`).replace(/\r\n/g, '\n');
++      if (`${dir.name}/${f}` === 'registry/recipes.ts') { assert.equal(src.split(LOADER).length, 2, 'el cargador de Mostrador, una vez'); src = src.replace(LOADER, ''); }
++      assert.doesNotMatch(src, /mostrador\/|['"`.\s]ms-[a-z]/, `${dir.name}/${f} no usa Mostrador`);
+     }
+   }
+ });
+@@ -260,29 +265,29 @@
+   assert.match(mobile, /\.ms-ft__c li a, \.ms-crumbs a \{ min-width: 44px; \}/, 'enlaces del pie y migas');
+   assert.match(mobile, /\.ms a\[href\*="wa\.me"\], [^{]*\.ms button:has\(> \.lucide-tag\), \.ms button\.underline-offset-4 \{ display: inline-flex; align-items: center; min-height: 44px; \}/, 'controles compartidos dentro de Mostrador');
+ });
+-
+-test('C17 · preparación piloto · el aviso de privacidad manda sobre el popup del newsletter', { skip: kitFiles.length === 0 && 'todavía sin plantilla' }, () => {
+-  // Con la red lenta el aviso llegaba después del popup (z 45 contra 1100) y quedaba debajo: mientras el aviso
+-  // esté en pantalla el popup no se ve ni recibe clics. Sólo Mostrador: el popup y el aviso son los de Classic.
+-  const chrome = stripComments(kitSrc('Chrome.tsx'));
+-  assert.match(chrome, /<div className="ms-nlpop">\s*<TemplateNewsletterPopup ink=\{ink\} \/>\s*<\/div>/, 'Chrome: el popup va dentro de .ms-nlpop');
+-  assert.equal(chrome.split('<TemplateNewsletterPopup').length - 1, 1, 'un solo popup');
+-  const css = stripComments(kitSrc('mostrador.css'));
+-  assert.match(css, /\.ms-nlpop \{ display: contents; \}/, 'sin caja propia');
+-  assert.match(css, /html:has\(section\[data-pc-aviso-privacidad\]\) \.ms-nlpop \{ display: none; \}/, 'oculto mientras el aviso está en pantalla');
+-});
+-
+-test('C17 · preparación piloto · preguntas frecuentes en dos columnas y pie móvil con políticas largas', { skip: kitFiles.length === 0 && 'todavía sin plantilla' }, () => {
+-  const css = stripComments(kitSrc('mostrador.css'));
+-  const desk = css.slice(0, css.indexOf('@media (max-width: 760px)'));
+-  const mobile = css.slice(css.indexOf('@media (max-width: 760px)'));
+-  assert.match(desk, /\.ms \.tpl-store section:has\(button\[aria-controls\^='faq-'\]\) > div \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 2fr\);/, 'FAQ: 1fr 2fr en escritorio');
+-  assert.match(desk, /\.ms \.tpl-store section:has\(button\[aria-controls\^='faq-'\]\) h2 \{ font-size: 28px; font-weight: 600; [^}]*text-transform: none; text-align: left;/, 'FAQ: título de la maqueta');
+-  assert.match(desk, /\.ms \.tpl-store button\[aria-controls\^='faq-'\] \{ min-height: 56px;/, 'FAQ: filas de 56 px');
+-  assert.match(mobile, /\.ms \.tpl-store section:has\(button\[aria-controls\^='faq-'\]\) > div \{ grid-template-columns: minmax\(0, 1fr\);/, 'FAQ: una columna en el celular');
+-  const chrome = stripComments(kitSrc('Chrome.tsx'));
+-  assert.match(chrome, /className="ms-ft__c" data-long=\{p\.text\.length > LONG_POLICY \|\| undefined\}/, 'pie: marca las políticas largas');
+-  assert.match(mobile, /\.ms-ft__c\[data-long\] \{ grid-column: 1 \/ -1; \}/, 'pie: ancho completo en el celular');
+-  assert.match(mobile, /\.ms-ft__g \{ grid-auto-flow: row dense; \}/, 'pie: sin huecos');
+-  assert.doesNotMatch(desk, /\.ms-ft__c\[data-long\]/, 'pie: el escritorio no cambia');
+-});
++
++test('C17 · preparación piloto · el aviso de privacidad manda sobre el popup del newsletter', { skip: kitFiles.length === 0 && 'todavía sin plantilla' }, () => {
++  // Con la red lenta el aviso llegaba después del popup (z 45 contra 1100) y quedaba debajo: mientras el aviso
++  // esté en pantalla el popup no se ve ni recibe clics. Sólo Mostrador: el popup y el aviso son los de Classic.
++  const chrome = stripComments(kitSrc('Chrome.tsx'));
++  assert.match(chrome, /<div className="ms-nlpop">\s*<TemplateNewsletterPopup ink=\{ink\} \/>\s*<\/div>/, 'Chrome: el popup va dentro de .ms-nlpop');
++  assert.equal(chrome.split('<TemplateNewsletterPopup').length - 1, 1, 'un solo popup');
++  const css = stripComments(kitSrc('mostrador.css'));
++  assert.match(css, /\.ms-nlpop \{ display: contents; \}/, 'sin caja propia');
++  assert.match(css, /html:has\(section\[data-pc-aviso-privacidad\]\) \.ms-nlpop \{ display: none; \}/, 'oculto mientras el aviso está en pantalla');
++});
++
++test('C17 · preparación piloto · preguntas frecuentes en dos columnas y pie móvil con políticas largas', { skip: kitFiles.length === 0 && 'todavía sin plantilla' }, () => {
++  const css = stripComments(kitSrc('mostrador.css'));
++  const desk = css.slice(0, css.indexOf('@media (max-width: 760px)'));
++  const mobile = css.slice(css.indexOf('@media (max-width: 760px)'));
++  assert.match(desk, /\.ms \.tpl-store section:has\(button\[aria-controls\^='faq-'\]\) > div \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 2fr\);/, 'FAQ: 1fr 2fr en escritorio');
++  assert.match(desk, /\.ms \.tpl-store section:has\(button\[aria-controls\^='faq-'\]\) h2 \{ font-size: 28px; font-weight: 600; [^}]*text-transform: none; text-align: left;/, 'FAQ: título de la maqueta');
++  assert.match(desk, /\.ms \.tpl-store button\[aria-controls\^='faq-'\] \{ min-height: 56px;/, 'FAQ: filas de 56 px');
++  assert.match(mobile, /\.ms \.tpl-store section:has\(button\[aria-controls\^='faq-'\]\) > div \{ grid-template-columns: minmax\(0, 1fr\);/, 'FAQ: una columna en el celular');
++  const chrome = stripComments(kitSrc('Chrome.tsx'));
++  assert.match(chrome, /className="ms-ft__c" data-long=\{p\.text\.length > LONG_POLICY \|\| undefined\}/, 'pie: marca las políticas largas');
++  assert.match(mobile, /\.ms-ft__c\[data-long\] \{ grid-column: 1 \/ -1; \}/, 'pie: ancho completo en el celular');
++  assert.match(mobile, /\.ms-ft__g \{ grid-auto-flow: row dense; \}/, 'pie: sin huecos');
++  assert.doesNotMatch(desk, /\.ms-ft__c\[data-long\]/, 'pie: el escritorio no cambia');
++});

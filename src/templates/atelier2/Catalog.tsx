@@ -1,12 +1,14 @@
 /**
  * Atelier 2 · A3: catálogo (todos los productos, categoría y búsqueda).
  *
- * Datos y filtros: useCatalog, sin cambios. Los mismos parámetros de URL que
+ * Datos y filtros: useCatalogView (reglas en core/catalog/view, las mismas que
+ * useCatalog de las v1). Los mismos parámetros de URL que
  * Atelier 1 y Classic (`?q=`, `?talle=`, `?orden=`, `/categoria/:name`), así que
  * los enlaces existentes siguen funcionando. Sólo los filtros que useCatalog
  * ofrece (talle y orden): ni precio ni color.
  *
- * «Mostrar más»: se dibujan las tarjetas de a tandas (PAGE). Las que no se
+ * «Mostrar más» (usePaged, reglas en core/catalog/paged): se dibujan las
+ * tarjetas de a tandas de 24. Las que no se
  * dibujan no existen en la página, así que tampoco se descargan sus fotos. La
  * lista, el orden y los filtros son los de useCatalog: la tanda sólo corta lo
  * que se ve. Al cambiar categoría, búsqueda, talle u orden se vuelve a la
@@ -16,47 +18,46 @@
  * de la pestaña cuántas tandas había y la posición; al volver con «atrás» (POP)
  * se restauran una vez y se borran. Clave propia de Atelier 2 (`a2-catalogo:`),
  * no afecta a otras plantillas ni a Classic.
+ *
+ * A.9: error de la lectura con «Reintentar» (core/states/page vía usePageState, el
+ * error va antes que el vacío), `?categoria=` de Classic, orden A-Z y «Ver todo» de
+ * cada sección de la portada (`?seccion=`, useCatalogSection: el mismo conjunto que
+ * la portada, con su orden como implícito).
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { useCallback, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigationType } from 'react-router-dom';
 import { ChevronDown, SlidersHorizontal, X } from 'lucide-react';
 import { useStore } from '@/context/StoreProvider';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { Seo } from '@/components/Seo';
-import { SORT_LABELS, categoryHref, useCatalog, type SortKey } from '../shared/commerce';
+import { SORT_LABELS, categoryHref } from '../shared/commerce';
+import { useCatalogView } from '../shared/useCatalogView';
+import { useCatalogSection } from '../shared/useCatalogSection';
+import { usePageState } from '../shared/usePageState';
+import type { CatalogSort } from '../core/catalog/view';
+import { useCatalogFilters } from '../shared/useCatalogFilters';
+import { usePaged } from '../shared/usePaged';
+import { pagedViewKey } from '../core/catalog/paged';
 import { useOverlay } from '../shared/ui';
+import { Atelier2Categories } from './Categories';
 import { Atelier2Card, Atelier2CardSkeleton } from './Card';
+import { atelier2Options } from './options';
+import { Atelier2FilterChips, Atelier2FilterSections } from './Filters';
 
-const PAGE = 24;
 const RESTORE_PREFIX = 'a2-catalogo:';
 
-interface Saved {
-  shown: number;
-  y: number;
-}
+/** Títulos de las secciones de la portada: los del comercio o los de Atelier 2 (Home.tsx). */
+const SECTION_TITLES = { featured: 'Destacados', new_arrivals: 'Recién llegados', offers: 'Ofertas' } as const;
 
-function readSaved(key: string): Saved | null {
-  try {
-    const raw = sessionStorage.getItem(RESTORE_PREFIX + key);
-    if (!raw) return null;
-    const v = JSON.parse(raw) as Partial<Saved>;
-    return typeof v.shown === 'number' && typeof v.y === 'number' ? { shown: v.shown, y: v.y } : null;
-  } catch {
-    return null;
-  }
-}
+/** Nombre de cada orden en el selector (los cuatro de siempre, A-Z como en Classic y el de la sección). */
+const SORT_NAMES: Record<CatalogSort, string> = { ...SORT_LABELS, az: 'Alfabético (A-Z)', seccion: 'Orden de la sección' };
 
-function writeSaved(key: string, v: Saved | null) {
-  try {
-    if (v) sessionStorage.setItem(RESTORE_PREFIX + key, JSON.stringify(v));
-    else sessionStorage.removeItem(RESTORE_PREFIX + key);
-  } catch {
-    /* sin sessionStorage: no se restaura, nada más */
-  }
-}
-
-function SizeSheet({ open, close, sizes, size, setSize, count }: { open: boolean; close: () => void; sizes: string[]; size: string | null; setSize: (s: string | null) => void; count: number }) {
+/**
+ * Hoja «Filtrar». Con los filtros de A.5b prendidos recibe sus secciones (`extra`) y
+ * «Quitar filtros» (`clear`; null = no hay nada elegido). Sin ellos es la de siempre.
+ */
+function SizeSheet({ open, close, sizes, size, setSize, count, extra, clear }: { open: boolean; close: () => void; sizes: string[]; size: string | null; setSize: (s: string | null) => void; count: number; extra?: ReactNode; clear?: (() => void) | null }) {
   const ref = useRef<HTMLElement>(null);
   useOverlay(open, close, ref);
   if (!open) return null;
@@ -71,6 +72,7 @@ function SizeSheet({ open, close, sizes, size, setSize, count }: { open: boolean
           </button>
         </div>
         <div className="a2-sheet__b">
+          {sizes.length > 1 && (
           <fieldset className="a2-flt__g">
             <legend>Talle</legend>
             <div className="a2-opts">
@@ -81,9 +83,17 @@ function SizeSheet({ open, close, sizes, size, setSize, count }: { open: boolean
               ))}
             </div>
           </fieldset>
+          )}
+          {extra}
         </div>
         <div className="a2-sheet__f">
-          {size && (
+          {clear !== undefined ? (
+            clear && (
+              <button type="button" className="a2-btn a2-btn--line" onClick={clear}>
+                Quitar filtros
+              </button>
+            )
+          ) : size && (
             <button type="button" className="a2-btn a2-btn--line" onClick={() => setSize(null)}>
               Quitar talle
             </button>
@@ -97,45 +107,45 @@ function SizeSheet({ open, close, sizes, size, setSize, count }: { open: boolean
   );
 }
 
+/** `/categorias` es el índice de categorías (A.9); el resto de las rutas del catálogo, el listado. */
 export function Atelier2Catalog() {
+  const { pathname } = useLocation();
+  return pathname === '/categorias' ? <Atelier2Categories /> : <CatalogList />;
+}
+
+function CatalogList() {
   const config = useStore();
-  const view = useCatalog();
+  const section = useCatalogSection();
+  const view = useCatalogView(section);
   const { pathname, search } = useLocation();
   const navType = useNavigationType();
   const [filters, setFilters] = useState(false);
   const closeFilters = useCallback(() => setFilters(false), []);
+  // A.5b: filtros de color, marca, segmento y precio (apagados salvo en la receta DEV; ver options.ts).
+  const flt = useCatalogFilters(view, atelier2Options.filters, filters);
+  const count = flt ? flt.count : view.count;
   useFirstPaintGate('tpl-catalog', view.isLoading);
 
   // La tanda depende de la vista: otra categoría, búsqueda, talle u orden empieza de cero.
-  const viewKey = `${pathname}?${search}`;
-  const [paging, setPaging] = useState<{ key: string; shown: number }>(() => {
-    const saved = navType === 'POP' ? readSaved(viewKey) : null;
-    return { key: viewKey, shown: saved ? Math.max(PAGE, saved.shown) : PAGE };
+  const { visible, shown, total, more, remember } = usePaged(flt ? flt.products : view.products, {
+    prefix: RESTORE_PREFIX,
+    viewKey: pagedViewKey(pathname, search),
+    navType,
+    isLoading: view.isLoading,
   });
-  const shown = paging.key === viewKey ? paging.shown : PAGE;
-  const total = view.products.length;
-  const visible = useMemo(() => view.products.slice(0, shown), [view.products, shown]);
 
-  // Volver con «atrás»: una sola vez, cuando ya están los productos.
-  const restored = useRef(false);
-  useEffect(() => {
-    if (restored.current || view.isLoading) return;
-    restored.current = true;
-    const saved = navType === 'POP' ? readSaved(viewKey) : null;
-    writeSaved(viewKey, null);
-    if (saved) requestAnimationFrame(() => window.scrollTo({ top: saved.y, left: 0, behavior: 'auto' }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view.isLoading]);
-
-  // Al abrir una ficha desde la grilla, se recuerda dónde estaba.
-  const remember = (e: MouseEvent) => {
-    if ((e.target as HTMLElement).closest('a')) writeSaved(viewKey, { shown, y: window.scrollY });
-  };
-
-  const more = () => setPaging({ key: viewKey, shown: shown + PAGE });
-
-  const title = view.query ? `Resultados para «${view.query}»` : view.category ?? 'Todos los productos';
-  const filtersOn = view.sizes.length > 1;
+  // Un error de la lectura nunca se muestra como «no hay productos» (core/states/page).
+  const page = usePageState({ isLoading: view.isLoading, error: view.error, reload: view.reload }, { count: total });
+  const sectionTitle = view.section ? config.sectionHeadings[view.section]?.title?.trim() || SECTION_TITLES[view.section] : null;
+  // A.10: con varios `?categoria=`, el título nombra las que existen en la tienda (los nombres son
+  // del comercio; un valor de la URL que no es una categoría filtra como en Classic, pero no se nombra).
+  const cats = view.selectedCategories;
+  const known = cats.length > 1 ? cats.filter((c) => view.categories.some((x) => x.name === c)) : cats;
+  const catsTitle = known.length > 1 ? `${known.slice(0, -1).join(', ')} y ${known[known.length - 1]}` : known.length === 1 ? known[0] : view.category;
+  const title = view.query ? `Resultados para «${view.query}»` : catsTitle ?? sectionTitle ?? 'Todos los productos';
+  const filtersOn = view.sizes.length > 1 || !!flt?.offered;
+  // Con filtros: valores elegidos más el talle.
+  const nActive = flt ? flt.active + (view.size ? 1 : 0) : 0;
 
   return (
     <div className="a2-cat">
@@ -150,11 +160,11 @@ export function Atelier2Catalog() {
         <nav className="a2-crumbs" aria-label="Ruta">
           <Link to="/">Inicio</Link>
           <span aria-hidden="true">/</span>
-          {view.category ? (
+          {catsTitle || sectionTitle ? (
             <>
               <Link to="/productos">Productos</Link>
               <span aria-hidden="true">/</span>
-              <span aria-current="page">{view.category}</span>
+              <span aria-current="page">{catsTitle ?? sectionTitle}</span>
             </>
           ) : (
             <span aria-current="page">Productos</span>
@@ -162,31 +172,36 @@ export function Atelier2Catalog() {
         </nav>
         <h1>{title}</h1>
         <p className="a2-muted" aria-live="polite">
-          {view.isLoading ? ' ' : `${view.count} ${view.count === 1 ? 'producto' : 'productos'}`}
+          {view.isLoading || page.status === 'error' ? ' ' : `${count} ${count === 1 ? 'producto' : 'productos'}`}
         </p>
+        {view.section && (
+          <Link to="/productos" className="a2-chip a2-cat__sec">
+            Ver todo el catálogo
+          </Link>
+        )}
       </section>
 
       {!view.query && view.categories.length > 1 && (
         <nav className="a2-wrap a2-catchips" aria-label="Categorías">
-          <Link to="/productos" className="a2-chip" aria-current={!view.category ? 'page' : undefined}>
+          <Link to="/productos" className="a2-chip" aria-current={!cats.length ? 'page' : undefined}>
             Todo
           </Link>
           {view.categories.map((c) => (
-            <Link key={c.name} to={categoryHref(c.name)} className="a2-chip" aria-current={view.category === c.name ? 'page' : undefined}>
+            <Link key={c.name} to={categoryHref(c.name)} className="a2-chip" aria-current={cats.includes(c.name) ? 'page' : undefined}>
               {c.name}
             </Link>
           ))}
         </nav>
       )}
 
-      {(view.isLoading || total > 0 || view.size) && (
+      {page.status !== 'error' && (view.isLoading || total > 0 || view.size || nActive > 0) && (
       <div className="a2-tools">
         <div className="a2-wrap a2-tools__in">
           {filtersOn && (
             <button type="button" className="a2-tools__f" onClick={() => setFilters(true)}>
               <SlidersHorizontal aria-hidden="true" />
               Filtrar
-              {view.size && <b aria-label="1 filtro activo">1</b>}
+              {flt ? nActive > 0 && <b aria-label={`${nActive} ${nActive === 1 ? 'filtro activo' : 'filtros activos'}`}>{nActive}</b> : view.size && <b aria-label="1 filtro activo">1</b>}
             </button>
           )}
           <div className="a2-tools__a">
@@ -196,13 +211,19 @@ export function Atelier2Catalog() {
                 <X aria-hidden="true" />
               </button>
             )}
+            {flt && <Atelier2FilterChips flt={flt} />}
+            {flt && nActive > 1 && (
+              <button type="button" className="a2-chip" onClick={flt.clear}>
+                Limpiar filtros
+              </button>
+            )}
           </div>
           <label className="a2-tools__s">
             <span className="a2-sr">Ordenar</span>
-            <select value={view.sort} onChange={(e) => view.setSort(e.target.value as SortKey)}>
-              {(Object.keys(SORT_LABELS) as SortKey[]).map((k) => (
+            <select value={view.sort} onChange={(e) => view.setSort(e.target.value as CatalogSort)}>
+              {view.sorts.map((k) => (
                 <option key={k} value={k}>
-                  {SORT_LABELS[k]}
+                  {SORT_NAMES[k]}
                 </option>
               ))}
             </select>
@@ -213,12 +234,23 @@ export function Atelier2Catalog() {
       )}
 
       <section className="a2-wrap a2-cat__b" aria-label="Productos">
-        {view.isLoading ? (
+        {page.status === 'loading' ? (
           <Atelier2CardSkeleton n={8} />
+        ) : page.status === 'error' ? (
+          <div className="a2-empty a2-err" role="alert">
+            <p>No pudimos cargar los productos.</p>
+            <button type="button" className="a2-btn" onClick={page.retry}>
+              Reintentar
+            </button>
+          </div>
         ) : total === 0 ? (
           <div className="a2-empty">
-            <p>{view.query ? `No encontramos productos para «${view.query}».` : view.size ? `No hay productos en talle ${view.size} en esta selección.` : 'Todavía no hay productos en esta selección.'}</p>
-            {view.size ? (
+            <p>{flt && flt.active > 0 ? 'No hay productos con estos filtros.' : view.query ? `No encontramos productos para «${view.query}».` : view.size ? `No hay productos en talle ${view.size} en esta selección.` : 'Todavía no hay productos en esta selección.'}</p>
+            {flt && flt.active > 0 ? (
+              <button type="button" className="a2-btn a2-btn--line" onClick={flt.clear}>
+                Quitar filtros
+              </button>
+            ) : view.size ? (
               <button type="button" className="a2-btn a2-btn--line" onClick={() => view.setSize(null)}>
                 Quitar el filtro de talle
               </button>
@@ -246,7 +278,17 @@ export function Atelier2Catalog() {
         )}
       </section>
 
-      {filtersOn && <SizeSheet open={filters} close={closeFilters} sizes={view.sizes} size={view.size} setSize={view.setSize} count={view.count} />}
+      {filtersOn && (
+        <SizeSheet
+          open={filters}
+          close={closeFilters}
+          sizes={view.sizes}
+          size={view.size}
+          setSize={view.setSize}
+          count={count}
+          {...(flt ? { extra: <Atelier2FilterSections flt={flt} />, clear: nActive > 0 ? flt.clear : null } : {})}
+        />
+      )}
     </div>
   );
 }

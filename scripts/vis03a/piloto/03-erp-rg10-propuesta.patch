@@ -1,0 +1,32 @@
+diff --git a/scripts/template-gallery-mutantes.mjs b/scripts/template-gallery-mutantes.mjs
+index e84e58e3..ba12baf4 100644
+--- a/scripts/template-gallery-mutantes.mjs
++++ b/scripts/template-gallery-mutantes.mjs
+@@ -31,7 +31,7 @@ const MUTANTS = [
+   ['RG-11 · una retirada se puede elegir (catálogo)', CATALOG, (s) => s.replace("if (entry.status === 'piloto') return viewer.esPiloto === true;", "if (entry.status === 'piloto') return viewer.esPiloto === true;\n  if (entry.status === 'retirada') return true;"), 'falla'],
+   ['RG-11 · cualquier empresa elige una piloto (catálogo)', CATALOG, (s) => s.replace("if (entry.status === 'piloto') return viewer.esPiloto === true;", "if (entry.status === 'piloto') return true;"), 'falla'],
+   ['RG-11 · cambia una tarjeta de hoy', SELECTOR, (s) => s.replace("name: 'Distrito',", "name: 'Distrito 2',"), 'pasa'],
+-  ['RG-10 · se registra una plantilla en el espejo', CATALOG, (s) => s.replace('export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [];', "export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [{ id: 'prueba', version: 1, status: 'disponible', stores: ['retail'], capabilities: [], sections: { exclusive: [], optional: [], shared: [] }, identity: { name: 'P', description: 'P', family: 'P', thumb: { paper: '#ffffff', ink: '#111111', accent: '#111111', line: '#dddddd', face: 'sans', dark: false } }, recipe: 'prueba' }];"), 'falla'],
++  ['RG-10 · se registra una plantilla en el espejo', CATALOG, (s) => s.replace('export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [', "export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [{ id: 'prueba', version: 1, status: 'disponible', stores: ['retail'], capabilities: [], sections: { exclusive: [], optional: [], shared: [] }, identity: { name: 'P', description: 'P', family: 'P', thumb: { paper: '#ffffff', ink: '#111111', accent: '#111111', line: '#dddddd', face: 'sans', dark: false } }, recipe: 'prueba' },"), 'falla'],
+   ['RG-10 · el espejo importa algo', CATALOG, (s) => `import { TEMPLATE_CARDS } from './templateSelector';\nexport const tc = TEMPLATE_CARDS;\n${s}`, 'falla'],
+   ['capacidades · falta el nombre de una capacidad', GALLERY, (s) => s.replace("  reels: 'los reels',\n", '').replace("  reels: 'los reels',\r\n", ''), 'falla'],
+   ['capacidades · un motivo apunta a una capacidad inventada', GALLERY, (s) => s.replace("outfits_activos: 'outfits',", "outfits_activos: 'looks' as TemplateCapability,"), 'falla'],
+diff --git a/scripts/template-gallery.test.mjs b/scripts/template-gallery.test.mjs
+index 7216108f..baa912ff 100644
+--- a/scripts/template-gallery.test.mjs
++++ b/scripts/template-gallery.test.mjs
+@@ -75,10 +75,12 @@ const estado = (patch = {}) => S.parseTemplateStatus({ ...RAW, ...patch });
+ const ids = (cards) => cards.map((c) => (c.id === null ? 'classic' : `${c.id}@${c.version}`));
+ 
+ // ── RG-10 ─────────────────────────────────────────────────────────────────────
+-test('RG-10 · el espejo no importa nada, es TypeScript borrable y está vacío', () => {
++// VIS-03 · H9 (pendiente de OK de Agus): la primera publicada es mostrador@1, en piloto y
++// sólo minorista. Nada más (gemela de C16 RG-3 de la tienda).
++test('RG-10 · el espejo no importa nada, es TypeScript borrable y sólo tiene mostrador@1 (piloto)', () => {
+   const src = sinComentarios(rd(`${DIR}/templateCatalog.ts`));
+   assert.doesNotMatch(src, /\bimport\b|\brequire\s*\(|\benum\b|\bnamespace\b|\bdeclare\b|import\.meta|process\.env/);
+-  assert.deepEqual([...C.TEMPLATE_CATALOG], [], 'A.8: no hay plantillas nuevas publicadas');
++  assert.deepEqual(C.TEMPLATE_CATALOG.map((e) => `${e.id}@${e.version}:${e.status}:${e.stores.join("+")}`), ['mostrador@1:piloto:retail'], 'H9: sólo Mostrador, en piloto');
+   assert.deepEqual(C.catalogErrors(C.TEMPLATE_CATALOG), []);
+   assert.deepEqual([...C.TEMPLATE_STATUSES], ['piloto', 'disponible', 'retirada']);
+   assert.deepEqual(C.catalogEntryErrors(SYN), []);

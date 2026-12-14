@@ -231,7 +231,10 @@ test('vista previa del diseñador: guarda sólo enmarcada, detrás del interrupt
 });
 
 // v24 = primeras plantillas publicadas (T6). v25 (feat/contado-online, 14/12/2026)
-// suma onlineCashPriceMode; cualquier versión posterior a v24 conserva lo de T6.
-test('caché de config v25 (posterior a v24 de las plantillas)', () => {
-  assert.match(code('src/context/StoreProvider.tsx'), /procurva_store_config_v25:/);
+// suma onlineCashPriceMode. VIS-03 · H9 (14/12/2026, con OK de Agus): v26, porque la
+// config suma `templateRef` (una entrada vieja de la caché no la trae y montaría
+// Classic hasta revalidar). Cualquier versión posterior conserva lo de T6.
+test('caché de config v26 (posterior a v25 de contado online y v24 de las plantillas)', () => {
+  assert.match(code('src/context/StoreProvider.tsx'), /procurva_store_config_v26:/);
+  assert.doesNotMatch(code('src/context/StoreProvider.tsx'), /procurva_store_config_v2[45]:/);
 });

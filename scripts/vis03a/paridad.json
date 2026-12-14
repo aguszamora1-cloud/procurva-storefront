@@ -1,0 +1,1240 @@
+{
+  "_comment": "VIS-03.A · Matriz de paridad obligatoria (03/12/2026). Categorías: O obligatoria (toda receta la cubre con el núcleo), C capacidad (la receta puede declararla no soportada; entonces no se puede aplicar a una tienda que la use), L libre (decisión de diseño, siempre con datos del comercio), X prohibida. 'classic' = evidencia de que Classic la tiene (se verifica). 'atelier2' = estado ACTUAL declarado de Atelier 2 (cumple | parcial | falta | dato-listo | a-proposito | capacidad-no) y, cuando se puede, un detector estático que lo confirma: si el código cambia y el manifiesto no, scripts/vis03a/c2-paridad.test.mjs falla. Ámbitos: kit = src/templates/atelier2; kit+shared = kit + lo que importa de src/templates; host = src/templates/TemplateApp.tsx. 'dato-listo' (A.7a, D-A7-4) = el dato existe en el núcleo o en shared y es igual al de Classic, pero el kit todavía no lo pinta: sigue contando como pendiente. Lleva 'dato' (archivo y patrón que prueban que el dato está) y conserva su detector, que sigue exigiendo que el kit no lo muestre. A.7b (host de recetas): el ámbito 'recipe-host' mira src/templates/host/RecipeApp.tsx, el montaje con el que Atelier 2 iguala a Classic en privacidad, Clarity, banner de vista previa y primer pintado; 'host' sigue siendo TemplateApp.",
+  "version": 1,
+  "items": [
+    {
+      "id": "P1.rutas",
+      "area": "rutas",
+      "nombre": "Rutas de Classic: inicio, productos, categoría, ficha, carrito, página propia, promo, checkout y resultados, reseña, 404",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "path=\"/checkout/pending\""
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "path=\"/resena/:token\"",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P1.categorias-indice",
+      "area": "rutas",
+      "nombre": "Página índice de /categorias",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "CategoriesIndex"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: el host lleva /categorias al catálogo del kit (RecipeApp, sin cambios) y el catálogo de Atelier 2 pinta su índice (Categories.tsx): categorías del comercio en su orden, foto propia o del primer producto, volanta y título de la sección, error con «Reintentar»",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Catalog.tsx",
+          "patron": "pathname === '/categorias' \\? <Atelier2Categories",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P2.error-reintento",
+      "area": "estados",
+      "nombre": "Error de catálogo/categoría con «Reintentar»",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductList.tsx",
+        "patron": "onRetry=\\{reload\\}"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: catálogo e índice de categorías con «No pudimos cargar…» y «Reintentar» (usePageState del núcleo); la ficha ya lo tenía (A.7a)",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Catalog.tsx",
+          "patron": "onClick=\\{page\\.retry\\}[\\s\\S]{0,40}Reintentar",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P2.vacio-404",
+      "area": "estados",
+      "nombre": "Vacío, 404 y producto inexistente",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "RouteNotFound"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "No encontramos esta página",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P2.primer-pintado",
+      "area": "estados",
+      "nombre": "Retener el primer pintado hasta que las secciones estén (RouteGate)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "<RouteGate>"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.7b: el host de recetas retiene el contenido de la ruta (RouteGate) porque la receta de Atelier 2 declara «retenido»: su portada, su listado y su ficha ya anotan sus bloques (useFirstPaintGate). C15 PP-1 exige que la declaración coincida con lo que hacen las páginas. Por TemplateApp (vista previa vieja) sigue sin retención",
+        "deteccion": {
+          "ambito": "recipe-host",
+          "patron": "<RouteGate>",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P2.preview-banner",
+      "area": "estados",
+      "nombre": "Banner de vista previa del onboarding (PreviewBanner)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Layout.tsx",
+        "patron": "<PreviewBanner"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.7b: lo monta el host de recetas (el componente de Classic, sin copia). Por TemplateApp no aparece",
+        "deteccion": {
+          "ambito": "recipe-host",
+          "patron": "<PreviewBanner />",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P3.privacidad",
+      "area": "privacidad",
+      "nombre": "Aviso de privacidad + «Preferencias de privacidad» en el pie, juntos con Clarity (o Clarity apagado)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "<AvisoPrivacidad"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.7b: por el host de recetas van juntos Clarity, el aviso de Classic y «Preferencias de privacidad» en el pie de Atelier 2. Por TemplateApp Clarity sigue apagado de forma coherente (privacidad.test.mjs)",
+        "deteccion": {
+          "ambito": "recipe-host",
+          "patron": "<AvisoPrivacidad />",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P4.analitica",
+      "area": "analitica",
+      "nombre": "Píxel + CAPI + embudo propio montados una vez por el montaje",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "<StorefrontAnalytics"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "con la vista previa de desarrollo no se monta (a propósito)",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "<StorefrontAnalytics",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P4.clarity",
+      "area": "analitica",
+      "nombre": "Clarity cuando la tienda lo tiene habilitado",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/App.tsx",
+        "patron": "<ClarityLoader"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.7b: el host de recetas monta ClarityLoader; quién carga lo decide lib/clarity, igual que en Classic. El host de recetas es sólo de desarrollo y Clarity sigue apagado en producción",
+        "deteccion": {
+          "ambito": "recipe-host",
+          "patron": "<ClarityLoader />",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P5.precio-linea",
+      "area": "precio",
+      "nombre": "La línea del carrito sale de buildSingleCartItem / useTierPurchase (mismo camino que Classic)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "buildSingleCartItem\\("
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "lo verifica c4-precio.test.mjs",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "\\baddItem\\s*\\(",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P6.explicitos",
+      "area": "precio",
+      "nombre": "Cuotas y promesa de envío sólo si son explícitas del comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/lib/storeConfig.ts",
+        "patron": "installmentsExplicit"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "installmentsExplicit[\\s\\S]*shippingPromiseTitleExplicit|shippingPromiseTitleExplicit[\\s\\S]*installmentsExplicit",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P7.buscador",
+      "area": "encabezado",
+      "nombre": "Buscador",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/SearchPanel.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "useSearchSubmit",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P7.carrito-contador",
+      "area": "encabezado",
+      "nombre": "Carrito con contador",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/HeaderControls.tsx",
+        "patron": "itemCount|count"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "itemCount",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P7.seguimiento",
+      "area": "encabezado",
+      "nombre": "Seguimiento de pedido (TrackingForm)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/navEntries.ts",
+        "patron": "kind: 'tracking'"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: encabezado (desplegable) y menú del celular con el TrackingForm de Classic",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "<TrackingForm",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P7.menu-promociones",
+      "area": "encabezado",
+      "nombre": "Menú: Promociones",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/navEntries.ts",
+        "patron": "'promociones'"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: desplegable de promociones en el encabezado, el menú del celular y el pie",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "kind === 'promos'",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P7.menu-newtab",
+      "area": "encabezado",
+      "nombre": "Menú: respetar «abrir en pestaña nueva» del comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/header/navEntries.ts",
+        "patron": "newTab"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: los enlaces externos usan externalLinkProps del núcleo (newTab del comercio)",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "externalLinkProps",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P8.barras-popup",
+      "area": "encabezado",
+      "nombre": "Franja promo + cuenta regresiva, barra de anuncios y popup de newsletter",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Layout.tsx",
+        "patron": "AnnouncementBar"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "TemplateTopBars[\\s\\S]*TemplateNewsletterPopup",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P9.orden-secciones",
+      "area": "portada",
+      "nombre": "sections_order, visibilidad y las 16 secciones propias",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "customSectionNode|orderHomeKeys"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "useStoreHomeExtras",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P9.producto-destacado",
+      "area": "portada",
+      "nombre": "Sección propia «Producto destacado»: compra desde el inicio (uno o varios, con carrusel)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/home/customSectionNode.tsx",
+        "patron": "CustomFeaturedProductSection"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "H0.2/A.8: llegó con main (PR #50 a #55). En las plantillas la pinta el componente de Classic, por shared/StoreContent → customSectionNode, igual que las demás secciones propias. H0.3 (12/12): recorrido completo verificado en navegador con scripts/vis03a/producto-destacado.mjs, en dos tiendas, escritorio y celular, Classic contra el montaje por registro: sección una vez, mismo texto, enlaces y foto, carrusel, «Comprar» lleva a la ficha (visible), color, talle, misma línea de carrito y mismos eventos del píxel (ViewContent, AddToCart), sin desborde y contraste suficiente. Queda un aviso que también tiene Classic: los puntos del carrusel miden menos de 44 px en celular (es su componente)",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "customSectionNode[(]",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P9.max-items",
+      "area": "portada",
+      "nombre": "Cantidad por sección (section_max_items)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "maxItems=\\{config\\.sectionMaxItems\\}"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: la cantidad del comercio en tarjetas por color (homeSectionCards, corte de Classic); recién llegados en grilla mantiene la composición de 5 o 3 dentro de esa cantidad",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Home.tsx",
+          "patron": "config\\.sectionMaxItems",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P9.ver-todo-seccion",
+      "area": "portada",
+      "nombre": "«Ver todo» de cada sección con ?seccion=",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "sectionListPath\\("
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: «Ver todo» lleva a /productos?seccion=, que el catálogo lista con el mismo conjunto de la sección (useCatalogSection)",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Home.tsx",
+          "patron": "homeSectionLink\\(",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P9.modo-carrusel",
+      "area": "portada",
+      "nombre": "Modo de visualización grilla/carrusel por sección",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "sectionDisplayModes"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: grilla o carrusel por sección (Rail.tsx: desplazamiento con encaje y botones, sin avance automático)",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Home.tsx",
+          "patron": "config\\.sectionDisplayModes",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P9.titulos-completos",
+      "area": "portada",
+      "nombre": "Etiqueta, título y subtítulo de sección (section_titles)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/home/ProductsSection.tsx",
+        "patron": "subtitle"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: volanta y título del comercio (homeHeading)",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Home.tsx",
+          "patron": "heading\\.label",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P9.trust-badges",
+      "area": "portada",
+      "nombre": "Insignias de confianza",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "TrustBadges|trust_badges"
+      },
+      "atelier2": {
+        "estado": "a-proposito",
+        "nota": "ocultas por decisión de Agus (26/11)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "hideTrustBadges",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P10.categorias-layout",
+      "area": "portada",
+      "nombre": "Categorías: grilla, franjas o editorial según el comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/home/CategoriesSection.tsx",
+        "patron": "CategoriesFeatureSection|layout"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "grilla = índice propio (ignora columnas)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "categoriesFeature",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P11.busqueda",
+      "area": "catalogo",
+      "nombre": "Búsqueda ?q",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductList.tsx",
+        "patron": "get\\('q'\\)"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "get\\('q'\\)",
+          "espera": true
+        },
+        "nota": "A.10: la de Classic (pages/ProductList): sin tildes ni mayúsculas, en nombre, SKU, marca y descripción (core/catalog/view · catalogBase; C12 compara contra Classic)"
+      }
+    },
+    {
+      "id": "P11.param-categoria",
+      "area": "catalogo",
+      "nombre": "Filtro por ?categoria=",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/lib/listFilters.ts",
+        "patron": "cats: 'categoria'"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.10: como Classic: ?categoria= se puede repetir (O entre categorías), cada valor se resuelve con resolveFilterValues de Classic (keepUnknown) contra las categorías de la tienda y se combina con talle, búsqueda y orden; el orden es el del listado (destacados de Classic). La ruta /categoria/X y ?cat siguen mandando (una categoría). C12 compara categorías y productos contra Classic",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "getAll\\('categoria'\\)",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P11.filtro-talle",
+      "area": "catalogo",
+      "nombre": "Filtro por talle",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductFilters.tsx",
+        "patron": "talle|size"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "get\\('talle'\\)",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P11.filtro-color",
+      "area": "catalogo",
+      "nombre": "Filtro por color",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductFilters.tsx",
+        "patron": "color"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.5b: núcleo core/catalog/filters.ts, hoja atelier2/Filters.tsx (24 colores + «Ver todos» con búsqueda, conteos); apagado por defecto: sólo con la opción `filters` del kit (atelier2/options.ts, receta DEV)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "toggle\\('colors'",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P11.filtro-precio",
+      "area": "catalogo",
+      "nombre": "Filtro por precio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductFilters.tsx",
+        "patron": "precio|price"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.5b: rango que se aplica al confirmar (PriceForm en atelier2/Filters.tsx); precio de la lista, el mismo del orden. A.10: en la URL ?precio_min= y ?precio_max= como Classic (priceParam de lib/listFilters, decimales, cada extremo por su lado, se aplica aunque la vista no ofrezca el filtro); los enlaces con ?precio=min-max se siguen leyendo y al cambiar se pasan a los nuevos. Sigue apagado por defecto: sólo con la opción `filters` del kit (atelier2/options.ts, receta DEV)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "<PriceForm",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P11.orden-az",
+      "area": "catalogo",
+      "nombre": "Orden: las 5 opciones de Classic (incluye A-Z)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductList.tsx",
+        "patron": "'az'"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: A-Z y, dentro de una sección, «Orden de la sección» (core/catalog/view · catalogSorts). Mismo orden que Classic: A-Z por el nombre del producto (los colores de una tarjeta por color, en el orden de sus variantes) y agotadas al fondo después de ordenar, en todos los órdenes (C12; en el navegador, A-Z, menor y mayor precio iguales a Classic en Rosario y desdeabajo). Hasta A.9 la base de Atelier 2 ordenaba las tarjetas ya armadas y mezclaba agotadas y colores. A.10: el orden implícito del listado (/productos) es el «destacados» de Classic (fijados del comercio, is_featured, más nuevos) y «nuevos» es el de Classic (fijados de nuevos ingresos, is_new_arrival, más nuevos), con los fijados de useFeaturedSections; en /categoria/X el implícito es el de la consulta, como la página de categoría de Classic (C12)",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "'az'",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P11.paginacion",
+      "area": "catalogo",
+      "nombre": "Paginación con restauración al volver",
+      "cat": "L",
+      "classic": {
+        "archivo": "src/pages/ProductList.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "extra de Atelier 2 («Mostrar más» de a 24); desde A.5a la restauración vive en shared/usePaged.ts",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "sessionStorage",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P12.filtro-marca-segmento",
+      "area": "catalogo",
+      "nombre": "Filtros de marca y segmento",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/components/ProductFilters.tsx",
+        "patron": "brand|marca"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.5b: marca varias y segmento una (atelier2/Filters.tsx); apagado por defecto: sólo con la opción `filters` del kit (atelier2/options.ts, receta DEV)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "facets\\.brands|facets\\.segments",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P13.precio-tarjeta",
+      "area": "tarjeta",
+      "nombre": "Precio contado/tarjeta, énfasis y tachado",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductCard.tsx",
+        "patron": "PriceStack|PriceHierarchy"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "PriceView",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P13.etiquetas-comercio",
+      "area": "tarjeta",
+      "nombre": "Etiquetas configurables del comercio (badges)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductCard.tsx",
+        "patron": "CardBadge"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: la etiqueta de mayor prioridad del comercio (texto, colores, ícono y esquina de useProductBadges) con estilo propio; «Agotado» la reemplaza",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Card.tsx",
+          "patron": "useProductBadges\\(",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P14.colores-hermanos",
+      "area": "tarjeta",
+      "nombre": "Colores hermanos en la tarjeta",
+      "cat": "L",
+      "classic": {
+        "archivo": "src/components/ProductCard.tsx",
+        "patron": "siblingColors"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: con showVariantColors y tarjeta por color, hasta 5 colores y «+N», como Classic",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Card.tsx",
+          "patron": "sibling_colors",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P14.rating",
+      "area": "tarjeta",
+      "nombre": "Calificación en la tarjeta (RatingLine)",
+      "cat": "L",
+      "classic": {
+        "archivo": "src/components/ProductCard.tsx",
+        "patron": "RatingLine"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: en la tarjeta (sin reseñas no se ve) y en la ficha",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Card.tsx",
+          "patron": "<RatingLine",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.plan-ficha",
+      "area": "ficha",
+      "nombre": "Orden de la ficha del editor (productLayoutPlan)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "productLayoutPlan"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "planRightColumn[\\s\\S]*planBelowProduct|planBelowProduct[\\s\\S]*planRightColumn",
+          "espera": true
+        },
+        "nota": "H6: el plan pasó a shared/usePdpView.tsx (planRightColumn) y core/pdp/below.ts (planBelowProduct), que usa Atelier 2."
+      }
+    },
+    {
+      "id": "P15.escalones",
+      "area": "ficha",
+      "nombre": "Elegí cómo comprar (escalones, promo por cantidad y combos) y filas por unidad",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "<PurchaseOptions"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "<TierPicker[^>]*purchase=\\{purchase\\}[\\s\\S]*<TierUnits",
+          "espera": true
+        },
+        "nota": "Main #62 (14/12): Classic pasó de QuantityTierSelector a PurchaseOptions; las plantillas pasan purchase a TierPicker."
+      }
+    },
+    {
+      "id": "P15.cupon-ficha",
+      "area": "ficha",
+      "nombre": "Cupón en la ficha",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "CouponPdpLine"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "CouponPdpLine",
+          "espera": true
+        },
+        "nota": "Main #62 (14/12): CouponPdpChip pasó a CouponPdpLine (con unidades y totales de la opción elegida)."
+      }
+    },
+    {
+      "id": "P15.calculadora",
+      "area": "ficha",
+      "nombre": "Calculadora de envío",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ShippingCalculator"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ShippingCalculator",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.guia-talles",
+      "area": "ficha",
+      "nombre": "Guía de talles (SizeFinder)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "SizeFinder"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "SizeFinder",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.complementarios",
+      "area": "ficha",
+      "nombre": "Complementarios",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ComplementaryBlock"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ComplementaryBlock",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.slots",
+      "area": "ficha",
+      "nombre": "Secciones propias de la ficha (slots)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ProductDetailCustomSlot"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ProductDetailCustomSlot",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.json-ld",
+      "area": "ficha",
+      "nombre": "SEO y JSON-LD del producto",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ProductJsonLd"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ProductJsonLd",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.resenas",
+      "area": "ficha",
+      "nombre": "Reseñas del producto",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ProductReviews"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "sólo verificadas (más estricto que Classic)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "TemplatePdpReviews",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.comprar-ahora",
+      "area": "ficha",
+      "nombre": "Comprar ahora",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "/checkout"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "Comprar ahora",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P15.barra-fija-movil",
+      "area": "ficha",
+      "nombre": "Barra de compra fija en el celular",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "md:hidden"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "IntersectionObserver",
+          "espera": true
+        },
+        "nota": "H6: el observador pasó a shared/usePdpView.tsx (useOffscreen), que usa Atelier 2."
+      }
+    },
+    {
+      "id": "P16.lightbox",
+      "area": "ficha",
+      "nombre": "Ver fotos a pantalla completa con zoom (lightbox)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ProductGallery.tsx",
+        "patron": "ImageLightbox"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: tocar una foto de la galería abre el visor de Classic; al cerrarlo la galería queda en la foto vista",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Product.tsx",
+          "patron": "<ImageLightbox",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P17.probador",
+      "area": "ficha",
+      "nombre": "Probador virtual",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "VirtualTryOn"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "VirtualTryOn",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P17.reels",
+      "area": "ficha",
+      "nombre": "Reels en la ficha",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/ProductDetail.tsx",
+        "patron": "ProductReels"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "ProductReels",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P18.outfits",
+      "area": "outfits",
+      "nombre": "Outfits (portada, menú, bloque de la ficha)",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "OutfitsSection|outfits"
+      },
+      "atelier2": {
+        "estado": "capacidad-no",
+        "nota": "el montaje no pinta plantillas con outfits activos (lib/templateApp); el bloque de la ficha está, pero no se ve",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "OutfitsSection",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "P19.mayorista",
+      "area": "mayorista",
+      "nombre": "Mayorista: ficha, tarjeta con tabla y mínimo en el carrito",
+      "cat": "C",
+      "classic": {
+        "archivo": "src/pages/Cart.tsx",
+        "patron": "minimum|minimo|mínimo"
+      },
+      "atelier2": {
+        "estado": "capacidad-no",
+        "nota": "la ficha mayorista es la de Classic; el montaje no pinta plantillas en mayorista",
+        "deteccion": {
+          "ambito": "host",
+          "patron": "isWholesale",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P20.carrito-base",
+      "area": "carrito",
+      "nombre": "Carrito lateral + página, cantidades y eliminar",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/CartDrawer.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "useCartView",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P20.envio-gratis",
+      "area": "carrito",
+      "nombre": "Progreso de envío gratis",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/CartDrawer.tsx",
+        "patron": "FreeShippingProgress"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "FreeShippingProgress",
+          "espera": true
+        },
+        "nota": "H6: el componente de Classic se monta desde shared/ClassicExtras.tsx (TemplateCartTools), que usa Atelier 2."
+      }
+    },
+    {
+      "id": "P20.cupon-carrito",
+      "area": "carrito",
+      "nombre": "Cargar cupón en el carrito",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/CartDrawer.tsx",
+        "patron": "CouponCartBox"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit+shared",
+          "patron": "CouponCartBox",
+          "espera": true
+        },
+        "nota": "H6: el componente de Classic se monta desde shared/ClassicExtras.tsx (TemplateCartTools), que usa Atelier 2."
+      }
+    },
+    {
+      "id": "P20.vaciar",
+      "area": "carrito",
+      "nombre": "Vaciar carrito",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Cart.tsx",
+        "patron": "Vaciar carrito"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: en la página /carrito, bajo las líneas, como «Vaciar carrito» de Classic (useCartView.clear)",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Cart.tsx",
+          "patron": "Vaciar bolsa",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P21.pie-politicas-redes",
+      "area": "pie",
+      "nombre": "Pie: políticas, contacto y redes",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Footer.tsx",
+        "patron": "PolicyDialog"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "footer\\.policies\\.map[\\s\\S]*footer\\.contact\\.map",
+          "espera": true
+        },
+        "nota": "A.9: políticas, contacto y redes del pie por useFooter (core/chrome/footer: los mismos datos que el pie de Classic, C14)"
+      }
+    },
+    {
+      "id": "P21.medios-de-pago",
+      "area": "pie",
+      "nombre": "Pie: medios de pago reales del comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Footer.tsx",
+        "patron": "useStorePayments"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: fila de medios de pago del pie, sólo los que el comercio tiene configurados",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "footer\\.payments",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P21.footer-text",
+      "area": "pie",
+      "nombre": "Pie: texto propio del comercio (footerText)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Footer.tsx",
+        "patron": "footerText"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: texto propio del comercio en el pie",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "footer\\.text",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P21.powered-by",
+      "area": "pie",
+      "nombre": "Pie: «Powered by» según el comercio",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/Footer.tsx",
+        "patron": "showPoweredBy"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.9: «Powered by» en la línea legal, si el comercio lo deja encendido",
+        "deteccion": {
+          "ambito": "kit",
+          "archivo": "src/templates/atelier2/Chrome.tsx",
+          "patron": "footer\\.poweredBy",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P23.editor-bloques-propios",
+      "area": "editor",
+      "nombre": "Bloques propios seleccionables en el diseñador (data-pc-section)",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/pages/Home.tsx",
+        "patron": "PreviewSection"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "A.6b: cada bloque propio de la portada pasa por NativeBlock → PreviewSection (mismo mecanismo que las secciones extra); fuera del diseñador no hay marca",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "PreviewSection|data-pc-section|NativeBlock",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "P24.a11y",
+      "area": "accesibilidad",
+      "nombre": "AA de contraste, 44 px en celular y foco visible",
+      "cat": "O",
+      "classic": {
+        "archivo": "src/components/ContrastScope.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "scripts/template-atelier2.test.mjs (611 paletas, 44 px)",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "min-height: 44px|min-width: 44px",
+          "espera": true
+        }
+      }
+    },
+    {
+      "id": "X1.carrito-directo",
+      "area": "prohibido",
+      "nombre": "useCart(, updateQty/removeItem directos o importar CartContext",
+      "cat": "X",
+      "classic": {
+        "archivo": "src/context/CartContext.tsx",
+        "patron": "export"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "cumple = no lo hace",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "\\buseCart\\s*\\(|@/context/CartContext",
+          "espera": false
+        }
+      }
+    },
+    {
+      "id": "X3.escrituras",
+      "area": "prohibido",
+      "nombre": "Escribir datos o leer tablas que Classic no lee",
+      "cat": "X",
+      "classic": {
+        "archivo": "src/lib/supabase.ts",
+        "patron": "createClient"
+      },
+      "atelier2": {
+        "estado": "cumple",
+        "nota": "cumple = no lo hace",
+        "deteccion": {
+          "ambito": "kit",
+          "patron": "@/lib/supabase|\\.insert\\(|\\.upsert\\(|\\.rpc\\(",
+          "espera": false
+        }
+      }
+    }
+  ]
+}

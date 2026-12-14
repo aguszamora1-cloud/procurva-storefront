@@ -1,0 +1,281 @@
+diff --git a/scripts/template-catalog.lock.json b/scripts/template-catalog.lock.json
+index dfe7688..41e83a1 100644
+--- a/scripts/template-catalog.lock.json
++++ b/scripts/template-catalog.lock.json
+@@ -1,4 +1,6 @@
+ {
+-  "_comment": "Huella (sha256 del JSON canónico: id, versión, tipos de tienda, capacidades, secciones y receta) de cada versión PUBLICADA de src/templates/registry/catalog.ts. Una entrada no se cambia ni se borra nunca: para modificar una plantilla se agrega una versión nueva. El estado y la tarjeta (identity) quedan fuera de la huella. Lo verifica scripts/vis03a/c16-registro.test.mjs. Vacío en A.8: no hay plantillas nuevas publicadas.",
+-  "versions": {}
++  "_comment": "Huella (sha256 del JSON canónico: id, versión, tipos de tienda, capacidades, secciones y receta) de cada versión PUBLICADA de src/templates/registry/catalog.ts. Una entrada no se cambia ni se borra nunca: para modificar una plantilla se agrega una versión nueva. El estado y la tarjeta (identity) quedan fuera de la huella. Lo verifica scripts/vis03a/c16-registro.test.mjs. H9: mostrador@1 (piloto).",
++  "versions": {
++    "mostrador@1": "38a679b1a69a9caac2929c3c649c3a2e138d374ba61a27f7638507e120790f11"
++  }
+ }
+diff --git a/src/App.tsx b/src/App.tsx
+index e30e4d2..9fe82f1 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -53,6 +53,15 @@ const TemplateApp = import.meta.env.DEV || TEMPLATE_APPS_ENABLED
+   ? lazy(() => import('@/templates/TemplateApp').then((m) => ({ default: m.TemplateApp })))
+   : null;
+ 
++/**
++ * VIS-03 · H9: plantillas del catálogo nuevo (Mostrador). Mismo interruptor del
++ * build que las v1: sin él, el import diferido desaparece del bundle. El chunk
++ * baja sólo en una tienda cuya referencia no es de las v1 (ver StoreSurface).
++ */
++const RecipeStoreApp = TEMPLATE_APPS_ENABLED
++  ? lazy(() => import('@/templates/RecipeStoreApp').then((m) => ({ default: m.RecipeStoreApp })))
++  : null;
++
+ /**
+  * T6: plantilla completa activada (o en vista previa autorizada desde el
+  * diseñador), sólo con el build habilitado. Todas las condiciones en
+@@ -79,6 +88,14 @@ function StoreSurface() {
+         <TemplateApp id={kit} />
+       </Suspense>
+     );
++  // H9: una referencia que no es de las v1 (`template` null) puede ser del catálogo nuevo.
++  // RecipeStoreApp decide con el registro y, ante cualquier duda, pinta Classic.
++  if (RecipeStoreApp && !config.template && config.templateRef)
++    return (
++      <Suspense fallback={<LoadingScreen />}>
++        <RecipeStoreApp templateRef={config.templateRef} fallback={<StoreRoutes />} />
++      </Suspense>
++    );
+   return <StoreRoutes />;
+ }
+ 
+diff --git a/src/context/StoreProvider.tsx b/src/context/StoreProvider.tsx
+index 30c20e3..e84662c 100644
+--- a/src/context/StoreProvider.tsx
++++ b/src/context/StoreProvider.tsx
+@@ -123,7 +123,10 @@ const StoreContext = createContext<StoreContextValue | null>(null);
+ // tienda ya tenga una activada: pintaría el primer frame en Classic y saltaría a
+ // la plantilla al resolver el fetch. Para las tiendas sin plantilla, la entrada
+ // nueva pinta igual que la vieja.
+-const cacheKey = (slug: string) => `procurva_store_config_v24:${slug}`;
++// v25 (H9): suma `templateRef` (catálogo nuevo de plantillas, Mostrador). Una
++// entrada v24 no la trae: la tienda piloto pintaría el primer frame en Classic y
++// saltaría a la plantilla al resolver el fetch.
++const cacheKey = (slug: string) => `procurva_store_config_v25:${slug}`;
+ // Flag por sesión: la tienda mayorista protegida ya fue desbloqueada con el código.
+ const unlockKey = (slug: string) => `procurva_wholesale_unlock:${slug}`;
+ 
+diff --git a/src/lib/storeConfig.ts b/src/lib/storeConfig.ts
+index 691ae00..aededdd 100644
+--- a/src/lib/storeConfig.ts
++++ b/src/lib/storeConfig.ts
+@@ -12,7 +12,7 @@ import { CHECKOUT_PAY_METHODS } from './types';
+ import { resolveProductLayoutOrNull } from './productLayout';
+ import { resolveTitleCase, savedTypographyVersion } from './typography';
+ import { TYPOGRAPHY_V2_STAGE } from './typographyRollout';
+-import { resolveTemplateRef } from './storeTemplates';
++import { parseTemplateRef, resolveTemplateRef } from './storeTemplates';
+ import { resolveChristmasSnow } from './christmasSnow';
+ import { resolveCategoriesLayout } from './categoryLayouts';
+ import { resolveQuantityTiersSettings } from '../components/QuantityTierSelector';
+@@ -377,6 +377,10 @@ export function normalizeStoreConfig(resolved: ResolvedStorefront): StoreConfig
+     // otra cosa —clave ausente, basura, id o versión desconocidos— es null, el
+     // aspecto de siempre. No toca ninguna otra clave de la config.
+     template: resolveTemplateRef(s.template),
++    // H9: una referencia que NO es de las v1, validada sólo en su forma, para el
++    // catálogo nuevo (templates/registry). Sin ella la clave ni aparece: Classic y
++    // las v1 normalizan igual que antes. Fuera de ese catálogo, la tienda pinta Classic.
++    ...((ref) => (ref && !resolveTemplateRef(ref) ? { templateRef: ref } : {}))(parseTemplateRef(s.template)),
+ 
+     // Alineación de títulos de secciones: key nueva (section_title_align) con
+     // fallback a la vieja (category_title_align) para no romper configs viejas.
+diff --git a/src/lib/types.ts b/src/lib/types.ts
+index dd86e73..69c4470 100644
+--- a/src/lib/types.ts
++++ b/src/lib/types.ts
+@@ -1170,6 +1170,13 @@ export interface StoreConfig {
+    * Puede faltar en una entrada de caché anterior (v22 sin la clave): leer con guarda.
+    */
+   template: StoreTemplateRef | null;
++  /**
++   * H9: la referencia guardada {id, version} tal cual, validada sólo en su forma,
++   * para el catálogo nuevo de plantillas (templates/registry). `template` sigue
++   * siendo sólo de las v1 y no cambia. Puede faltar en una entrada de caché
++   * anterior: leer con guarda.
++   */
++  templateRef?: StoreTemplateRef | null;
+   // Alineación de los títulos de todas las secciones del home.
+   sectionTitleAlign: 'left' | 'center' | 'right';
+   // Modo de visualización de la sección de categorías del home.
+diff --git a/src/templates/RecipeStoreApp.tsx b/src/templates/RecipeStoreApp.tsx
+new file mode 100644
+index 0000000..79d76f4
+--- /dev/null
++++ b/src/templates/RecipeStoreApp.tsx
+@@ -0,0 +1,102 @@
++import { Component, Suspense, use, useMemo, type ReactNode } from 'react';
++import { useStore, useStoreStatus, useStoreType } from '@/context/StoreProvider';
++import { useTemplateOutfitsProbe } from '@/hooks/useTemplateOutfitsProbe';
++import { useClarityDisponible } from '@/lib/clarity/useDisponible';
++import { LoadingScreen } from '@/components/LoadingScreen';
++import type { StoreTemplateRef } from '@/lib/storeTemplates';
++import { RecipeApp } from './host/RecipeApp';
++import { mayoristaUse, outfitsUse, recipeGate, type StoreUsage } from './registry/gate';
++import { resolveRecipe, type RegisteredRecipe } from './registry/recipes';
++import type { Recipe } from './shared/recipe';
++
++/**
++ * Montaje de producción de las plantillas del catálogo nuevo (VIS-03 · H9).
++ *
++ * App.tsx lo carga en diferido SÓLO cuando el build tiene las plantillas
++ * habilitadas y la tienda guarda una referencia que no es de las v1: una tienda
++ * de Classic no descarga nada de esto. Hace el mismo camino que la entrada de
++ * desarrollo (dev/recipe/RecipeMount), con el catálogo y la tabla de la tienda:
++ *
++ *   1. resolveRecipe: la referencia {id, version} EXACTA tiene que estar en el
++ *      catálogo publicado y tener receta. Si no, Classic.
++ *   2. recipeGate: tipo de tienda y capacidades. Lo que la plantilla no declara
++ *      tiene que estar leído y no usarse; mientras se lee (outfits), pantalla de
++ *      carga; si no se pudo leer, Classic.
++ *   3. Baja la receta (comprueba que ofrece las secciones que declara el
++ *      catálogo) y la monta con RecipeApp, con analítica (no es vista previa).
++ *      Si la receta no baja o no coincide, Classic (RecipeFallback).
++ *
++ * Classic es siempre `fallback`, el mismo árbol que App pinta sin plantilla.
++ */
++export function RecipeStoreApp({ templateRef, fallback }: { templateRef: StoreTemplateRef; fallback: ReactNode }) {
++  const registered = useMemo(() => resolveRecipe(templateRef), [templateRef.id, templateRef.version]);
++  if (!registered) return <>{fallback}</>;
++  return <GatedRecipe registered={registered} fallback={fallback} />;
++}
++
++/** Una bajada por receta y carga de página (`use` necesita la misma promesa en cada render). */
++const loads = new Map<string, Promise<Recipe>>();
++function loadOnce(registered: RegisteredRecipe): Promise<Recipe> {
++  const key = `${registered.entry.id}@${registered.entry.version}`;
++  let p = loads.get(key);
++  if (!p) {
++    p = registered.load();
++    loads.set(key, p);
++  }
++  return p;
++}
++
++function GatedRecipe({ registered, fallback }: { registered: RegisteredRecipe; fallback: ReactNode }) {
++  const config = useStore();
++  const storeType = useStoreType();
++  const { companyId } = useStoreStatus();
++  const entry = registered.entry;
++  const declares = (c: string) => (entry.capabilities as readonly string[]).includes(c);
++  const outfitsInput = { outfitsSection: config.sections.outfits, mostrarOutfit: config.complementaryBlock.mostrarOutfit };
++  // Outfits: se leen sólo si la plantilla no los declara y alguna superficie los mostraría.
++  const needsOutfits = !declares('outfits') && outfitsUse({ ...outfitsInput, outfits: 'sin-leer' }) === 'leyendo';
++  const outfits = useTemplateOutfitsProbe(companyId, needsOutfits);
++  const usage: StoreUsage = {
++    storeType,
++    uses: {
++      mayorista: mayoristaUse(storeType),
++      outfits: needsOutfits ? outfitsUse({ ...outfitsInput, outfits }) : 'no-usa',
++      // Lo que se sabe de la configuración. Lo que no se puede leer acá queda 'sin-verificar' y,
++      // si la plantilla no lo declara, la tienda sigue en Classic.
++      'trust-badges': config.sections.trustBadges ? 'usa' : 'no-usa',
++      reels: config.sections.reels ? 'usa' : 'no-usa',
++      probador: config.sections.probador ? 'usa' : 'no-usa',
++    },
++  };
++  const decision = recipeGate(entry, usage);
++  if (decision.block === 'verificando') return <LoadingScreen />;
++  if (!decision.mount) return <>{fallback}</>;
++  return (
++    <RecipeFallback fallback={fallback}>
++      <Suspense fallback={<LoadingScreen />}>
++        <MountedRecipe promise={loadOnce(registered)} />
++      </Suspense>
++    </RecipeFallback>
++  );
++}
++
++function MountedRecipe({ promise }: { promise: Promise<Recipe> }) {
++  // La misma condición con la que el pie de Classic ofrece «Preferencias de privacidad».
++  const privacyAvailable = useClarityDisponible();
++  const recipe = use(promise);
++  return <RecipeApp recipe={recipe} privacyAvailable={privacyAvailable} />;
++}
++
++/** Si la receta no baja o no coincide con el catálogo: Classic, nunca una pantalla de error. */
++class RecipeFallback extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
++  state = { failed: false };
++  static getDerivedStateFromError() {
++    return { failed: true };
++  }
++  componentDidCatch(error: unknown) {
++    console.error('[plantilla] no se pudo montar; se muestra Classic', error);
++  }
++  render() {
++    return this.state.failed ? this.props.fallback : this.props.children;
++  }
++}
+diff --git a/src/templates/registry/catalog.ts b/src/templates/registry/catalog.ts
+index 076eb7c..7c55f05 100644
+--- a/src/templates/registry/catalog.ts
++++ b/src/templates/registry/catalog.ts
+@@ -35,7 +35,7 @@
+  *   - Sumar una capacidad es un cambio de contrato: primero entra a la matriz de
+  *     paridad (scripts/vis03a/paridad.json, categoría C) con su evidencia.
+  *
+- * A.8 (11/12/2026): el catálogo nace VACÍO. No hay plantillas nuevas publicadas.
++ * A.8 (11/12/2026): el catálogo nace VACÍO. H9: primera publicada, mostrador@1 (piloto).
+  */
+ 
+ /** Versión del formato de este archivo (no de una plantilla). */
+@@ -149,11 +149,34 @@ export interface TemplateCatalogRef {
+ }
+ 
+ /**
+- * Plantillas publicadas. Vacío en A.8.
++ * Plantillas publicadas.
+  * Una plantilla nueva se suma acá, con su huella en el lock y su receta en la
+  * tienda, recién cuando está terminada y autorizada.
++ *
++ * H9 (piloto): Mostrador V2, versión 1, en estado `piloto`. Estar acá no la
++ * aplica a ninguna tienda: la referencia de la tienda la escribe el servidor.
+  */
+-export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [];
++export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [
++  {
++    id: 'mostrador',
++    version: 1,
++    status: 'piloto',
++    stores: ['retail'],
++    capabilities: ['clarity', 'filtro-marca-segmento', 'probador', 'reels'],
++    sections: {
++      exclusive: [],
++      optional: [],
++      shared: ['hero', 'categories', 'featured', 'new_arrivals', 'offers', 'reels', 'stories', 'social_proof', 'newsletter', 'custom'],
++    },
++    identity: {
++      name: 'Mostrador',
++      description: 'Comercial y directa. Fotos sobre celda neutra, precio en efectivo primero y filtros a la vista.',
++      family: 'Comercial',
++      thumb: { paper: '#ffffff', ink: '#141414', accent: '#d10000', line: '#e3e3df', face: 'sans', dark: false },
++    },
++    recipe: 'mostrador',
++  },
++];
+ 
+ const ID_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+ const SECTION_KEY_RE = /^[a-z][a-z0-9_]{1,38}[a-z0-9]$/;
+diff --git a/src/templates/registry/recipes.ts b/src/templates/registry/recipes.ts
+index 41d4465..d4362eb 100644
+--- a/src/templates/registry/recipes.ts
++++ b/src/templates/registry/recipes.ts
+@@ -18,8 +18,10 @@ import { TEMPLATE_CATALOG, findCatalogEntry, type TemplateCatalogEntry, type Tem
+ export type RecipeLoader = () => Promise<Recipe>;
+ export type RecipeLoaders = Readonly<Record<string, RecipeLoader>>;
+ 
+-/** Recetas publicadas. Vacío en A.8. */
+-export const RECIPE_LOADERS: RecipeLoaders = {};
++/** Recetas publicadas (H9: Mostrador). Cada una en su propio archivo, en diferido. */
++export const RECIPE_LOADERS: RecipeLoaders = {
++  mostrador: () => import('../mostrador/recipe').then((m) => m.mostradorRecipe),
++};
+ 
+ export interface RegisteredRecipe {
+   entry: TemplateCatalogEntry;

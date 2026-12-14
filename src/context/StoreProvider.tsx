@@ -129,7 +129,10 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 // v24 no rompe; el bump es para que no PARPADEE: una tienda en 'card' pintaría el
 // primer frame con el precio de contado y su "% OFF", justo lo que el comercio
 // pidió sacar, y recién lo corregiría al resolver el fetch.
-const cacheKey = (slug: string) => `procurva_store_config_v25:${slug}`;
+// v26 (H9): suma `templateRef` (catálogo nuevo de plantillas, Mostrador). Una
+// entrada v25 no la trae: la tienda piloto pintaría el primer frame en Classic y
+// saltaría a la plantilla al resolver el fetch.
+const cacheKey = (slug: string) => `procurva_store_config_v26:${slug}`;
 // Flag por sesión: la tienda mayorista protegida ya fue desbloqueada con el código.
 const unlockKey = (slug: string) => `procurva_wholesale_unlock:${slug}`;
 

@@ -165,7 +165,15 @@ test('referencia inválida o inexistente: misma config que sin plantilla, sin mu
       const config = normalizeStoreConfig(payload);
       assert.equal(JSON.stringify(payload), before, `${name}: normalize mutó el payload`);
       assert.equal(config.template, null, `${name} ${JSON.stringify(bad)}: tenía que dar null`);
-      assert.deepEqual(withoutTemplate(config), golden[name], `${name} ${JSON.stringify(bad)}: cambió la config`);
+      // VIS-03 · H9 (14/12/2026, con OK de Agus): una referencia con forma válida que no es de
+      // las v1 viaja aparte, en `templateRef` (la usa sólo el catálogo nuevo; si no está ahí,
+      // la tienda pinta Classic). Todo lo demás, idéntico a la config sin plantilla; una referencia
+      // mal formada no agrega nada.
+      const shape = parseTemplateRef(bad);
+      const { templateRef, ...rest } = withoutTemplate(config);
+      if (shape) assert.deepEqual(templateRef, shape, `${name} ${JSON.stringify(bad)}: templateRef`);
+      else assert.ok(!('templateRef' in config), `${name} ${JSON.stringify(bad)}: no tenía que agregar templateRef`);
+      assert.deepEqual(rest, golden[name], `${name} ${JSON.stringify(bad)}: cambió la config`);
     }
   }
 });

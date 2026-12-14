@@ -148,11 +148,15 @@ test('3b. un número de cuotas no vuelve «sin interés» nada por sí solo', ()
   assert.equal(M.installmentsOffer({ ...base, mercadopagoEnabled: false, installmentsCount: 6, installmentsExplicit: true }), null);
   assert.deepEqual(M.installmentsOffer({ ...base, installmentsCount: 6, installmentsExplicit: true }), { count: 6, text: '' });
   // El número sólo se anuncia por installmentsOffer (campo «Cuotas sin interés»).
-  // atelier2/facts.ts (installmentsBacked) es un filtro PREVIO: decide si
+  // core/facts/facts.ts (installmentsBacked) es un filtro PREVIO: decide si
   // PriceView pide las cuotas, y PriceView las toma de installmentsLabel, que
   // vuelve a pasar por installmentsOffer (con Mercado Pago).
+  // VIS-03.A.2 (autorizado por Agus el 04/12): installmentsBacked pasó de
+  // atelier2/facts.ts al núcleo de plantillas; atelier2/facts.ts la reexporta.
   const usos = execFileSync('git', ['grep', '-l', 'installmentsCount', '--', 'src'], { cwd: repoRoot, encoding: 'utf8' }).trim().split('\n').sort();
-  assert.deepEqual(usos, ['src/lib/payMethods.ts', 'src/lib/storeConfig.ts', 'src/lib/types.ts', 'src/templates/atelier2/facts.ts']);
+  assert.deepEqual(usos, ['src/lib/payMethods.ts', 'src/lib/storeConfig.ts', 'src/lib/types.ts', 'src/templates/core/facts/facts.ts']);
+  // Atelier 2 sigue usando exactamente esa regla (reexportación, sin copia propia).
+  assert.match(code('src/templates/atelier2/facts.ts'), /export \{[^}]*\binstallmentsBacked\b[^}]*\} from '\.\.\/core\/facts\/facts';/);
   assert.match(code('src/templates/shared/commerce.ts'), /installments: info\.hasCard \? installmentsLabel\(config, info\.cardPrice\) : ''/);
   assert.match(code('src/lib/utils.ts'), /installmentsOffer\(/);
 });

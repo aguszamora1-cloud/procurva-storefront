@@ -11,12 +11,19 @@
  *     igual que en las otras plantillas. El newsletter aparece SÓLO ahí, cuando
  *     está habilitado: no hay uno fijo en el pie.
  *     La barra de insignias (beneficios) no se pinta: ver facts.ts.
- *   - títulos: los que escribió el comercio (useHeading), o uno corto.
+ *   - títulos (A.9): volanta y título que escribió el comercio, ya resueltos por la
+ *     tienda (core/home/plan · homeHeading), o uno corto si lo dejó vacío;
+ *   - cantidad (A.9): la que eligió el comercio (sectionMaxItems), en tarjetas por
+ *     color, con el corte de Classic (homeSectionCards);
+ *   - grilla o carrusel (A.9): como lo eligió el comercio para cada sección
+ *     (sectionDisplayModes); el carrusel es propio (Rail.tsx);
+ *   - «Ver todo» (A.9): el listado con el mismo conjunto de la sección
+ *     (`/productos?seccion=`, homeSectionLink).
  * Datos: productos, fijados y más vendidos (useHomeSections), categorías con su
  * imagen. Sin textos, etiquetas ni promociones inventadas.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { useStore } from '@/context/StoreProvider';
@@ -26,23 +33,29 @@ import { useHomeSections } from '@/hooks/useHomeSections';
 import { useCategories, type CategoryInfo } from '@/hooks/useCategories';
 import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
-import { orderHomeKeys, type FixedHomeKey } from '@/lib/homeOrder';
+import { PreviewSection } from '@/components/PreviewSection';
+import type { FixedHomeKey } from '@/lib/homeOrder';
 import { mainImage } from '@/lib/utils';
 import type { Product } from '@/lib/types';
-import { categoryHref, categoryImage, isSoldOut, useHeading } from '../shared/commerce';
+import { homeDisplay, homeFresh, homeHeading, homeNativeOrder, homeSectionCards, homeSectionLink, type HomeHeading } from '../core/home/plan';
+import { categoryHref, categoryImage, isSoldOut } from '../shared/commerce';
 import { useStoreHomeExtras, type TemplateNatives } from '../shared/StoreContent';
 import { Atelier2Card, Atelier2CardSkeleton } from './Card';
 import { Atelier2Hero } from './Hero';
+import { Atelier2Rail } from './Rail';
 import { useAtelier2Palette } from './palette';
 import { trustBadgesBacked } from './facts';
 
-/** Bloques propios de Atelier 2. Su orden en pantalla sale de sections_order. */
-const NATIVE_KEYS: readonly FixedHomeKey[] = ['hero', 'categories', 'featured', 'new_arrivals', 'offers'];
+/** Recién llegados: con foto y con stock (el corte y el orden, en core/home/plan). */
+const freshUsable = (p: Product) => mainImage(p) && !isSoldOut(p);
 
-function SectionHead({ id, title, to }: { id: string; title: string; to?: string }) {
+function SectionHead({ id, heading, to }: { id: string; heading: HomeHeading; to?: string }) {
   return (
     <div className="a2-sh">
-      <h2 id={id}>{title}</h2>
+      <div className="a2-sh__h">
+        {heading.label && <p className="a2-sh__l">{heading.label}</p>}
+        <h2 id={id}>{heading.title}</h2>
+      </div>
       {to && (
         <Link to={to} className="a2-sh__a">
           Ver todo
@@ -100,33 +113,40 @@ export function Atelier2Home() {
   const config = useStore();
   const { ink, newsletterInk } = useAtelier2Palette();
   const { products, isLoading } = useProducts();
-  const { featured, newArrivals, offers } = useHomeSections(products);
+  const sections = useHomeSections(products);
   const { categories } = useCategories(products);
   useFirstPaintGate('tpl-home', isLoading);
 
   const orderKey = config.sectionsOrder.join('|');
-  const natives: TemplateNatives = useMemo(() => {
-    const ordered = orderHomeKeys(config.sectionsOrder, []).filter((k): k is FixedHomeKey => NATIVE_KEYS.includes(k as FixedHomeKey));
-    return ordered.map((k) => [k]);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderKey]);
+  // Bloques propios en el orden del editor (core/home/plan).
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const natives: TemplateNatives = useMemo(() => homeNativeOrder(config.sectionsOrder).map((k) => [k]), [orderKey]);
   // Insignias de confianza: ocultas en Atelier 2 (facts.ts · trustBadgesBacked).
   const store = useStoreHomeExtras(natives, ink, { newsletterInk, hideTrustBadges: !trustBadgesBacked() });
 
-  const featTitle = useHeading('featured', 'Destacados');
-  const newTitle = useHeading('new_arrivals', 'Recién llegados');
-  const offersTitle = useHeading('offers', 'Ofertas');
+  const featHead = homeHeading(config.sectionHeadings, 'featured', 'Destacados');
+  const newHead = homeHeading(config.sectionHeadings, 'new_arrivals', 'Recién llegados');
+  const offersHead = homeHeading(config.sectionHeadings, 'offers', 'Ofertas');
 
-  // Catálogo chico: una fila de destacados, para que «Recién llegados» no repita productos.
-  const feat = useMemo(() => featured.slice(0, products.length < 24 ? 4 : 8), [featured, products.length]);
-  const fresh = useMemo(() => {
-    const usable = newArrivals.filter((p) => mainImage(p) && !isSoldOut(p));
-    const distinct = usable.filter((p) => !feat.some((f) => f.id === p.id));
-    // Sólo se evita repetir si alcanza para la composición; si no, se muestran igual.
-    const list = distinct.length >= 3 ? distinct : usable;
-    return list.slice(0, list.length >= 5 ? 5 : list.length >= 3 ? 3 : list.length);
-  }, [newArrivals, feat]);
-  const offerRow = useMemo(() => offers.slice(0, 4), [offers]);
+  // Cantidad de cada sección: la del comercio, en tarjetas por color (core/home/plan · homeSectionCards).
+  const max = config.sectionMaxItems;
+  const feat = useMemo(() => homeSectionCards(sections.featured, max).cards, [sections.featured, max]);
+  const newArrivals = useMemo(() => homeSectionCards(sections.newArrivals, max).cards, [sections.newArrivals, max]);
+  const offerRow = useMemo(() => homeSectionCards(sections.offers, max).cards, [sections.offers, max]);
+  // Recién llegados en grilla: la composición de Atelier 2 (5 o 3, sin repetir destacados), dentro de esa cantidad.
+  const fresh = useMemo(() => homeFresh(newArrivals, feat, freshUsable), [newArrivals, feat]);
+
+  /** Grilla del kit o carrusel, según el comercio. */
+  const sectionBody = (key: 'featured' | 'new_arrivals' | 'offers', list: Product[], label: string, grid: ReactNode) =>
+    homeDisplay(config.sectionDisplayModes, key) === 'carousel' ? (
+      <Atelier2Rail label={label}>
+        {list.map((p) => (
+          <Atelier2Card key={p.card_key ?? p.id} product={p} />
+        ))}
+      </Atelier2Rail>
+    ) : (
+      grid
+    );
 
   const block = (key: FixedHomeKey) => {
     if (!store.on(key)) return null;
@@ -140,36 +160,51 @@ export function Atelier2Home() {
         if (isLoading) return <Atelier2CardSkeleton />;
         return feat.length > 0 ? (
           <section className="a2-wrap a2-sec" aria-labelledby="a2-feat-t">
-            <SectionHead id="a2-feat-t" title={featTitle} to="/productos" />
-            <div className="a2-grid">
-              {feat.map((p, i) => (
-                <Atelier2Card key={p.card_key ?? p.id} product={p} priority={i < 2} />
-              ))}
-            </div>
+            <SectionHead id="a2-feat-t" heading={featHead} to={homeSectionLink('featured')} />
+            {sectionBody(
+              'featured',
+              feat,
+              featHead.title,
+              <div className="a2-grid">
+                {feat.map((p, i) => (
+                  <Atelier2Card key={p.card_key ?? p.id} product={p} priority={i < 2} />
+                ))}
+              </div>,
+            )}
           </section>
         ) : null;
       case 'new_arrivals':
         if (isLoading) return null;
         return fresh.length > 0 ? (
           <section className="a2-wrap a2-sec" aria-labelledby="a2-new-t">
-            <SectionHead id="a2-new-t" title={newTitle} to="/productos?orden=nuevos" />
-            <div className="a2-fresh" data-n={fresh.length}>
-              {fresh.map((p, i) => (
-                <Atelier2Card key={p.card_key ?? p.id} product={p} big={i === 0 && fresh.length >= 3} />
-              ))}
-            </div>
+            <SectionHead id="a2-new-t" heading={newHead} to={homeSectionLink('new_arrivals')} />
+            {sectionBody(
+              'new_arrivals',
+              newArrivals,
+              newHead.title,
+              <div className="a2-fresh" data-n={fresh.length}>
+                {fresh.map((p, i) => (
+                  <Atelier2Card key={p.card_key ?? p.id} product={p} big={i === 0 && fresh.length >= 3} />
+                ))}
+              </div>,
+            )}
           </section>
         ) : null;
       case 'offers':
         if (isLoading) return null;
         return offerRow.length > 0 ? (
           <section className="a2-wrap a2-sec" aria-labelledby="a2-off-t">
-            <SectionHead id="a2-off-t" title={offersTitle} to="/productos" />
-            <div className="a2-grid a2-grid--row">
-              {offerRow.map((p) => (
-                <Atelier2Card key={p.card_key ?? p.id} product={p} />
-              ))}
-            </div>
+            <SectionHead id="a2-off-t" heading={offersHead} to={homeSectionLink('offers')} />
+            {sectionBody(
+              'offers',
+              offerRow,
+              offersHead.title,
+              <div className="a2-grid a2-grid--row">
+                {offerRow.map((p) => (
+                  <Atelier2Card key={p.card_key ?? p.id} product={p} />
+                ))}
+              </div>,
+            )}
           </section>
         ) : null;
       default:
@@ -183,10 +218,20 @@ export function Atelier2Home() {
       {store.slot(0)}
       {natives.map(([key], i) => (
         <div key={key} className="a2-native" data-native={key}>
-          {block(key)}
+          <NativeBlock id={key}>{block(key)}</NativeBlock>
           {store.slot(i + 1)}
         </div>
       ))}
     </div>
   );
+}
+
+/**
+ * A.6b · bloque propio de la portada seleccionable en el diseñador, con el mismo
+ * mecanismo que las secciones del inicio v1 (PreviewSection). Fuera del diseñador
+ * PreviewSection devuelve el bloque tal cual; si el bloque no se pinta no hay marca.
+ */
+function NativeBlock({ id, children }: { id: FixedHomeKey; children: ReactNode }) {
+  if (children == null || children === false) return null;
+  return <PreviewSection id={id}>{children}</PreviewSection>;
 }

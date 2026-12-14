@@ -12,7 +12,7 @@ import { CHECKOUT_PAY_METHODS } from './types';
 import { resolveProductLayoutOrNull } from './productLayout';
 import { resolveTitleCase, savedTypographyVersion } from './typography';
 import { TYPOGRAPHY_V2_STAGE } from './typographyRollout';
-import { resolveTemplateRef } from './storeTemplates';
+import { parseTemplateRef, resolveTemplateRef } from './storeTemplates';
 import { resolveChristmasSnow } from './christmasSnow';
 import { resolveCategoriesLayout } from './categoryLayouts';
 import { resolveQuantityTiersSettings } from '../components/QuantityTierSelector';
@@ -377,6 +377,10 @@ export function normalizeStoreConfig(resolved: ResolvedStorefront): StoreConfig 
     // otra cosa —clave ausente, basura, id o versión desconocidos— es null, el
     // aspecto de siempre. No toca ninguna otra clave de la config.
     template: resolveTemplateRef(s.template),
+    // H9: una referencia que NO es de las v1, validada sólo en su forma, para el
+    // catálogo nuevo (templates/registry). Sin ella la clave ni aparece: Classic y
+    // las v1 normalizan igual que antes. Fuera de ese catálogo, la tienda pinta Classic.
+    ...((ref) => (ref && !resolveTemplateRef(ref) ? { templateRef: ref } : {}))(parseTemplateRef(s.template)),
 
     // Alineación de títulos de secciones: key nueva (section_title_align) con
     // fallback a la vieja (category_title_align) para no romper configs viejas.

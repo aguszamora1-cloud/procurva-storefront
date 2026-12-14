@@ -1,0 +1,6 @@
+/* Host de recetas (VIS-03.A.7b). Sólo el enlace mínimo de privacidad que pinta el
+   host cuando el pie de la plantilla no lo ofrece. Colores del navegador a
+   propósito: no depende de la paleta de ninguna plantilla. */
+.tpl-host-privacy { display: flex; justify-content: center; padding: 12px 16px 20px; background: #fff; }
+.tpl-host-privacy button { min-height: 44px; padding: 0 12px; border: 0; background: none; color: #1a1a1a; font: inherit; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tpl-host-privacy button:focus-visible { outline: 2px solid #1a1a1a; outline-offset: 2px; }

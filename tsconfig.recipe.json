@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "tsBuildInfoFile": "./node_modules/.cache/tsconfig.recipe.tsbuildinfo" },
+  "include": ["src", "dev", "vite.config.ts", "vite.recipe.config.ts"]
+}
