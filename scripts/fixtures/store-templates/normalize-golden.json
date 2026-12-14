@@ -157,6 +157,7 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -416,6 +417,7 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -680,6 +682,7 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
     "badges": {
       "style": "glass",
       "position": "top-right",
@@ -939,6 +942,7 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1198,6 +1202,7 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1457,6 +1462,7 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1716,6 +1722,7 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1975,6 +1982,7 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -2234,6 +2242,7 @@
     "showShippingCalculator": true,
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
+    "onlineCashPriceMode": "cash",
     "badges": {
       "style": "solid",
       "position": "top-left",
