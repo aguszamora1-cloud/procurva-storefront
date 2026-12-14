@@ -107,7 +107,17 @@ export async function installMock(context, data, { base }) {
     if (rpc) {
       if (rpc === 'get_storefront_by_slug' || rpc === 'get_storefront_by_custom_domain') return json(route, data.tienda);
       if (rpc === 'get_catalog_shipping_methods') return json(route, data.envios ?? []);
-      if (data.rpc && rpc in data.rpc) return json(route, data.rpc[rpc]);
+      if (data.rpc && rpc in data.rpc) {
+        const answer = data.rpc[rpc];
+        // Una función decide la respuesta según el cuerpo (p. ej. rechazar un pedido):
+        // devuelve el valor, o { error, status } para contestar como PostgREST ante un RAISE.
+        if (typeof answer === 'function') {
+          const out = await answer(req.postDataJSON());
+          if (out && typeof out === 'object' && out.error) return json(route, out.error, out.status ?? 400);
+          return json(route, out);
+        }
+        return json(route, answer);
+      }
       if (rpc in RPC_LECTURA) return json(route, RPC_LECTURA[rpc]);
       log.desconocidas.add(`rpc ${rpc}`);
       return json(route, null);
@@ -120,6 +130,10 @@ export async function installMock(context, data, { base }) {
     if (method !== 'GET' && method !== 'HEAD') {
       log.escrituras.push(`${method} ${table}`);
       return json(route, { code: '42501', message: 'mock: escritura bloqueada' }, 403);
+    }
+    // Tabla que la base todavía no tiene (migración sin aplicar): PostgREST contesta 404.
+    if (data.tablasInexistentes?.includes(table)) {
+      return json(route, { code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache` }, 404);
     }
     let all = data.tablas[table];
     if (table === 'product_variants') all = (data.tablas.products ?? []).flatMap((p) => (p.product_variants ?? []).map((v) => ({ ...v, product_id: p.id })));

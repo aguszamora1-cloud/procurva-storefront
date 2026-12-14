@@ -44,7 +44,7 @@ import { ImageLightbox } from '@/components/ImageLightbox';
 import { ProductJsonLd } from '@/components/ProductJsonLd';
 import { RatingLine } from '@/components/RatingLine';
 import { PromoCountdown } from '@/components/PromoCountdown';
-import { CouponPdpChip } from '@/components/CouponChip';
+import { CouponPdpLine } from '@/components/CouponPdpLine';
 import { SizeFinder } from '@/components/SizeFinder';
 import { VirtualTryOn, mapFashnCategory } from '@/components/VirtualTryOn';
 import { ComplementaryBlock } from '@/components/ComplementaryBlock';
@@ -288,10 +288,11 @@ function ProductView({ product }: { product: Product }) {
   const { ink, softInk } = useAtelier2Palette();
   // La lógica de la ficha es común (shared/usePdpView.tsx); acá sólo el aspecto de Atelier 2.
   const view = usePdpView(product);
-  const { config, pdp, tier, notice, promo, qtyPromo, qtyMsg, badges, sections, policies, plan, cats, description, inquiry, tryOn, sizeGuide, videos, rootRef, primary, primaryDisabled, ready, buyNow, tierShown } = view;
+  const { config, pdp, tier, purchase, notice, promo, qtyPromo, qtyMsg, badges, sections, policies, plan, cats, description, inquiry, tryOn, sizeGuide, videos, rootRef, primary, primaryDisabled, ready, buyNow, tierShown } = view;
   const [finder, setFinder] = useState(false);
 
-  const cta = CTA[view.cta];
+  // Con N unidades de una promo por cantidad elegidas en «Elegí cómo comprar», el botón lo dice (main #62).
+  const cta = view.cta === 'agregar' && pdp.units > 1 ? `Agregar ${pdp.units} a la bolsa` : CTA[view.cta];
   const tierCta = tierCtaText(view.tierCta, tier.tierUnits);
 
   // Barra fija del celular: aparece cuando el botón principal sale de la pantalla (mismo criterio que Classic).
@@ -331,7 +332,8 @@ function ProductView({ product }: { product: Product }) {
   );
   const block = (token: string): ReactNode => {
     switch (token) {
-      // Con escalones, el texto de la promoción va dentro de su bloque (ancla de quantity_promo).
+      // Con «Elegí cómo comprar» las cantidades ya dicen el precio y el ahorro: el
+      // texto de la promo sobra (ancla de quantity_promo).
       case 'quantity_promo':
         return tierShown ? null : qtyNote(false);
       case 'colors':
@@ -431,8 +433,12 @@ function ProductView({ product }: { product: Product }) {
       case 'quantity_promo':
         return tierShown ? (
           <div className="a2-blk a2-blk--tier">
-            {anchorVisible && qtyNote(true)}
-            <TierPicker tier={tier} prefix="a2" />
+            {anchorVisible && qtyPromo?.show_countdown && (
+              <Surface ink={ink}>
+                <PromoCountdown endsAt={qtyPromo.ends_at} color={qtyPromo.badge_color} />
+              </Surface>
+            )}
+            <TierPicker tier={tier} prefix="a2" purchase={purchase} product={product} pdp={pdp} ink={ink} />
           </div>
         ) : null;
       case 'shipping_promise':
@@ -559,7 +565,7 @@ function ProductView({ product }: { product: Product }) {
               )}
               <PriceView product={product} cls="a2-pp" color={pdp.color} size={pdp.size} showInstallments={installmentsBacked(config)} />
               <Surface ink={ink}>
-                <CouponPdpChip product={product} hasNonStackablePromo={promo?.stackable_with_coupons === false} color={pdp.color} size={pdp.size} />
+                <CouponPdpLine product={product} color={pdp.color} size={pdp.size} units={purchase.activeUnits} tierTotals={purchase.activeTierTotals} />
               </Surface>
             </div>
 

@@ -32,7 +32,7 @@ import { ImageLightbox } from '@/components/ImageLightbox';
 import { ProductJsonLd } from '@/components/ProductJsonLd';
 import { RatingLine } from '@/components/RatingLine';
 import { PromoCountdown } from '@/components/PromoCountdown';
-import { CouponPdpChip } from '@/components/CouponChip';
+import { CouponPdpLine } from '@/components/CouponPdpLine';
 import { SizeFinder } from '@/components/SizeFinder';
 import { VirtualTryOn, mapFashnCategory } from '@/components/VirtualTryOn';
 import { ComplementaryBlock } from '@/components/ComplementaryBlock';
@@ -225,7 +225,7 @@ const tierCtaText = (state: TierCtaState, units: number) => (state === 'agregar'
 function ProductView({ product }: { product: Product }) {
   const { ink } = useMostradorPalette();
   const view = usePdpView(product);
-  const { config, pdp, tier, notice, promo, qtyPromo, qtyMsg, badges, sections, policies, plan, cats, description, inquiry, tryOn, sizeGuide, videos, rootRef, primary, primaryDisabled, ready, buyNow, tierShown } = view;
+  const { config, pdp, tier, purchase, notice, promo, qtyPromo, qtyMsg, badges, sections, policies, plan, cats, description, inquiry, tryOn, sizeGuide, videos, rootRef, primary, primaryDisabled, ready, buyNow, tierShown } = view;
   const [finder, setFinder] = useState(false);
   const photos = useMemo(() => colorPhotos(product), [product]);
   const Choices = useMemo(() => choicesFor(photos), [photos]);
@@ -234,7 +234,8 @@ function ProductView({ product }: { product: Product }) {
   const bar = useOffscreen(buyRef, product.id);
   const colRef = useRef<HTMLDivElement>(null);
   const fits = useFitsViewport(colRef);
-  const cta = tier.inTierMode ? tierCtaText(view.tierCta, tier.tierUnits) : CTA[view.cta];
+  // Con N unidades de una promo por cantidad elegidas en «Elegí cómo comprar», el botón lo dice (como Classic y Atelier 2).
+  const cta = tier.inTierMode ? tierCtaText(view.tierCta, tier.tierUnits) : view.cta === 'agregar' && pdp.units > 1 ? `Agregar ${pdp.units} a la bolsa` : CTA[view.cta];
 
   const qtyNote = qtyPromo ? (
     <div className="ms-qpromo">
@@ -346,8 +347,13 @@ function ProductView({ product }: { product: Product }) {
       case 'quantity_promo':
         return tierShown ? (
           <div className="ms-tierb">
-            {anchorVisible && qtyNote}
-            <TierPicker tier={tier} prefix="ms" />
+            {/* Las opciones ya dicen precio y ahorro: del texto de la promo queda sólo la cuenta regresiva (como Atelier 2). */}
+            {anchorVisible && qtyPromo?.show_countdown && (
+              <Surface ink={ink}>
+                <PromoCountdown endsAt={qtyPromo.ends_at} color={qtyPromo.badge_color} />
+              </Surface>
+            )}
+            <TierPicker tier={tier} prefix="ms" purchase={purchase} product={product} pdp={pdp} ink={ink} />
           </div>
         ) : null;
       case 'shipping_promise':
@@ -451,7 +457,7 @@ function ProductView({ product }: { product: Product }) {
           )}
           <PriceView product={product} cls="ms-pp" color={pdp.color} size={pdp.size} showInstallments={installmentsBacked(config)} />
           <Surface ink={ink}>
-            <CouponPdpChip product={product} hasNonStackablePromo={promo?.stackable_with_coupons === false} color={pdp.color} size={pdp.size} />
+            <CouponPdpLine product={product} color={pdp.color} size={pdp.size} units={purchase.activeUnits} tierTotals={purchase.activeTierTotals} />
           </Surface>
 
           {column}

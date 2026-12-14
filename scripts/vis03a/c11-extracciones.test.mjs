@@ -394,7 +394,9 @@ const catalogFakes = {
   setup(b) {
     const mods = {
       'react-router-dom': `export const useParams = () => globalThis.__cat.params;
-        export const useSearchParams = () => [new URLSearchParams(globalThis.__cat.search), (next, opts) => globalThis.__cat.log.push([String(next), opts])];`,
+        export const useSearchParams = () => [new URLSearchParams(globalThis.__cat.search), (next, opts) => globalThis.__cat.log.push([String(next), opts])];
+        // Desde main #62 los combos (ComboProductHint) llegan por shared/commerce.ts: sólo se importa, no se usa acá.
+        export const Link = () => null;`,
       '@/hooks/useProducts': `export const useProducts = () => ({ products: globalThis.__cat.products, isLoading: globalThis.__cat.isLoading });`,
       '@/hooks/useCategories': `export const useCategories = (raw) => ({ categories: [{ name: 'de', n: raw.length }] });`,
       // El resto de shared/commerce.ts (lo arrastra shared/Price.tsx) no se usa acá: sin cliente real.

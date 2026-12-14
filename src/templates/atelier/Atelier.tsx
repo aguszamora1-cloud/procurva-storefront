@@ -34,6 +34,7 @@ import {
   useMenuLinks,
   usePdp,
   useTplTiers,
+  useTplPurchase,
   tierBuyAction,
   tierStockNotice,
   usePolicies,
@@ -45,7 +46,7 @@ import {
   type SortKey,
 } from '../shared/commerce';
 import { PriceView } from '../shared/Price';
-import { TemplateCartNudges, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
+import { TemplateCartCombos, TemplateCartNudges, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useFitText, useOverlay, useScrolled, useSearchSubmit } from '../shared/ui';
 import './atelier.css';
@@ -263,6 +264,7 @@ function BagLines({ compact }: { compact?: boolean }) {
             ) : (
               row.detail && <p className="at-bag__meta at-bag__meta--group">{row.detail}</p>
             )}
+            {row.combo && <p className="at-bag__meta at-bag__meta--group" data-combo-note>Combo: {row.combo}</p>}
             {row.qty ? (
               <div className="at-bag__qty" role="group" aria-label={`Cantidad de ${row.name}`}>
                 <span className="at-bag__qlabel">Cantidad</span>
@@ -306,6 +308,7 @@ function BagSummary({ onContinue }: { onContinue?: () => void }) {
   const { subtotal, couponCode, freeShippingLeft } = useCartView();
   return (
     <div className="at-bag__summary">
+      <TemplateCartCombos ink={ATELIER_INK} />
       <TemplateCartNudges className="at-bag__nudge" />
       <p className="at-bag__subtotal">
         <span>Subtotal</span>
@@ -324,6 +327,7 @@ function BagSummary({ onContinue }: { onContinue?: () => void }) {
           {formatPrice(subtotal.small)} {subtotal.smallLabel}
         </p>
       )}
+      <TemplateComboSavings className="at-bag__note at-bag__note--price" />
       {couponCode && <p className="at-bag__note at-bag__note--price">Con el cupón {couponCode}</p>}
       {freeShippingLeft != null && (
         <p className="at-bag__note">
@@ -916,6 +920,7 @@ function AtelierProductView({ product }: { product: Product }) {
   const config = useStore();
   const pdp = usePdp(product);
   const tier = useTplTiers(product, pdp);
+  const purchase = useTplPurchase(product, pdp, tier);
   const notice = tierStockNotice(tier);
   const policies = usePolicies();
   const promo = useQtyPromoMessage(product, pdp.color);
@@ -925,7 +930,9 @@ function AtelierProductView({ product }: { product: Product }) {
   const cta = pdp.soldOut
     ? 'Agotado'
     : pdp.canAdd
-      ? 'Agregar a la bolsa'
+      ? pdp.units > 1
+        ? `Agregar ${pdp.units} a la bolsa`
+        : 'Agregar a la bolsa'
       : pdp.missing === 'ambos'
         ? 'Elegí color y talle'
         : pdp.missing === 'color'
@@ -955,8 +962,8 @@ function AtelierProductView({ product }: { product: Product }) {
             </nav>
             <h1 className="at-pdp__name">{editorialName(product.name)}</h1>
             <PriceView product={product} cls="at-price at-price--pdp" color={pdp.color} size={pdp.size} showInstallments />
-            {promo && <p className="at-pdp__promo">{promo}</p>}
-            <TierPicker tier={tier} prefix="at" />
+            {promo && !purchase.show && <p className="at-pdp__promo">{promo}</p>}
+            <TierPicker tier={tier} prefix="at" purchase={purchase} product={product} pdp={pdp} ink={ATELIER_INK} />
 
             {!tier.perUnitOpen && (
               <AtelierChoices

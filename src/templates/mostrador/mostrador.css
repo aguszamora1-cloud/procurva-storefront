@@ -323,6 +323,25 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-tier__off, .ms-tier__save { color: var(--ms-accent); }
 .ms-tier__price s, .ms-tier__card { color: var(--ms-muted); }
 .ms-tier__price s { margin-right: 4px; }
+/* «Elegí cómo comprar» (main #62: cantidades y combos, shared/TierPicker con prefijo ms).
+   Opciones de largo distinto: una fila por opción, nombre a la izquierda y precio a
+   la derecha; el ahorro y la línea de tarjeta debajo. Los escalones de antes no cambian. */
+.ms-tierb:has([data-purchase-options]) { margin-top: 8px; }
+.ms-tiers[data-purchase-options] .ms-tiers__opts { grid-template-columns: minmax(0, 1fr); }
+.ms-tiers[data-purchase-options] .ms-tier { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; row-gap: 2px; padding: 12px 14px; }
+.ms-tiers[data-purchase-options] .ms-tier__head { grid-column: 1; align-items: center; flex-wrap: nowrap; gap: 10px; min-width: 0; }
+.ms-tiers[data-purchase-options] .ms-tier__price { grid-column: 2; grid-row: 1; text-align: right; white-space: nowrap; font-size: 14px; }
+.ms-tiers[data-purchase-options] .ms-tier__price b { font-weight: 600; }
+.ms-tiers[data-purchase-options] .ms-tier__price small { font-size: 12px; color: var(--ms-muted); }
+.ms-tiers[data-purchase-options] .ms-tier__save { grid-column: 1; }
+.ms-tiers[data-purchase-options] .ms-tier__card { grid-column: 2; text-align: right; white-space: nowrap; }
+.ms-tier--combo { width: 100%; }
+.ms-tier--combo:hover { box-shadow: inset 0 0 0 1px var(--ms-ink); }
+.ms-tier--combo:focus-visible { outline: 2px solid var(--ms-ink); outline-offset: 2px; }
+/* Combos (componentes de Classic: sugerencias del carrito, panel para armar el combo):
+   el botón y lo elegido toman el negro de Mostrador, sin esquinas, como .ms-btn. */
+.ms-sum__grp { display: contents; }
+.ms :is([data-combo-suggestion], [data-combo-picker]) { --color-primary: var(--ms-ink); --color-on-primary: var(--ms-on-ink); --radius-button: 0px; }
 .ms-units { display: grid; gap: 10px; }
 .ms-unit { box-shadow: inset 0 0 0 1px var(--ms-line); border: 0; margin: 0; padding: 12px 14px; min-width: 0; display: grid; gap: 12px; }
 .ms-unit > legend { float: left; padding: 0; font-size: 13.5px; font-weight: 600; }

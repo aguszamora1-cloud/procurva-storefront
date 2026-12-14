@@ -2,6 +2,7 @@ import { Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { WholesalePricingProvider } from '@/context/WholesalePricingContext';
 import { PromotionsProvider } from '@/context/PromotionsContext';
+import { CombosProvider } from '@/context/CombosContext';
 import { CategoryTiersProvider } from '@/context/CategoryTiersContext';
 import { CartProvider } from '@/context/CartContext';
 import { CouponProvider } from '@/context/CouponContext';
@@ -59,6 +60,7 @@ const ClassicCheckoutSuccess = lazy(() => import('@/pages/CheckoutResult').then(
 const ClassicCheckoutFailure = lazy(() => import('@/pages/CheckoutResult').then((m) => ({ default: m.CheckoutFailure })));
 const ClassicCheckoutPending = lazy(() => import('@/pages/CheckoutResult').then((m) => ({ default: m.CheckoutPending })));
 const ClassicPromoPage = lazy(() => import('@/pages/PromoPage').then((m) => ({ default: m.PromoPage })));
+const ClassicComboPage = lazy(() => import('@/pages/ComboPage').then((m) => ({ default: m.ComboPage })));
 const ClassicResena = lazy(() => import('@/pages/Resena').then((m) => ({ default: m.Resena })));
 
 /** Página de Classic dentro de la plantilla; mismas reglas que en TemplateApp. */
@@ -116,6 +118,7 @@ function RecipeRoutes({ recipe }: { recipe: Recipe }) {
         <Route path="/carrito" element={<Cart />} />
         <Route path="/pagina/:slug" element={<ClassicCustomPage />} />
         <Route path="/promo/:slug" element={<ClassicSurface contrast><ClassicPromoPage /></ClassicSurface>} />
+        <Route path="/combo/:slug" element={<ClassicSurface contrast><ClassicComboPage /></ClassicSurface>} />
         <Route path="/checkout" element={<ClassicSurface pay><ClassicCheckout /></ClassicSurface>} />
         <Route path="/checkout/success" element={<ClassicSurface pay><ClassicCheckoutSuccess /></ClassicSurface>} />
         <Route path="/checkout/failure" element={<ClassicSurface pay><ClassicCheckoutFailure /></ClassicSurface>} />
@@ -164,6 +167,7 @@ export function RecipeApp({ recipe, privacyAvailable, devPreview = false, devToo
       <CouponProvider>
         <WholesalePricingProvider>
           <PromotionsProvider>
+           <CombosProvider>
             <CategoryTiersProvider>
               <CartCashRecoveryProvider>
                 <BrowserRouter>
@@ -187,6 +191,7 @@ export function RecipeApp({ recipe, privacyAvailable, devPreview = false, devToo
                 </BrowserRouter>
               </CartCashRecoveryProvider>
             </CategoryTiersProvider>
+           </CombosProvider>
           </PromotionsProvider>
         </WholesalePricingProvider>
       </CouponProvider>

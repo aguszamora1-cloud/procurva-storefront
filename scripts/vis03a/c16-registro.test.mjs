@@ -231,8 +231,22 @@ test('C16 · RG-3: en A.8 el catálogo, la tabla de recetas y el lock están vac
   for (const f of ['src/lib/storeTemplates.ts', 'scripts/store-templates.lock.json', 'src/lib/templateApp.ts', 'src/App.tsx', 'src/templates/TemplateApp.tsx']) {
     assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE, f), `${f} cambió respecto de ${BASE}`);
   }
-  // El host de recetas (A.7b) tampoco cambia: A.8 no lo conecta al registro.
-  assert.equal(read('src/templates/host/RecipeApp.tsx').replace(/\r\n/g, '\n'), gitShow(A7B, 'src/templates/host/RecipeApp.tsx'), `RecipeApp cambió respecto de A.7b (${A7B})`);
+  // El host de recetas (A.7b) tampoco cambia: A.8 no lo conecta al registro. Única
+  // diferencia admitida: las 5 líneas de combos de main #62 (CombosProvider y la ruta
+  // /combo/:slug, las mismas que TemplateApp; C15 HO-1 y HO-2 las verifican).
+  const COMBOS_HOST = [
+    "import { CombosProvider } from '@/context/CombosContext';\n",
+    "const ClassicComboPage = lazy(() => import('@/pages/ComboPage').then((m) => ({ default: m.ComboPage })));\n",
+    '        <Route path="/combo/:slug" element={<ClassicSurface contrast><ClassicComboPage /></ClassicSurface>} />\n',
+    '           <CombosProvider>\n',
+    '           </CombosProvider>\n',
+  ];
+  let host = read('src/templates/host/RecipeApp.tsx').replace(/\r\n/g, '\n');
+  for (const line of COMBOS_HOST) {
+    assert.equal(host.split(line).length, 2, `RecipeApp: la línea de combos, una vez: ${line.trim()}`);
+    host = host.replace(line, '');
+  }
+  assert.equal(host, gitShow(A7B, 'src/templates/host/RecipeApp.tsx'), `RecipeApp cambió respecto de A.7b (${A7B}), además de las líneas de combos`);
   assert.doesNotMatch(read('src/lib/storeTemplates.ts'), /components\.recipe|registry\/catalog|TEMPLATE_CATALOG|atelier2|atelier-2/, 'storeTemplates.ts no nombra el catálogo nuevo');
 });
 

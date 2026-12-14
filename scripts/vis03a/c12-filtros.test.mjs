@@ -424,7 +424,9 @@ const fakes = {
   setup(b) {
     const mods = {
       'react-router-dom': `export const useParams = () => globalThis.__flt.params;
-        export const useSearchParams = () => [new URLSearchParams(globalThis.__flt.search), (next, opts) => globalThis.__flt.log.push([String(next), opts])];`,
+        export const useSearchParams = () => [new URLSearchParams(globalThis.__flt.search), (next, opts) => globalThis.__flt.log.push([String(next), opts])];
+        // Desde main #62 los combos (ComboProductHint) llegan por shared/commerce.ts: sólo se importa, no se usa acá.
+        export const Link = () => null;`,
       '@/hooks/useProducts': `export const useProducts = () => ({ products: globalThis.__flt.products, isLoading: false });`,
       // A.10: las categorías salen de los productos (el respaldo de useCategories sin tabla de orden).
       '@/hooks/useCategories': `export const useCategories = (raw) => ({ categories: [...new Set(raw.flatMap((p) => Array.isArray(p.categories) ? p.categories : []))].sort((a, b) => a.localeCompare(b, 'es')).map((name) => ({ name, count: 1, imageUrl: null })) });`,

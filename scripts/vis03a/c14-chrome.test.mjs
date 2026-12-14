@@ -245,7 +245,7 @@ const fakes = {
   name: 'tienda-simulada',
   setup(b) {
     const mods = {
-      'react-router-dom': `export const useParams = () => ({}); export const useSearchParams = () => [new URLSearchParams(''), () => {}]; export const useNavigate = () => () => {}; export const useLocation = () => ({ pathname: '/', search: '' });`,
+      'react-router-dom': `export const useParams = () => ({}); export const useSearchParams = () => [new URLSearchParams(''), () => {}]; export const useNavigate = () => () => {}; export const useLocation = () => ({ pathname: '/', search: '' }); export const Link = () => null; /* combos (main #62): sólo se importa */`,
       '@/context/StoreProvider': `export const useStore = () => globalThis.__chr.config;
         export const useStoreStatus = () => globalThis.__chr.status;
         export const useStoreType = () => globalThis.__chr.status.storeType;`,

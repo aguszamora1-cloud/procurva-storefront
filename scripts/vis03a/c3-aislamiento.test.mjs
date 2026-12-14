@@ -101,13 +101,26 @@ function topSelectors(css) {
   return out;
 }
 
+/**
+ * Selectores de shared.css que trajo main #62 (combos, 14/12/2026), acotados por
+ * atributos de los componentes de combos en vez del prefijo .tpl-. shared.css sólo
+ * se carga dentro de las plantillas (TemplateApp y el host de recetas), no en
+ * Classic. Lista cerrada: cualquier otro selector sin prefijo sigue fallando.
+ */
+const COMBOS_SHARED = new Set([
+  '[data-purchase-options] button[data-combo-hint]',
+  '[data-purchase-options] button[data-combo-hint]::before',
+  '[data-combo-suggestion] button',
+  '[data-combo-picker] button',
+]);
+
 test('C3 · informe: alcance del CSS por kit', () => {
   const prefixes = { atelier: /\.at-|\.tpl-atelier\b/, atelier2: /\.a2(?![\w-])|\.a2-|\.tpl-atelier2\b/, distrito: /\.di-|\.tpl-distrito\b/, momentum: /\.mo-|\.tpl-momentum\b/, mostrador: /\.ms(?![\w-])|\.ms-|\.tpl-mostrador\b/, shared: /\.tpl-/ };
   const rows = [];
   for (const [kit, re] of Object.entries(prefixes)) {
     for (const f of files(`src/templates/${kit}`, /\.css$/)) {
       const sels = topSelectors(read(f));
-      const loose = sels.filter((s) => !re.test(s) && !/^:root|^html|^body/.test(s));
+      const loose = sels.filter((s) => !re.test(s) && !/^:root|^html|^body/.test(s) && !(kit === 'shared' && COMBOS_SHARED.has(s)));
       rows.push({ archivo: f, selectores: sels.length, sin_prefijo: loose.length, ejemplo: loose[0] ?? '' });
     }
   }

@@ -47,7 +47,9 @@ test('C4.2 · mismas expresiones de precio que la ficha de Classic', () => {
     ['const finalPrice = priceFor(mainPrice, product, selectedColor).finalPrice;', 'const finalPrice = priceFor(mainPrice, product, color).finalPrice;'],
     ['const finalCash = cashPrice != null ? priceFor(cashPrice, product, selectedColor).finalPrice : null;', 'const finalCash = cashPrice != null ? priceFor(cashPrice, product, color).finalPrice : null;'],
     ['const promo = promoForProduct(product, selectedColor);', 'promo: promoForProduct(product, color),'],
-    ['const canAdd = Boolean(variant && (variant.stock ?? 0) > 0 && displayPrice > 0);', 'const canAdd = Boolean(variant && (variant.stock ?? 0) > 0 && finalPrice > 0);'],
+    // Main #62 (14/12): con N unidades de una promo por cantidad, el talle tiene que tener las N
+    // (usePdp guarda las unidades, que arrancan en 1: Math.max(1, units) = units).
+    ['const canAdd = Boolean(variant && (variant.stock ?? 0) >= units && displayPrice > 0);', 'const canAdd = Boolean(variant && (variant.stock ?? 0) >= Math.max(1, units) && finalPrice > 0);'],
     ['const displayPrice = finalPrice;', null],
   ];
   for (const [classic, tpl] of pairs) {

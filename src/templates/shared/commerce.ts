@@ -28,6 +28,7 @@ import {
 import { contrastRatio, parseHex } from '@/lib/contrast';
 import { buildSingleCartItem } from '@/lib/tierPurchase';
 import { useTierPurchase, type TierPurchase } from '@/hooks/useTierPurchase';
+import { usePurchaseOptions, type PurchaseOptionsState } from '@/hooks/usePurchaseOptions';
 import { useMetaPixel } from '@/hooks/useMetaPixel';
 import { track } from '@/lib/tracking';
 import type { Product, Variant } from '@/lib/types';
@@ -224,6 +225,9 @@ export interface PdpState {
   setSizeRaw: (s: string | null) => void;
   /** Primera foto del producto (la misma que usa Classic para una línea sin foto propia). */
   firstImage: string | null;
+  /** Unidades a agregar con una promo por cantidad («2 remeras»), elegidas en «Elegí cómo comprar». */
+  units: number;
+  setUnits: (n: number) => void;
 }
 
 export function usePdp(product: Product): PdpState {
@@ -247,9 +251,11 @@ export function usePdp(product: Product): PdpState {
   };
   const [color, setColor] = useState<string | null>(initialColor);
   const [size, setSize] = useState<string | null>(null);
+  const [units, setUnits] = useState(1);
   useEffect(() => {
     setColor(initialColor());
     setSize(null);
+    setUnits(1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product.id]);
 
@@ -276,7 +282,8 @@ export function usePdp(product: Product): PdpState {
   const finalPrice = priceFor(mainPrice, product, color).finalPrice;
   const finalCash = cashPrice != null ? priceFor(cashPrice, product, color).finalPrice : null;
   const soldOut = variants.length > 0 && variants.every((v) => (v.stock ?? 0) <= 0);
-  const canAdd = Boolean(variant && (variant.stock ?? 0) > 0 && finalPrice > 0);
+  // Con N unidades de una promo por cantidad, el talle tiene que tener las N.
+  const canAdd = Boolean(variant && (variant.stock ?? 0) >= Math.max(1, units) && finalPrice > 0);
   const missing =
     variant || soldOut
       ? null
@@ -316,9 +323,11 @@ export function usePdp(product: Product): PdpState {
       promo: promoForProduct(product, color),
       fallbackImage: baseImages[0] ?? null,
     });
-    addItem(item);
+    const qty = Math.max(1, units);
+    addItem({ ...item, qty });
     // T4: AddToCart con el precio efectivamente agregado (ya con promo), como Classic.
-    trackAddToCart({ contentId: product.id, name: product.name, value: finalPrice });
+    trackAddToCart({ contentId: product.id, name: product.name, value: finalPrice * qty });
+    if (qty > 1) setUnits(1);
   };
 
   return {
@@ -347,6 +356,8 @@ export function usePdp(product: Product): PdpState {
     setColorRaw: setColor,
     setSizeRaw: setSize,
     firstImage: baseImages[0] ?? null,
+    units,
+    setUnits,
   };
 }
 
@@ -366,6 +377,22 @@ export function useTplTiers(product: Product, pdp: PdpState): TierPurchase {
     setSelectedColor: pdp.setColorRaw,
     images: pdp.firstImage ? [pdp.firstImage] : [],
     trackAddToCart: pdp.trackAddToCart,
+  });
+}
+
+/**
+ * «Elegí cómo comprar» en la ficha de una plantilla: el MISMO hook que Classic,
+ * con las unidades de la promo por cantidad guardadas en usePdp (las agrega su
+ * botón de compra).
+ */
+export function useTplPurchase(product: Product, pdp: PdpState, tier: TierPurchase): PurchaseOptionsState {
+  return usePurchaseOptions({
+    product,
+    variants: product.product_variants ?? [],
+    selectedColor: pdp.color,
+    selectedSize: pdp.size,
+    tier,
+    units: { value: pdp.units, set: pdp.setUnits },
   });
 }
 

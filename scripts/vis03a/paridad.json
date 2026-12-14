@@ -729,19 +729,20 @@
     {
       "id": "P15.escalones",
       "area": "ficha",
-      "nombre": "Escalones y filas por unidad",
+      "nombre": "Elegí cómo comprar (escalones, promo por cantidad y combos) y filas por unidad",
       "cat": "O",
       "classic": {
         "archivo": "src/pages/ProductDetail.tsx",
-        "patron": "QuantityTierSelector"
+        "patron": "<PurchaseOptions"
       },
       "atelier2": {
         "estado": "cumple",
         "deteccion": {
           "ambito": "kit",
-          "patron": "<TierPicker[\\s\\S]*<TierUnits",
+          "patron": "<TierPicker[^>]*purchase=\\{purchase\\}[\\s\\S]*<TierUnits",
           "espera": true
-        }
+        },
+        "nota": "Main #62 (14/12): Classic pasó de QuantityTierSelector a PurchaseOptions; las plantillas pasan purchase a TierPicker."
       }
     },
     {
@@ -751,15 +752,16 @@
       "cat": "O",
       "classic": {
         "archivo": "src/pages/ProductDetail.tsx",
-        "patron": "CouponPdpChip"
+        "patron": "CouponPdpLine"
       },
       "atelier2": {
         "estado": "cumple",
         "deteccion": {
           "ambito": "kit",
-          "patron": "CouponPdpChip",
+          "patron": "CouponPdpLine",
           "espera": true
-        }
+        },
+        "nota": "Main #62 (14/12): CouponPdpChip pasó a CouponPdpLine (con unidades y totales de la opción elegida)."
       }
     },
     {

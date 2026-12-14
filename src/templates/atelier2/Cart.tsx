@@ -27,7 +27,7 @@ import { useCartPromos } from '@/hooks/useCartPromos';
 import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
 import { formatPrice } from '@/lib/utils';
-import { TemplateCartComplementary, TemplateCartTools } from '../shared/ClassicExtras';
+import { TemplateCartComplementary, TemplateCartTools, TemplateComboSavings } from '../shared/ClassicExtras';
 import { useCartPanel } from '../shared/useCartPanel';
 import { unitsLabel, useCartView, useCloseOnRoute, useOverlay } from '../shared/ui';
 import { useAtelier2Palette } from './palette';
@@ -63,6 +63,7 @@ function BagLines() {
             ) : (
               row.detail && <p className="a2-line__m a2-line__m--g">{row.detail}</p>
             )}
+            {row.combo && <p className="a2-line__m a2-line__m--g" data-combo-note>Combo: {row.combo}</p>}
             {(row.unit != null || row.price.small != null) && (
               <p className="a2-line__m">
                 {row.unit != null && <span>{formatPrice(row.unit)} c/u</span>}
@@ -143,6 +144,7 @@ function BagTotals() {
         </p>
       )}
       {quantitySavings > 0 && <p className="a2-sum__save">Ahorrás {formatPrice(quantitySavings)}</p>}
+      <TemplateComboSavings className="a2-sum__save" />
       {couponCode && <p className="a2-sum__note a2-sum__note--r">Con el cupón {couponCode}</p>}
     </div>
   );

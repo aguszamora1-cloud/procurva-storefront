@@ -71,7 +71,7 @@ const routes = (text) => {
 };
 
 test('C15 · HO-1: mismos proveedores y mismo orden que TemplateApp y que Classic', () => {
-  const expected = ['CartProvider', 'CouponProvider', 'WholesalePricingProvider', 'PromotionsProvider', 'CategoryTiersProvider', 'CartCashRecoveryProvider', 'BrowserRouter', 'FirstPaintProvider'];
+  const expected = ['CartProvider', 'CouponProvider', 'WholesalePricingProvider', 'PromotionsProvider', 'CombosProvider', 'CategoryTiersProvider', 'CartCashRecoveryProvider', 'BrowserRouter', 'FirstPaintProvider'];
   assert.deepEqual(providers(HOST), expected);
   assert.deepEqual(providers(TEMPLATE_APP), expected, 'TemplateApp');
   const classic = APP.slice(APP.indexOf('function StoreRoutes()'), APP.indexOf('function Gate()'));
@@ -86,7 +86,7 @@ test('C15 · HO-2: mismas rutas y mismas páginas que TemplateApp', () => {
   assert.equal(routes(HOST), routes(TEMPLATE_APP));
   const lazies = (text) => [...text.matchAll(/const (Classic\w+) = lazy\(\(\) => import\('([^']+)'\)\.then\(\(m\) => \(\{ default: m\.(\w+) \}\)\)\);/g)].map((m) => m.slice(1).join(' ')).sort();
   assert.deepEqual(lazies(HOST), lazies(TEMPLATE_APP), 'las páginas de Classic, con carga diferida');
-  assert.equal(lazies(HOST).length, 8);
+  assert.equal(lazies(HOST).length, 9); // 9 desde la integración de combos (main #62): ComboPage.
   const surface = (text) => (text.match(/function ClassicSurface\(.*?\{ return (.*?); \}/) || [])[1];
   assert.ok(surface(HOST), 'ClassicSurface');
   assert.equal(surface(HOST), surface(TEMPLATE_APP), 'la misma superficie de Classic');

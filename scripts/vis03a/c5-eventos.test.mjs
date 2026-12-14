@@ -39,10 +39,15 @@ test('C5.1 · sólo shared/commerce.ts dispara eventos en las plantillas', () =>
 test('C5.2 · mismos valores que la ficha de Classic', () => {
   assert.ok(CLASSIC.includes('const { mainPrice } = getPriceInfo(product); trackViewContent({ contentId: product.id, name: product.name, value: mainPrice });'));
   assert.ok(TPL.includes('trackViewContent({ contentId: product.id, name: product.name, value: getPriceInfo(product).mainPrice });'));
-  for (const s of ["track('product_view', { product_id: product.id });", 'trackAddToCart({ contentId: product.id, name: product.name, value: finalPrice });']) {
-    assert.ok(CLASSIC.includes(s), `Classic: ${s}`);
-    assert.ok(TPL.includes(s), `plantilla: ${s}`);
-  }
+  const productView = "track('product_view', { product_id: product.id });";
+  assert.ok(CLASSIC.includes(productView), `Classic: ${productView}`);
+  assert.ok(TPL.includes(productView), `plantilla: ${productView}`);
+  // Main #62 (14/12): AddToCart vale el precio por las unidades agregadas (promo por cantidad).
+  // En usePdp qty = Math.max(1, units), las mismas unidades que Classic.
+  const addClassic = 'trackAddToCart({ contentId: product.id, name: product.name, value: finalPrice * units });';
+  // TPL está normalizado (norm): se pide la secuencia «qty = unidades; addItem con qty; AddToCart × qty».
+  assert.ok(CLASSIC.includes(addClassic), `Classic: ${addClassic}`);
+  assert.match(TPL, /const qty = Math\.max\(1, units\); addItem\(\{ \.\.\.item, qty \}\);[^]*?trackAddToCart\(\{ contentId: product\.id, name: product\.name, value: finalPrice \* qty \}\);/, 'plantilla: AddToCart con finalPrice × las unidades agregadas');
   // Una vez por producto (marca por id).
   assert.match(TPL, /if \(viewedFor\.current === product\.id\) return; viewedFor\.current = product\.id;/);
   assert.ok(TPL.includes('trackAddToCart: pdp.trackAddToCart,'), 'los escalones usan el AddToCart del mismo hook');

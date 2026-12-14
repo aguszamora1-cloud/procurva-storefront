@@ -31,7 +31,7 @@ import { DEFAULT_PRODUCT_LAYOUT, resolveProductLayoutOrNull } from '@/lib/produc
 import { planRightColumn, type RightAnchor, type RightStep } from '@/lib/productLayoutPlan';
 import type { CustomSection, Product, ProductDetailSlot } from '@/lib/types';
 import { navegarSeguro } from '@/lib/clarity/navegacionSegura';
-import { tierStockNotice, useQtyPromoMessage, usePdp, usePolicies, useTplPrice, useTplTiers } from './commerce';
+import { tierStockNotice, useQtyPromoMessage, usePdp, usePolicies, useTplPrice, useTplPurchase, useTplTiers } from './commerce';
 import { useBuy } from './useBuy';
 import { useCartView } from './ui';
 import { ctaState, primaryDisabled as isPrimaryDisabled, tierCtaState } from '../core/pdp/buy';
@@ -51,6 +51,9 @@ export function usePdpView(product: Product) {
   const { close: closeCart } = useCartView();
   const pdp = usePdp(product);
   const tier = useTplTiers(product, pdp);
+  // «Elegí cómo comprar» (main #62): cantidades (escalones o promo por cantidad) y
+  // combos, con el mismo hook que Classic.
+  const purchase = useTplPurchase(product, pdp, tier);
   const notice = tierStockNotice(tier);
   const { promoForProduct, quantityPromoFor } = usePromotions();
   const promo = promoForProduct(product, pdp.color);
@@ -91,14 +94,15 @@ export function usePdpView(product: Product) {
     navegarSeguro(navigate, '/checkout');
   };
 
-  // Con escalones, la promoción por cantidad va dentro de su bloque (ancla de quantity_promo).
-  const tierShown = tier.hasTiers && !pdp.soldOut;
+  // Con «Elegí cómo comprar» las cantidades ya dicen el precio y el ahorro (ancla de quantity_promo).
+  const tierShown = purchase.show && !pdp.soldOut;
   const activeTier = tier.inTierMode ? tier.tierOptions.find((o) => o.isActive) : undefined;
 
   return {
     config,
     pdp,
     tier,
+    purchase,
     notice,
     promo,
     qtyPromo: qtyPromo && qtyMsg ? qtyPromo : null,

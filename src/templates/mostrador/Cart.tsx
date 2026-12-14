@@ -18,6 +18,8 @@ import { useStore } from '@/context/StoreProvider';
 import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
 import { formatPrice } from '@/lib/utils';
+import { useCartCoupon } from '@/hooks/useCartCoupon';
+import { comboSavingsShown } from '@/lib/comboLines';
 import { TemplateCartComplementary, TemplateCartNudges, TemplateCartTools } from '../shared/ClassicExtras';
 import { useCartPanel } from '../shared/useCartPanel';
 import { unitsLabel, useCartView, useCloseOnRoute, useOverlay } from '../shared/ui';
@@ -41,6 +43,7 @@ function Lines() {
             ) : (
               row.detail && <p className="ms-line__v">{row.detail}</p>
             )}
+            {row.combo && <p className="ms-line__v ms-line__combo" data-combo-note>Combo: {row.combo}</p>}
             <div className="ms-line__a">
               {row.qty ? (
                 <div className="ms-qty" role="group" aria-label={`Cantidad de ${row.name}`}>
@@ -85,6 +88,10 @@ function Lines() {
 /** Resumen: subtotal (con el cupón si bajó), la segunda línea de la tienda, «Ahorrás» y el cupón aplicado. */
 function Totals() {
   const { subtotal, couponCode, quantitySavings, itemCount } = useCartPanel();
+  // «Combos −$X»: el mismo número que TemplateComboSavings (lib/comboLines), en filas del resumen.
+  const coupon = useCartCoupon();
+  const config = useStore();
+  const combo = comboSavingsShown(coupon.combos, coupon, config);
   return (
     <dl className="ms-sum__dl">
       <dt>Subtotal, {itemCount === 1 ? '1 producto' : `${itemCount} productos`}</dt>
@@ -108,6 +115,13 @@ function Totals() {
           <dt className="ms-sum__save">Ahorrás</dt>
           <dd className="ms-sum__save">{formatPrice(quantitySavings)}</dd>
         </>
+      )}
+      {combo && (
+        // Término y monto juntos («Combos −$X», como TemplateComboSavings): un div dentro del dl es válido.
+        <div className="ms-sum__grp" data-combo-savings>
+          <dt className="ms-sum__save">Combos{combo.note ? ` (${combo.note})` : ''}</dt>
+          <dd className="ms-sum__save">−{formatPrice(combo.amount)}</dd>
+        </div>
       )}
       {couponCode && (
         <>

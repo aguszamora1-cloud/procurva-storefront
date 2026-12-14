@@ -30,6 +30,10 @@ import { FreeShippingProgress } from '@/components/FreeShippingProgress';
 import { CouponCartBox } from '@/components/CouponCartBox';
 import { ComplementaryBlock } from '@/components/ComplementaryBlock';
 import { freeShippingBase } from '@/lib/cartAmounts';
+import { ComboCartSuggestions } from '@/components/combo/ComboCartSuggestions';
+import { ComboProductHint, useComboHints } from '@/components/combo/ComboProductHint';
+import { comboSavingsShown } from '@/lib/comboLines';
+import { formatPrice } from '@/lib/utils';
 import { useProductReviews } from '@/hooks/useProductReviews';
 import { FloatingWhatsApp } from '@/components/FloatingWhatsApp';
 import { ShippingCalculator } from '@/components/ShippingCalculator';
@@ -131,6 +135,56 @@ export function TemplatePdpReviews({ ink, product }: { ink: TemplateInk; product
 }
 
 /**
+ * Combos a los que les falta poco, en el carrito de la plantilla: el mismo
+ * componente que Classic (texto, selector de producto, color y talle con stock
+ * real), con la paleta y la tipografía de la plantilla. Se oculta solo si no hay
+ * nada que sugerir.
+ */
+export function TemplateCartCombos({ ink }: { ink: TemplateInk }) {
+  const { combos } = useCartCoupon();
+  if (combos.suggestions.length === 0) return null;
+  return (
+    <StoreSurface ink={ink}>
+      <div className="tpl-combos">
+        <ComboCartSuggestions />
+      </div>
+    </StoreSurface>
+  );
+}
+
+/**
+ * «Combos −$X»: lo que descuentan los combos aplicados, en la misma base que el
+ * subtotal del carrito. Sólo el texto; el estilo lo pone cada plantilla.
+ */
+export function TemplateComboSavings({ className }: { className: string }) {
+  const coupon = useCartCoupon();
+  const config = useStore();
+  const shown = comboSavingsShown(coupon.combos, coupon, config);
+  if (!shown) return null;
+  return (
+    <p className={className} data-combo-savings>
+      Combos{shown.note ? ` (${shown.note})` : ''} −{formatPrice(shown.amount)}
+    </p>
+  );
+}
+
+/**
+ * Cartel del combo en la ficha de la plantilla: el mismo de Classic, dentro de
+ * la superficie de la plantilla. Nada si el producto no participa de un combo.
+ */
+export function TemplateComboHint({ ink, product, color }: { ink: TemplateInk; product: Product; color?: string | null }) {
+  const hints = useComboHints(product, color);
+  if (hints.length === 0) return null;
+  return (
+    <StoreSurface ink={ink}>
+      <div className="tpl-combo-hint">
+        <ComboProductHint product={product} color={color} />
+      </div>
+    </StoreSurface>
+  );
+}
+
+/**
  * «Agregá N más y ahorrá — …»: las promos por cantidad a las que les falta poco,
  * las mismas que muestra el carrito de Classic (useCartPromos). Sólo el texto; el
  * estilo lo pone cada plantilla con `className`.
@@ -168,10 +222,13 @@ export function TemplateCartTools({ ink, className }: { ink: TemplateInk; classN
 }
 
 /** Complementarios del carrito (ComplementaryBlock de Classic; se ocultan solos si no hay nada que sugerir). */
+// Con main (#62): las sugerencias de combos van antes de los complementarios, igual
+// que el carrito de Atelier 2 en main. Se ocultan solas si no hay combos.
 export function TemplateCartComplementary({ ink, className }: { ink: TemplateInk; className: string }) {
   return (
     <StoreSurface ink={ink}>
       <div className={className}>
+        <ComboCartSuggestions />
         <ComplementaryBlock contexto="carrito" />
       </div>
     </StoreSurface>
