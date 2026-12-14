@@ -1,5 +1,6 @@
 import type { Product, ProductImage, StoreConfig } from './types';
 import { formatMoney } from './regional';
+import { onlineCashAtCard } from './onlineCash';
 import { effectivePriceDisplay, installmentsOffer, type InstallmentsConfig } from './payMethods';
 import {
   priceForSize,
@@ -89,7 +90,9 @@ export function resolvePricePair(
     typeof config.mercadopagoEnabled === 'boolean'
       ? effectivePriceDisplay({ priceDisplay: config.priceDisplay, mercadopagoEnabled: config.mercadopagoEnabled })
       : config.priceDisplay;
-  const hasCash = cash != null && cash > 0 && cash < card;
+  // Tienda online a precio de lista con todos los medios (lib/onlineCash): el
+  // contado no existe para el cliente, aunque la línea del carrito lo traiga.
+  const hasCash = !onlineCashAtCard() && cash != null && cash > 0 && cash < card;
   if (!hasCash || display === 'card') {
     return {
       primary: card, cardLine: null, cashLabel: '', isCash: false,
@@ -208,8 +211,11 @@ export function getPriceInfo(
   const mainPriceRaw = hasCard ? cardRaw : transferRaw > 0 ? transferRaw : base;
   const cardPriceRaw = hasCard ? cardRaw : 0;
 
-  // Línea efectivo/transferencia: sólo si hay tarjeta y el de transferencia es más barato.
-  const cashPriceRaw = hasCard && transferRaw > 0 && transferRaw < cardRaw ? transferRaw : null;
+  // Línea efectivo/transferencia: sólo si hay tarjeta y el de transferencia es más barato,
+  // y si la tienda online cobra el contado con descuento (lib/onlineCash). Sin contado,
+  // el carrito, las promos y los combos toman el precio de tarjeta para todo.
+  const cashPriceRaw =
+    !onlineCashAtCard() && hasCard && transferRaw > 0 && transferRaw < cardRaw ? transferRaw : null;
 
   // Tachado: precio de lista anterior, sólo si es mayor al principal.
   const comparePriceRaw = compareRaw > 0 && compareRaw > mainPriceRaw ? compareRaw : null;

@@ -230,6 +230,8 @@ test('vista previa del diseñador: guarda sólo enmarcada, detrás del interrupt
   assert.ok(i >= 0 && j > i && k > j, 'orden de imports en main.tsx');
 });
 
-test('caché de config v24', () => {
-  assert.match(code('src/context/StoreProvider.tsx'), /procurva_store_config_v24:/);
+// v24 = primeras plantillas publicadas (T6). v25 (feat/contado-online, 14/12/2026)
+// suma onlineCashPriceMode; cualquier versión posterior a v24 conserva lo de T6.
+test('caché de config v25 (posterior a v24 de las plantillas)', () => {
+  assert.match(code('src/context/StoreProvider.tsx'), /procurva_store_config_v25:/);
 });

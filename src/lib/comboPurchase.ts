@@ -11,6 +11,7 @@ import { comboRequirementText, type ComboRow } from './comboTexts.mjs';
 import { cardAvailable, storePayMethods, type PayConfig } from './payMethods';
 import { isCardMode, simulateCart, type CartSimContext, type ComboOption, type PairConfig } from './purchaseOptions';
 import { resolvePricePair, type PricePair } from './utils';
+import { onlineCashAtCard } from './onlineCash';
 import type { CartItem, StoreConfig } from './types';
 
 /** Configuración que decide con qué medios se paga cada precio del combo. */
@@ -52,15 +53,20 @@ export function comboPayLabels(
     transferAccount: config.transferAccount,
   });
   const accountAtCard = config.mpCuentaPriceMode === 'card';
-  const allCash: PayMethod[] = [
+  // Tienda online a precio de lista con todos los medios (lib/onlineCash): no hay
+  // medios de contado, todos pagan el precio de tarjeta.
+  const noCash = onlineCashAtCard();
+  const cashMethods: PayMethod[] = [
     ...(methods.includes('transferencia') ? [{ label: 'Transferencia', text: 'transferencia' }] : []),
     ...(methods.includes('efectivo') ? [{ label: 'Efectivo', text: 'efectivo' }] : []),
     ...(methods.includes('mp_cuenta') && !accountAtCard ? [{ label: 'Dinero en cuenta', text: 'dinero en cuenta de Mercado Pago' }] : []),
     ...(methods.includes('gocuotas') ? [{ label: 'GoCuotas', text: 'GoCuotas' }] : []),
   ];
+  const allCash: PayMethod[] = noCash ? [] : cashMethods;
   const allCard: PayMethod[] = [
     ...(methods.includes('tarjeta') ? [{ label: 'Tarjeta', text: 'tarjeta' }] : []),
     ...(methods.includes('mp_cuenta') && accountAtCard ? [{ label: 'Dinero en cuenta', text: 'dinero en cuenta de Mercado Pago' }] : []),
+    ...(noCash ? cashMethods : []),
   ];
   // En el modo donde el combo vale, el precio con el combo es sólo para sus medios.
   // Si no vale con ninguno de ese modo, ese precio es el de siempre (todos sus medios).

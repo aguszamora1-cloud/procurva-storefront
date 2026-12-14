@@ -75,9 +75,12 @@ test('Classic no cambia: misma configuración normalizada que 6feaeac, salvo ins
       // shippingPromiseTitleExplicit: el otro campo aprobado (shipping-promise-explicit.test.mjs).
       // mpCuentaPriceMode: lo agregó PR #28 de main después de 6feaeac (aprobado por Agus el
       // 26/11/2026). Estas configuraciones no traen mp_cuenta_price_mode: tiene que valer 'cash'.
-      const { installmentsExplicit, shippingPromiseTitleExplicit: _promesa, mpCuentaPriceMode, ...b } = NEW.normalizeStoreConfig(resolved(settingsFor(v, extra)));
+      // onlineCashPriceMode: lo agrega feat/contado-online (14/12/2026). Sin online_cash_price_mode
+      // tiene que valer 'cash' (las tiendas existentes siguen cobrando el contado con descuento).
+      const { installmentsExplicit, shippingPromiseTitleExplicit: _promesa, mpCuentaPriceMode, onlineCashPriceMode, ...b } = NEW.normalizeStoreConfig(resolved(settingsFor(v, extra)));
       assert.equal(typeof installmentsExplicit, 'boolean', name);
       assert.equal(mpCuentaPriceMode, 'cash', name);
+      assert.equal(onlineCashPriceMode, 'cash', name);
       assert.deepEqual(b, sinVolantaDeFabrica(a, b), `card_installments=${name} ${JSON.stringify(extra)}`);
       for (const price of [0, 1000, 35715]) assert.equal(NEW.installmentsLabel(b, price), NEW.installmentsLabel(a, price));
     }
