@@ -61,6 +61,8 @@ interface Props {
   cta?: string;
   onAdd?: (line: CartItem) => void;
   onChange?: (line: CartItem | null) => void;
+  /** Qué falta elegir en este grupo (para que el botón del combo lo diga). */
+  onStage?: (stage: ComboPickStage) => void;
   /** Cuántos productos mostrar antes de «Ver más». */
   pageSize?: number;
   /** Sólo los productos con stock en este talle (y viene elegido). */
@@ -76,6 +78,23 @@ const chip = (on: boolean, off: boolean): string =>
 
 const COLS: Record<2 | 3 | 4, string> = { 2: 'grid-cols-2', 3: 'grid-cols-2 sm:grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' };
 
+/** Lo que falta elegir en un grupo del combo. */
+export type ComboPickStage = 'producto' | 'cargando' | 'color' | 'talle' | 'sin_stock' | 'listo';
+
+/**
+ * Texto del botón del combo según lo que falta: «Elegí tu short», «Elegí el
+ * color de tu short», «Elegí el talle del short 2». `title` es el del casillero
+ * («Tu short», «Short 2»).
+ */
+export function comboMissingText(stage: ComboPickStage | undefined, title: string): string {
+  const t = title.toLowerCase();
+  const of = t.startsWith('tu ') ? `de ${t}` : `del ${t}`;
+  if (stage === 'color') return `Elegí el color ${of}`;
+  if (stage === 'talle' || stage === 'cargando') return `Elegí el talle ${of}`;
+  if (stage === 'sin_stock') return `Elegí otro talle ${of}`;
+  return `Elegí ${t}`;
+}
+
 /** Pocas unidades: se avisa en la tarjeta («Últimas 2»). */
 const LOW_STOCK = 3;
 
@@ -85,7 +104,7 @@ const LOW_STOCK = 3;
  * menos lo que ya está en el carrito y lo elegido en pantalla). No navega ni abre
  * otra pantalla.
  */
-export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onChange, pageSize = 6, sizeFilter = null, columns = 2 }: Props) {
+export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onChange, onStage, pageSize = 6, sizeFilter = null, columns = 2 }: Props) {
   const config = useStore();
   const storeType = useStoreType() ?? 'retail';
   const { candidates: all, taken, isLoading } = useComboCandidates(group, reserved);
@@ -148,6 +167,22 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
     // Sólo cuando cambia la variante elegida (la línea se rearma en cada render).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lineKey]);
+
+  const stage: ComboPickStage = !product
+    ? 'producto'
+    : loadingVariants && variants.length === 0
+      ? 'cargando'
+      : colors.length > 0 && effColor == null
+        ? 'color'
+        : sizes.length > 0 && effSize == null
+          ? 'talle'
+          : variant
+            ? 'listo'
+            : 'sin_stock';
+  useEffect(() => {
+    onStage?.(stage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stage]);
 
   const label = comboGroupLabel(group, groupIndex).toLowerCase();
   if (isLoading && all.length === 0) {

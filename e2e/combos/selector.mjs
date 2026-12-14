@@ -17,7 +17,9 @@
  *  S4 con color y talle elegidos aparece «Listo: <color> · <talle>»;
  *  S5 una prenda de un solo color y talle queda lista sola, con la misma confirmación;
  *  S6 (ficha) si falta el talle de la prenda original, el panel lo marca y se
- *     completa ahí mismo.
+ *     completa ahí mismo; su foto conserva la proporción (no se estira);
+ *  S7 el botón de abajo dice exactamente qué falta: la prenda, su color o su talle;
+ *  S8 el precio final dice con qué medios de pago se paga (configuración de la tienda).
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -129,19 +131,21 @@ const aLaVista = (loc) =>
  * S1–S5 sobre un selector de shorts dentro de `scope`. Elige el short 8 (abajo en
  * la lista larga), lo completa y cambia al short 3 (un solo color y talle).
  */
-async function probarSelector(page, scope, tag, captura) {
+async function probarSelector(page, scope, tag, captura, cta) {
   const picker = scope.locator('[data-combo-picker="g2"]').first();
   await picker.waitFor({ timeout: 10000 });
   const verTodas = picker.getByRole('button', { name: /Ver las 10 opciones/ });
   if (await verTodas.count()) await verTodas.click();
   const tarjeta = (n) => picker.locator('ul > li').filter({ has: page.getByText(`Short ${String(n).padStart(2, '0')}`, { exact: true }) }).first();
   check(`${tag} lista larga: las diez opciones a la vista`, (await picker.locator('ul > li:not([data-combo-choice])').count()) === 10);
+  check(`${tag} S7 sin prenda elegida el botón pide la prenda`, (await texto(cta)) === 'Elegí tu short', await texto(cta));
 
   // S1 · short 8
   const t8 = tarjeta(8);
   await t8.locator('button').first().click();
   await page.waitForTimeout(700);
   const bloque = picker.locator('[data-combo-choice]');
+  check(`${tag} S7 con la prenda elegida el botón pide el color`, (await texto(cta)) === 'Elegí el color de tu short', await texto(cta));
   check(`${tag} S1 un solo bloque de color y talle, el del short 8`, (await bloque.count()) === 1 && (await bloque.getAttribute('data-combo-choice')) === uuid(8));
   const c8 = await t8.boundingBox();
   const b8 = await bloque.boundingBox();
@@ -162,11 +166,15 @@ async function probarSelector(page, scope, tag, captura) {
   await page.waitForTimeout(500);
   const talles = bloque.getByRole('group', { name: 'Talle' });
   check(`${tag} S4 los talles aparecen a la vista`, await aLaVista(talles));
+  check(`${tag} S7 con el color elegido el botón pide el talle`, (await texto(cta)) === 'Elegí el talle de tu short', await texto(cta));
   // Short 8 rojo: M y L con stock (el talle sin stock queda deshabilitado en el azul L).
   await talles.getByRole('button', { name: 'M', exact: true }).click();
   await page.waitForTimeout(300);
   const listo = await texto(bloque.locator('[data-combo-ready]'));
   check(`${tag} S4 confirmación con color y talle`, listo === 'Listo: Rojo · M', listo);
+  check(`${tag} S7 con todo elegido el botón se habilita`, !(await cta.first().isDisabled()) && !/^Elegí/.test(await texto(cta)), await texto(cta));
+  const pago = await texto(page.locator('[data-combo-pay]:visible'));
+  check(`${tag} S8 el precio final dice con qué medios se paga`, pago === 'Con transferencia o efectivo', pago);
   await page.screenshot({ path: path.join(OUT, `${captura}-1-elegido.png`) });
 
   // S3 + S5 · cambiar al short 3 (un solo color y talle)
@@ -205,10 +213,14 @@ try {
       const own = panel.locator('[data-combo-own]');
       check(`${tag} S6 falta el talle de la remera: el panel lo marca`, (await own.getAttribute('data-combo-own')) === 'falta' && /Elegí el talle de tu remera para completar el combo/.test(await texto(own.getByRole('status'))), await texto(own.getByRole('status')));
       check(`${tag} S6 el talle sin stock no se puede elegir`, await own.getByRole('group', { name: 'Talle de tu prenda' }).getByRole('button', { name: 'M', exact: true }).isDisabled());
+      const foto = await own.locator('img').first().boundingBox();
+      const prop = foto ? foto.height / foto.width : 0;
+      check(`${tag} S6 la foto de la remera conserva su proporción (4:5, sin estirarse)`, Math.abs(prop - 1.25) < 0.03, `alto/ancho ${prop.toFixed(3)}`);
+      check(`${tag} S7 falta el talle de la remera: el botón lo dice`, (await texto(panel.locator('footer button'))) === 'Elegí el talle de tu remera', await texto(panel.locator('footer button')));
       await own.getByRole('group', { name: 'Talle de tu prenda' }).getByRole('button', { name: 'L', exact: true }).click();
       await page.waitForTimeout(300);
       check(`${tag} S6 se completa en el mismo panel, con confirmación`, (await own.getAttribute('data-combo-own')) === 'lista' && (await texto(own.locator('[data-combo-ready]'))) === 'Listo: Blanco · L', await texto(own.getByRole('status')));
-      await probarSelector(page, panel, tag, `ficha-${vista}`);
+      await probarSelector(page, panel, tag, `ficha-${vista}`, panel.locator('footer button'));
       const cta = panel.locator('footer button');
       check(`${tag} con todo elegido se puede agregar el combo`, !(await cta.isDisabled()) && /Agregar el combo/.test(await texto(cta)), await texto(cta));
       check(`${tag} sin escrituras a tablas`, log.escrituras.length === 0, log.escrituras.join(', '));
@@ -231,7 +243,7 @@ try {
       const panel = page.locator('[data-combo-sheet] [role="dialog"]');
       await panel.waitFor({ timeout: 10000 });
       check(`${tag} el panel no pide la remera (ya está en el carrito)`, (await panel.locator('[data-combo-own]').count()) === 0);
-      await probarSelector(page, panel, tag, `carrito-${vista}`);
+      await probarSelector(page, panel, tag, `carrito-${vista}`, panel.locator('footer button'));
       check(`${tag} sin escrituras a tablas`, log.escrituras.length === 0, log.escrituras.join(', '));
       await ctx.close();
     }
@@ -245,7 +257,12 @@ try {
       page.on('pageerror', (err) => errores.push(err.message));
       await page.goto(`${BASE}/combo/remera-short`);
       await quieto(page, 800);
-      await probarSelector(page, page.locator('[data-combo-slot="g2#0"]'), tag, `pagina-${vista}`);
+      // La remera es la única opción de su grupo: viene elegida y el botón pide su talle.
+      const ctaPagina = page.locator('[data-combo-cta]:visible');
+      check(`${tag} S7 la remera (única opción) ya viene elegida: el botón pide su talle`, (await texto(ctaPagina)) === 'Elegí el talle de tu remera', await texto(ctaPagina));
+      await page.locator('[data-combo-slot="g1#0"] [data-combo-choice]').getByRole('group', { name: 'Talle' }).getByRole('button', { name: 'L', exact: true }).click();
+      await page.waitForTimeout(400);
+      await probarSelector(page, page.locator('[data-combo-slot="g2#0"]'), tag, `pagina-${vista}`, ctaPagina);
       check(`${tag} sin escrituras a tablas`, log.escrituras.length === 0, log.escrituras.join(', '));
       await ctx.close();
     }
