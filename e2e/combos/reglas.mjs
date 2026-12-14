@@ -290,6 +290,9 @@ try {
     check('[X8] dos combos a la vez (uno acumulable y otro no): cada unidad en uno solo', a.ok && b.ok && a.deCombo.length === 2 && b.deCombo.length === 1 && b.deCombo[0].quantity === 2 && p.total === 30000 + 14400 && p.price_breakdown?.combos?.length === 2, `${a.detalle} || ${b.detalle}`);
     check('[X8] el desglose cierra', desgloseCierra(p).ok, desgloseCierra(p).detalle);
   }
+} catch (e) {
+  // Sin esto, un error a mitad de camino terminaba en «N/N OK» con salida 0 (cerrar() sale con el resultado).
+  check('el arnés corre todos los casos sin errores', false, String(e?.stack ?? e).slice(0, 600));
 } finally {
   await cerrar(browser, OUT);
 }

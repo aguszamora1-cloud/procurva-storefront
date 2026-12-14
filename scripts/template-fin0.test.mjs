@@ -380,7 +380,7 @@ const CLASSIC_APPROVED = {
   // guardado condicionado (antes 06f2fc5c…cb47625); CartContext = + limpieza diferida.
   // Revisión de Agus (06/12): datos viejos sólo con compra en curso comprobable, vencidos
   // fuera, visitar no renueva. Pruebas: test:datos-recordados (12/12), e2e/leg-a1 (90/90).
-  'src/pages/Checkout.tsx': '21f1aeebd4bdd5f56e49755f68458a46dbc83db292a74673907095f1799177ff', // A1 + una línea de B1 (enlaces legales) + LEG-6: unión de las dos ramas (integ/leg-tienda), pendiente de aprobación
+  'src/pages/Checkout.tsx': '581c9370ecf2b986b4fc194d40347e61a5954767dd2f010ca51ae51212c2b2ef', // A1 + una línea de B1 (enlaces legales) + LEG-6, unido a combos de main (14e63d2) el 13/12; revisado 14/12: el diff main → integrada es sólo LEG. Antes 21f1aeeb…. Combinación PENDIENTE de confirmar por Agus
   'src/context/CartContext.tsx': '174e8d650d7b815c2f79222a9f17699a3e66ced77a01d69b2b7851d4e901ab0e',
   'src/components/RecordarDatos.tsx': '7afffb74363007a2ce970dfc2247c6723ca98aee1d7ffe31c38036b8f61e56f0',
   'src/lib/datosRecordados.ts': '957b8c475b6aa961217609c71d6b29f58d5acec8d8c35190ae2b8b8e224b6e5d',
@@ -393,11 +393,11 @@ const CLASSIC_APPROVED = {
   // /solicitudes/verificar, enlaces informativos del checkout (Checkout = A1 + una línea, sin
   // casillas) y RPC legales de lectura en la guarda. Todo detrás de VITE_LEG_TIENDA (apagado).
   // Incluye /baja (contrato LEG-4). Pruebas: test:legal (30/30), e2e/leg-b1 (321/321), e2e/leg-a1 (90/90).
-  // App.tsx: B0+B1 (aprobado 08/12) unido al App.tsx de main con combos al integrar main el 13/12/2026; LEG agrega lo mismo que antes.
-
-  // Antes 0b46a891…. Combinación PENDIENTE de confirmar por Agus.
-
-  'src/App.tsx': '33a2df46b0d2faa89049f3a910729ef013042dc0100307609effe3f991ec5e2c',
+  // App.tsx: B0+B1 (aprobado 08/12) unido al App.tsx de main (combos el 13/12; CatalogoFrescoEnCarrito de #65 el 14/12/2026).
+  // Revisado el 14/12: el diff main → integrada es sólo lo de LEG aprobado el 08/12 (CapaPrivacidad en lugar de
+  // ClarityLoader + AvisoPrivacidad, y rutasLegales()). Antes 33a2df46… (13/12) y 0b46a891… (LEG sola).
+  // Combinación PENDIENTE de confirmar por Agus.
+  'src/App.tsx': 'eb78b67462d0b42a9c3524fa399a4d1008ca7c7273bf6e1a0ef839fb8b99f89e',
   'src/main.tsx': '520c2de2453bc4c1f4f8934b959187fe0170d0c49b7f60edde88df33d3c13bbe',
   'src/components/Footer.tsx': '59cb33f65ba6c1c2f86cdb492633594fcc9a5915605cf43186b3d1ea15639b7b',
   'src/lib/writeGuard.ts': 'c42503bee3dab163998f999fa807a94903171228b0e087f7232f712890a5a77b',
@@ -448,7 +448,7 @@ const CLASSIC_APPROVED = {
   'src/lib/googleTag.ts': 'fbc5b62561362c7261239a0df9b53ace38ea113f7b2b20f78a11558ecaab7749',
   'src/lib/legal/tokenVerificacion.ts': '3280c3cf1818b51955f973ee6723eb0b483fbaab5ba7f2df66e8795e15778672',
   'src/lib/metaPixel.ts': '24f062d8e656a338874c6c87fd739d4ddddaddadc068ef267c26ad31f2999c51',
-  'src/lib/orders.ts': '85a6b6b1a3eb1ba4d57dcd1daded89d2a16a38f3bd9c91e91e2a22dc81fd85f0',
+  'src/lib/orders.ts': '4448e2779eb99f7457e24873d569c359634a07a22bc971a26c9dc3646fbbc313', // B2 + combos de main (14e63d2); revisado 14/12: el diff main → integrada es sólo la llamada de B2. Antes 85a6b6b1…. PENDIENTE de confirmar por Agus
   'src/lib/serverEvents.ts': '2d783167e2a946c125c06e845785cfd0a733f959bfd2089068462301bfa2efd4',
   'src/lib/tracking.ts': '4521aa3b8219a3da55ec279817bed7e879666bffa879d4da8fdb7235af17c8ca',
   'src/main.tsx': '8855db5b77137a10ddb641d93146f4fd1ced4965639e3356d2e54ae1567c2394',

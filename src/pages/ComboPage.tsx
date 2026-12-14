@@ -6,7 +6,7 @@ import { useCombos } from '@/context/CombosContext';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { usePromotions } from '@/context/PromotionsContext';
 import { useStore, useStoreStatus } from '@/context/StoreProvider';
-import { ComboGroupPicker, groupSizesInStock, useComboCandidates, useComboLine } from '@/components/combo/ComboGroupPicker';
+import { ComboGroupPicker, comboMissingText, groupSizesInStock, useComboCandidates, useComboLine, type ComboPickStage } from '@/components/combo/ComboGroupPicker';
 import { Seo } from '@/components/Seo';
 import { StoreImage } from '@/components/StoreImage';
 import { FotoMiniatura } from '@/components/FotoMiniatura';
@@ -15,7 +15,7 @@ import { cartLineKey } from '@/lib/cart';
 import { applyCartCombos } from '@/lib/cartCombos';
 import { groupVariants, pickKey, stockLeft } from '@/lib/comboPick';
 import { comboGroupLabel, comboHeadline, type ComboRow, type ComboRowGroup } from '@/lib/comboTexts.mjs';
-import { comboTotals } from '@/lib/comboPurchase';
+import { comboPayLabels, comboTotals } from '@/lib/comboPurchase';
 import { lineBig, type CartSimContext } from '@/lib/purchaseOptions';
 import { formatPrice } from '@/lib/utils';
 import type { CartItem, Variant } from '@/lib/types';
@@ -91,6 +91,8 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
   const { categoriesByProduct } = useCombos();
   const { ty } = useTypography();
   const [picked, setPicked] = useState<Record<string, CartItem | null>>({});
+  const [stages, setStages] = useState<Record<string, ComboPickStage>>({});
+  const onStage = useCallback((key: string, stage: ComboPickStage) => setStages((prev) => (prev[key] === stage ? prev : { ...prev, [key]: stage })), []);
   const [added, setAdded] = useState(false);
   const [round, setRound] = useState(0);
 
@@ -151,13 +153,15 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
   };
 
   const firstEmpty = slots.find((s) => !picked[s.key]);
+  // El botón dice exactamente qué falta: la prenda, su color o su talle.
   const cta = added
     ? 'Combo agregado'
     : complete
       ? 'Sumar el combo al carrito'
       : firstEmpty
-        ? `Elegí ${slotTitle(firstEmpty, slots).toLowerCase()}`
+        ? comboMissingText(stages[firstEmpty.key], slotTitle(firstEmpty, slots))
         : 'Elegí cada prenda';
+  const pay = summary ? comboPayLabels(summary.pair, summary.cash, summary.card, config, combo) : null;
 
   const cover = (combo.image_url ?? '').trim();
   const collage = slots
@@ -173,11 +177,14 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
         <p className={`font-extrabold tabular-nums text-text ${big ? 'text-[calc(30px_*_var(--font-scale,1))] leading-none' : 'text-[calc(20px_*_var(--font-scale,1))] leading-tight'}`}>
           {summary.from && <span className="mr-1 align-middle text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">desde</span>}
           {formatPrice(summary.pair.big)}
-          {big && summary.pair.bigLabel && <span className="ml-2 align-middle text-[calc(13px_*_var(--font-scale,1))] font-medium text-subtle">{summary.pair.bigLabel}</span>}
         </p>
-        {big && summary.pair.small != null && (
+        {/* Con qué medios de pago se paga ese precio (configuración real de la tienda). */}
+        <p className={`text-subtle ${big ? 'text-[calc(13px_*_var(--font-scale,1))]' : 'text-[calc(11px_*_var(--font-scale,1))] leading-tight'}`} data-combo-pay={mark ? '' : undefined}>
+          {pay?.big}
+        </p>
+        {big && summary.pair.small != null && pay?.small && (
           <p className="text-[calc(13px_*_var(--font-scale,1))] tabular-nums text-subtle">
-            {formatPrice(summary.pair.small)} {summary.pair.smallLabel}
+            {formatPrice(summary.pair.small)} {pay.small}
           </p>
         )}
         {summary.savings > 0 && (
@@ -280,6 +287,7 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
                 .sort()
                 .join('\n')}
               onPick={setPicked}
+              onStage={onStage}
             />
           ))}
         </ol>
@@ -384,6 +392,7 @@ function SlotSection({
   chosen,
   others,
   onPick,
+  onStage,
 }: {
   slot: Slot;
   step: number;
@@ -391,6 +400,7 @@ function SlotSection({
   chosen: boolean;
   others: string;
   onPick: (update: (prev: Record<string, CartItem | null>) => Record<string, CartItem | null>) => void;
+  onStage: (key: string, stage: ComboPickStage) => void;
 }) {
   const reserved = useMemo(() => {
     const r: Record<string, number> = {};
@@ -401,6 +411,7 @@ function SlotSection({
   const sizes = useMemo(() => groupSizesInStock(slot.group, candidates, taken), [slot.group, candidates, taken]);
   const [size, setSize] = useState<string | null>(null);
   const onChange = useCallback((line: CartItem | null) => onPick((prev) => ({ ...prev, [slot.key]: line })), [onPick, slot.key]);
+  const onSlotStage = useCallback((stage: ComboPickStage) => onStage(slot.key, stage), [onStage, slot.key]);
 
   return (
     <li data-combo-slot={slot.key}>
@@ -433,7 +444,7 @@ function SlotSection({
           </div>
         )}
       </div>
-      <ComboGroupPicker group={slot.group} groupIndex={slot.groupIndex} reserved={reserved} onChange={onChange} pageSize={8} columns={4} sizeFilter={size} />
+      <ComboGroupPicker group={slot.group} groupIndex={slot.groupIndex} reserved={reserved} onChange={onChange} onStage={onSlotStage} pageSize={8} columns={4} sizeFilter={size} />
     </li>
   );
 }

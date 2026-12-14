@@ -8,11 +8,11 @@ import { usePromotions } from '@/context/PromotionsContext';
 import { useStore, useStoreType } from '@/context/StoreProvider';
 import { comboGroupLabel, comboHeadline, type ComboRow, type ComboRowGroup } from '@/lib/comboTexts.mjs';
 import { pickKey } from '@/lib/comboPick';
-import { comboTotals, extraToPay } from '@/lib/comboPurchase';
+import { comboPayLabels, comboTotals, extraToPay } from '@/lib/comboPurchase';
 import type { CartSimContext } from '@/lib/purchaseOptions';
-import { formatPrice, sortSizes } from '@/lib/utils';
+import { formatPrice, sortSizes, type PricePair } from '@/lib/utils';
 import type { CartItem, Product, Variant } from '@/lib/types';
-import { ComboGroupPicker, useComboLine } from './ComboGroupPicker';
+import { ComboGroupPicker, comboMissingText, useComboLine, type ComboPickStage } from './ComboGroupPicker';
 
 /** La prenda de la ficha, ya elegida: entra al combo con su color y talle. */
 export interface ComboSheetOwn {
@@ -36,7 +36,7 @@ interface Props {
   missing?: { groupId: string; qty: number }[];
   onClose: () => void;
   /** Total estimado antes de elegir (la opción de la ficha), para que el pie no quede vacío. */
-  estimate?: { big: number; strike: number | null; savings: number; from: boolean; upTo: boolean } | null;
+  estimate?: { big: number; strike: number | null; savings: number; from: boolean; upTo: boolean; pay?: { pair: PricePair; cash: number; card: number } } | null;
 }
 
 interface Slot {
@@ -73,6 +73,7 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
   const [color, setColor] = useState<string | null>(own?.color ?? null);
   const [size, setSize] = useState<string | null>(own?.size ?? null);
   const [picked, setPicked] = useState<Record<string, CartItem | null>>({});
+  const [stages, setStages] = useState<Record<string, ComboPickStage>>({});
 
   // Prendas a elegir: los grupos del combo con su cantidad, menos la prenda de la
   // ficha (o, desde el carrito, sólo lo que falta).
@@ -110,10 +111,10 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
     if (!complete || !engine) return null;
     if (missing) {
       const r = extraToPay(cartItems, chosen, ctx, config);
-      return { kind: 'extra' as const, big: r.extra, savings: r.savings, strike: null as number | null };
+      return { kind: 'extra' as const, big: r.extra, savings: r.savings, strike: null as number | null, small: null as number | null, pay: comboPayLabels(r.ref, r.refCash, r.refCard, config, combo) };
     }
     const t = comboTotals(chosen, combo, ctx, config);
-    return { kind: 'total' as const, big: t.pair.big, savings: t.savings, strike: t.savings > 0 ? t.full : null };
+    return { kind: 'total' as const, big: t.pair.big, savings: t.savings, strike: t.savings > 0 ? t.full : null, small: t.pair.small, pay: comboPayLabels(t.pair, t.cash, t.card, config, combo) };
     // `chosen` se rearma en cada render: alcanza con lo elegido.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [complete, engine, picked, ownLine?.variant_id, cartItems, combo, config, promotions, storeType, categoriesByProduct]);
@@ -155,14 +156,17 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
   };
 
   const onPick = useCallback((key: string, line: CartItem | null) => setPicked((prev) => ({ ...prev, [key]: line })), []);
+  const onStage = useCallback((key: string, stage: ComboPickStage) => setStages((prev) => (prev[key] === stage ? prev : { ...prev, [key]: stage })), []);
   const headline = comboHeadline(combo, formatPrice);
   const nextMissing = own && !ownLine ? `Elegí ${effColor || ownColors.length === 0 ? 'el talle' : 'el color'} de tu ${comboGroupLabel(combo.groups.find((g) => g.id === own.groupId) ?? combo.groups[0], 0).toLowerCase()}` : null;
   const firstEmpty = slots.find((s) => !picked[s.key]);
+  // El botón dice exactamente qué falta: la prenda, su color o su talle.
   const cta = complete
     ? missing
       ? 'Sumar al carrito'
       : 'Agregar el combo'
-    : (nextMissing ?? (firstEmpty ? `Elegí ${comboGroupLabel(firstEmpty.group, firstEmpty.groupIndex).toLowerCase()}` : 'Elegí cada prenda'));
+    : (nextMissing ?? (firstEmpty ? comboMissingText(stages[firstEmpty.key], slotTitle(firstEmpty, slots)) : 'Elegí cada prenda'));
+  const pay = totals?.pay ?? (estimate?.pay ? comboPayLabels(estimate.pay.pair, estimate.pay.cash, estimate.pay.card, config, combo) : null);
 
   const sheet = (
     <div className="fixed inset-0 z-[70]" data-combo-sheet={combo.slug}>
@@ -187,13 +191,18 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
 
         <div className="flex-1 space-y-7 overflow-y-auto overscroll-contain px-5 py-5">
           {own && (
-            <section aria-label="Tu prenda" className="flex gap-4">
+            <section
+              aria-label="Tu prenda"
+              data-combo-own={ownLine ? 'lista' : 'falta'}
+              className={`flex gap-4 rounded-lg ${ownLine ? '' : 'border-2 border-primary bg-secondary p-3'}`}
+            >
               {own.product.image_url ? (
                 <StoreImage
                   src={ownVariant?.image_url || own.variants.find((v) => v.color === effColor && v.image_url)?.image_url || own.product.image_url}
-                  alt="" transformWidth={240} sizes="96px" proporcionCaja={4 / 5} className="aspect-[4/5] w-24 shrink-0 rounded-lg object-cover" />
+                  // self-start: sin esto la foto se estira al alto de los talles y se recorta.
+                  alt="" transformWidth={240} sizes="96px" proporcionCaja={4 / 5} className="aspect-[4/5] w-24 shrink-0 self-start rounded-lg object-cover" />
               ) : (
-                <span className="block aspect-[4/5] w-24 shrink-0 rounded-lg bg-secondary" />
+                <span className="block aspect-[4/5] w-24 shrink-0 self-start rounded-lg bg-secondary" />
               )}
               <div className="min-w-0 flex-1 space-y-2.5">
                 <p className="flex items-center gap-1.5 text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">
@@ -250,6 +259,18 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
                     })}
                   </div>
                 )}
+                <p role="status" aria-live="polite" className="text-[calc(13px_*_var(--font-scale,1))] font-semibold">
+                  {ownLine ? (
+                    <span className="flex items-center gap-2 text-text" data-combo-ready>
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary" aria-hidden="true">
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                      Listo: {[ownLine.color, ownLine.size].filter(Boolean).join(' · ') || 'elegida'}
+                    </span>
+                  ) : (
+                    <span className="text-text">{nextMissing} para completar el combo</span>
+                  )}
+                </p>
               </div>
             </section>
           )}
@@ -258,9 +279,9 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
             <section key={slot.key} aria-label={`Elegí ${comboGroupLabel(slot.group, slot.groupIndex).toLowerCase()}`} data-combo-slot={slot.key}>
               <h3 className="mb-3 flex items-center gap-2 text-[calc(15px_*_var(--font-scale,1))] font-bold text-text">
                 {picked[slot.key] && <Check className="h-4 w-4" aria-hidden="true" />}
-                Elegí {slots.filter((s) => s.group.id === slot.group.id).length > 1 ? `${comboGroupLabel(slot.group, slot.groupIndex).toLowerCase()} ${Number(slot.key.split('#')[1]) + 1}` : `tu ${comboGroupLabel(slot.group, slot.groupIndex).toLowerCase()}`}
+                Elegí {slotTitle(slot, slots).toLowerCase()}
               </h3>
-              <SlotPicker slot={slot} slots={slots} picked={picked} ownKey={ownLine ? pickKey(ownLine.product_id, ownLine.color, ownLine.size) : null} onPick={onPick} />
+              <SlotPicker slot={slot} slots={slots} picked={picked} ownKey={ownLine ? pickKey(ownLine.product_id, ownLine.color, ownLine.size) : null} onPick={onPick} onStage={onStage} />
             </section>
           ))}
         </div>
@@ -289,6 +310,16 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
                   </p>
                 </>
               ) : null}
+              {(totals || estimate) && pay && (
+                <div className="text-[calc(12px_*_var(--font-scale,1))] leading-snug text-subtle" data-combo-pay>
+                  <p>{pay.big}</p>
+                  {totals?.small != null && pay.small && (
+                    <p className="tabular-nums">
+                      {formatPrice(totals.small)} {pay.small}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
             {(totals?.savings ?? estimate?.savings ?? 0) > 0 && (
               <p className="shrink-0 rounded-pill bg-[color:color-mix(in_srgb,var(--color-accent)_12%,transparent)] px-3 py-1 text-[calc(13px_*_var(--font-scale,1))] font-bold tabular-nums text-accent">
@@ -318,18 +349,26 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
   );
 }
 
+/** «Tu short», «Short 2». */
+function slotTitle(slot: Slot, slots: Slot[]): string {
+  const label = comboGroupLabel(slot.group, slot.groupIndex);
+  return slots.filter((s) => s.group.id === slot.group.id).length > 1 ? `${label} ${Number(slot.key.split('#')[1]) + 1}` : `Tu ${label.toLowerCase()}`;
+}
+
 function SlotPicker({
   slot,
   slots,
   picked,
   ownKey,
   onPick,
+  onStage,
 }: {
   slot: Slot;
   slots: Slot[];
   picked: Record<string, CartItem | null>;
   ownKey: string | null;
   onPick: (key: string, line: CartItem | null) => void;
+  onStage: (key: string, stage: ComboPickStage) => void;
 }) {
   // Unidades que ya tomaron la prenda de la ficha y los otros casilleros (para no pasarse del stock).
   const others = [
@@ -347,5 +386,6 @@ function SlotPicker({
     return r;
   }, [others]);
   const onChange = useCallback((line: CartItem | null) => onPick(slot.key, line), [onPick, slot.key]);
-  return <ComboGroupPicker group={slot.group} groupIndex={slot.groupIndex} reserved={reserved} onChange={onChange} pageSize={6} columns={2} />;
+  const onSlotStage = useCallback((stage: ComboPickStage) => onStage(slot.key, stage), [onStage, slot.key]);
+  return <ComboGroupPicker group={slot.group} groupIndex={slot.groupIndex} reserved={reserved} onChange={onChange} onStage={onSlotStage} pageSize={6} columns={2} />;
 }

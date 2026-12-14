@@ -20,6 +20,7 @@ import { MetaPixelPageView } from '@/components/MetaPixelPageView';
 import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
 import { CapaPrivacidad } from '@/components/legal/CapaPrivacidad';
 import { rutasLegales } from '@/components/legal/rutasLegales';
+import { CatalogoFrescoEnCarrito } from '@/components/CatalogoFrescoEnCarrito';
 import { StoreNotFound } from '@/pages/StoreNotFound';
 import { RouteNotFound } from '@/pages/RouteNotFound';
 import { WholesalePasswordGate } from '@/pages/WholesalePasswordGate';
@@ -108,6 +109,7 @@ function StoreRoutes() {
         <Analytics />
         <MetaPixelPageView />
         <StorefrontAnalytics />
+        <CatalogoFrescoEnCarrito />
         <Layout>
           {/* El contenido de la ruta queda retenido hasta que sus bloques estén
               listos; el header y el footer nunca parpadean. */}

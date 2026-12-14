@@ -17,6 +17,7 @@ import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
 import { CapaPrivacidad } from '@/components/legal/CapaPrivacidad';
 import { PieLegalRespaldo } from '@/components/legal/PieLegal';
 import { rutasLegales } from '@/components/legal/rutasLegales';
+import { CatalogoFrescoEnCarrito } from '@/components/CatalogoFrescoEnCarrito';
 import { useStoreType } from '@/context/StoreProvider';
 import type { DevTemplateId } from '@/lib/devTemplate';
 import { PreviewSwitcher } from './shared/PreviewSwitcher';
@@ -180,6 +181,7 @@ export function TemplateApp({ id, devPreview = false }: { id: DevTemplateId; dev
                 <BrowserRouter>
                   <FirstPaintProvider>
                     <ScrollToTop />
+                    <CatalogoFrescoEnCarrito />
                     {/* La vista previa de desarrollo mira una tienda REAL: sin
                         analítica, para no cargar su píxel ni contar visitas. */}
                     {!devPreview && (

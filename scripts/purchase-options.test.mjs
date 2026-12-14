@@ -295,3 +295,48 @@ test('cupón: monto fijo, tienda sólo tarjeta', () => {
   assert.equal(p.pair.big, 30715);
   assert.equal(p.pair.small, null);
 });
+
+// ── Medios de pago del precio final del combo (comboPayLabels) ───────────────
+const PAGOS = { ...CONFIG, whatsapp: '5491100000000', transferAccount: null, gocuotasEnabled: false, mpCuentaPriceMode: 'cash' };
+
+test('medios de pago: contado y tarjeta, sin restricción del combo', () => {
+  const pair = { primary: 25000, cardLine: 35715, cashLabel: 'efectivo o transferencia', isCash: true, cardFirst: false, big: 25000, bigLabel: 'efectivo o transferencia', small: 35715, smallLabel: 'con tarjeta' };
+  const l = m.comboPayLabels(pair, 25000, 35715, PAGOS, combo());
+  assert.equal(l.big, 'Con transferencia, efectivo o dinero en cuenta de Mercado Pago');
+  assert.equal(l.small, 'con tarjeta');
+});
+
+test('medios de pago: dinero en cuenta a precio de tarjeta y GoCuotas', () => {
+  const pair = { primary: 25000, cardLine: 35715, cashLabel: 'x', isCash: true, cardFirst: false, big: 25000, bigLabel: 'x', small: 35715, smallLabel: 'con tarjeta' };
+  const l = m.comboPayLabels(pair, 25000, 35715, { ...PAGOS, mpCuentaPriceMode: 'card', gocuotasEnabled: true }, combo());
+  assert.equal(l.big, 'Con transferencia, efectivo o GoCuotas');
+  assert.equal(l.small, 'con tarjeta o dinero en cuenta de Mercado Pago');
+});
+
+test('medios de pago: el combo vale sólo con transferencia (configurado en el ERP)', () => {
+  const pair = { primary: 30000, cardLine: 35000, cashLabel: 'x', isCash: true, cardFirst: false, big: 30000, bigLabel: 'x', small: 35000, smallLabel: 'con tarjeta' };
+  const l = m.comboPayLabels(pair, 30000, 35000, PAGOS, combo({ payment_methods: ['Transferencia'] }));
+  assert.equal(l.big, 'Con transferencia');
+  // El precio de tarjeta es el de siempre (el combo no vale ahí): se paga con tarjeta.
+  assert.equal(l.small, 'con tarjeta');
+});
+
+test('medios de pago: mismo precio en los dos modos', () => {
+  const pair = { primary: 35000, cardLine: null, cashLabel: '', isCash: false, cardFirst: false, big: 35000, bigLabel: '', small: null, smallLabel: '' };
+  assert.equal(m.comboPayLabels(pair, 35000, 35000, PAGOS, combo()).big, 'Mismo precio con cualquier medio de pago');
+  assert.equal(m.comboPayLabels(pair, 35000, 35000, PAGOS, combo({ payment_methods: ['Tarjeta', 'Transferencia'] })).big, 'Con transferencia o tarjeta');
+});
+
+test('medios de pago: sin Mercado Pago no se anuncia tarjeta', () => {
+  const pair = { primary: 25000, cardLine: null, cashLabel: 'x', isCash: true, cardFirst: false, big: 25000, bigLabel: 'x', small: null, smallLabel: '' };
+  const l = m.comboPayLabels(pair, 25000, 35715, { ...PAGOS, mercadopagoEnabled: false }, combo());
+  assert.equal(l.big, 'Con transferencia o efectivo');
+  assert.equal(l.small, null);
+});
+
+test('medios de pago: tarjeta adelante (priceEmphasis card)', () => {
+  const pair = { primary: 25000, cardLine: 35715, cashLabel: 'x', isCash: true, cardFirst: true, big: 35715, bigLabel: '', small: 25000, smallLabel: 'x' };
+  const l = m.comboPayLabels(pair, 25000, 35715, PAGOS, combo());
+  assert.equal(l.big, 'Con tarjeta');
+  assert.equal(l.small, 'con transferencia, efectivo o dinero en cuenta de Mercado Pago');
+});
