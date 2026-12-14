@@ -260,3 +260,29 @@ test('C17 · cierre piloto · controles táctiles de 44 px en el celular', { ski
   assert.match(mobile, /\.ms-ft__c li a, \.ms-crumbs a \{ min-width: 44px; \}/, 'enlaces del pie y migas');
   assert.match(mobile, /\.ms a\[href\*="wa\.me"\], [^{]*\.ms button:has\(> \.lucide-tag\), \.ms button\.underline-offset-4 \{ display: inline-flex; align-items: center; min-height: 44px; \}/, 'controles compartidos dentro de Mostrador');
 });
+
+test('C17 · preparación piloto · el aviso de privacidad manda sobre el popup del newsletter', { skip: kitFiles.length === 0 && 'todavía sin plantilla' }, () => {
+  // Con la red lenta el aviso llegaba después del popup (z 45 contra 1100) y quedaba debajo: mientras el aviso
+  // esté en pantalla el popup no se ve ni recibe clics. Sólo Mostrador: el popup y el aviso son los de Classic.
+  const chrome = stripComments(kitSrc('Chrome.tsx'));
+  assert.match(chrome, /<div className="ms-nlpop">\s*<TemplateNewsletterPopup ink=\{ink\} \/>\s*<\/div>/, 'Chrome: el popup va dentro de .ms-nlpop');
+  assert.equal(chrome.split('<TemplateNewsletterPopup').length - 1, 1, 'un solo popup');
+  const css = stripComments(kitSrc('mostrador.css'));
+  assert.match(css, /\.ms-nlpop \{ display: contents; \}/, 'sin caja propia');
+  assert.match(css, /html:has\(section\[data-pc-aviso-privacidad\]\) \.ms-nlpop \{ display: none; \}/, 'oculto mientras el aviso está en pantalla');
+});
+
+test('C17 · preparación piloto · preguntas frecuentes en dos columnas y pie móvil con políticas largas', { skip: kitFiles.length === 0 && 'todavía sin plantilla' }, () => {
+  const css = stripComments(kitSrc('mostrador.css'));
+  const desk = css.slice(0, css.indexOf('@media (max-width: 760px)'));
+  const mobile = css.slice(css.indexOf('@media (max-width: 760px)'));
+  assert.match(desk, /\.ms \.tpl-store section:has\(button\[aria-controls\^='faq-'\]\) > div \{ display: grid; grid-template-columns: minmax\(0, 1fr\) minmax\(0, 2fr\);/, 'FAQ: 1fr 2fr en escritorio');
+  assert.match(desk, /\.ms \.tpl-store section:has\(button\[aria-controls\^='faq-'\]\) h2 \{ font-size: 28px; font-weight: 600; [^}]*text-transform: none; text-align: left;/, 'FAQ: título de la maqueta');
+  assert.match(desk, /\.ms \.tpl-store button\[aria-controls\^='faq-'\] \{ min-height: 56px;/, 'FAQ: filas de 56 px');
+  assert.match(mobile, /\.ms \.tpl-store section:has\(button\[aria-controls\^='faq-'\]\) > div \{ grid-template-columns: minmax\(0, 1fr\);/, 'FAQ: una columna en el celular');
+  const chrome = stripComments(kitSrc('Chrome.tsx'));
+  assert.match(chrome, /className="ms-ft__c" data-long=\{p\.text\.length > LONG_POLICY \|\| undefined\}/, 'pie: marca las políticas largas');
+  assert.match(mobile, /\.ms-ft__c\[data-long\] \{ grid-column: 1 \/ -1; \}/, 'pie: ancho completo en el celular');
+  assert.match(mobile, /\.ms-ft__g \{ grid-auto-flow: row dense; \}/, 'pie: sin huecos');
+  assert.doesNotMatch(desk, /\.ms-ft__c\[data-long\]/, 'pie: el escritorio no cambia');
+});

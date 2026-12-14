@@ -111,6 +111,34 @@ span.ms-logo__mark { font-size: 20px; font-weight: 600; letter-spacing: -0.02em;
 .ms-ft__b a, .ms-ft__priv { min-height: 44px; display: inline-flex; align-items: center; }
 .ms-ft__priv { text-decoration: underline; text-underline-offset: 3px; }
 
+/* ── Privacidad primero ─────────────────────────────────────────────────────
+   El popup del newsletter (el de Classic) espera al aviso de privacidad sólo si
+   el aviso ya estaba abierto al cumplirse su demora; con la red lenta el aviso
+   llega después y quedaba debajo del popup (z 45 contra 1100). Mientras el
+   aviso esté en pantalla, el popup no se ve, no recibe clics ni foco; al cerrarse
+   el aviso vuelve tal como estaba. Nada de Classic cambia. */
+.ms-nlpop { display: contents; }
+html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
+
+/* ── Preguntas frecuentes del comercio ──────────────────────────────────────
+   El acordeón es el de Classic (CustomFaqSection: texto, una abierta a la vez,
+   respuestas indexables); acá sólo su forma, la de la maqueta V2-B: título a la
+   izquierda y preguntas a la derecha (1fr 2fr), en lista con divisores y +/–. */
+.ms .tpl-store section:has(button[aria-controls^='faq-']) { max-width: 1600px; margin: var(--ms-sec) auto 0; padding: 0 var(--ms-g); }
+.ms .tpl-store section:has(button[aria-controls^='faq-']) > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; align-items: start; max-width: none; margin: 0; }
+.ms .tpl-store section:has(button[aria-controls^='faq-']) > div > * { grid-column: 2; }
+.ms .tpl-store section:has(button[aria-controls^='faq-']) > div > :first-child:not(:has(button[aria-controls^='faq-'])) { grid-column: 1; grid-row: 1 / span 2; margin: 0; align-items: flex-start; text-align: left; }
+.ms .tpl-store section:has(button[aria-controls^='faq-']) h2 { font-size: 28px; font-weight: 600; line-height: 1.15; letter-spacing: -0.02em; text-transform: none; text-align: left; color: var(--ms-ink); }
+.ms .tpl-store section:has(button[aria-controls^='faq-']) h2 + p { margin: 8px 0 0; text-align: left; color: var(--ms-muted); font-size: 15px; }
+.ms .tpl-store div:has(> div > button[aria-controls^='faq-']) > * { margin: 0; border: 0; border-bottom: 1px solid var(--ms-line); border-radius: 0; background: transparent; }
+.ms .tpl-store div:has(> div > button[aria-controls^='faq-']) > :first-child { border-top: 1px solid var(--ms-line); }
+.ms .tpl-store button[aria-controls^='faq-'] { min-height: 56px; padding: 0; gap: 16px; }
+.ms .tpl-store button[aria-controls^='faq-'] > span { font-size: 16px; font-weight: 500; color: var(--ms-ink); }
+.ms .tpl-store button[aria-controls^='faq-'] > svg { display: none; }
+.ms .tpl-store button[aria-controls^='faq-']::after { content: '+'; flex: none; font-size: 18px; font-weight: 300; color: var(--ms-muted); }
+.ms .tpl-store button[aria-controls^='faq-'][aria-expanded='true']::after { content: '–'; }
+.ms .tpl-store [id^='faq-'] > div > div { padding: 0 0 18px; max-width: 62ch; font-size: 15px; color: var(--ms-muted); }
+
 /* ── Portada ──────────────────────────────────────────────────────────────── */
 .ms-hero { position: relative; }
 .ms-hero--wait { aspect-ratio: 2.2; background: var(--ms-cell); }
@@ -373,6 +401,16 @@ span.ms-logo__mark { font-size: 20px; font-weight: 600; letter-spacing: -0.02em;
   .ms-chips .ms-chip { min-width: 44px; justify-content: center; }
   .ms-line__x { min-width: 44px; justify-content: center; }
   .ms-ft__g { grid-template-columns: 1fr 1fr; gap: 28px 16px; }
+  /* Políticas largas: el ancho completo del pie, con una medida cómoda de lectura; la columna corta siguiente
+     sube al lado de la anterior (dense) para no dejar un hueco. */
+  .ms-ft__g { grid-auto-flow: row dense; }
+  .ms-ft__c[data-long] { grid-column: 1 / -1; }
+  .ms-ft__c[data-long] p { max-width: 62ch; }
+  /* Preguntas frecuentes: una columna (título arriba), como la maqueta en el celular. */
+  .ms .tpl-store section:has(button[aria-controls^='faq-']) > div { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .ms .tpl-store section:has(button[aria-controls^='faq-']) > div > * { grid-column: 1; }
+  .ms .tpl-store section:has(button[aria-controls^='faq-']) > div > :first-child:not(:has(button[aria-controls^='faq-'])) { grid-row: auto; }
+  .ms .tpl-store section:has(button[aria-controls^='faq-']) h2 { font-size: 22px; }
   .ms-cat__h { padding-top: 16px; }
   .ms-cat__h h1, .ms-cartp h1 { font-size: 24px; }
   .ms-bar { gap: 12px; padding-top: 16px; padding-bottom: 12px; }

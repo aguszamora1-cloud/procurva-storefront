@@ -342,6 +342,9 @@ function SearchPanel({ open, close }: { open: boolean; close: () => void }) {
   );
 }
 
+/** Con más caracteres que esto, la política ocupa el ancho del pie en el celular (más de unos cuatro renglones de columna). */
+const LONG_POLICY = 140;
+
 /** Pie: políticas del comercio (cada una con su texto), categorías, páginas, redes y medios de pago reales. */
 function Footer({ menu, cats, footer }: { menu: MenuData; cats: NavCategory[]; footer: FooterData }) {
   const year = new Date().getFullYear();
@@ -363,7 +366,9 @@ function Footer({ menu, cats, footer }: { menu: MenuData; cats: NavCategory[]; f
     <footer className="ms-ft">
       <div className="ms-ft__g">
         {footer.policies.map((p) => (
-          <div key={p.key} className="ms-ft__c">
+          // Texto largo (los cambios y devoluciones de Las Popas, por ejemplo): en el celular ocupa el ancho
+          // del pie en vez de una columna angosta; en escritorio, sin cambios.
+          <div key={p.key} className="ms-ft__c" data-long={p.text.length > LONG_POLICY || undefined}>
             <h2>{p.label}</h2>
             <p>{p.text}</p>
             {p.key === 'pagos' && payments}
@@ -457,7 +462,12 @@ export function MostradorShell({ children }: { children: ReactNode }) {
       </main>
       <Footer menu={nav} cats={cats} footer={footer} />
       <MostradorBag />
-      <TemplateNewsletterPopup ink={ink} />
+      {/* Privacidad primero: mientras el aviso de privacidad está en pantalla (primera visita, cambio de
+          preferencias), el popup del newsletter no se ve ni tapa Aceptar, Rechazar o Preferencias
+          (mostrador.css). Si correspondía, vuelve cuando el aviso se cierra. */}
+      <div className="ms-nlpop">
+        <TemplateNewsletterPopup ink={ink} />
+      </div>
       <TemplateWhatsApp />
     </div>
   );

@@ -43,6 +43,12 @@ const C17_MUTANTS = [
   ['C17 · cierre · flechas de testimonios a 40 px', 'src/templates/mostrador/mostrador.css', (s) => s.replace('.ms .tpl-tst__nav button { width: 44px; height: 44px; }', '.ms .tpl-tst__nav button { width: 40px; height: 40px; }'), C17, 'falla'],
   ['C17 · cierre · chips de filtros sin ancho mínimo', 'src/templates/mostrador/mostrador.css', (s) => s.replace('  .ms-chips .ms-chip { min-width: 44px; justify-content: center; }\n', '').replace('  .ms-chips .ms-chip { min-width: 44px; justify-content: center; }\r\n', ''), C17, 'falla'],
   ['C17 · cierre · controles compartidos sin 44 px', 'src/templates/mostrador/mostrador.css', (s) => s.replace('.ms button.underline-offset-4 { display: inline-flex; align-items: center; min-height: 44px; }', '.ms button.underline-offset-4 { display: inline-flex; align-items: center; }'), C17, 'falla'],
+  ['C17 · piloto · el popup fuera de .ms-nlpop', 'src/templates/mostrador/Chrome.tsx', (s) => s.replace('<div className="ms-nlpop">', '<div>'), C17, 'falla'],
+  ['C17 · piloto · el popup no se oculta con el aviso', 'src/templates/mostrador/mostrador.css', (s) => s.replace('html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }', ''), C17, 'falla'],
+  ['C17 · piloto · FAQ en una columna en escritorio', 'src/templates/mostrador/mostrador.css', (s) => s.replace('grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);', 'grid-template-columns: minmax(0, 1fr);'), C17, 'falla'],
+  ['C17 · piloto · FAQ con el título de Classic', 'src/templates/mostrador/mostrador.css', (s) => s.replace('letter-spacing: -0.02em; text-transform: none; text-align: left;', 'letter-spacing: -0.02em;'), C17, 'falla'],
+  ['C17 · piloto · política larga en columna angosta', 'src/templates/mostrador/mostrador.css', (s) => s.replace('.ms-ft__c[data-long] { grid-column: 1 / -1; }', ''), C17, 'falla'],
+  ['C17 · piloto · el pie no marca las políticas largas', 'src/templates/mostrador/Chrome.tsx', (s) => s.replace(' data-long={p.text.length > LONG_POLICY || undefined}', ''), C17, 'falla'],
   ['C17 · control: un comentario en Mostrador', 'src/templates/mostrador/Mostrador.tsx', (s) => `${s}\n// vis03a control\n`, C17, 'pasa'],
 ];
 const CATALOG = 'src/templates/registry/catalog.ts';
