@@ -201,7 +201,10 @@ export function MostradorHome() {
   const orderKey = config.sectionsOrder.join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const natives: TemplateNatives = useMemo(() => homeNativeOrder(config.sectionsOrder).map((k) => [k]), [orderKey]);
-  const store = useStoreHomeExtras(natives, ink, { testimonials: 'template', hideTrustBadges: true });
+  // Insignias: Mostrador no declara la capacidad, así que una tienda con insignias prendidas
+  // sigue en Classic (registry/gate). No se ocultan acá: sólo Atelier 2 las oculta
+  // (shipping-promise-explicit «insignias»).
+  const store = useStoreHomeExtras(natives, ink, { testimonials: 'template' });
 
   const heads = {
     featured: homeHeading(config.sectionHeadings, 'featured', 'Destacados'),

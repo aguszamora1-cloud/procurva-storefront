@@ -35,7 +35,7 @@
  *   - Sumar una capacidad es un cambio de contrato: primero entra a la matriz de
  *     paridad (scripts/vis03a/paridad.json, categoría C) con su evidencia.
  *
- * A.8 (11/12/2026): el catálogo nace VACÍO. No hay plantillas nuevas publicadas.
+ * A.8 (11/12/2026): el catálogo nace VACÍO. H9: primera publicada, mostrador@1 (piloto).
  */
 
 /** Versión del formato de este archivo (no de una plantilla). */
@@ -149,11 +149,34 @@ export interface TemplateCatalogRef {
 }
 
 /**
- * Plantillas publicadas. Vacío en A.8.
+ * Plantillas publicadas.
  * Una plantilla nueva se suma acá, con su huella en el lock y su receta en la
  * tienda, recién cuando está terminada y autorizada.
+ *
+ * H9 (piloto): Mostrador V2, versión 1, en estado `piloto`. Estar acá no la
+ * aplica a ninguna tienda: la referencia de la tienda la escribe el servidor.
  */
-export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [];
+export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [
+  {
+    id: 'mostrador',
+    version: 1,
+    status: 'piloto',
+    stores: ['retail'],
+    capabilities: ['clarity', 'filtro-marca-segmento', 'probador', 'reels'],
+    sections: {
+      exclusive: [],
+      optional: [],
+      shared: ['hero', 'categories', 'featured', 'new_arrivals', 'offers', 'reels', 'stories', 'social_proof', 'newsletter', 'custom'],
+    },
+    identity: {
+      name: 'Mostrador',
+      description: 'Comercial y directa. Fotos sobre celda neutra, precio en efectivo primero y filtros a la vista.',
+      family: 'Comercial',
+      thumb: { paper: '#ffffff', ink: '#141414', accent: '#d10000', line: '#e3e3df', face: 'sans', dark: false },
+    },
+    recipe: 'mostrador',
+  },
+];
 
 const ID_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const SECTION_KEY_RE = /^[a-z][a-z0-9_]{1,38}[a-z0-9]$/;

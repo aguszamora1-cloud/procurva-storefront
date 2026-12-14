@@ -1170,6 +1170,13 @@ export interface StoreConfig {
    * Puede faltar en una entrada de caché anterior (v22 sin la clave): leer con guarda.
    */
   template: StoreTemplateRef | null;
+  /**
+   * H9: la referencia guardada {id, version} tal cual, validada sólo en su forma,
+   * para el catálogo nuevo de plantillas (templates/registry). `template` sigue
+   * siendo sólo de las v1 y no cambia. Puede faltar en una entrada de caché
+   * anterior: leer con guarda.
+   */
+  templateRef?: StoreTemplateRef | null;
   // Alineación de los títulos de todas las secciones del home.
   sectionTitleAlign: 'left' | 'center' | 'right';
   // Modo de visualización de la sección de categorías del home.

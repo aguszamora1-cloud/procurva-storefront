@@ -26,14 +26,28 @@ import { files, importsOf, read, rel, repoRoot, report, stripComments, table } f
 
 const TPL_FILES = files('src/templates', /\.tsx?$/);
 
-test('C3.1 · Classic sólo entra a src/templates por TemplateApp (diferido) y storeFacts (puro)', () => {
+// H9 (14/12/2026, con OK de Agus): el montaje de producción src/RecipeStoreApp.tsx
+// (junto a App.tsx, fuera de src/templates por P3.3/PV-3) llega al host y al registro;
+// App.tsx lo carga sólo en diferido y nadie más lo importa.
+test('C3.1 · Classic sólo entra a src/templates por TemplateApp (diferido), RecipeStoreApp (diferido) y storeFacts (puro)', () => {
   const found = [];
   for (const f of files('src', /\.tsx?$/)) {
     if (f.startsWith('src/templates/')) continue;
     for (const spec of importsOf(read(f))) if (/^@\/templates\/|^(\.\.?\/)+templates\//.test(spec)) found.push(`${f} → ${spec}`);
   }
-  assert.deepEqual(found.sort(), ['src/App.tsx → @/templates/TemplateApp', 'src/components/PurchaseFlow.tsx → @/templates/shared/storeFacts']);
+  assert.deepEqual(found.sort(), [
+    'src/App.tsx → @/templates/TemplateApp',
+    'src/RecipeStoreApp.tsx → @/templates/host/RecipeApp',
+    'src/RecipeStoreApp.tsx → @/templates/registry/gate',
+    'src/RecipeStoreApp.tsx → @/templates/registry/recipes',
+    'src/RecipeStoreApp.tsx → @/templates/shared/recipe',
+    'src/components/PurchaseFlow.tsx → @/templates/shared/storeFacts',
+  ]);
   assert.match(read('src/App.tsx'), /lazy\(\(\) => import\('@\/templates\/TemplateApp'\)/, 'TemplateApp sólo con carga diferida');
+  assert.match(read('src/App.tsx'), /\? lazy\(\(\) => import\('@\/RecipeStoreApp'\)/, 'RecipeStoreApp sólo con carga diferida y detrás del interruptor');
+  const toMount = [];
+  for (const g of files('src', /\.tsx?$/)) if (/\bfrom\s+['"][^'"]*\/RecipeStoreApp['"]/.test(stripComments(read(g)))) toMount.push(g);
+  assert.deepEqual(toMount, [], 'nadie importa RecipeStoreApp en forma estática');
 });
 
 test('C3.2 · el carrito directo sólo en commerce.ts, ui.tsx y el montaje', () => {

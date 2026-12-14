@@ -56,6 +56,15 @@ const TemplateApp = import.meta.env.DEV || TEMPLATE_APPS_ENABLED
   : null;
 
 /**
+ * VIS-03 · H9: plantillas del catálogo nuevo (Mostrador). Mismo interruptor del
+ * build que las v1: sin él, el import diferido desaparece del bundle. El chunk
+ * baja sólo en una tienda cuya referencia no es de las v1 (ver StoreSurface).
+ */
+const RecipeStoreApp = TEMPLATE_APPS_ENABLED
+  ? lazy(() => import('@/RecipeStoreApp').then((m) => ({ default: m.RecipeStoreApp })))
+  : null;
+
+/**
  * T6: plantilla completa activada (o en vista previa autorizada desde el
  * diseñador), sólo con el build habilitado. Todas las condiciones en
  * lib/templateApp; cualquier otra cosa pinta Classic exacto.
@@ -79,6 +88,14 @@ function StoreSurface() {
     return (
       <Suspense fallback={<LoadingScreen />}>
         <TemplateApp id={kit} />
+      </Suspense>
+    );
+  // H9: una referencia que no es de las v1 (`template` null) puede ser del catálogo nuevo.
+  // RecipeStoreApp decide con el registro y, ante cualquier duda, pinta Classic.
+  if (RecipeStoreApp && !config.template && config.templateRef)
+    return (
+      <Suspense fallback={<LoadingScreen />}>
+        <RecipeStoreApp templateRef={config.templateRef} fallback={<StoreRoutes />} />
       </Suspense>
     );
   return <StoreRoutes />;

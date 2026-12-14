@@ -123,7 +123,10 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 // tienda ya tenga una activada: pintaría el primer frame en Classic y saltaría a
 // la plantilla al resolver el fetch. Para las tiendas sin plantilla, la entrada
 // nueva pinta igual que la vieja.
-const cacheKey = (slug: string) => `procurva_store_config_v24:${slug}`;
+// v25 (H9): suma `templateRef` (catálogo nuevo de plantillas, Mostrador). Una
+// entrada v24 no la trae: la tienda piloto pintaría el primer frame en Classic y
+// saltaría a la plantilla al resolver el fetch.
+const cacheKey = (slug: string) => `procurva_store_config_v25:${slug}`;
 // Flag por sesión: la tienda mayorista protegida ya fue desbloqueada con el código.
 const unlockKey = (slug: string) => `procurva_wholesale_unlock:${slug}`;
 

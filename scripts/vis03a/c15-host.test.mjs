@@ -134,7 +134,8 @@ test('C15 · PV-3: cada montaje entrega la disponibilidad del aviso con la condi
   assert.match(HOST, /<PrivacyAvailableContext\.Provider value=\{privacyAvailable\}>/);
   assert.match(read('src/components/Footer.tsx'), /const preferencias = useClarityDisponible\(\);/, 'Classic');
   const list = mounts();
-  assert.deepEqual(list, [MOUNT_FILE], 'el único montaje es el de la entrada de desarrollo');
+  // H9 (14/12/2026, con OK de Agus): suma el montaje de producción, fuera de src/templates.
+  assert.deepEqual(list, [PROD_MOUNT_FILE, MOUNT_FILE], 'los montajes son el de producción (H9) y el de la entrada de desarrollo');
   for (const f of list) {
     const src = norm(read(f));
     assert.match(src, /import \{ useClarityDisponible \} from '@\/lib\/clarity\/useDisponible';/, f);
@@ -227,16 +228,34 @@ test('C15 · PP-1: el host retiene la ruta sólo si la receta lo declara, y la r
   }
 });
 
-test('C15 · EN-1: entrada sólo de desarrollo; App, main, index.html y el build no cambian', () => {
-  for (const f of ['src/App.tsx', 'src/main.tsx', 'index.html', 'vite.config.ts', 'src/templates/TemplateApp.tsx']) {
+/**
+ * H9 (14/12/2026, con OK de Agus): la conexión de producción de las plantillas del
+ * catálogo nuevo. Son los ÚNICOS cambios de App.tsx contra la base: cada bloque tiene
+ * que estar exactamente una vez y, sacándolos, App.tsx es la de la base.
+ */
+const APP_H9 = [
+  "/**\n * VIS-03 · H9: plantillas del catálogo nuevo (Mostrador). Mismo interruptor del\n * build que las v1: sin él, el import diferido desaparece del bundle. El chunk\n * baja sólo en una tienda cuya referencia no es de las v1 (ver StoreSurface).\n */\nconst RecipeStoreApp = TEMPLATE_APPS_ENABLED\n  ? lazy(() => import('@/RecipeStoreApp').then((m) => ({ default: m.RecipeStoreApp })))\n  : null;\n\n",
+  "  // H9: una referencia que no es de las v1 (`template` null) puede ser del catálogo nuevo.\n  // RecipeStoreApp decide con el registro y, ante cualquier duda, pinta Classic.\n  if (RecipeStoreApp && !config.template && config.templateRef)\n    return (\n      <Suspense fallback={<LoadingScreen />}>\n        <RecipeStoreApp templateRef={config.templateRef} fallback={<StoreRoutes />} />\n      </Suspense>\n    );\n",
+];
+/** El montaje de producción (H9): el único archivo de la tienda que llega al host. */
+const PROD_MOUNT_FILE = 'src/RecipeStoreApp.tsx';
+
+test('C15 · EN-1: entrada sólo de desarrollo; App (salvo la conexión H9), main, index.html y el build no cambian', () => {
+  for (const f of ['src/main.tsx', 'index.html', 'vite.config.ts', 'src/templates/TemplateApp.tsx']) {
     assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE, f), `${f} cambió respecto de ${BASE}`);
   }
-  // Nada de la tienda importa el host ni la entrada.
+  let app = read('src/App.tsx').replace(/\r\n/g, '\n');
+  for (const block of APP_H9) {
+    assert.equal(app.split(block).length, 2, 'App.tsx: cada bloque de la conexión H9, exactamente una vez');
+    app = app.replace(block, '');
+  }
+  assert.equal(app, gitShow(BASE, 'src/App.tsx'), `src/App.tsx cambió respecto de ${BASE} fuera de la conexión H9`);
+  // Nada de la tienda importa la entrada; al host sólo llega el montaje de producción.
   const bad = [];
   for (const f of files('src', /\.tsx?$/)) {
     for (const spec of importsOf(read(f))) {
       if (/(^|\/)dev\/recipe|^\.\.\/\.\.\/dev\//.test(spec)) bad.push(`${f} → ${spec}`);
-      if (/host\/RecipeApp/.test(spec)) bad.push(`${f} → ${spec}`);
+      if (/host\/RecipeApp/.test(spec) && f !== PROD_MOUNT_FILE) bad.push(`${f} → ${spec}`);
     }
   }
   assert.deepEqual(bad, []);

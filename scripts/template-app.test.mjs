@@ -230,6 +230,9 @@ test('vista previa del diseñador: guarda sólo enmarcada, detrás del interrupt
   assert.ok(i >= 0 && j > i && k > j, 'orden de imports en main.tsx');
 });
 
-test('caché de config v24', () => {
-  assert.match(code('src/context/StoreProvider.tsx'), /procurva_store_config_v24:/);
+// VIS-03 · H9 (14/12/2026, con OK de Agus): v25, porque la config suma `templateRef`
+// (una entrada vieja de la caché no la trae y montaría Classic hasta revalidar).
+test('caché de config v25', () => {
+  assert.match(code('src/context/StoreProvider.tsx'), /procurva_store_config_v25:/);
+  assert.doesNotMatch(code('src/context/StoreProvider.tsx'), /procurva_store_config_v24:/);
 });

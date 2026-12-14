@@ -1,6 +1,6 @@
 # Mostrador V2: preparación del piloto (14/12/2026)
 
-Rama `feat/vis03-mostrador`. Main `9d480f9` integrado localmente con el commit de merge del 14/12 (ver punto 2), sin push. Nada de lo que sigue está publicado, aplicado ni ejecutado.
+Rama `feat/vis03-mostrador`. Main `9d480f9` integrado localmente (punto 2) y parche 01 aplicado localmente (punto 11), sin push. Nada está publicado, desplegado ni ejecutado en producción.
 
 ## 1. Qué quedó hecho en la rama (commit 6531d3d)
 
@@ -46,7 +46,7 @@ Rama `feat/vis03-mostrador`. Main `9d480f9` integrado localmente con el commit d
   - No se tocó ningún hash protegido ni ninguna guardia.
 - **SQL del piloto:** el control 9 «sin combos» pasa a ser informativo y SQL 2 y SQL 3 ya no exigen cero combos. Ningún SQL fue ejecutado.
 
-## 3. Parches preparados (sin aplicar)
+## 3. Parches preparados (01 y 02 aplicados localmente el 14/12: ver punto 11)
 
 | Archivo | Repo / rama | Qué hace |
 |---|---|---|
@@ -95,10 +95,10 @@ Rama `feat/vis03-mostrador`. Main `9d480f9` integrado localmente con el commit d
 ## 5. Orden de publicación (cada paso con OK de Agus)
 
 1. ~~Resolver la integración de main y combos~~: hecho el 14/12 (punto 2). Falta commit revisado y push de la rama.
-2. Aplicar el parche 01, actualizar las protecciones listadas con OK y hacer el commit. Después, push y PR a `main` de procurva-storefront, con revisión y aprobación.
+2. ~~Aplicar el parche 01 y actualizar las protecciones autorizadas~~: hecho el 14/12 (punto 11). Faltan el OK de los parches 03 y 04 y después push y PR a `main` de procurva-storefront, con revisión y aprobación.
 3. Merge. Recién entonces poner `VITE_TEMPLATE_APPS=1` en Vercel (Production) y redeploy desde main, nunca con `vercel --prod`.
    - Antes de activar: comprobar que todas las tiendas siguen en Classic, porque nadie tiene referencia de receta.
-4. Parche 02: PR del espejo del ERP en procurva2, con aprobación y merge.
+4. Parche 02 (aplicado en `feat/vis03a8-catalogo-erp`, 537ba110, con main 5df69dad integrado): falta OK del parche 03 (RG-10) y después PR del espejo en procurva2, con aprobación y merge.
 5. SQL 1, después 2 y después 3, con el company_id de la piloto.
 6. Si el piloto lo requiere, S3 estricto para esa tienda (aparte).
 
@@ -150,3 +150,39 @@ Rama `feat/vis03-mostrador`. Main `9d480f9` integrado localmente con el commit d
 - Los pendientes previos R16-c y Murcia siguen abiertos. No afectan a la piloto recomendada.
 - template-fin0 8/9, installments-explicit y classic-fix-01-c/d vienen de main: hay que regenerar o revisar esas huellas con la nueva base (protecciones, con OK).
 - La lista de `storefront_template_status` no incluye mostrador, así que el selector del ERP no la ofrece. Es a propósito durante el piloto.
+
+## 11. Cierre de protecciones y conexión (14/12, noche, LOCAL)
+
+### Fallas heredadas, una por una (comparadas con main 9d480f9 en un clon limpio con `origin/main` = 9d480f9)
+- **template-fin0** (8/9): misma falla en main y en la rama. Son 38 archivos de Classic cambiados por PR ya integrados en main (#44–#62: combos, nieve, filtros en URL, promo base tarjeta, mayorista, fotos). La rama es idéntica a main en esos 38. Es **huella desactualizada por cambios legítimos**, no regresión. Con el parche 01 suman `App.tsx` y `StoreProvider.tsx` (la conexión). No se regeneró: necesita aprobación aparte (antecedente: `fix/template-fin0-hashes`).
+- **installments-explicit** (1): misma falla en main y en la rama: la config normalizada suma `christmasSnowUntil` (#56, nieve). Huella desactualizada por cambio legítimo. Sin tocar.
+- **shipping-promise-explicit**: «Classic no cambia» falla igual que en main (`christmasSnowUntil`). Había otra falla PROPIA de la rama desde af02e24: `mostrador/Home.tsx` pasaba `hideTrustBadges: true` y la protección dice que sólo Atelier 2 oculta insignias. **Arreglada en el código de Mostrador** (sin efecto en producción: Mostrador no declara insignias y el gate deja esas tiendas en Classic).
+- **classic-fix-01-c / -d**: ya pasan. Fallaban sólo con el merge sin commitear (la base común era 3de43db y contaba commits de main como de la rama). En main se saltean («rama ya integrada»).
+
+### Parche 01 aplicado (archivos)
+`src/App.tsx` (dos bloques, detrás de `VITE_TEMPLATE_APPS`), `src/RecipeStoreApp.tsx` (NUEVO), `src/context/StoreProvider.tsx` (caché v25), `src/lib/storeConfig.ts` y `src/lib/types.ts` (`templateRef`), `src/templates/registry/catalog.ts` (mostrador@1 piloto, sólo minorista), `src/templates/registry/recipes.ts`, `scripts/template-catalog.lock.json`.
+- **Cambio respecto del parche:** `RecipeStoreApp` vive en `src/` junto a App.tsx y no en `src/templates/`: como montaje tiene que llamar `useClarityDisponible` (C15 PV-3) y las plantillas no pueden importar Clarity (privacidad P3.3, que no se toca). Mismo criterio que `dev/recipe/RecipeMount`.
+
+### Protecciones actualizadas (autorizadas)
+C3.1 (lista cerrada con los 4 imports del montaje + carga diferida obligatoria + nadie lo importa estático), C15 EN-1 (App igual a la base salvo los dos bloques exactos de H9) y PV-3 (montajes = producción + desarrollo), C16 RG-3 (sólo mostrador@1 piloto/minorista en catálogo, tabla y lock), RG-7 (importadores del registro + el montaje), RG-13 (la tabla baja sólo Mostrador, un único import()), template-app (caché v25 y no v24), store-templates (referencia con forma válida e inexistente: misma config + `templateRef`; mal formada: sin la clave). Mutantes de RG-3 re-anclados. Ninguna se debilitó ni se borró.
+
+### Pendientes de OK (preparados, SIN aplicar)
+- `04-tienda-c11-c3.4-c17-propuesta.patch`: C11 (types.ts sólo puede sumar el bloque exacto de `templateRef`), C3.4 (la tabla de recetas puede bajar `../<kit>/recipe` sólo con import() diferido), C17 (la tabla nombra Mostrador sólo en su cargador). Con el 04: vis03a 153/153 y mutantes 386/386. Sin él: 150/153 y 382/386 (los 4 controles que dependen de C11/C17).
+- `03-erp-rg10-propuesta.patch` (procurva2): RG-10 pasa de «espejo vacío» a «sólo mostrador@1 piloto». Con el 03: 41/41 y mutantes 24/24. Sin él: 40/41.
+
+### Pruebas (14/12 noche)
+- tsc y typecheck:recipe OK; check:template-catalog con el ERP: canónico y espejo idénticos.
+- Suites: preview-channel 41, templates 32, template-app 16, template-cart 18, tier-purchase 10, cart-pricing 17, cart-amounts 17, cart-cash-recovery 12, combos 79, purchase-options 25, clarity 52, foto-contrato 76, classic-fix b/c/d/cobros, outfits-gate, layout-plan, list-filters, pay-methods, header, home-order y más, en verde. Rojos: los heredados de arriba.
+- **Build de producción apagado:** main y rama idénticos salvo el index (+24 B gz, normalización de `templateRef`); sin rastros de Mostrador.
+- **Build prendido:** RecipeStoreApp 5,2 KB gz + receta 19,5 KB gz + CSS 6,2 KB, sólo en la tienda piloto. Ojo: al prender, Rollup reparte distinto los chunks de Classic; la ficha de Classic pasa a bajar `ProductDetail` 11,3 KB + `productLayoutPlan` 11,0 KB (antes 20,9 KB en uno): +1,4 KB gz y un pedido más para todas las tiendas. Medir antes de prender en producción.
+- **Conexión en build de producción** (ms-conexion): 60/60 (10 casos × Chromium/WebKit/Firefox × Rosario y Las Popas). Las Popas con su config real monta Mostrador; Rosario cae a Classic (outfits e insignias); sin referencia (= rollback SQL 4), mayorista, con insignias, versión inexistente, id desconocido y referencia rota: Classic sin bajar la receta.
+- **Recorrido de compra en build de producción** (Las Popas, referencia inyectada): 17 pantallas por motor en los 3 motores (portada, catálogo, filtros, ficha, bolsa, carrito con checkout, inexistente, búsqueda vacía).
+- **Privacidad en build de producción** (Clarity prendido sólo para la prueba; plan y popup forzados porque Las Popas no es Profesional y su popup está apagado): 30/30 en los 3 motores.
+- **Combos** (arnés de main sobre Mostrador): 86/86 × 3 motores. **Reglas:** Classic 79/79, Mostrador 68/68 (sin los 4 casos mayoristas, que en Mostrador caen a Classic); 25 pedidos idénticos campo por campo (2.257 valores).
+- **Mutantes:** 382/386 (386/386 con el parche 04).
+
+### ERP (procurva2, `wt/vis03a8-erp`, rama `feat/vis03a8-catalogo-erp`)
+- 8b65ddc2: merge de main 5df69dad (285 commits, sin conflictos); contra main la rama sólo suma espejo, galería sin conectar, pruebas y script.
+- 537ba110: parche 02 (mostrador@1 piloto en el espejo).
+- typecheck OK, build OK, test:templates 40/41 (RG-10 pendiente), mutantes 20/23 sin el 03 (los 3 dependen del espejo vacío).
+- Nadie puede aplicar Mostrador desde el diseñador: la galería no está conectada (RG-12), una piloto nunca se ofrece a una empresa que no es piloto (RG-11) y la lista blanca SQL no incluye mostrador.

@@ -18,8 +18,10 @@ import { TEMPLATE_CATALOG, findCatalogEntry, type TemplateCatalogEntry, type Tem
 export type RecipeLoader = () => Promise<Recipe>;
 export type RecipeLoaders = Readonly<Record<string, RecipeLoader>>;
 
-/** Recetas publicadas. Vacío en A.8. */
-export const RECIPE_LOADERS: RecipeLoaders = {};
+/** Recetas publicadas (H9: Mostrador). Cada una en su propio archivo, en diferido. */
+export const RECIPE_LOADERS: RecipeLoaders = {
+  mostrador: () => import('../mostrador/recipe').then((m) => m.mostradorRecipe),
+};
 
 export interface RegisteredRecipe {
   entry: TemplateCatalogEntry;

@@ -222,13 +222,15 @@ test('C16 · RG-2: el catálogo no admite campos de diseño (ninguna clave de m�
 });
 
 // ── RG-3 ──────────────────────────────────────────────────────────────────────
-test('C16 · RG-3: en A.8 el catálogo, la tabla de recetas y el lock están vacíos; el registro de las v1 es el de la base', () => {
-  assert.deepEqual([...C.TEMPLATE_CATALOG], [], 'catálogo de la tienda');
-  assert.deepEqual(Object.keys(R.RECIPE_LOADERS), [], 'tabla de recetas');
-  assert.deepEqual(LOCK.versions, {}, 'lock del catálogo');
-  assert.match(norm(read(CATALOG_FILE)), /export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry\[\] = \[\];/);
-  assert.match(norm(read(RECIPES_FILE)), /export const RECIPE_LOADERS: RecipeLoaders = \{\};/);
-  for (const f of ['src/lib/storeTemplates.ts', 'scripts/store-templates.lock.json', 'src/lib/templateApp.ts', 'src/App.tsx', 'src/templates/TemplateApp.tsx']) {
+// H9 (14/12/2026, con OK de Agus): el catálogo, la tabla y el lock tienen UNA sola
+// entrada, mostrador@1 en piloto y sólo minorista. Nada más. App.tsx lo verifica
+// C15 EN-1 (igual a la base salvo los dos bloques exactos de la conexión H9).
+test('C16 · RG-3: el catálogo, la tabla de recetas y el lock tienen sólo mostrador@1 (piloto); el registro de las v1 es el de la base', () => {
+  assert.deepEqual(C.TEMPLATE_CATALOG.map((e) => `${e.id}@${e.version}:${e.status}:${e.stores.join("+")}:${e.recipe}`), ['mostrador@1:piloto:retail:mostrador'], 'catálogo de la tienda');
+  assert.deepEqual(Object.keys(R.RECIPE_LOADERS), ['mostrador'], 'tabla de recetas');
+  assert.deepEqual(Object.keys(LOCK.versions), ['mostrador@1'], 'lock del catálogo');
+  assert.match(norm(read(RECIPES_FILE)), /export const RECIPE_LOADERS: RecipeLoaders = \{ mostrador: \(\) => import\('\.\.\/mostrador\/recipe'\)\.then\(\(m\) => m\.mostradorRecipe\), \};/);
+  for (const f of ['src/lib/storeTemplates.ts', 'scripts/store-templates.lock.json', 'src/lib/templateApp.ts', 'src/templates/TemplateApp.tsx']) {
     assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE, f), `${f} cambió respecto de ${BASE}`);
   }
   // El host de recetas (A.7b) tampoco cambia: A.8 no lo conecta al registro. Única
@@ -366,11 +368,13 @@ test('C16 · RG-7: nada de la tienda importa el registro; el registro sólo lleg
     if (f.startsWith(`${REG}/`)) continue;
     if (importsOf(read(f)).some(isRegistry)) importers.push(f);
   }
-  // A.8: sólo la entrada de desarrollo. Ni Classic, ni App.tsx, ni los montajes, ni el núcleo, ni los kits.
-  assert.deepEqual(importers.sort(), [MOUNT_FILE, DEV_CATALOG_FILE].sort());
+  // A.8: sólo la entrada de desarrollo. Ni Classic, ni App.tsx, ni el núcleo, ni los kits.
+  // H9 (14/12/2026, con OK de Agus): más el montaje de producción, que App.tsx baja en diferido (C3.1).
+  assert.deepEqual(importers.sort(), [MOUNT_FILE, DEV_CATALOG_FILE, 'src/RecipeStoreApp.tsx'].sort());
   // Qué importa cada archivo del registro.
   assert.deepEqual(importsOf(read(CATALOG_FILE)), [], 'el catálogo no importa nada');
-  assert.deepEqual(importsOf(read(RECIPES_FILE)).sort(), ['../shared/recipe', './catalog']);
+  // H9: más el import() diferido de Mostrador (el único; los estáticos se revisan abajo y en RG-13).
+  assert.deepEqual(importsOf(read(RECIPES_FILE)).sort(), ['../mostrador/recipe', '../shared/recipe', './catalog']);
   assert.match(norm(read(RECIPES_FILE)), /import type \{ Recipe \} from '\.\.\/shared\/recipe';/, 'de la receta, sólo el tipo');
   assert.deepEqual(importsOf(read(GATE_FILE)).sort(), ['./catalog', '@/lib/outfitsGate']);
   for (const f of [CATALOG_FILE, RECIPES_FILE, GATE_FILE]) {
@@ -539,12 +543,14 @@ test('C16 · RG-13: los borradores quedan fuera de `src/`; la entrada de prueba 
   assert.ok(!C.TEMPLATE_CATALOG.some((e) => e.recipe === 'atelier2' || /atelier-?2/.test(e.id)));
   assert.ok(!Object.keys(R.RECIPE_LOADERS).includes('atelier2'));
   assert.doesNotMatch(read('src/lib/storeTemplates.ts'), /atelier2/);
-  assert.doesNotMatch(stripComments(read(RECIPES_FILE)), /import\s*\(/, 'la tabla de la tienda no baja ninguna receta');
+  // H9 (14/12/2026, con OK de Agus): la tabla de la tienda baja UNA receta, Mostrador, en diferido.
+  assert.deepEqual([...stripComments(read(RECIPES_FILE)).matchAll(/import\s*\(\s*'([^']+)'\s*\)/g)].map((m) => m[1]), ['../mostrador/recipe'], 'la tabla de la tienda baja sólo Mostrador');
+  assert.equal([...stripComments(read(RECIPES_FILE)).matchAll(/import\s*\(/g)].length, 1, 'ningún otro import() en la tabla');
   // El catálogo de prueba vive en dev/ y sólo lo usa el montaje de desarrollo.
   // H7: Mostrador V2 se suma al catálogo de prueba (sólo desarrollo); el montaje sigue con Atelier 2 por defecto.
   assert.deepEqual(D.DEV_CATALOG.map((e) => `${e.id}@${e.version}`), ['atelier-2@1', 'mostrador@1']);
-  assert.ok(!C.TEMPLATE_CATALOG.some((e) => e.recipe === 'mostrador' || /mostrador/.test(e.id)), 'Mostrador no está en el catálogo de la tienda');
-  assert.ok(!Object.keys(R.RECIPE_LOADERS).includes('mostrador'), 'ni en la tabla de recetas de la tienda');
+  // H9: Mostrador está en el catálogo de la tienda sólo como mostrador@1, en piloto (RG-3).
+  assert.deepEqual(C.TEMPLATE_CATALOG.filter((e) => e.recipe === 'mostrador' || /mostrador/.test(e.id)).map((e) => `${e.id}@${e.version}:${e.status}`), ['mostrador@1:piloto']);
   assert.deepEqual(D.DEV_RECIPE_REF, { id: 'atelier-2', version: 1 });
   const usan = [...files('src', /\.tsx?$/), ...files('dev', /\.tsx?$/)].filter((f) => f !== DEV_CATALOG_FILE && /devCatalog/.test(stripComments(read(f))));
   assert.deepEqual(usan, [MOUNT_FILE]);
