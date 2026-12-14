@@ -77,3 +77,41 @@ Si preferís, el 05 se puede partir en dos:
 1. OK de Agus a 05 (o 05a/05b), 06 y, si querés, 07.
 2. PR chico contra main con esos parches (no cambia código de la app).
 3. Después del merge, la rama de Mostrador incorpora main y aplica el 08 con OK aparte.
+
+## 6. Aplicado el 14/12 (aprobación de Agus: 05 en dos grupos, 06, 07 y 08)
+
+Se aplicó en la rama `feat/vis03-mostrador`, no en un PR aparte contra main.
+
+**Atribución exacta**: se miró cada commit que cambió el archivo desde su versión aprobada, no los PR en el rango.
+- Main 9d480f9 no tiene commits directos (todo entró por PR).
+- Ningún merge agregó contenido propio (`git log --cc` sin hunks de resolución).
+- En la rama, los 38 archivos son idénticos a main, salvo storeConfig.ts y types.ts (H9).
+
+| Grupo | Archivos | PR | Control |
+|---|---|---|---|
+| A | 21 | #48 #49 #59 #61 #62 | sus pruebas en verde sobre la rama: foto-contrato 76, list-filters 10, cart-pricing 17, purchase-options 25, cart-combos 28, combo-engine 21, combo-promotions 24, combo-texts 6, classic-fix-01-c 11, classic-fix-01-d 14 |
+| B | 17 | #50–#58 (con #60 en orders/types/Checkout) | diff revisado archivo por archivo + `controles-grupo-b.test.mjs` 10/10. Huellas tomadas del contenido de **main 9d480f9** (no de la rama) |
+| 08 | 4 | H9 | App.tsx, StoreProvider.tsx, storeConfig.ts y types.ts pasan a la versión con la conexión |
+
+**Revisión del grupo B: no hay cambios injustificados.**
+- #51 es la única lógica de compra: pack de modelos surtidos.
+  - Solo se activa con `pack_type = 'mixed_models'`.
+  - En el carrito usa una clave sintética `mix-<id>`.
+  - Al pedido y al control de stock viaja con `variant_id: null`.
+  - No entra en combos ni en la recuperación de precio contado.
+  - **No verificado acá**: cómo arma el servidor las prendas al confirmar (SQL ya publicado, fuera de esta huella).
+- #53 deja igual el filtro minorista; en mayorista suma los productos de venta solo por pack.
+- #56–#58: la nieve está apagada por defecto. Prendida, no toma clics, queda oculta para lectores de pantalla y respeta «reducir movimiento».
+- #52 y #55: la sección solo aparece si está configurada.
+- #54 cambia solo un texto.
+- #50 está cubierto por powered-by.
+
+Que siguen siendo estrictas lo comprueban 7 sondas, todas atrapadas:
+- un comentario en un archivo de cada grupo y del H9;
+- la nieve prendida por defecto, en installments y en shipping-promise;
+- otro campo nuevo en la config.
+
+**Solapamiento con otra sesión**: la rama `fix/template-fin0-hashes` (226b2a4, local, sin push) aprueba ProductGallery.tsx y StoreImage.tsx con las huellas del 09/12. Esta rama ya las aprueba con las de main 9d480f9.
+- **No integrar las dos**: si se integra esta, aquella queda superada y no debe abrirse como PR.
+- Si se integrara aquella primero, chocaría en esas dos líneas de `template-fin0.test.mjs`; la de esta rama es la vigente.
+- No se tocó esa rama ni su worktree (`wt/fin0-hashes`), ni `fix/vis03-rojos-heredados`.
