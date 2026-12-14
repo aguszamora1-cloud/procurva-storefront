@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import { supabase } from '@/lib/supabase';
 import { variantStockCol, isMissingCatalogStock } from '@/lib/variantStock';
 import { useStoreStatus } from '@/context/StoreProvider';
@@ -6,6 +6,8 @@ import { hasStock } from '@/lib/utils';
 import { applyStoreStatusList } from '@/lib/productStatus';
 import { applyListablePrice, applyProductFilter, productFilterKey } from '@/lib/productFilter';
 import type { Product } from '@/lib/types';
+import { catalogoTienda } from '@/lib/catalogoTienda';
+import type { CatalogFetcher, CatalogSnapshot } from '@/lib/catalogStore';
 
 interface ProductsState {
   products: Product[];
@@ -58,8 +60,10 @@ const OPTIONAL_COLS_RE = /is_featured|is_new_arrival|display_variants_separately
 let preferBaseColumns = false;
 
 // Cache stale-while-revalidate de productos (mismo patrón que la config del
-// tenant): servimos el catálogo cacheado para el primer paint instantáneo y
-// SIEMPRE revalidamos contra Supabase en segundo plano. v1: payload recortado.
+// tenant): servimos el catálogo cacheado para el primer paint instantáneo y lo
+// revalidamos contra Supabase en segundo plano (el cuándo lo decide el almacén
+// en memoria, lib/catalogoTienda: este cache solo cubre la primera carga de la
+// pestaña). v1: payload recortado.
 // v2: + brand y segment (filtros de Marca/Segmento). v3: + status (los Inactivo
 // se descartan y los Agotado vienen con stock 0). Hay que subir la versión cuando
 // cambian las columnas: si no, el visitante que vuelve pinta desde un cache viejo
@@ -94,113 +98,136 @@ function writeProductsCache(key: string, products: Product[]): void {
   }
 }
 
+type StoreTypeValue = NonNullable<ReturnType<typeof useStoreStatus>['storeType']>;
+type ProductFilterValue = ReturnType<typeof useStoreStatus>['productFilter'];
+
+/**
+ * Lectura del catálogo para UNA clave (empresa, tipo de tienda, filtro, ocultar
+ * sin stock). Es la misma consulta de siempre (mismas columnas, filtros, orden y
+ * reintentos); lo único nuevo es que la corre el almacén compartido
+ * (lib/catalogoTienda) en lugar de cada instancia del hook.
+ */
+function crearLectorCatalogo(
+  key: string,
+  companyId: string,
+  storeType: StoreTypeValue,
+  productFilter: ProductFilterValue,
+  hideOutOfStock: boolean,
+): CatalogFetcher<Product[]> {
+  return async () => {
+    // Precio: en mayorista wholesale_price>0 o solo-pack; en minorista
+    // retail_price>0 (ver applyListablePrice).
+    const runQuery = (columns: string) =>
+      applyProductFilter(
+        applyListablePrice(
+          supabase
+            .from('products')
+            .select(columns)
+            .eq('company_id', companyId)
+            .eq('catalog_visible', true),
+          storeType,
+        ),
+        productFilter,
+      )
+        // Más nuevos primero. Desempate por id: productos con la MISMA fecha de
+        // creación (p. ej. una importación masiva) salen siempre en el mismo
+        // orden; si no, Postgres los devuelve en cualquier orden y la grilla, los
+        // rieles y el corte de 1000 filas de la API cambian entre cargas.
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true });
+
+    let data: unknown;
+    let error: { message: string } | null;
+    let stockCol = variantStockCol();
+    const cols = () => (preferBaseColumns ? colsBase(stockCol) : productColumns(stockCol));
+
+    ({ data, error } = await runQuery(cols()));
+
+    // catalog_stock todavía no existe (migración sin aplicar): se reintenta con
+    // el stock total y se recuerda para el resto de la sesión.
+    if (error && isMissingCatalogStock(error)) {
+      stockCol = 'stock';
+      ({ data, error } = await runQuery(cols()));
+    }
+
+    // Si alguna columna opcional todavía no existe (migración sin aplicar),
+    // reintentamos con las básicas y recordamos la preferencia para la sesión.
+    if (error && !preferBaseColumns && OPTIONAL_COLS_RE.test(error.message)) {
+      preferBaseColumns = true;
+      ({ data, error } = await runQuery(cols()));
+    }
+
+    // Con datos ya en pantalla (memoria o sessionStorage) el almacén los
+    // conserva ante un error transitorio de red; sin datos, se informa.
+    if (error) return { error: error.message };
+
+    // applyStoreStatusList aplica products.status: saca los Inactivo y pone en
+    // stock 0 los marcados Agotado (así caen al final y quedan no comprables).
+    // Los sin stock se descartan sólo si la tienda tiene "ocultar sin stock";
+    // si no, se ordenan al final (sort estable, así dentro de cada grupo se
+    // respeta el orden por created_at de la query).
+    const next = applyStoreStatusList((data ?? []) as unknown as Product[], { hideOutOfStock })
+      .sort((a, b) => Number(hasStock(b)) - Number(hasStock(a)));
+    writeProductsCache(key, next);
+    return { data: next };
+  };
+}
+
+// Identidades estables: los consumidores usan `products` en dependencias de memo.
+const SIN_PRODUCTOS: Product[] = [];
+const SIN_TIENDA: CatalogSnapshot<Product[]> = Object.freeze({ data: null, error: null, fetchedAt: 0, pending: false });
+const noSuscribir = () => () => {};
+
 /**
  * Productos visibles del tenant con sus variantes. Filtra por company_id,
  * catalog_visible y products.status (ver lib/productStatus). Los productos sin
  * stock NO se descartan: se muestran con cartel "Sin stock" (no comprables) y se
  * ordenan al final de la lista.
+ *
+ * Todas las instancias montadas comparten UN pedido por clave (lib/catalogoTienda):
+ * relacionados, recomendados, complementarios, reels, combos y las secciones del
+ * inicio ya no bajan el catálogo cada una por su cuenta.
  */
 export function useProducts(): ProductsState {
   const { companyId, storeType, productFilter, hideOutOfStock } = useStoreStatus();
-  // Serializado para poder usarlo como dependencia del efecto sin re-disparar
-  // por identidad de objeto en cada render.
+  // Serializado: la clave no cambia por identidad de objeto en cada render.
   const filterKey = productFilterKey(productFilter);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  // El flag va en la clave: si el comercio prende "ocultar sin stock", el
+  // visitante que vuelve no pinta los agotados desde el cache viejo.
+  const key = companyId && storeType ? cacheKey(companyId, storeType, filterKey + (hideOutOfStock ? '|hide0' : '')) : '';
 
-  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+  // El lector depende solo de la clave (que ya codifica empresa, tipo, filtro y
+  // hide0); productFilter entra por closure con el mismo contenido que filterKey.
+  const fetcher = useMemo(
+    () => (key && companyId && storeType ? crearLectorCatalogo(key, companyId, storeType, productFilter, hideOutOfStock) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key],
+  );
+
+  const subscribe = useCallback((l: () => void) => (key ? catalogoTienda.subscribe(key, l) : noSuscribir()), [key]);
+  const getSnapshot = useCallback(() => (key ? catalogoTienda.getSnapshot(key) : SIN_TIENDA), [key]);
+  const snap = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 
   useEffect(() => {
-    if (!companyId || !storeType) return;
-    let cancelled = false;
-    // El flag va en la clave: si el comercio prende "ocultar sin stock", el
-    // visitante que vuelve no pinta los agotados desde el cache viejo.
-    const key = cacheKey(companyId, storeType, filterKey + (hideOutOfStock ? '|hide0' : ''));
-
-    // 1) Servir desde cache para el primer paint (stale-while-revalidate).
-    const cached = readProductsCache(key);
-    if (cached) {
-      setProducts(cached);
-      setIsLoading(false);
-    } else {
-      setIsLoading(true);
+    if (!key || !fetcher) return;
+    // 1) Primer pintado desde sessionStorage, solo si en memoria no hay nada
+    //    (stale-while-revalidate: queda vencido y se revalida igual).
+    if (catalogoTienda.getSnapshot(key).data == null) {
+      const cached = readProductsCache(key);
+      if (cached) catalogoTienda.seed(key, cached);
     }
-    setError(null);
+    // 2) Revalidación: comparte el pedido en vuelo de otras instancias.
+    void catalogoTienda.ensure(key, fetcher);
+  }, [key, fetcher]);
 
-    // 2) Revalidación contra Supabase. SIEMPRE corre.
-    (async () => {
-      // Precio: en mayorista wholesale_price>0 o solo-pack; en minorista
-      // retail_price>0 (ver applyListablePrice).
-      const runQuery = (columns: string) =>
-        applyProductFilter(
-          applyListablePrice(
-            supabase
-              .from('products')
-              .select(columns)
-              .eq('company_id', companyId)
-              .eq('catalog_visible', true),
-            storeType,
-          ),
-          productFilter,
-        )
-          // Más nuevos primero. Desempate por id: productos con la MISMA fecha de
-          // creación (p. ej. una importación masiva) salen siempre en el mismo
-          // orden; si no, Postgres los devuelve en cualquier orden y la grilla, los
-          // rieles y el corte de 1000 filas de la API cambian entre cargas.
-          .order('created_at', { ascending: false })
-          .order('id', { ascending: true });
+  const reload = useCallback(() => {
+    if (key && fetcher) void catalogoTienda.ensure(key, fetcher, { force: true });
+  }, [key, fetcher]);
 
-      let data: unknown;
-      let error: { message: string } | null;
-      let stockCol = variantStockCol();
-      const cols = () => (preferBaseColumns ? colsBase(stockCol) : productColumns(stockCol));
-
-      ({ data, error } = await runQuery(cols()));
-
-      // catalog_stock todavía no existe (migración sin aplicar): se reintenta con
-      // el stock total y se recuerda para el resto de la sesión.
-      if (error && isMissingCatalogStock(error)) {
-        stockCol = 'stock';
-        ({ data, error } = await runQuery(cols()));
-      }
-
-      // Si alguna columna opcional todavía no existe (migración sin aplicar),
-      // reintentamos con las básicas y recordamos la preferencia para la sesión.
-      if (error && !preferBaseColumns && OPTIONAL_COLS_RE.test(error.message)) {
-        preferBaseColumns = true;
-        ({ data, error } = await runQuery(cols()));
-      }
-
-      if (cancelled) return;
-      if (error) {
-        // Si ya teníamos cache, la mantenemos (no rompemos el grid por un error
-        // transitorio de red); solo reportamos el error si no había nada.
-        if (!cached) {
-          setProducts([]);
-          setError(error.message);
-        }
-        setIsLoading(false);
-        return;
-      }
-      // applyStoreStatusList aplica products.status: saca los Inactivo y pone en
-      // stock 0 los marcados Agotado (así caen al final y quedan no comprables).
-      // Los sin stock se descartan sólo si la tienda tiene "ocultar sin stock";
-      // si no, se ordenan al final (sort estable, así dentro de cada grupo se
-      // respeta el orden por created_at de la query).
-      const next = applyStoreStatusList((data ?? []) as unknown as Product[], { hideOutOfStock })
-        .sort((a, b) => Number(hasStock(b)) - Number(hasStock(a)));
-      setProducts(next);
-      setError(null);
-      setIsLoading(false);
-      writeProductsCache(key, next);
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [companyId, storeType, filterKey, reloadKey, hideOutOfStock]);
-
-  return { products, isLoading, error, reload };
+  return {
+    products: snap.data ?? SIN_PRODUCTOS,
+    isLoading: snap.data == null && snap.error == null,
+    error: snap.error,
+    reload,
+  };
 }
