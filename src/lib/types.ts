@@ -898,6 +898,10 @@ export interface RawCatalogSettings {
   // precio de lista, para el comercio que da el descuento solo en el local.
   // Ausente = 'cash'. Ver lib/onlineCash.ts.
   online_cash_price_mode?: string;
+  // true = el checkout online no ofrece "Transferencia" (si queda Mercado Pago o
+  // GoCuotas). Ausente = se ofrece como siempre. Sin interruptor en el ERP: se
+  // prende por SQL a pedido. Ver storePayMethods (lib/payMethods.ts).
+  hide_transfer_online?: boolean;
   // Badges de las product cards (Últimas unidades / Nuevo / Envío gratis /
   // Descuento). Cada uno: on/off, color de fondo (texto por contraste) y label;
   // low_stock/new con su parámetro propio. Lo escribe el panel Diseño → Badges.
@@ -1356,6 +1360,9 @@ export interface StoreConfig {
   // lista y la tienda no muestra el de contado. Lo cambia el comercio desde el ERP
   // (Tienda → Diseño → Precios). LAS POPAS, 14/12/2026. Ver lib/onlineCash.ts.
   onlineCashPriceMode: 'cash' | 'card';
+  // Ocultar "Transferencia" en el checkout online (setting hide_transfer_online).
+  // LAS POPAS, 14/12/2026. Ver storePayMethods.
+  hideTransferOnline: boolean;
   // Badges de las product cards, normalizados con defaults. El texto se resuelve
   // por contraste sobre `color`. `discount.color` vacío = usa el color de acento.
   badges: {
