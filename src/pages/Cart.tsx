@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { useCart } from '@/context/CartContext';
@@ -15,9 +16,15 @@ import { cartAmountRows, cartSubtotalAmount, freeShippingBase } from '@/lib/cart
 import { withComboRows } from '@/lib/cartComboRows';
 import { ComboCartSuggestions, ComboSavingsRow } from '@/components/combo/ComboCartSuggestions';
 import { evalFreeShipping } from '@/lib/shipping';
+import { revalidarCatalogoCritico } from '@/lib/catalogoTienda';
 
 export function Cart() {
   const { items, updateQty, removeItem, clear, itemCount } = useCart();
+  // Punto crítico: entrar a la página del carrito relee el catálogo a la vista
+  // (igual que abrir el carrito lateral; ver context/CartContext).
+  useEffect(() => {
+    revalidarCatalogoCritico();
+  }, []);
   const { byLine, adjustedSubtotal, quantitySavings, nudges } = useCartPromos();
   const config = useStore();
   const storeType = useStoreType() ?? 'retail';

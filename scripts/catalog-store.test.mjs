@@ -175,3 +175,142 @@ test('5. useProducts lee por el almacén compartido y conserva la consulta del c
   // Ninguna instancia pide por su cuenta: no queda un useState de productos.
   assert.doesNotMatch(src, /useState<Product\[\]>/);
 });
+
+// ── Paso 2: frescura ──────────────────────────────────────────────────────────
+
+test('6a. TTL: dentro de la ventana un montaje nuevo NO pide; vencida, sí', async () => {
+  let t = 10_000;
+  const s = M.createCatalogStore({ ttlMs: 30_000, now: () => t });
+  const f = lector();
+  let p = s.ensure('k', f);
+  f.responder();
+  await p;
+  t += 29_999;
+  await s.ensure('k', f);
+  assert.equal(f.llamadas, 1, 'a los 29,999 s sigue fresca');
+  t += 1;
+  s.ensure('k', f);
+  assert.equal(f.llamadas, 2, 'a los 30 s vence');
+});
+
+test('6b. TTL por defecto = 30 s y ventana crítica = 5 s', () => {
+  assert.equal(M.CATALOG_TTL_MS, 30_000);
+  assert.equal(M.CRITICAL_MAX_AGE_MS, 5_000);
+});
+
+test('6c. reload (force) ignora el TTL pero comparte el pedido en vuelo', async () => {
+  let t = 1_000; // fetchedAt 0 significa «nunca leído»: el reloj de prueba arranca después
+  const s = M.createCatalogStore({ ttlMs: 30_000, now: () => t });
+  const f = lector();
+  let p = s.ensure('k', f);
+  f.responder();
+  await p;
+  t += 1000;
+  s.ensure('k', f, { force: true });
+  s.ensure('k', f, { force: true });
+  s.ensure('k', f);
+  assert.equal(f.llamadas, 2);
+});
+
+test('7a. volver a la pestaña revalida SOLO lo vencido y SOLO lo que alguien mira', async () => {
+  let t = 1_000; // fetchedAt 0 significa «nunca leído»: el reloj de prueba arranca después
+  const s = M.createCatalogStore({ ttlMs: 30_000, now: () => t });
+  const listeners = {};
+  const doc = { visibilityState: 'visible', addEventListener: (n, fn) => (listeners[n] = fn), removeEventListener: (n) => delete listeners[n] };
+  const win = { addEventListener: (n, fn) => (listeners['win:' + n] = fn), removeEventListener: (n) => delete listeners['win:' + n] };
+  const soltar = M.engancharRevalidacionPorFoco(s, doc, win);
+  const fA = lector();
+  const fB = lector();
+  const quitarA = s.subscribe('a', () => {});
+  s.subscribe('b', () => {});
+  let p = Promise.all([s.ensure('a', fA), s.ensure('b', fB)]);
+  fA.responder();
+  fB.responder();
+  await p;
+  // Fresca: volver a la pestaña no pide.
+  t += 10_000;
+  listeners.visibilitychange();
+  assert.equal(fA.llamadas + fB.llamadas, 2);
+  // Vencida: volver a la pestaña pide UNA vez aunque disparen focus y visibilitychange juntos.
+  t += 25_000;
+  quitarA(); // 'a' ya no está a la vista
+  listeners.visibilitychange();
+  listeners['win:focus']();
+  assert.equal(fA.llamadas, 1, 'sin suscriptores no se revalida');
+  assert.equal(fB.llamadas, 2, 'una sola revalidación por focus + visibilitychange');
+  // Pestaña oculta: no pide.
+  fB.responder();
+  await tic();
+  t += 60_000;
+  doc.visibilityState = 'hidden';
+  listeners.visibilitychange();
+  assert.equal(fB.llamadas, 2);
+  soltar();
+  assert.equal(listeners.visibilitychange, undefined);
+});
+
+test('7b. sin document/window (prerender, node) no engancha nada', () => {
+  const s = M.createCatalogStore();
+  const soltar = M.engancharRevalidacionPorFoco(s, undefined, undefined);
+  assert.equal(typeof soltar, 'function');
+});
+
+test('8. punto crítico (maxAgeMs): relee si el dato tiene más de 5 s; si es más nuevo o hay pedido en vuelo, no repite', async () => {
+  let t = 1_000; // fetchedAt 0 significa «nunca leído»: el reloj de prueba arranca después
+  const s = M.createCatalogStore({ ttlMs: 30_000, now: () => t });
+  const f = lector();
+  s.subscribe('k', () => {});
+  let p = s.ensure('k', f);
+  f.responder();
+  await p;
+  t += 3000;
+  await s.revalidarActivos({ maxAgeMs: 5000 });
+  assert.equal(f.llamadas, 1, 'leído hace 3 s: ya es la lectura fresca');
+  t += 3000;
+  s.revalidarActivos({ maxAgeMs: 5000 });
+  s.revalidarActivos({ maxAgeMs: 5000 });
+  assert.equal(f.llamadas, 2, 'leído hace 6 s: relee, una sola vez');
+});
+
+test('9. invalidar: todo vence; lo que está a la vista se relee ya y lo demás al próximo montaje', async () => {
+  let t = 1_000; // fetchedAt 0 significa «nunca leído»: el reloj de prueba arranca después
+  const s = M.createCatalogStore({ ttlMs: 30_000, now: () => t });
+  const fA = lector();
+  const fB = lector();
+  s.subscribe('a', () => {});
+  let p = Promise.all([s.ensure('a', fA), s.ensure('b', fB)]);
+  fA.responder();
+  fB.responder();
+  await p;
+  t += 1000;
+  s.invalidar();
+  assert.equal(fA.llamadas, 2, 'a la vista: relee ya');
+  assert.equal(fB.llamadas, 1, 'sin suscriptores: espera');
+  s.ensure('b', fB);
+  assert.equal(fB.llamadas, 2, 'vencida: el próximo montaje relee');
+});
+
+test('10. la tienda configura TTL 30 s, foco y los puntos críticos (carrito lateral, agregar, página del carrito)', () => {
+  const tienda = readFileSync(resolve(repoRoot, 'src/lib/catalogoTienda.ts'), 'utf8');
+  assert.match(tienda, /createCatalogStore<Product\[\]>\(\{ ttlMs: CATALOG_TTL_MS \}\)/);
+  assert.match(tienda, /engancharRevalidacionPorFoco\(catalogoTienda\)/);
+  assert.match(tienda, /revalidarActivos\(\{ maxAgeMs: CRITICAL_MAX_AGE_MS \}\)/);
+  const fresco = readFileSync(resolve(repoRoot, 'src/components/CatalogoFrescoEnCarrito.tsx'), 'utf8');
+  assert.match(fresco, /if \(isOpen\) revalidarCatalogoCritico\(\)/, 'abrir el carrito');
+  assert.match(fresco, /if \(itemCount > anterior\.current\) revalidarCatalogoCritico\(\)/, 'agregar al carrito');
+  // Montado dentro del CartProvider en la tienda clásica y en las plantillas.
+  for (const f of ['src/App.tsx', 'src/templates/TemplateApp.tsx']) {
+    assert.match(readFileSync(resolve(repoRoot, f), 'utf8'), /<CatalogoFrescoEnCarrito \/>/, f);
+  }
+  // La lógica del carrito (protegida por classic-fix-01-d) no se toca.
+  assert.doesNotMatch(readFileSync(resolve(repoRoot, 'src/context/CartContext.tsx'), 'utf8'), /catalogo/i);
+  const page = readFileSync(resolve(repoRoot, 'src/pages/Cart.tsx'), 'utf8');
+  assert.match(page, /revalidarCatalogoCritico\(\)/, 'página del carrito');
+  // El checkout sigue validando en el servidor: stock al entrar y al registrar.
+  const checkout = readFileSync(resolve(repoRoot, 'src/pages/Checkout.tsx'), 'utf8');
+  assert.match(checkout, /await checkCartStock\(/);
+  const orders = readFileSync(resolve(repoRoot, 'src/lib/orders.ts'), 'utf8');
+  assert.match(orders, /rpc\('catalog_cart_stock_shortfalls'/);
+  assert.match(orders, /rpc\('create_catalog_order_dedup'/);
+  assert.match(orders, /throw new StockError\(/);
+});
