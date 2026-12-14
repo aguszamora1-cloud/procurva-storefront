@@ -33,11 +33,16 @@ El resto de la diferencia en el build minificado es solo el renombre de variable
 - Actualizadas con OK de Agus: C3.1, C15 EN-1/PV-3, C16 RG-3/RG-7/RG-13 (+ sus mutantes), template-app caché v25, store-templates referencia inválida, C11, C3.4, C17.
 - Las excepciones nuevas son exactas: un bloque o una línea literal, en un archivo nombrado. 13 sondas de borde (abrir el hueco de al lado) quedan atrapadas.
 - Huellas heredadas de main y del H9 aplicadas con OK de Agus (template-fin0 grupos A y B + H9, installments-explicit, shipping-promise-explicit). Evidencia y revisión del grupo B en `scripts/vis03a/piloto/huellas/`.
-- **C8 (classic-bundle)**: la línea base necesita regrabarse (quedó desde main 3de43db y el H9 cambia `index`); pendiente de OK separado.
+- **C8 (classic-bundle)**: referencia regrabada con OK de Agus desde f309179 (main 9d480f9 + Mostrador). La anterior era el build de main 3de43db.
+  - Lo heredado viene de #60/#61/#63/#62.
+  - De Mostrador cambia solo `index` (templateRef y caché v25); el resto son renombres por hash.
+  - Con el interruptor apagado y una tienda con `templateRef` de Mostrador, Classic es idéntico en 36/36 casos (2 tiendas × 3 motores × 3 páginas × escritorio y celular), sin pedir código de Mostrador.
+  - Evidencia en `scripts/vis03a/piloto/huellas/c8/`.
 
 ## Pruebas
 
-- `test:vis03a` 153/153 · mutantes 386/386 · tsc y `typecheck:recipe` OK.
+- Suite completa de la tienda en verde: C8 idéntico apagado (45) y prendido (66), `test:vis03a` 153/153, mutantes 386/386, template-fin0, installments y shipping-promise, turnstile 33/33, tsc, `typecheck:recipe` y build.
+  - `test:cache` y `test:atelier2-identidad` son bancos de medición que necesitan argumentos.
 - Build de producción, conexión, 3 motores × 2 tiendas (Las Popas, Rosario): 60/60.
   - Las Popas monta Mostrador.
   - Rosario queda en Classic (outfits, combos, insignias).
@@ -45,10 +50,12 @@ El resto de la diferencia en el build minificado es solo el renombre de variable
 - Classic con el interruptor encendido vs apagado: misma página, mismo texto, mismas secciones y mismos pedidos (ver el plan, sección 12).
 - Combos 86/86 × 3 motores · reglas Classic 79/79 y Mostrador 68/68 (25 pedidos comunes idénticos) · privacidad 30/30.
 
-## Fallas heredadas de main (no las introduce este PR)
+## Huellas heredadas de main (arregladas en este PR)
 
-- `template-fin0` y `installments-explicit`: huellas o expectativas desactualizadas por los PR #44–#62. Propuesta en `scripts/vis03a/piloto/huellas/`.
-- `shipping-promise-explicit` «Classic no cambia»: misma causa (#56, `christmasSnowUntil`). Hay propuesta opcional 07.
+- `template-fin0`, `installments-explicit` y `shipping-promise-explicit` venían en rojo en main por los PR #44–#62.
+  - Quedan actualizadas con revisión del diff de cada PR, sin tocar Classic.
+  - `christmasSnowUntil` se exige `undefined` en esas pruebas.
+- **Solapamiento:** la rama `fix/template-fin0-hashes` (226b2a4) arregla lo mismo. No integrar las dos; ver `huellas/VIS03-HUELLAS-HEREDADAS-PROPUESTA.md` §6.
 
 ## Para activar (NO es parte de este PR)
 
