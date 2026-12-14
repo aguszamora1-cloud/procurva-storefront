@@ -211,6 +211,6 @@ C3.1 (lista cerrada con los 4 imports del montaje + carga diferida obligatoria +
 - Mutantes 386/386. ERP: 42/42, 23/23, typecheck y build OK.
 - **C8 (`check:classic-bundle`) en ROJO: bloquea la publicación (decisión de Agus: no publicar todavía).**
   - La línea base `classic-bundle.base.json` sigue grabada desde main **3de43db**: no se regrabó al integrar main 9d480f9 (434768b).
-  - Con una línea base de 9d480f9 grabada en un clon descartable (`huellas/c8-base-9d480f9-evidencia.json`), la rama da 73 archivos distintos con el interruptor apagado. Todos vienen de `index`: el +24 B del H9 (templateRef + caché v25) cambia su hash, y con él el de cada chunk que lo importa.
+  - Con una línea base de 9d480f9 grabada en un clon descartable (`huellas/c8/classic-bundle.base.main-9d480f9.json`; evidencia completa en `huellas/c8/C8-EVIDENCIA.md`), la rama da 73 archivos distintos con el interruptor apagado. Todos vienen de `index`: el +24 B del H9 (templateRef + caché v25) cambia su hash, y con él el de cada chunk que lo importa.
   - Con nombres normalizados, la única diferencia es `index` (§12).
   - Para ponerlo en verde hay que regrabar la línea base, que es una referencia protegida y necesita OK aparte. El mecanismo del script, sin cambiarlo: `VIS03A_BASE=<commit de la rama> node scripts/vis03a/classic-bundle.mjs --escribir` (solo graba si src, index.html, public, vite.config y lock son idénticos a ese commit).
