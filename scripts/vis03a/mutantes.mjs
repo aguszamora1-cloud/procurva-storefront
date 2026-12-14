@@ -37,6 +37,12 @@ const C17_MUTANTS = [
   ['C17 · Mostrador deja de usar la ficha común', 'src/templates/mostrador/Product.tsx', (s) => s.replace("from '../shared/usePdpView'", "from '../shared/usePdpVista'"), C17, 'falla'],
   ['C17 · CSS de Mostrador con un selector suelto', 'src/templates/mostrador/mostrador.css', (s) => `${s}\n.btn { color: red; }\n`, C17, 'falla'],
   ['C17 · otra plantilla usa clases de Mostrador', 'src/templates/atelier2/atelier2.css', (s) => `${s}\n.a2 .ms-card { color: red; }\n`, C17, 'falla'],
+  ['C17 · cierre · la portada muestra el respaldo mientras cargan los banners', 'src/templates/shared/useHeroSlides.ts', (s) => s.replace('const slides: HeroSlide[] = isLoading ? [] :', 'const slides: HeroSlide[] ='), C17, 'falla'],
+  ['C17 · cierre · la pila del banner no reserva alto', 'src/templates/mostrador/Home.tsx', (s) => s.replace('data-wait={!shown || undefined}', ''), C17, 'falla'],
+  ['C17 · cierre · sin alto reservado en celular', 'src/templates/mostrador/mostrador.css', (s) => s.replace('.ms-hero__stack--cover, .ms-hero__stack[data-wait] { aspect-ratio: 1; }', '.ms-hero__stack--cover { aspect-ratio: 1; }'), C17, 'falla'],
+  ['C17 · cierre · flechas de testimonios a 40 px', 'src/templates/mostrador/mostrador.css', (s) => s.replace('.ms .tpl-tst__nav button { width: 44px; height: 44px; }', '.ms .tpl-tst__nav button { width: 40px; height: 40px; }'), C17, 'falla'],
+  ['C17 · cierre · chips de filtros sin ancho mínimo', 'src/templates/mostrador/mostrador.css', (s) => s.replace('  .ms-chips .ms-chip { min-width: 44px; justify-content: center; }\n', '').replace('  .ms-chips .ms-chip { min-width: 44px; justify-content: center; }\r\n', ''), C17, 'falla'],
+  ['C17 · cierre · controles compartidos sin 44 px', 'src/templates/mostrador/mostrador.css', (s) => s.replace('.ms button.underline-offset-4 { display: inline-flex; align-items: center; min-height: 44px; }', '.ms button.underline-offset-4 { display: inline-flex; align-items: center; }'), C17, 'falla'],
   ['C17 · control: un comentario en Mostrador', 'src/templates/mostrador/Mostrador.tsx', (s) => `${s}\n// vis03a control\n`, C17, 'pasa'],
 ];
 const CATALOG = 'src/templates/registry/catalog.ts';

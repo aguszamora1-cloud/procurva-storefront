@@ -237,3 +237,26 @@ test('C17 · CSS de Mostrador acotado a .ms- (y nadie más lo usa)', { skip: kit
     }
   }
 });
+
+test('C17 · cierre piloto · la portada no salta al llegar los banners (CLS)', { skip: kitFiles.length === 0 && 'todavía sin plantilla' }, () => {
+  // Mientras los banners cargan no hay lista de imágenes: la portada única de respaldo no se muestra para
+  // después cambiarla por los banners (medido: CLS 0,40 en celular entrando desde /productos).
+  const hook = stripComments(read('src/templates/shared/useHeroSlides.ts'));
+  assert.match(hook, /const slides: HeroSlide\[\] = isLoading \? \[\] :/, 'useHeroSlides: sin imágenes mientras cargan los banners');
+  // La pila de imágenes conserva el alto reservado hasta la primera imagen, en escritorio y en celular.
+  const home = stripComments(kitSrc('Home.tsx'));
+  assert.match(home, /className="ms-hero__stack" data-wait=\{!shown \|\| undefined\}/, 'Home: la pila espera la primera imagen');
+  const css = stripComments(kitSrc('mostrador.css'));
+  assert.match(css, /\.ms-hero__stack\[data-wait\] \{ aspect-ratio: 2\.2;/, 'espacio reservado en escritorio');
+  assert.match(css, /\.ms-hero--wait, \.ms-hero__stack--cover, \.ms-hero__stack\[data-wait\] \{ aspect-ratio: 1; \}/, 'espacio reservado en celular');
+});
+
+test('C17 · cierre piloto · controles táctiles de 44 px en el celular', { skip: kitFiles.length === 0 && 'todavía sin plantilla' }, () => {
+  const css = stripComments(kitSrc('mostrador.css'));
+  const mobile = css.slice(css.indexOf('@media (max-width: 760px)'));
+  assert.match(mobile, /\.ms \.tpl-tst__nav button \{ width: 44px; height: 44px; \}/, 'flechas de testimonios');
+  assert.match(mobile, /\.ms-chips \.ms-chip \{ min-width: 44px;/, 'chips de la hoja de filtros');
+  assert.match(mobile, /\.ms-line__x \{ min-width: 44px;/, 'quitar de la bolsa');
+  assert.match(mobile, /\.ms-ft__c li a, \.ms-crumbs a \{ min-width: 44px; \}/, 'enlaces del pie y migas');
+  assert.match(mobile, /\.ms a\[href\*="wa\.me"\], [^{]*\.ms button:has\(> \.lucide-tag\), \.ms button\.underline-offset-4 \{ display: inline-flex; align-items: center; min-height: 44px; \}/, 'controles compartidos dentro de Mostrador');
+});

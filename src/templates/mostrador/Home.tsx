@@ -16,7 +16,7 @@
  * demostrar qué etiqueta escribió el comercio). Sin textos ni promociones inventadas.
  */
 
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
@@ -62,6 +62,13 @@ function SlideLink({ link, label, children }: { link: string | null; label: stri
 function Hero() {
   const config = useStore();
   const { slides, isLoading, index, setIndex, firstLoaded } = useHeroSlides('ms-hero', MOBILE_QUERY);
+  // Hasta que llega la primera imagen, la portada conserva el alto del espacio reservado (data-wait):
+  // sin esto el bloque se achica a cero un instante y todo lo de abajo salta.
+  const [shown, setShown] = useState(false);
+  const onFirst = () => {
+    setShown(true);
+    firstLoaded();
+  };
   if (isLoading && slides.length === 0) return <div className="ms-hero ms-hero--wait" aria-hidden="true" />;
   if (slides.length === 0)
     return (
@@ -88,8 +95,8 @@ function Hero() {
       aria-hidden={i === index ? undefined : true}
       fetchPriority={i === 0 ? 'high' : undefined}
       loading={i === 0 ? 'eager' : 'lazy'}
-      onLoad={i === 0 ? firstLoaded : undefined}
-      onError={i === 0 ? firstLoaded : undefined}
+      onLoad={i === 0 ? onFirst : undefined}
+      onError={i === 0 ? onFirst : undefined}
     />
   ));
   const dots =
@@ -108,7 +115,7 @@ function Hero() {
       <section className="ms-hero ms-hero--img" aria-label={config.name}>
         <h1 className="ms-sr">{config.name}</h1>
         <SlideLink link={slides[index].link ?? (config.heroCtaLink || null)} label={label}>
-          <div className="ms-hero__stack">{images}</div>
+          <div className="ms-hero__stack" data-wait={!shown || undefined}>{images}</div>
         </SlideLink>
         <ChristmasSnow />
         {dots}

@@ -114,6 +114,7 @@ span.ms-logo__mark { font-size: 20px; font-weight: 600; letter-spacing: -0.02em;
 /* ── Portada ──────────────────────────────────────────────────────────────── */
 .ms-hero { position: relative; }
 .ms-hero--wait { aspect-ratio: 2.2; background: var(--ms-cell); }
+.ms-hero__stack[data-wait] { aspect-ratio: 2.2; background: var(--ms-cell); }
 .ms-hero__link { display: block; }
 .ms-hero__stack { display: grid; }
 .ms-hero__img { grid-area: 1 / 1; width: 100%; height: auto; opacity: 0; transition: opacity 0.6s; }
@@ -350,7 +351,7 @@ span.ms-logo__mark { font-size: 20px; font-weight: 600; letter-spacing: -0.02em;
   .ms-hd__menu { margin-left: -12px; }
   img.ms-logo__mark { height: clamp(24px, calc(40px * var(--mark-k, 0.8)), 40px); max-width: 140px; }
   .ms-hd__util { margin-right: -10px; gap: 0; }
-  .ms-hero--wait, .ms-hero__stack--cover { aspect-ratio: 1; }
+  .ms-hero--wait, .ms-hero__stack--cover, .ms-hero__stack[data-wait] { aspect-ratio: 1; }
   .ms-hero__box { position: static; max-width: none; padding: 20px var(--ms-g) 0; }
   .ms-hero__box h1 { font-size: 26px; }
   .ms-native[data-native='hero'] + .ms-native .ms-sec:first-child { margin-top: 32px; }
@@ -368,6 +369,9 @@ span.ms-logo__mark { font-size: 20px; font-weight: 600; letter-spacing: -0.02em;
   .ms-ft { margin-top: 72px; padding-top: 32px; }
   /* Áreas táctiles de 44 px en celular: enlaces del pie, migas y «Ver todo». */
   .ms-ft__c li a, .ms-crumbs a, .ms-sh .ms-link { min-height: 44px; }
+  .ms-ft__c li a, .ms-crumbs a { min-width: 44px; }
+  .ms-chips .ms-chip { min-width: 44px; justify-content: center; }
+  .ms-line__x { min-width: 44px; justify-content: center; }
   .ms-ft__g { grid-template-columns: 1fr 1fr; gap: 28px 16px; }
   .ms-cat__h { padding-top: 16px; }
   .ms-cat__h h1, .ms-cartp h1 { font-size: 24px; }
@@ -397,6 +401,10 @@ span.ms-logo__mark { font-size: 20px; font-weight: 600; letter-spacing: -0.02em;
   .ms-fixed { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   .ms:has(.ms-fixed) { padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
   .tpl-mostrador:has(.ms-fixed) .tpl-wa > a { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  /* Flechas de testimonios: 44 px táctiles también en el celular (el carrusel compartido las baja a 40). */
+  .ms .tpl-tst__nav button { width: 44px; height: 44px; }
+  /* Controles de componentes compartidos dentro de Mostrador (no se tocan los de Classic): 44 px de alto. */
+  .ms a[href*="wa.me"], .ms a[href="https://www.correoargentino.com.ar/formularios/cpa"], .ms a[href="/categorias"], .ms button:has(> .lucide-tag), .ms button.underline-offset-4 { display: inline-flex; align-items: center; min-height: 44px; }
   .ms-fixed__t { display: grid; flex: none; line-height: 1.2; }
   .ms-fixed__t b { font-size: 15px; font-weight: 600; }
   .ms-fixed__t span { font-size: 11.5px; color: var(--ms-muted); }

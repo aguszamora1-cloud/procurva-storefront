@@ -76,7 +76,11 @@ export function useHeroSlides(gateKey: string, mobileQuery: string): HeroSlides 
   const desktopOwn: HeroSlide[] = banners.map((b) => ({ image: first(b.image_url), link: b.link_url || null })).filter((s) => s.image);
   const fromBanners = isMobile ? mobileSlides : desktopOwn.length > 0 ? desktopOwn : mobileSlides;
   const single = isMobile ? first(config.heroImageMobileUrl, config.heroImageUrl) : first(config.heroImageUrl, config.heroImageMobileUrl);
-  const slides: HeroSlide[] = fromBanners.length > 0 ? fromBanners : single ? [{ image: single, link: null }] : [];
+  // Mientras los banners cargan no hay lista: si se mostrara la portada única de
+  // respaldo, al llegar los banners se cambiaría de imagen y la portada saltaría
+  // (CLS 0,40 en celular al entrar desde /productos, con la tienda ya en caché).
+  // La plantilla muestra su espacio reservado hasta tener la lista definitiva.
+  const slides: HeroSlide[] = isLoading ? [] : fromBanners.length > 0 ? fromBanners : single ? [{ image: single, link: null }] : [];
   const safeIdx = idx < slides.length ? idx : 0;
 
   useFirstPaintGate(gateKey, isLoading || (slides.length > 0 && !ready));
