@@ -187,7 +187,11 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
 
         <div className="flex-1 space-y-7 overflow-y-auto overscroll-contain px-5 py-5">
           {own && (
-            <section aria-label="Tu prenda" className="flex gap-4">
+            <section
+              aria-label="Tu prenda"
+              data-combo-own={ownLine ? 'lista' : 'falta'}
+              className={`flex gap-4 rounded-lg ${ownLine ? '' : 'border-2 border-primary bg-secondary p-3'}`}
+            >
               {own.product.image_url ? (
                 <StoreImage
                   src={ownVariant?.image_url || own.variants.find((v) => v.color === effColor && v.image_url)?.image_url || own.product.image_url}
@@ -250,6 +254,18 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
                     })}
                   </div>
                 )}
+                <p role="status" aria-live="polite" className="text-[calc(13px_*_var(--font-scale,1))] font-semibold">
+                  {ownLine ? (
+                    <span className="flex items-center gap-2 text-text" data-combo-ready>
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-primary text-on-primary" aria-hidden="true">
+                        <Check className="h-3.5 w-3.5" />
+                      </span>
+                      Listo: {[ownLine.color, ownLine.size].filter(Boolean).join(' · ') || 'elegida'}
+                    </span>
+                  ) : (
+                    <span className="text-text">{nextMissing} para completar el combo</span>
+                  )}
+                </p>
               </div>
             </section>
           )}
