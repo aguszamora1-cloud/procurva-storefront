@@ -282,10 +282,10 @@ export function Checkout() {
   const hasTransferAccount = Boolean(transferAccount);
   const payMethods = useMemo<PayMethod[]>(
     () => storePayMethods(config),
-    // Las mismas cuatro condiciones de siempre: la lista no se rearma por cada
-    // config fresca que llega con otro objeto.
+    // Las mismas condiciones de siempre (más ocultar transferencia): la lista no
+    // se rearma por cada config fresca que llega con otro objeto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mpEnabled, gcEnabled, waEnabled, hasTransferAccount],
+    [mpEnabled, gcEnabled, waEnabled, hasTransferAccount, config.hideTransferOnline],
   );
   // Cuotas que se pueden anunciar (las mismas que la ficha y la portada).
   const cardOffer = installmentsOffer(config);

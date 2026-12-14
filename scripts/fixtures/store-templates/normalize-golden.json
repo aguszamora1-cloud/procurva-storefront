@@ -158,6 +158,7 @@
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
     "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -418,6 +419,7 @@
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
     "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -683,6 +685,7 @@
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
     "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "glass",
       "position": "top-right",
@@ -943,6 +946,7 @@
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
     "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1203,6 +1207,7 @@
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
     "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1463,6 +1468,7 @@
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
     "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1723,6 +1729,7 @@
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
     "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -1983,6 +1990,7 @@
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
     "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",
@@ -2243,6 +2251,7 @@
     "defaultPayMethod": "transferencia",
     "mpCuentaPriceMode": "cash",
     "onlineCashPriceMode": "cash",
+    "hideTransferOnline": false,
     "badges": {
       "style": "solid",
       "position": "top-left",

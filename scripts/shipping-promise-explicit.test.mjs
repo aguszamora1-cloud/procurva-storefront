@@ -80,11 +80,13 @@ test('Classic no cambia: misma configuración normalizada que 6feaeac, salvo los
         // mpCuentaPriceMode: lo agregó PR #28 de main después de 6feaeac (aprobado por Agus el
         // 26/11/2026). Estas configuraciones no traen mp_cuenta_price_mode: tiene que valer 'cash'.
         // onlineCashPriceMode: lo agrega feat/contado-online (14/12/2026); sin la clave vale 'cash'.
-        const { shippingPromiseTitleExplicit, installmentsExplicit, mpCuentaPriceMode, onlineCashPriceMode, ...b } = NEW.normalizeStoreConfig(resolved(settingsFor(t, s, extra)));
+        const { shippingPromiseTitleExplicit, installmentsExplicit, mpCuentaPriceMode, onlineCashPriceMode, hideTransferOnline, ...b } = NEW.normalizeStoreConfig(resolved(settingsFor(t, s, extra)));
         assert.equal(typeof shippingPromiseTitleExplicit, 'boolean');
         assert.equal(typeof installmentsExplicit, 'boolean');
         assert.equal(mpCuentaPriceMode, 'cash');
         assert.equal(onlineCashPriceMode, 'cash');
+        // hideTransferOnline: lo agrega feat/ocultar-transferencia (14/12/2026); sin la clave vale false.
+        assert.equal(hideTransferOnline, false);
         assert.deepEqual(b, sinVolantaDeFabrica(a, b), `título ${tn}, subtítulo ${sn}, ${JSON.stringify(extra)}`);
       }
 });
