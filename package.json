@@ -45,6 +45,7 @@
     "test:purchase-options": "node --test scripts/purchase-options.test.mjs",
     "test:turnstile-frame": "node scripts/turnstile-frame.test.mjs",
     "test:list-filters": "node --test scripts/list-filters.test.mjs",
+    "test:catalog-store": "node --test scripts/catalog-store.test.mjs",
     "check:clarity": "node scripts/check-clarity-rutas.mjs",
     "check": "npm run check:mirrors && npm run check:opacity && npm run check:radius && npm run check:clarity",
     "prebuild": "npm run check",
