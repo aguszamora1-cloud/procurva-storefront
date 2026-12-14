@@ -83,7 +83,12 @@ test('C3.4 · sin imports entre kits ni entre recetas', () => {
     if (neutral.has(own) || f === 'src/templates/TemplateApp.tsx') continue;
     for (const spec of importsOf(read(f))) {
       const m = spec.match(/^\.\.\/([^/]+)\//) || spec.match(/^@\/templates\/([^/]+)\//);
-      if (m && !neutral.has(m[1]) && m[1] !== own && !/^TemplateApp/.test(m[1])) bad.push(`${f} → ${spec}`);
+      // VIS-03 · H9 (aprobado por Agus 14/12): la tabla de recetas de la tienda baja cada receta
+      // publicada con import() diferido (C16 RG-7/RG-13 exigen que sea el único import de una
+      // plantilla y que no haya estáticos). Única excepción: ese archivo y '../<kit>/recipe'.
+      const recipeLoader = f === 'src/templates/registry/recipes.ts' && /^\.\.\/[a-z0-9]+\/recipe$/.test(spec)
+        && read(f).includes(`() => import('${spec}')`);
+      if (m && !neutral.has(m[1]) && m[1] !== own && !/^TemplateApp/.test(m[1]) && !recipeLoader) bad.push(`${f} → ${spec}`);
     }
     if (f.startsWith('src/templates/recipes/')) {
       for (const spec of importsOf(read(f))) if (/recipes\/(?!.*\/definition$)/.test(spec) && !spec.startsWith('./')) bad.push(`${f} → ${spec}`);

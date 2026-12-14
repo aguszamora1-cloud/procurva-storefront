@@ -11,7 +11,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -240,7 +240,14 @@ test('C11 · la lib que usan las dos versiones es la de la base (contraste, carr
   // Si lib/ cambia, la comparación de arriba ya no aísla la extracción. Además: en A.3
   // ninguna regla de precio, promo, cupón ni carrito puede cambiar.
   const LIB = ['src/lib/contrast.ts', 'src/lib/theme.ts', 'src/lib/cart.ts', 'src/lib/cartAmounts.ts', 'src/lib/promotions.ts', 'src/lib/types.ts', 'src/lib/utils.ts', 'src/lib/tierPurchase.ts', 'src/lib/coupons.ts', 'src/hooks/useTierPurchase.ts', 'src/hooks/useCartPromos.ts', 'src/hooks/useCartCoupon.ts', 'src/context/CartContext.tsx', 'src/context/PromotionsContext.tsx'];
-  assert.equal(git(['diff', '--name-only', BASE, '--', ...LIB]).trim(), '');
+  // VIS-03 · H9 (aprobado por Agus 14/12): types.ts suma SOLO el campo opcional `templateRef`
+  // de StoreConfig (la referencia del catálogo nuevo). Ninguna regla cambia: el resto de la
+  // lista sigue idéntico a la base y types.ts, sin ese bloque exacto, también.
+  assert.equal(git(['diff', '--name-only', BASE, '--', ...LIB.filter((f) => f !== 'src/lib/types.ts')]).trim(), '');
+  const H9_TYPES = '  /**\n   * H9: la referencia guardada {id, version} tal cual, validada sólo en su forma,\n   * para el catálogo nuevo de plantillas (templates/registry). `template` sigue\n   * siendo sólo de las v1 y no cambia. Puede faltar en una entrada de caché\n   * anterior: leer con guarda.\n   */\n  templateRef?: StoreTemplateRef | null;\n';
+  const types = readFileSync(resolve(repoRoot, 'src/lib/types.ts'), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(types.split(H9_TYPES).length, 2, 'types.ts: el bloque de templateRef, exactamente una vez');
+  assert.equal(types.replace(H9_TYPES, ''), gitShow(BASE, 'src/lib/types.ts'), 'types.ts cambió además de templateRef');
 });
 
 // ── A.4 · Compra desde la ficha (core/pdp/buy.ts + shared/useBuy.ts) ─────────────

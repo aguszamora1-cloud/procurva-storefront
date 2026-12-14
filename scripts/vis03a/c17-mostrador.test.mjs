@@ -233,7 +233,12 @@ test('C17 · CSS de Mostrador acotado a .ms- (y nadie más lo usa)', { skip: kit
     if (!dir.isDirectory() || dir.name === 'mostrador') continue;
     for (const f of readdirSync(resolve(repoRoot, 'src/templates', dir.name))) {
       if (!/\.(tsx?|css)$/.test(f)) continue;
-      assert.doesNotMatch(read(`src/templates/${dir.name}/${f}`), /mostrador\/|['"`.\s]ms-[a-z]/, `${dir.name}/${f} no usa Mostrador`);
+      // VIS-03 · H9 (aprobado por Agus 14/12): la tabla de recetas nombra la carpeta de Mostrador
+      // sólo en su cargador diferido (una línea exacta); nada más fuera del kit la usa.
+      const LOADER = "  mostrador: () => import('../mostrador/recipe').then((m) => m.mostradorRecipe),\n";
+      let src = read(`src/templates/${dir.name}/${f}`).replace(/\r\n/g, '\n');
+      if (`${dir.name}/${f}` === 'registry/recipes.ts') { assert.equal(src.split(LOADER).length, 2, 'el cargador de Mostrador, una vez'); src = src.replace(LOADER, ''); }
+      assert.doesNotMatch(src, /mostrador\/|['"`.\s]ms-[a-z]/, `${dir.name}/${f} no usa Mostrador`);
     }
   }
 });

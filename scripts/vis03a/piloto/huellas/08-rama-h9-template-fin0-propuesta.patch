@@ -1,0 +1,38 @@
+--- template-fin0.test.mjs	2026-12-14 13:52:05.000000000 -0300
++++ template-fin0.test.mjs	2026-12-14 13:52:05.000000000 -0300
+@@ -252,7 +252,7 @@
+  */
+ const CLASSIC_APPROVED = {
+   // Categorías en Diseño › Categorías (30/11/2026): + la clave layout sólo si no es grilla.
+-  'src/lib/storeConfig.ts': '4ff18983803e698b4a1a837415a434265406858cbba63679468e37b880d72ba6',
++  'src/lib/storeConfig.ts': '3f78b91622f8895c27dd48b537f278dd5d2fc3d8d9b6f469e0946de11d53aca8',
+   'src/components/Hero.tsx': 'd1ffd2d792567eaa50e7143663cf11711d0fae9c559671250113eb1b8c471348',
+   'src/components/SectionLink.tsx': '7156247cbb512108b7f8bee531d1fbf2a01128d3a978e4f1cee12c4eefb3caa9',
+   'src/components/home/CustomBannerSection.tsx': '4357b7d78ea851ab71ae59108db26171ba8e515dd8acd75b2b8f7724adb6a8c9',
+@@ -260,7 +260,7 @@
+   'src/hooks/useHeroOffset.ts': '3f250dfaf6340567614478b3fe192e41d3f2b1b68a4d19e53ccbc89efb279651',
+   // Categorías editoriales (30/11/2026): main 6fbc53d5…a079d2 + `layout` (+5) en la
+   // sección personalizada y + `layout` en categories_section / categoriesSection.
+-  'src/lib/types.ts': '0037c6d208bf33cd5eed73371dace6c42f587391f3e7d7d1a13d41b18479485e',
++  'src/lib/types.ts': '0a0690d56024f169b92e9161e5b4b894a90e61328da4e86562916178e747c794',
+   'src/components/Footer.tsx': '87d8bf64a84d82178ff78c7bfa129d50a91fa179709bb055b0af3570e44def59', // 05/12: a110134 + a4fa5f5 (#38)
+   'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
+   'src/lib/utils.ts': 'd82119300e704d85b4401175e370de35ce384aecbef4f64d14da716758c64025', // 05/12: bd6af7e + c9e7c8c (#40)
+@@ -277,7 +277,7 @@
+   // De main (PR #33 Clarity y #34), idénticos a origin/main 617354b.
+   // combos (11/12/2026, sujeto a revisión de Agus): +6, CombosProvider alrededor de la tienda y la ruta /combo/:slug (página en diferido).
+   // Antes 5747f11c…da165d.
+-  'src/App.tsx': 'c20266911b1a48ebb21a08dd0e338bbae17f55254fec066a69834e51d604c719',
++  'src/App.tsx': 'd4f66ce9b6f7c7d3019ac306863b5e6b4724d200baab6298e221ccac3bb3c473',
+   'src/main.tsx': '748b669eab8ff66706b38a47641e262bd32bb6392ef02e59ba4ea296a11d8b9f',
+   'src/components/AvisoPrivacidad.tsx': '09c161c99db219ab5012eaf36e3e270b5f5193d11cd9bdc011321799a8ed2b43', // 05/12: 78f7e1c + a4fa5f5 (#38)
+   'src/components/AvisoPrivacidadGestor.tsx': 'fd3bf008d27f27d1e54490323fdca566e81c7506875083690757bc56c9d308cb',
+@@ -290,7 +290,7 @@
+   'src/components/VirtualTryOn.tsx': '18a30e4d280f49e692a36f21f014d797f6494389b8a9a7310b58acfa30278c7c',
+   'src/components/WholesalePurchasePanel.tsx': '560931188dc1c9eb44dca9cc24f298c44c6b6f9561f24bd691746b2493912df7',
+   'src/components/header/SearchPanel.tsx': 'fbf0868846ad188b91aedd37b0e68ab7753ee201153d0fec7f15cfeb0ffbf732',
+-  'src/context/StoreProvider.tsx': '08161c6cdb2519244b848f7931006db5855553c5db5f11c8155d7daf135e0e31',
++  'src/context/StoreProvider.tsx': '5b41cce37d40baf65b6fcf3fa6845fb714bb1134cbd3ec713bdad58372b2a449',
+   'src/lib/clarity/avisoPrivacidad.ts': 'd88af83882b8309aa2c1d04e799e7d9ecdf03ccd8184466d036e5fdf2a649e6b',
+   'src/lib/clarity/cargador.ts': '6955938d7441d517a77693939e8b1b07e3a70423d16ef17d988ec4e5e69e9682', // 05/12: 4d605a5 + a4fa5f5 (#38)
+   'src/lib/clarity/config.ts': '25d0cef9f938effb1adac83493c221a4b5c3feb39ac2f9df61a011c61b87be1a', // 05/12: 3e79d53 + a4fa5f5 (#38)

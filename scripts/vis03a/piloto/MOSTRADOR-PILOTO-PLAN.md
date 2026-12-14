@@ -168,7 +168,7 @@ C3.1 (lista cerrada con los 4 imports del montaje + carga diferida obligatoria +
 
 ### Pendientes de OK (preparados, SIN aplicar)
 - `04-tienda-c11-c3.4-c17-propuesta.patch`: C11 (types.ts sólo puede sumar el bloque exacto de `templateRef`), C3.4 (la tabla de recetas puede bajar `../<kit>/recipe` sólo con import() diferido), C17 (la tabla nombra Mostrador sólo en su cargador). Con el 04: vis03a 153/153 y mutantes 386/386. Sin él: 150/153 y 382/386 (los 4 controles que dependen de C11/C17).
-- `03-erp-rg10-propuesta.patch` (procurva2): RG-10 pasa de «espejo vacío» a «sólo mostrador@1 piloto». Con el 03: 41/41 y mutantes 24/24. Sin él: 40/41.
+- `03-erp-rg10-propuesta.patch` (procurva2): RG-10 pasa de «espejo vacío» a «sólo mostrador@1 piloto». Con el 03: 42/42 con STOREFRONT_DIR (41/41 + 1 salteada sin él) y mutantes 23/23. Sin él: 40/41. (Corrección 14/12: decía 24/24; el total de mutantes es 23.)
 
 ### Pruebas (14/12 noche)
 - tsc y typecheck:recipe OK; check:template-catalog con el ERP: canónico y espejo idénticos.
@@ -186,3 +186,17 @@ C3.1 (lista cerrada con los 4 imports del montaje + carga diferida obligatoria +
 - 537ba110: parche 02 (mostrador@1 piloto en el espejo).
 - typecheck OK, build OK, test:templates 40/41 (RG-10 pendiente), mutantes 20/23 sin el 03 (los 3 dependen del espejo vacío).
 - Nadie puede aplicar Mostrador desde el diseñador: la galería no está conectada (RG-12), una piloto nunca se ofrece a una empresa que no es piloto (RG-11) y la lista blanca SQL no incluye mostrador.
+
+## 12. Parches 03 y 04 aplicados y verificación final (14/12, LOCAL, sin push)
+
+- **04 (tienda)**: aplicados solo los tres cambios con contenido: C11 (bloque exacto `templateRef` en types.ts), C3.4 (exención del cargador diferido en registry/recipes.ts), C17 (la línea exacta del cargador). El cuarto bloque del archivo .patch reescribía dos pruebas de C17 sin cambiar nada (solo fin de línea): NO se aplicó.
+- **03 (ERP)**: aplicado tal cual (263e547d).
+- **Misma exigencia**: 13 sondas de borde en la tienda (otro campo junto a templateRef, cambio de tipo, bloque duplicado, otra línea de types.ts, cart.ts, import estático de Mostrador o de una receta en recipes.ts, import() diferido de algo que no es la receta, otro archivo del registro con cargador, otra mención de Mostrador, cargador duplicado, clase ms-, segunda receta diferida) → 13/13 atrapadas. En el ERP: Mostrador «disponible», con mayorista o versión 2 → 3/3 atrapadas.
+- **Tienda**: test:vis03a 153/153, mutantes 386/386 (árbol restaurado), tsc y typecheck:recipe OK.
+- **ERP**: test:templates 42/42 con STOREFRONT_DIR, mutantes 23/23, typecheck y build OK.
+- **Builds**: apagado = main salvo `index` +24 B gz. Sin minificar, solo dos diferencias: `templateRef` en normalizeStoreConfig (nadie lo lee con el interruptor apagado: el bloque H9 de App.tsx es código muerto y no está en el build) y la clave de caché `procurva_store_config_v25` (sessionStorage: solo las pestañas abiertas durante el deploy piden la config una vez más). El resto es renombre de variables del minificador.
+- **Conexión** (build de producción encendido, ms-conexion): 60/60 (3 motores × Las Popas/Rosario).
+- **Classic encendido vs apagado** (config real sin tocar; portada, listado y ficha; escritorio y celular): 35/36 iguales en texto, secciones, pedidos a Supabase y sin descargar la receta. El caso distinto (Rosario, Chromium, ficha de escritorio: 2 botones de flecha de la galería) es ruido de tiempos: el mismo build apagado contra sí mismo da la misma diferencia, y en otras dos corridas la comparación dio igual.
+- Con el interruptor encendido, Classic descarga más archivos chicos (por ejemplo productLayoutPlan, storeFacts y listFilters en la ficha). Ya pasa en main encendido por TemplateApp; la rama suma el reparto de la ficha (+1,4 KB gz, un pedido más).
+- **Huellas heredadas**: propuesta separada en `huellas/` (05 template-fin0 main, 06 installments, 07 shipping-promise opcional, 08 parte H9 de la rama). Sin aplicar.
+- **Textos de los PR**: `PR-TIENDA-MOSTRADOR.md` y `PR-ERP-MOSTRADOR.md`.
