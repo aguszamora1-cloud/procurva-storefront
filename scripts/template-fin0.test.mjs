@@ -252,7 +252,7 @@ test('testimonios de las plantillas: sin avance automático ni estrellas inventa
  */
 const CLASSIC_APPROVED = {
   // Categorías en Diseño › Categorías (30/11/2026): + la clave layout sólo si no es grilla.
-  'src/lib/storeConfig.ts': '3f78b91622f8895c27dd48b537f278dd5d2fc3d8d9b6f469e0946de11d53aca8', // main 9d480f9, #50 #56 (powered-by 3/3; controles-grupo-b #56); H9: + templateRef solo con una referencia válida que no es de las v1 (+4/−1)
+  'src/lib/storeConfig.ts': 'aa15eef0b552dc6359e6fdbdb5dd216b8e66acb7f81c51c0f19b44ca2b5377d3', // main 9d480f9, #50 #56 (powered-by 3/3; controles-grupo-b #56); H9: + templateRef solo con una referencia válida que no es de las v1 (+4/−1) · da8cbb4: #66 #67 (online-cash, pay-methods, installments, shipping-promise)
   'src/components/Hero.tsx': 'd1ffd2d792567eaa50e7143663cf11711d0fae9c559671250113eb1b8c471348', // main 9d480f9, #56 (controles-grupo-b #56)
   'src/components/SectionLink.tsx': '7156247cbb512108b7f8bee531d1fbf2a01128d3a978e4f1cee12c4eefb3caa9',
   'src/components/home/CustomBannerSection.tsx': '4357b7d78ea851ab71ae59108db26171ba8e515dd8acd75b2b8f7724adb6a8c9',
@@ -260,10 +260,10 @@ const CLASSIC_APPROVED = {
   'src/hooks/useHeroOffset.ts': '3f250dfaf6340567614478b3fe192e41d3f2b1b68a4d19e53ccbc89efb279651',
   // Categorías editoriales (30/11/2026): main 6fbc53d5…a079d2 + `layout` (+5) en la
   // sección personalizada y + `layout` en categories_section / categoriesSection.
-  'src/lib/types.ts': '0a0690d56024f169b92e9161e5b4b894a90e61328da4e86562916178e747c794', // main 9d480f9, #51 #52 #55 #56 #60 (controles-grupo-b #51; controles-grupo-b #52/#55; controles-grupo-b #56; cart-combos, combo-engine); H9: + campo opcional templateRef (+7)
+  'src/lib/types.ts': 'a9706597fdcc20e9e360582dd9f0b60b4c2aacdcdc6f153f0519dc9fc45788a2', // main 9d480f9, #51 #52 #55 #56 #60 (controles-grupo-b #51; controles-grupo-b #52/#55; controles-grupo-b #56; cart-combos, combo-engine); H9: + campo opcional templateRef (+7) · da8cbb4: #66 #67 (online-cash, pay-methods)
   'src/components/Footer.tsx': '87d8bf64a84d82178ff78c7bfa129d50a91fa179709bb055b0af3570e44def59', // 05/12: a110134 + a4fa5f5 (#38)
   'src/lib/shipping.ts': 'a477a26c4384461753097f41a7c3aba1c628daed828bff40f3301061af680d62',
-  'src/lib/utils.ts': 'd82119300e704d85b4401175e370de35ce384aecbef4f64d14da716758c64025', // 05/12: bd6af7e + c9e7c8c (#40)
+  'src/lib/utils.ts': '681e530ea89ba32518eb68a579fa4246e1a8e8bda11a6e0fd04d56b69dc98015', // 05/12: bd6af7e + c9e7c8c (#40) · da8cbb4: #66 (online-cash)
   'src/lib/payMethods.ts': '132283586274d8f472b3abd13d16f242e9cd70ac2fc57ca1db3eed33ebdccf4c',
   'src/hooks/useStorePayments.ts': 'e58853b88d89988a93e9b03215141efb6f28274705e632f4afae17573b39233d',
   'src/components/PurchaseFlow.tsx': '6236a4ed4498bbdc8757e4b81d68b6e8d608a8d3cb7c5e2d4d315ee17abd130c',
@@ -277,7 +277,12 @@ const CLASSIC_APPROVED = {
   // De main (PR #33 Clarity y #34), idénticos a origin/main 617354b.
   // combos (11/12/2026, sujeto a revisión de Agus): +6, CombosProvider alrededor de la tienda y la ruta /combo/:slug (página en diferido).
   // Antes 5747f11c…da165d.
-  'src/App.tsx': 'd4f66ce9b6f7c7d3019ac306863b5e6b4724d200baab6298e221ccac3bb3c473', // H9: + carga diferida de RecipeStoreApp y montaje solo con interruptor y templateRef (+17)
+  'src/App.tsx': '0813298b00be3ee5f7bf48cb1f92be040f9fee5947f05f00f047b7b5739dcd47', // H9: + carga diferida de RecipeStoreApp y montaje solo con interruptor y templateRef (+17) · da8cbb4: #65 monta CatalogoFrescoEnCarrito (catalog-store)
+  // Integración de main da8cbb4 (#64–#67), aprobada por Agus: archivos nuevos de esos PR.
+  'src/components/CatalogoFrescoEnCarrito.tsx': 'dbc0bc861d9448d3f78bd9219548da6638ccf05b9ecb2743c9f93740646719dc', // main da8cbb4, #65 (catalog-store), nuevo
+  'src/lib/catalogStore.ts': 'c4029d97164d70fda4ae1b7260fe2339f5a55455781600748e5e9239ec608467', // main da8cbb4, #65 (catalog-store), nuevo
+  'src/lib/catalogoTienda.ts': 'ca111a19375cf0a75d6b8045ba24aa8f23d56d97b5eae181d943d4aa903c6044', // main da8cbb4, #65 (catalog-store), nuevo
+  'src/lib/onlineCash.ts': 'a84fc575956467cfc4b15ac0822694fa25f9ed061f3572de76cc8c479129df85', // main da8cbb4, #66 (online-cash), nuevo
   'src/main.tsx': '748b669eab8ff66706b38a47641e262bd32bb6392ef02e59ba4ea296a11d8b9f',
   'src/components/AvisoPrivacidad.tsx': '09c161c99db219ab5012eaf36e3e270b5f5193d11cd9bdc011321799a8ed2b43', // 05/12: 78f7e1c + a4fa5f5 (#38)
   'src/components/AvisoPrivacidadGestor.tsx': 'fd3bf008d27f27d1e54490323fdca566e81c7506875083690757bc56c9d308cb',
@@ -290,7 +295,7 @@ const CLASSIC_APPROVED = {
   'src/components/VirtualTryOn.tsx': '18a30e4d280f49e692a36f21f014d797f6494389b8a9a7310b58acfa30278c7c',
   'src/components/WholesalePurchasePanel.tsx': '560931188dc1c9eb44dca9cc24f298c44c6b6f9561f24bd691746b2493912df7', // main 9d480f9, #51 (controles-grupo-b #51)
   'src/components/header/SearchPanel.tsx': 'fbf0868846ad188b91aedd37b0e68ab7753ee201153d0fec7f15cfeb0ffbf732',
-  'src/context/StoreProvider.tsx': '5b41cce37d40baf65b6fcf3fa6845fb714bb1134cbd3ec713bdad58372b2a449', // H9: caché de config v24 → v25 (sessionStorage)
+  'src/context/StoreProvider.tsx': '065c998f3a6669a5162773f017404f1ca8ae0292fa6c4cfc60ae67642fd13794', // H9: caché de config v24 → v25 (sessionStorage) · da8cbb4: #66 caché v25 (online-cash, template-app); H9 pasa a v26
   'src/lib/clarity/avisoPrivacidad.ts': 'd88af83882b8309aa2c1d04e799e7d9ecdf03ccd8184466d036e5fdf2a649e6b',
   'src/lib/clarity/cargador.ts': '6955938d7441d517a77693939e8b1b07e3a70423d16ef17d988ec4e5e69e9682', // 05/12: 4d605a5 + a4fa5f5 (#38)
   'src/lib/clarity/config.ts': '25d0cef9f938effb1adac83493c221a4b5c3feb39ac2f9df61a011c61b87be1a', // 05/12: 3e79d53 + a4fa5f5 (#38)
@@ -349,7 +354,7 @@ const CLASSIC_APPROVED = {
   'src/lib/fotoTamanos.ts': 'dc31380e53019c30dd33b3974777b7b7413079e3a01a403641b76cd0e833f940',
   // combos (11/12/2026, sujeto a revisión de Agus): +8/−2, lo mismo que CartDrawer en la página del carrito.
   // Antes ca69a9ba…9acdab.
-  'src/pages/Cart.tsx': 'eefaced7afc200b96caf89479ea57862c59da7e098ec18245f60f0c617ce7fc9',
+  'src/pages/Cart.tsx': '07bfb99aeb6bad21917131eaeedc82f8a3295f1f56968d79d6b083ff3d46e117', // da8cbb4: #65 (catalog-store)
   'src/pages/CategoriesIndex.tsx': '9aa5a2627d0114380327076c4241bee6c90d1b2f9d56f69d12e7e45982dc6bf7',
   // combos · Combos de productos (11/12/2026). Registro pedido por Agus, SUJETO A SU REVISIÓN (no aprobado
   // todavía); detalle por archivo en docs/combos/GUARDA-TEMPLATE-FIN0.md. Los cuatro que ya estaban en la
@@ -371,32 +376,32 @@ const CLASSIC_APPROVED = {
   'src/lib/comboTexts.d.mts': '1c1556fd9a7d232c437722c0df105e5cb5eb7cb5ea0c99814e4e897ad6789453', // tipos de los textos (espejo)
   'src/lib/comboPick.ts': '3fd2f966178d15b3b25903ba8fc6f68e9cb9309975a222ad18409280729884ae', // qué prendas completan un grupo, con stock real
   'src/components/combo/ComboSuggestionList.tsx': '5cae89ab0b42d8f29887684e1cfbffd2665242dd72789383a568a28ed10477e1', // lista de combos a completar; main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
-  'src/components/combo/ComboGroupPicker.tsx': '8cc12cf70192ce7e70180000194de88560655cb3c1decdc7cd53b2ce82749ef0', // selector de producto, color y talle; main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
-  'src/pages/ComboPage.tsx': '87bc37d7ccc7b74b922ca8946ac9532759679423c8278709e7945f51efa519f6', // /combo/:slug; main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
+  'src/components/combo/ComboGroupPicker.tsx': '493ad3b12db14e592dc68cee8d2464ec5909ba0e84222d99c8ffd3d1e439a840', // selector de producto, color y talle; main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d) · da8cbb4: #64 (purchase-options)
+  'src/pages/ComboPage.tsx': '238f026e5bdd358990bcd32ae3be553181fad35bbe738599f5c102dc3b9f5ddc', // /combo/:slug; main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d) · da8cbb4: #64 (purchase-options)
   // LEG A1 (aprobado por Agus el 06/12/2026): datos del comprador en el navegador sólo
   // con «Recordar mis datos» (casilla desmarcada), copia de la pestaña para la compra en
   // curso y limpieza del formato anterior. Checkout = main d2ba6e9 + la casilla y el
   // guardado condicionado (antes 06f2fc5c…cb47625); CartContext = + limpieza diferida.
   // Revisión de Agus (06/12): datos viejos sólo con compra en curso comprobable, vencidos
   // fuera, visitar no renueva. Pruebas: test:datos-recordados (12/12), e2e/leg-a1 (90/90).
-  'src/pages/Checkout.tsx': 'f2c932752500db326f1d2fe45459ddc628938ad5dcc2b04bf1ffdb1323f8d793', // main 9d480f9, #51 #60 (controles-grupo-b #51; cart-combos, combo-engine)
+  'src/pages/Checkout.tsx': '60d9947c6c60ec97c0017e253b7b8a7742186b17ec1b583f21c828426240e668', // main 9d480f9, #51 #60 (controles-grupo-b #51; cart-combos, combo-engine) · da8cbb4: #66 #67 (online-cash, pay-methods)
   'src/context/CartContext.tsx': '174e8d650d7b815c2f79222a9f17699a3e66ced77a01d69b2b7851d4e901ab0e',
   'src/components/RecordarDatos.tsx': '7afffb74363007a2ce970dfc2247c6723ca98aee1d7ffe31c38036b8f61e56f0',
   'src/lib/datosRecordados.ts': '957b8c475b6aa961217609c71d6b29f58d5acec8d8c35190ae2b8b8e224b6e5d',
   // R16-b (05/12/2026): única diferencia con la base, desempate .order('id') después
   // de created_at descendente (scripts/products-order.test.mjs). Aprobado por Agus.
-  'src/hooks/useProducts.ts': 'fd715fc94bdb0f98864586f48533435646d52e776c5d7039ac1538bf4e3f06ed', // main 9d480f9, #53 (controles-grupo-b #53)
+  'src/hooks/useProducts.ts': '0c7e24677d2de0e77aaf38507560a2022bab3f8599aff5588e8dcd4009c68579', // main 9d480f9, #53 (controles-grupo-b #53) · da8cbb4: #65 (catalog-store)
   // VIS-03 · fin0 grupo A (aprobado por Agus 14/12): archivos que main 9d480f9 cambió por PR con
   // pruebas propias (#48 #49 #59 #61 #62), sin commits directos ni merges con contenido propio y
   // con la rama idéntica a main. Evidencia: scripts/vis03a/piloto/huellas/.
   'src/components/CouponPdpLine.tsx': '892f458a780d24d7366c8c1a21d5e53a076f807cbc81711dc01540e2bff14397', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
-  'src/components/combo/ComboSheet.tsx': '1d235d3978eec265072e5f460994c6f0879d0aaf4b917a17c0862d5061903a29', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
+  'src/components/combo/ComboSheet.tsx': 'b2641bc0467638df3abe3e264dfca9db4cd74d014c973c99079ff5e902276c3a', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d) · da8cbb4: #64 (purchase-options)
   'src/components/combo/useComboLine.ts': '4f06209b3ee0af5b4188c6b2f210b6d95104616ff8775cf9f8a603396fbac3e4', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
   'src/components/purchase/ComboRows.tsx': 'b7c409df80124578083c53f7b8937b5e48acd04f093fcfc6b6d8b52e9aa810bf', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
-  'src/components/purchase/PurchaseOptions.tsx': 'e97aaa4be0016f92ce33d36fdf0ed3e9bc474bcc7e897277d75c1b5facd323e5', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
+  'src/components/purchase/PurchaseOptions.tsx': 'ac024fc0539b61e1a9f234e9514017a4221d5f75670e08e8fc0b5635420db1f4', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d) · da8cbb4: #64 (purchase-options)
   'src/hooks/useCartPromos.ts': '0fd2630625009c097c3f904cf5f1830c86537673d035cb310d1fe421ddbc3b61', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
   'src/hooks/usePurchaseOptions.ts': '49db647469a1020214be4376423acae25c5af5e4799e1ed539c0eb2cdc4f4bd7', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
-  'src/lib/comboPurchase.ts': '45e660b2df539341a9fe54d69e28a53e7002908ea530f19fb1b85d5727d209ea', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
+  'src/lib/comboPurchase.ts': '77d45f71b1357bfb88b533043666433ac983be77795b284d01a6c7530ac16612', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d) · da8cbb4: #64 #66 (purchase-options, online-cash)
   'src/lib/couponPreview.ts': 'd34f48ba3996b053c7da91dcc6d25b681b370a781f49943b72d450dea42806d9', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
   'src/lib/listFilters.ts': '59d613133d836e1e2f281df8d5651e984b8e1e5ae1910f16d85115eb5b070ba6', // main 9d480f9, #59 (list-filters)
   'src/lib/promotions.ts': 'd262e880661b1ceff134167188628e90d577184d3ba78f25e8aa99568bdef728', // main 9d480f9, #61 (cart-pricing)
