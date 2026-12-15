@@ -893,6 +893,15 @@ export interface RawCatalogSettings {
   // de contado, igual que transferencia (lo de siempre); 'card' = precio de tarjeta,
   // para el comercio que da el descuento solo por transferencia. Ausente = 'cash'.
   mp_cuenta_price_mode?: string;
+  // Precio de transferencia, efectivo, dinero en cuenta y GoCuotas en la tienda
+  // online: 'cash' = precio de contado, con su descuento (lo de siempre); 'card' =
+  // precio de lista, para el comercio que da el descuento solo en el local.
+  // Ausente = 'cash'. Ver lib/onlineCash.ts.
+  online_cash_price_mode?: string;
+  // true = el checkout online no ofrece "Transferencia" (si queda Mercado Pago o
+  // GoCuotas). Ausente = se ofrece como siempre. Sin interruptor en el ERP: se
+  // prende por SQL a pedido. Ver storePayMethods (lib/payMethods.ts).
+  hide_transfer_online?: boolean;
   // Badges de las product cards (Últimas unidades / Nuevo / Envío gratis /
   // Descuento). Cada uno: on/off, color de fondo (texto por contraste) y label;
   // low_stock/new con su parámetro propio. Lo escribe el panel Diseño → Badges.
@@ -1170,6 +1179,13 @@ export interface StoreConfig {
    * Puede faltar en una entrada de caché anterior (v22 sin la clave): leer con guarda.
    */
   template: StoreTemplateRef | null;
+  /**
+   * H9: la referencia guardada {id, version} tal cual, validada sólo en su forma,
+   * para el catálogo nuevo de plantillas (templates/registry). `template` sigue
+   * siendo sólo de las v1 y no cambia. Puede faltar en una entrada de caché
+   * anterior: leer con guarda.
+   */
+  templateRef?: StoreTemplateRef | null;
   // Alineación de los títulos de todas las secciones del home.
   sectionTitleAlign: 'left' | 'center' | 'right';
   // Modo de visualización de la sección de categorías del home.
@@ -1346,6 +1362,14 @@ export interface StoreConfig {
   // 'card' = precio de tarjeta, sin el descuento por pago. El comercio lo cambia
   // desde el editor (Checkout). Indumentaria VR, 24/11/2026.
   mpCuentaPriceMode: 'cash' | 'card';
+  // Precio de los medios de contado en la tienda online. Default 'cash' (con el
+  // descuento de contado, como siempre); 'card' = todos los medios cobran precio de
+  // lista y la tienda no muestra el de contado. Lo cambia el comercio desde el ERP
+  // (Tienda → Diseño → Precios). LAS POPAS, 14/12/2026. Ver lib/onlineCash.ts.
+  onlineCashPriceMode: 'cash' | 'card';
+  // Ocultar "Transferencia" en el checkout online (setting hide_transfer_online).
+  // LAS POPAS, 14/12/2026. Ver storePayMethods.
+  hideTransferOnline: boolean;
   // Badges de las product cards, normalizados con defaults. El texto se resuelve
   // por contraste sobre `color`. `discount.color` vacío = usa el color de acento.
   badges: {

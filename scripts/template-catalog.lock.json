@@ -1,0 +1,6 @@
+{
+  "_comment": "Huella (sha256 del JSON canónico: id, versión, tipos de tienda, capacidades, secciones y receta) de cada versión PUBLICADA de src/templates/registry/catalog.ts. Una entrada no se cambia ni se borra nunca: para modificar una plantilla se agrega una versión nueva. El estado y la tarjeta (identity) quedan fuera de la huella. Lo verifica scripts/vis03a/c16-registro.test.mjs. H9: mostrador@1 (piloto).",
+  "versions": {
+    "mostrador@1": "38a679b1a69a9caac2929c3c649c3a2e138d374ba61a27f7638507e120790f11"
+  }
+}

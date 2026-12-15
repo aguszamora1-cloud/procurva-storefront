@@ -1,0 +1,671 @@
+{
+  "head": "9d480f9",
+  "base": "6feaeac",
+  "rows": [
+    {
+      "file": "src/components/CouponPdpLine.tsx",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 131,
+      "del": 0,
+      "approved": null,
+      "current": "892f458a780d24d7366c8c1a21d5e53a076f807cbc81711dc01540e2bff14397"
+    },
+    {
+      "file": "src/components/Hero.tsx",
+      "kind": "versión aprobada",
+      "anchor": "dbad8ec",
+      "prs": [
+        "#35",
+        "#56"
+      ],
+      "add": 3,
+      "del": 0,
+      "approved": "a0dd94666e6f7d4900030cbfeee0e97ed15d36112a648968ab8ee80cf727e473",
+      "current": "d1ffd2d792567eaa50e7143663cf11711d0fae9c559671250113eb1b8c471348"
+    },
+    {
+      "file": "src/components/ProductGallery.tsx",
+      "kind": "versión aprobada",
+      "anchor": "8b33b20",
+      "prs": [
+        "#44",
+        "#48",
+        "#49"
+      ],
+      "add": 62,
+      "del": 7,
+      "approved": "6f05d18a71a75473a0faa2e7a2955f087cc6eed0ecbea2ce49374b34607f338a",
+      "current": "5b1107f9b3e53c15b84539ec9efff3d19a362cefdfe0eab5ffed066c9a97c958"
+    },
+    {
+      "file": "src/components/StoreImage.tsx",
+      "kind": "versión aprobada",
+      "anchor": "8b33b20",
+      "prs": [
+        "#44",
+        "#48"
+      ],
+      "add": 9,
+      "del": 1,
+      "approved": "75eae2d9529e1b81bcfc23c2882d73fc1ada7bc552cfee30120b2686a36472f7",
+      "current": "ffb6099e07d431296c2def27c81bd67ede32e325c3972339973a9bd0654f4a61"
+    },
+    {
+      "file": "src/components/WholesalePurchasePanel.tsx",
+      "kind": "versión aprobada",
+      "anchor": "3e79d53",
+      "prs": [
+        "#33",
+        "#51"
+      ],
+      "add": 10,
+      "del": 0,
+      "approved": "d6e7fd6b877769c2548bc38724a7d0cbccd34a56486bc8004532a9b768890178",
+      "current": "560931188dc1c9eb44dca9cc24f298c44c6b6f9561f24bd691746b2493912df7"
+    },
+    {
+      "file": "src/components/combo/ComboGroupPicker.tsx",
+      "kind": "versión aprobada",
+      "anchor": "98d32d0",
+      "prs": [
+        "#60",
+        "#62"
+      ],
+      "add": 175,
+      "del": 139,
+      "approved": "51060de79f5a06ea393d09e0ea2b2bae920fcfc93fb88ed9f46435acb561df0b",
+      "current": "8cc12cf70192ce7e70180000194de88560655cb3c1decdc7cd53b2ce82749ef0"
+    },
+    {
+      "file": "src/components/combo/ComboSheet.tsx",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 352,
+      "del": 0,
+      "approved": null,
+      "current": "1d235d3978eec265072e5f460994c6f0879d0aaf4b917a17c0862d5061903a29"
+    },
+    {
+      "file": "src/components/combo/ComboSuggestionList.tsx",
+      "kind": "versión aprobada",
+      "anchor": "14e63d2",
+      "prs": [
+        "#60",
+        "#62"
+      ],
+      "add": 132,
+      "del": 54,
+      "approved": "a71b461f2819ac792c162a739f441a87fa1496967ba42b849e92bfacdf897be2",
+      "current": "5cae89ab0b42d8f29887684e1cfbffd2665242dd72789383a568a28ed10477e1"
+    },
+    {
+      "file": "src/components/combo/useComboLine.ts",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 38,
+      "del": 0,
+      "approved": null,
+      "current": "4f06209b3ee0af5b4188c6b2f210b6d95104616ff8775cf9f8a603396fbac3e4"
+    },
+    {
+      "file": "src/components/header/useHeaderNav.ts",
+      "kind": "base 6feaeac (nunca aprobado)",
+      "anchor": "6feaeac",
+      "prs": [
+        "#53"
+      ],
+      "add": 18,
+      "del": 15,
+      "approved": null,
+      "current": "753877aa223b5ab21e27cde10d404ca9fe06e1ebf76f5515deae4203b693568d"
+    },
+    {
+      "file": "src/components/home/ChristmasSnow.tsx",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#56",
+        "#58"
+      ],
+      "add": 62,
+      "del": 0,
+      "approved": null,
+      "current": "620568ab0b92c929922cf257cb2d42d77e04f129efd544132909fc18f3ddfdd9"
+    },
+    {
+      "file": "src/components/home/CustomFeaturedProductSection.tsx",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#52",
+        "#55"
+      ],
+      "add": 261,
+      "del": 0,
+      "approved": null,
+      "current": "fb271be84aca876b6f9a8fafcb514acc2d7174032dde61dbe2abab449c80d0c1"
+    },
+    {
+      "file": "src/components/home/christmasSnow.css",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#56",
+        "#57",
+        "#58"
+      ],
+      "add": 40,
+      "del": 0,
+      "approved": null,
+      "current": "67d2a02dd34062e25827d72c3d7989cf93bede37133ce2ff1325f19386a4e5ae"
+    },
+    {
+      "file": "src/components/home/customSectionNode.tsx",
+      "kind": "versión aprobada",
+      "anchor": "8b33b20",
+      "prs": [
+        "#44",
+        "#52",
+        "#56"
+      ],
+      "add": 5,
+      "del": 1,
+      "approved": "cbea4c9a01747917351ef4a6798dd86eb9970993e7ece55d42c6e793d1011b60",
+      "current": "532e22ef5a0760c7efadbaea0b1bba73ccfb859ad82eaf91fd50de894d378b0b"
+    },
+    {
+      "file": "src/components/purchase/ComboRows.tsx",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 98,
+      "del": 0,
+      "approved": null,
+      "current": "b7c409df80124578083c53f7b8937b5e48acd04f093fcfc6b6d8b52e9aa810bf"
+    },
+    {
+      "file": "src/components/purchase/PurchaseOptions.tsx",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 159,
+      "del": 0,
+      "approved": null,
+      "current": "e97aaa4be0016f92ce33d36fdf0ed3e9bc474bcc7e897277d75c1b5facd323e5"
+    },
+    {
+      "file": "src/context/WholesalePricingContext.tsx",
+      "kind": "base 6feaeac (nunca aprobado)",
+      "anchor": "6feaeac",
+      "prs": [
+        "#51"
+      ],
+      "add": 2,
+      "del": 1,
+      "approved": null,
+      "current": "4358d1eebf4be99714502fcef99c59d391aff51c6d7a824c52c5cb7fa9a4961a"
+    },
+    {
+      "file": "src/hooks/useCartPromos.ts",
+      "kind": "base 6feaeac (nunca aprobado)",
+      "anchor": "6feaeac",
+      "prs": [
+        "#62"
+      ],
+      "add": 5,
+      "del": 26,
+      "approved": null,
+      "current": "0fd2630625009c097c3f904cf5f1830c86537673d035cb310d1fe421ddbc3b61"
+    },
+    {
+      "file": "src/hooks/useProducts.ts",
+      "kind": "versión aprobada",
+      "anchor": "348647b",
+      "prs": [
+        "#46",
+        "#53"
+      ],
+      "add": 11,
+      "del": 10,
+      "approved": "e0338be91da93dbd1d79241b6b772156aa81d4d4d9f01f92e060ee1acc362bd6",
+      "current": "fd715fc94bdb0f98864586f48533435646d52e776c5d7039ac1538bf4e3f06ed"
+    },
+    {
+      "file": "src/hooks/usePurchaseOptions.ts",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 146,
+      "del": 0,
+      "approved": null,
+      "current": "49db647469a1020214be4376423acae25c5af5e4799e1ed539c0eb2cdc4f4bd7"
+    },
+    {
+      "file": "src/lib/cart.ts",
+      "kind": "versión aprobada",
+      "anchor": "14e63d2",
+      "prs": [
+        "#60",
+        "#61"
+      ],
+      "add": 8,
+      "del": 2,
+      "approved": "a9af1d0c4a5e9c5f9a15a3ba1a7c42182d819f128dedbd715cca064a1e3bcd3e",
+      "current": "ad5118405967fc1ae5cbc42097b4bdf023f460492989562cc21772bd426e0c98"
+    },
+    {
+      "file": "src/lib/christmasSnow.ts",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#56"
+      ],
+      "add": 13,
+      "del": 0,
+      "approved": null,
+      "current": "e60da9419ad01a836c8b1e0c1a5b60ca33fb647492c9eb9ae61999ca5f033155"
+    },
+    {
+      "file": "src/lib/comboPurchase.ts",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 92,
+      "del": 0,
+      "approved": null,
+      "current": "45e660b2df539341a9fe54d69e28a53e7002908ea530f19fb1b85d5727d209ea"
+    },
+    {
+      "file": "src/lib/complementarios.ts",
+      "kind": "versión aprobada",
+      "anchor": "c9e7c8c",
+      "prs": [
+        "#51"
+      ],
+      "add": 1,
+      "del": 1,
+      "approved": "2822463644154ed9a298008496246af17182f62fa603d67b118c06800af7fcf1",
+      "current": "c7ce2d8c2b4ed39e2372756fe612ae5aa927749d91aeb6e7a07c5b284be22d81"
+    },
+    {
+      "file": "src/lib/couponPreview.ts",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 66,
+      "del": 0,
+      "approved": null,
+      "current": "d34f48ba3996b053c7da91dcc6d25b681b370a781f49943b72d450dea42806d9"
+    },
+    {
+      "file": "src/lib/listFilters.ts",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#59"
+      ],
+      "add": 99,
+      "del": 0,
+      "approved": null,
+      "current": "59d613133d836e1e2f281df8d5651e984b8e1e5ae1910f16d85115eb5b070ba6"
+    },
+    {
+      "file": "src/lib/orders.ts",
+      "kind": "base 6feaeac (nunca aprobado)",
+      "anchor": "6feaeac",
+      "prs": [
+        "#51",
+        "#60"
+      ],
+      "add": 31,
+      "del": 3,
+      "approved": null,
+      "current": "fd1827b46994dfd6056b8cab1cac1ba175eac4d6d1c75de5e0d59ca5d271ea5f"
+    },
+    {
+      "file": "src/lib/packs.ts",
+      "kind": "base 6feaeac (nunca aprobado)",
+      "anchor": "6feaeac",
+      "prs": [
+        "#51",
+        "#54"
+      ],
+      "add": 20,
+      "del": 1,
+      "approved": null,
+      "current": "bafe1481c11eb78322b30f0aa2b3e2c0697c534c66302cc6fcec980859ff54ac"
+    },
+    {
+      "file": "src/lib/productFilter.ts",
+      "kind": "base 6feaeac (nunca aprobado)",
+      "anchor": "6feaeac",
+      "prs": [
+        "#53"
+      ],
+      "add": 21,
+      "del": 0,
+      "approved": null,
+      "current": "f9c175a28bad5318dc6272ac1d76c3cd075c23bbb03cd3ba025bd56f84fa414d"
+    },
+    {
+      "file": "src/lib/promotions.ts",
+      "kind": "base 6feaeac (nunca aprobado)",
+      "anchor": "6feaeac",
+      "prs": [
+        "#61"
+      ],
+      "add": 11,
+      "del": 0,
+      "approved": null,
+      "current": "d262e880661b1ceff134167188628e90d577184d3ba78f25e8aa99568bdef728"
+    },
+    {
+      "file": "src/lib/purchaseOptions.ts",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 256,
+      "del": 0,
+      "approved": null,
+      "current": "f49064e81f3287d49f6344b3a3753271a2f75a4b70382ba753df91c197538fbe"
+    },
+    {
+      "file": "src/lib/qtyPromoLines.ts",
+      "kind": "archivo nuevo",
+      "anchor": null,
+      "prs": [
+        "#62"
+      ],
+      "add": 28,
+      "del": 0,
+      "approved": null,
+      "current": "51047c068fd5891653800b429d2db447aac91395118e35834b18497980181dc0"
+    },
+    {
+      "file": "src/lib/storeConfig.ts",
+      "kind": "versión aprobada",
+      "anchor": "3618d80",
+      "prs": [
+        "#50",
+        "#56"
+      ],
+      "add": 6,
+      "del": 1,
+      "approved": "2e8a2df1e424264d5a570f7b2779688afbc4c6502dae9e32c94cb4f78c0f44a1",
+      "current": "4ff18983803e698b4a1a837415a434265406858cbba63679468e37b880d72ba6"
+    },
+    {
+      "file": "src/lib/types.ts",
+      "kind": "versión aprobada",
+      "anchor": "3618d80",
+      "prs": [
+        "#51",
+        "#52",
+        "#55",
+        "#56",
+        "#60"
+      ],
+      "add": 68,
+      "del": 3,
+      "approved": "d9ff88d0f3268529e72af7da0d73bfb576ad9e1f809d0e155cfce992f14de138",
+      "current": "0037c6d208bf33cd5eed73371dace6c42f587391f3e7d7d1a13d41b18479485e"
+    },
+    {
+      "file": "src/pages/Checkout.tsx",
+      "kind": "versión aprobada",
+      "anchor": "6d4fbfd",
+      "prs": [
+        "#47",
+        "#51",
+        "#60"
+      ],
+      "add": 92,
+      "del": 34,
+      "approved": "b39d68555dc556b5590bfcbde5c5ee153a38e2833ed96d981f72719940d69b01",
+      "current": "f2c932752500db326f1d2fe45459ddc628938ad5dcc2b04bf1ffdb1323f8d793"
+    },
+    {
+      "file": "src/pages/ComboPage.tsx",
+      "kind": "versión aprobada",
+      "anchor": "6974ed7",
+      "prs": [
+        "#60",
+        "#62"
+      ],
+      "add": 299,
+      "del": 106,
+      "approved": "7e99b3f945a62b6243f5308d3ab1afb60d9190860f298cff7a86237ca463897d",
+      "current": "87bc37d7ccc7b74b922ca8946ac9532759679423c8278709e7945f51efa519f6"
+    },
+    {
+      "file": "src/pages/ProductDetail.tsx",
+      "kind": "versión aprobada",
+      "anchor": "98d32d0",
+      "prs": [
+        "#60",
+        "#62"
+      ],
+      "add": 56,
+      "del": 44,
+      "approved": "224f1799a0575e0af308bf84ab8677bf24a3ab01a31092809249969c3da94594",
+      "current": "badd49d4b6d7837b07d05f1f7fe16fb45c31a33fd15fb8c7d050aedf4836861a"
+    },
+    {
+      "file": "src/pages/ProductList.tsx",
+      "kind": "versión aprobada",
+      "anchor": "3091d65",
+      "prs": [
+        "#44",
+        "#59"
+      ],
+      "add": 57,
+      "del": 39,
+      "approved": "e1629db5bdd2d60d84520b29c729dd5177019a62e6c0362f7535b5267490d483",
+      "current": "fe1823a7b4dc645d2be4bc7bd735faaf0a8115ca46e0d39016bfbeda13d7a496"
+    }
+  ],
+  "prTests": {
+    "#62": {
+      "merge": "9d480f9",
+      "title": "Mejorar experiencia de compra: promociones y combos",
+      "tests": [
+        "e2e/classic-fix-01/cierre.mjs",
+        "e2e/combos/combos.mjs",
+        "e2e/combos/plantillas.mjs",
+        "scripts/classic-fix-01-c.test.mjs",
+        "scripts/classic-fix-01-d.test.mjs",
+        "scripts/purchase-options.test.mjs"
+      ]
+    },
+    "#35": {
+      "merge": "4b8ae2c",
+      "title": "Fix/classic fix 01",
+      "tests": [
+        "e2e/classic-fix-01/cierre.mjs",
+        "e2e/classic-fix-01/imagenes.mjs",
+        "e2e/classic-fix-01/mock.mjs",
+        "e2e/classic-fix-01/pagos.mjs",
+        "e2e/classic-fix-01/sellos.mjs",
+        "e2e/classic-fix-01/visual.mjs",
+        "scripts/classic-fix-01-b.test.mjs",
+        "scripts/classic-fix-01-c.test.mjs",
+        "scripts/classic-fix-01-cobros.mjs",
+        "scripts/classic-fix-01-d.test.mjs",
+        "scripts/installments-explicit.test.mjs",
+        "scripts/pay-methods.test.mjs",
+        "scripts/shipping-promise-explicit.test.mjs",
+        "scripts/template-fin0.test.mjs"
+      ]
+    },
+    "#56": {
+      "merge": "e8e86c2",
+      "title": "Nieve navideña en Tienda Online",
+      "tests": []
+    },
+    "#44": {
+      "merge": "777def3",
+      "title": "Feat/vis f2 lector tienda",
+      "tests": [
+        "scripts/classic-fix-01-c.test.mjs",
+        "scripts/classic-fix-01-cobros.mjs",
+        "scripts/classic-fix-01-d.test.mjs",
+        "scripts/foto-contrato.test.mjs",
+        "scripts/template-fin0.test.mjs"
+      ]
+    },
+    "#48": {
+      "merge": "a565fc6",
+      "title": "Fix/vis02 galeria foto inicial",
+      "tests": [
+        "scripts/foto-contrato.test.mjs"
+      ]
+    },
+    "#49": {
+      "merge": "2b0a02b",
+      "title": "fix(vis-02): la ficha no empieza a bajar la foto 0 cuando va a saltar…",
+      "tests": [
+        "scripts/foto-contrato.test.mjs"
+      ]
+    },
+    "#33": {
+      "merge": "d57df76",
+      "title": "Feat/clarity piloto",
+      "tests": [
+        "scripts/check-clarity-rutas.mjs",
+        "scripts/clarity-e2e/aviso.mjs",
+        "scripts/clarity-e2e/cert-laboratorio.mjs",
+        "scripts/clarity-e2e/comun.mjs",
+        "scripts/clarity-e2e/cookies.mjs",
+        "scripts/clarity-e2e/e2e.mjs",
+        "scripts/clarity-e2e/laboratorio.mjs",
+        "scripts/clarity-e2e/llave-limites.mjs",
+        "scripts/clarity-e2e/llave.mjs",
+        "scripts/clarity-e2e/parametros.mjs",
+        "scripts/clarity-e2e/perf-checkout.mjs",
+        "scripts/clarity-e2e/perf-real.mjs",
+        "scripts/clarity-e2e/perf.mjs",
+        "scripts/clarity-e2e/real.mjs",
+        "scripts/clarity-e2e/tienda-sintetica.mjs",
+        "scripts/clarity-e2e/vigilancia.mjs",
+        "scripts/clarity.test.mjs"
+      ]
+    },
+    "#51": {
+      "merge": "621d7eb",
+      "title": "feat(mayorista): pack de modelos surtidos en la tienda",
+      "tests": []
+    },
+    "#60": {
+      "merge": "de9912a",
+      "title": "Combos de productos (tienda)",
+      "tests": [
+        "e2e/classic-fix-01/mock.mjs",
+        "e2e/combos/combos.mjs",
+        "e2e/combos/comun.mjs",
+        "e2e/combos/interruptores.mjs",
+        "e2e/combos/paridad.mjs",
+        "e2e/combos/plantillas.mjs",
+        "e2e/combos/reglas.mjs",
+        "e2e/combos/rendimiento.mjs",
+        "scripts/cart-combos.test.mjs",
+        "scripts/check-combo-engine-mirror.mjs",
+        "scripts/classic-fix-01-cobros.mjs",
+        "scripts/combo-engine.test.mjs",
+        "scripts/combo-promotions.test.mjs",
+        "scripts/combo-texts.test.mjs",
+        "scripts/template-fin0.test.mjs"
+      ]
+    },
+    "#53": {
+      "merge": "2b33100",
+      "title": "fix(mayorista): mostrar productos que se venden solo por pack aunque …",
+      "tests": []
+    },
+    "#58": {
+      "merge": "55b24c4",
+      "title": "Mejora la visibilidad de la nieve sobre banners claros",
+      "tests": []
+    },
+    "#52": {
+      "merge": "0505e55",
+      "title": "feat(inicio): sección «Producto destacado» con compra directa",
+      "tests": []
+    },
+    "#55": {
+      "merge": "1e14c36",
+      "title": "feat(inicio): «Producto destacado» con varios productos en carrusel",
+      "tests": []
+    },
+    "#57": {
+      "merge": "834c85d",
+      "title": "Muestra la nieve encima de la imagen del banner principal",
+      "tests": []
+    },
+    "#46": {
+      "merge": "474d254",
+      "title": "Fix/orden productos desempate",
+      "tests": [
+        "scripts/products-order.test.mjs",
+        "scripts/template-fin0.test.mjs"
+      ]
+    },
+    "#61": {
+      "merge": "78f81e4",
+      "title": "Promo por cantidad con base tarjeta (SL Lanús)",
+      "tests": [
+        "scripts/cart-pricing.test.mjs"
+      ]
+    },
+    "#59": {
+      "merge": "3de43db",
+      "title": "feat(listado): los filtros quedan en el link (talle, color, marca, se…",
+      "tests": [
+        "scripts/list-filters.test.mjs"
+      ]
+    },
+    "#54": {
+      "merge": "67f2dd8",
+      "title": "fix(mayorista): los packs de cantidad libre dicen \"pack\" y no \"bulto\"",
+      "tests": []
+    },
+    "#50": {
+      "merge": "2ca86a0",
+      "title": "feat(tienda): «Powered by ProCurva» se puede ocultar desde el plan Pr…",
+      "tests": [
+        "scripts/powered-by.test.mjs"
+      ]
+    },
+    "#47": {
+      "merge": "ceddf33",
+      "title": "Feat/leg a1 datos checkout",
+      "tests": [
+        "e2e/leg-a1/datos.mjs",
+        "scripts/classic-fix-01-cobros.mjs",
+        "scripts/datos-recordados.test.mjs",
+        "scripts/template-fin0.test.mjs"
+      ]
+    }
+  }
+}

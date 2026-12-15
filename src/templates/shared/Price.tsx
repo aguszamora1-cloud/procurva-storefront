@@ -1,9 +1,14 @@
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, listPriceInfo } from '@/lib/utils';
 import type { Product } from '@/lib/types';
 import { useTplPrice } from './commerce';
 import { LegPrecio } from '@/components/LegComercial';
 import { useLegComercial } from '@/hooks/useLegComercial';
 import { cuotasDeclaradas } from '@/lib/legComercial';
+
+/** Precio por el que se ordena el catálogo (menor / mayor precio): el principal de la lista. */
+export function catalogSortPrice(p: Product): number {
+  return listPriceInfo(p).mainPrice;
+}
 
 /**
  * Precio con los datos reales (contado / tarjeta / tachado / cuotas). El marcado

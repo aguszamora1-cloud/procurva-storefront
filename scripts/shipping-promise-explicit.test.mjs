@@ -79,10 +79,17 @@ test('Classic no cambia: misma configuración normalizada que 6feaeac, salvo los
         const a = OLD.normalizeStoreConfig(resolved(settingsFor(t, s, extra)));
         // mpCuentaPriceMode: lo agregó PR #28 de main después de 6feaeac (aprobado por Agus el
         // 26/11/2026). Estas configuraciones no traen mp_cuenta_price_mode: tiene que valer 'cash'.
-        const { shippingPromiseTitleExplicit, installmentsExplicit, mpCuentaPriceMode, ...b } = NEW.normalizeStoreConfig(resolved(settingsFor(t, s, extra)));
+        // onlineCashPriceMode: lo agrega feat/contado-online (14/12/2026); sin la clave vale 'cash'.
+        // christmasSnowUntil: lo agregó PR #56 de main (nieve navideña, 11/12/2026; aprobado por Agus el
+        // 14/12/2026). Estas configuraciones no traen christmas_snow: tiene que quedar apagada (undefined).
+        const { shippingPromiseTitleExplicit, installmentsExplicit, mpCuentaPriceMode, onlineCashPriceMode, hideTransferOnline, christmasSnowUntil, ...b } = NEW.normalizeStoreConfig(resolved(settingsFor(t, s, extra)));
         assert.equal(typeof shippingPromiseTitleExplicit, 'boolean');
         assert.equal(typeof installmentsExplicit, 'boolean');
         assert.equal(mpCuentaPriceMode, 'cash');
+        assert.equal(onlineCashPriceMode, 'cash');
+        // hideTransferOnline: lo agrega feat/ocultar-transferencia (14/12/2026); sin la clave vale false.
+        assert.equal(hideTransferOnline, false);
+        assert.equal(christmasSnowUntil, undefined, 'sin nieve');
         assert.deepEqual(b, sinVolantaDeFabrica(a, b), `título ${tn}, subtítulo ${sn}, ${JSON.stringify(extra)}`);
       }
 });
@@ -121,7 +128,13 @@ test('insignias: ocultas en Atelier 2, en la ficha y en el inicio; las otras pla
   assert.match(read('src/templates/atelier2/Home.tsx'), /hideTrustBadges: !trustBadgesBacked\(\)/);
   assert.match(read('src/templates/shared/StoreContent.tsx'), /if \(on\('trust_badges'\) && !opts\.hideTrustBadges\) nodes\.trust_badges =/);
   // Sin comparaciones con listas por defecto.
-  assert.doesNotMatch(read('src/templates/atelier2/facts.ts'), /Abonás al recibir|Compra protegida|Envío rápido'/);
+  // VIS-03.A.2 (autorizado por Agus el 04/12): la implementación de
+  // shippingPromiseLines está en el núcleo; se revisan la implementación y el kit.
+  for (const f of ['src/templates/core/facts/facts.ts', 'src/templates/atelier2/facts.ts']) {
+    assert.doesNotMatch(read(f), /Abonás al recibir|Compra protegida|Envío rápido'/, f);
+  }
+  assert.match(read('src/templates/core/facts/facts.ts'), /export function shippingPromiseLines\(/, 'la implementación real está en el núcleo');
+  assert.match(read('src/templates/atelier2/facts.ts'), /export \{[^}]*\bshippingPromiseLines\b[^}]*\} from '\.\.\/core\/facts\/facts';/, 'Atelier 2 usa la del núcleo');
   for (const dir of readdirSync(resolve(repoRoot, 'src/templates'), { withFileTypes: true })) {
     if (!dir.isDirectory() || dir.name === 'atelier2') continue;
     for (const f of readdirSync(resolve(repoRoot, 'src/templates', dir.name))) {

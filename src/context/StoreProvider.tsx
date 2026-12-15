@@ -15,6 +15,7 @@ import type { RawCatalogSettings, ResolvedStorefront, StoreConfig, StoreType } f
 import { applyTemplate } from '@/lib/storeTemplates';
 import { onTemplatePreviewChange, previewTemplate, requestedTemplate } from '@/lib/templatePreview';
 import { setStoreCountry } from '@/lib/regional';
+import { setOnlineCashAtCard } from '@/lib/onlineCash';
 import { ALL_PRODUCTS, normalizeProductFilter, type ProductFilter } from '@/lib/productFilter';
 import { getPreviewChannel } from '@/lib/previewChannel';
 import { cerrarLlaveClarity } from '@/lib/clarity/llave';
@@ -123,7 +124,15 @@ const StoreContext = createContext<StoreContextValue | null>(null);
 // tienda ya tenga una activada: pintaría el primer frame en Classic y saltaría a
 // la plantilla al resolver el fetch. Para las tiendas sin plantilla, la entrada
 // nueva pinta igual que la vieja.
-const cacheKey = (slug: string) => `procurva_store_config_v24:${slug}`;
+// v25: suma `onlineCashPriceMode` (precio de lista con todos los medios en la
+// tienda online). Se lee con guarda (sin la clave = 'cash'), así que una entrada
+// v24 no rompe; el bump es para que no PARPADEE: una tienda en 'card' pintaría el
+// primer frame con el precio de contado y su "% OFF", justo lo que el comercio
+// pidió sacar, y recién lo corregiría al resolver el fetch.
+// v26 (H9): suma `templateRef` (catálogo nuevo de plantillas, Mostrador). Una
+// entrada v25 no la trae: la tienda piloto pintaría el primer frame en Classic y
+// saltaría a la plantilla al resolver el fetch.
+const cacheKey = (slug: string) => `procurva_store_config_v26:${slug}`;
 // Flag por sesión: la tienda mayorista protegida ya fue desbloqueada con el código.
 const unlockKey = (slug: string) => `procurva_wholesale_unlock:${slug}`;
 
@@ -181,6 +190,8 @@ function applyConfig(config: StoreConfig): void {
   // Va acá y no en applyResolved porque este camino corre también con la config
   // cacheada (primer paint sin red).
   setStoreCountry(config.country);
+  // Mismo motivo: getPriceInfo y resolvePricePair lo leen de un singleton.
+  setOnlineCashAtCard(config.onlineCashPriceMode === 'card');
   applyTheme(config);
   loadFonts(config);
   applyDocumentMeta(config);

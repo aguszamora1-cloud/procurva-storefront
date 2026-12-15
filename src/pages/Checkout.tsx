@@ -289,10 +289,10 @@ export function Checkout() {
   const hasTransferAccount = Boolean(transferAccount);
   const payMethods = useMemo<PayMethod[]>(
     () => storePayMethods(config),
-    // Las mismas cuatro condiciones de siempre: la lista no se rearma por cada
-    // config fresca que llega con otro objeto.
+    // Las mismas condiciones de siempre (más ocultar transferencia): la lista no
+    // se rearma por cada config fresca que llega con otro objeto.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [mpEnabled, gcEnabled, waEnabled, hasTransferAccount],
+    [mpEnabled, gcEnabled, waEnabled, hasTransferAccount, config.hideTransferOnline],
   );
   // Cuotas que se pueden anunciar (las mismas que la ficha y la portada).
   const cardOffer = installmentsOffer(config);
@@ -328,8 +328,13 @@ export function Checkout() {
   // La tarjeta usa el precio de tarjeta; el resto va a precio de contado. "Dinero
   // en cuenta" va a contado salvo que la tienda lo haya pasado a precio de tarjeta
   // (editor → Checkout): es el comercio que da el descuento solo por transferencia.
+  // Si la tienda online cobra precio de lista con todos los medios (lib/onlineCash;
+  // el descuento de contado queda solo para el local), todo va a precio de tarjeta.
+  // Mismo criterio que precios.modo_precio y combos.verificar_pedido del servidor.
   const cardPricedMethod = (m: PayMethod) =>
-    m === 'tarjeta' || (m === 'mp_cuenta' && config.mpCuentaPriceMode === 'card');
+    config.onlineCashPriceMode === 'card' ||
+    m === 'tarjeta' ||
+    (m === 'mp_cuenta' && config.mpCuentaPriceMode === 'card');
   const priceMode: 'cash' | 'card' = cardPricedMethod(payMethod) ? 'card' : 'cash';
 
   // Etiqueta legible del método elegido (se guarda en catalog_orders.payment_method

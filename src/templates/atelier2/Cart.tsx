@@ -15,25 +15,20 @@
  *  - cupón con validación real (CouponCartBox), con los ítems con precio de
  *    useCartCoupon (el hook de lectura que usa useCartView);
  *  - complementarios (ComplementaryBlock contexto="carrito").
- * «Finalizar compra» lleva al checkout de Classic, sin cambios.
+ * «Finalizar compra» lleva al checkout de Classic, sin cambios. «Vaciar bolsa»
+ * (A.9) está donde Classic tiene «Vaciar carrito»: en la página, bajo las líneas.
  */
 
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, X } from 'lucide-react';
-import { useStore, useStoreType } from '@/context/StoreProvider';
-import { useCartCoupon } from '@/hooks/useCartCoupon';
+import { useStore } from '@/context/StoreProvider';
 import { useCartPromos } from '@/hooks/useCartPromos';
 import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
-import { FreeShippingProgress } from '@/components/FreeShippingProgress';
-import { CouponCartBox } from '@/components/CouponCartBox';
-import { ComplementaryBlock } from '@/components/ComplementaryBlock';
-import { freeShippingBase } from '@/lib/cartAmounts';
 import { formatPrice } from '@/lib/utils';
-import { ComboCartSuggestions } from '@/components/combo/ComboCartSuggestions';
-import { TemplateComboSavings } from '../shared/ClassicExtras';
-import { StoreSurface } from '../shared/StoreContent';
+import { TemplateCartComplementary, TemplateCartTools, TemplateComboSavings } from '../shared/ClassicExtras';
+import { useCartPanel } from '../shared/useCartPanel';
 import { unitsLabel, useCartView, useCloseOnRoute, useOverlay } from '../shared/ui';
 import { useAtelier2Palette } from './palette';
 
@@ -128,8 +123,7 @@ function Nudges() {
 
 /** Subtotal, «Ahorrás» (useCartPromos, igual que Classic) y cupón aplicado. */
 function BagTotals() {
-  const { subtotal, couponCode } = useCartView();
-  const { quantitySavings } = useCartPromos();
+  const { subtotal, couponCode, quantitySavings } = useCartPanel();
   return (
     <div className="a2-sum__t">
       <p className="a2-sum__row">
@@ -158,17 +152,8 @@ function BagTotals() {
 
 /** Envío gratis y cupón: los componentes de Classic con los datos de useCartCoupon. */
 function BagTools() {
-  const coupon = useCartCoupon();
-  const storeType = useStoreType();
   const { ink } = useAtelier2Palette();
-  return (
-    <StoreSurface ink={ink}>
-      <div className="a2-sum__classic">
-        <FreeShippingProgress subtotal={freeShippingBase(coupon)} />
-        <CouponCartBox items={coupon.pricedItems} storeType={storeType ?? 'retail'} hasNonStackablePromo={coupon.hasNonStackablePromo} />
-      </div>
-    </StoreSurface>
-  );
+  return <TemplateCartTools ink={ink} className="a2-sum__classic" />;
 }
 
 function BagCta({ onClose, page }: { onClose?: () => void; page?: boolean }) {
@@ -193,14 +178,7 @@ function BagCta({ onClose, page }: { onClose?: () => void; page?: boolean }) {
 /** Complementarios del carrito (se ocultan solos si no hay nada que sugerir). */
 function BagExtras() {
   const { ink } = useAtelier2Palette();
-  return (
-    <StoreSurface ink={ink}>
-      <div className="a2-bagx">
-        <ComboCartSuggestions />
-        <ComplementaryBlock contexto="carrito" />
-      </div>
-    </StoreSurface>
-  );
+  return <TemplateCartComplementary ink={ink} className="a2-bagx" />;
 }
 
 function Empty({ onClose }: { onClose?: () => void }) {
@@ -260,7 +238,7 @@ export function Atelier2Bag() {
 /** Página /carrito: las mismas líneas y el mismo resumen, a dos columnas en escritorio. */
 export function Atelier2CartPage() {
   const config = useStore();
-  const { rows, itemCount } = useCartView();
+  const { rows, itemCount, clear } = useCartView();
   return (
     <div className="a2-wrap a2-cartp">
       <Seo title={`Bolsa · ${config.name}`} slug={config.slug} siteName={config.name} path="/carrito" noindex />
@@ -278,6 +256,9 @@ export function Atelier2CartPage() {
         <div className="a2-cartp__g">
           <div className="a2-cartp__l">
             <BagLines />
+            <button type="button" className="a2-cartp__clear" onClick={clear}>
+              Vaciar bolsa
+            </button>
             <BagExtras />
           </div>
           <div className="a2-cartp__s">

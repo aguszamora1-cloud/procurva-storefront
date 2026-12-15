@@ -1,0 +1,2506 @@
+--- /dev/null (archivo nuevo, src/components/CouponPdpLine.tsx: 131 líneas, ver git show 9d480f9:src/components/CouponPdpLine.tsx)
+diff --git a/src/components/Hero.tsx b/src/components/Hero.tsx
+index efde11b..0911848 100644
+--- a/src/components/Hero.tsx
++++ b/src/components/Hero.tsx
+@@ -1,3 +1,4 @@
++import { ChristmasSnow } from '@/components/home/ChristmasSnow';
+ import { useEffect, useRef, useState } from 'react';
+ import { Link } from 'react-router-dom';
+ import { useStore } from '@/context/StoreProvider';
+@@ -232,6 +233,7 @@ export function Hero() {
+     if (!hasText) return null;
+     return (
+       <section className="relative bg-primary text-[var(--color-on-primary)]">
++        <ChristmasSnow />
+         <div className="mx-auto max-w-none px-6 py-24 md:px-12 md:py-40">
+           <h1 className={ty('max-w-3xl font-heading text-[calc(44px_*_var(--font-scale,1))] font-extrabold uppercase leading-[1] tracking-[-0.5px] md:text-[calc(88px_*_var(--font-scale,1))]', 'display', 'max-w-3xl')}>
+             {config.heroTitle}
+@@ -326,6 +328,7 @@ export function Hero() {
+ 
+   return (
+     <section ref={sectionRef} className="relative">
++      <ChristmasSnow />
+       {/* Link del banner: ruta de la tienda en la misma pestaña, URL de afuera
+           en otra (SectionLink, CLASSIC-FIX-01). Antes todo abría otra pestaña. */}
+       {slide.link ? (
+diff --git a/src/components/ProductGallery.tsx b/src/components/ProductGallery.tsx
+index 954318b..3811b77 100644
+--- a/src/components/ProductGallery.tsx
++++ b/src/components/ProductGallery.tsx
+@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
+ import { Play } from 'lucide-react';
+ import { StoreImage } from './StoreImage';
+ import { TAMANO_MINIATURA } from '@/lib/fotoTamanos';
++import { VARIANTES_DE_FOTOS } from '@/lib/fotoBandera';
+ 
+ /** Ancho de la foto principal (atributo `sizes`). */
+ const TAMANO_PRINCIPAL = '(min-width: 1200px) 620px, (min-width: 768px) 54vw, 100vw';
+@@ -56,18 +57,63 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
+    * VIS-02 F2.2: la foto que se ve al abrir la ficha. Su miniatura declara el mismo ancho que la principal, así el
+    * navegador elige el MISMO archivo y no la baja dos veces (como copia chica y como copia grande). Fija desde el
+    * primer render: cambiar `sizes` después movería el `srcset` de una foto ya pintada.
++   *
++   * VIS-02 F3.3: con la bandera prendida, la ficha puede saltar a la foto del color elegido DESPUÉS del primer render
++   * (?color= del link, color de la foto principal o el panel mayorista). Si la foto inicial se fijaba en el primer
++   * render, la principal terminaba siendo otra y su miniatura se bajaba aparte como copia chica (Juana, Soulver). Ahora
++   * las miniaturas de fotos se montan recién cuando cargó la principal, y la foto inicial es la que está activa en ese
++   * momento. La ficha sigue tapada por el gate de pintado hasta esa misma carga, así que no se ve ninguna diferencia.
++   * Con la bandera apagada todo queda como antes: miniaturas desde el primer render.
+    */
+   const primeraFoto = useRef<string | undefined>(undefined);
+-  if (primeraFoto.current === undefined) primeraFoto.current = items[activeIndex ?? 0]?.src ?? items[0]?.src ?? '';
++  if (!VARIANTES_DE_FOTOS && primeraFoto.current === undefined) primeraFoto.current = items[activeIndex ?? 0]?.src ?? items[0]?.src ?? '';
++  const [miniaturasListas, setMiniaturasListas] = useState(!VARIANTES_DE_FOTOS);
++  /**
++   * VIS-02 F3.3 (2): con la bandera prendida, TODAS las fotos que llegaron a ser la principal antes de montar las
++   * miniaturas. La principal pudo empezar a bajar una foto (el original, si es el ancho que eligió el navegador) y
++   * saltar a la del color antes de cargarla; la miniatura de esa primera foto también declara el ancho de la principal
++   * y reusa ese mismo archivo en vez de pedir aparte la copia chica.
++   */
++  const fotosPrincipales = useRef<Set<string>>(new Set());
++  const habilitarMiniaturas = (fotoActiva: string | undefined) => {
++    if (miniaturasListas) return;
++    primeraFoto.current = fotoActiva ?? '';
++    if (fotoActiva) fotosPrincipales.current.add(fotoActiva);
++    setMiniaturasListas(true);
++  };
++  const comoPrincipal = (src: string) =>
++    VARIANTES_DE_FOTOS ? fotosPrincipales.current.has(src) : src === primeraFoto.current;
+ 
+   useEffect(() => {
+-    if (typeof activeIndex === 'number') setIdx(activeIndex);
++    if (!VARIANTES_DE_FOTOS && typeof activeIndex === 'number') setIdx(activeIndex);
+   }, [activeIndex]);
++  /**
++   * VIS-02 F3.3 (3): con la bandera prendida, la ficha elige el color (?color=, color de la foto principal) en efectos
++   * que corren después del primer render. Si la principal se montaba en ese primer render, el navegador empezaba a bajar
++   * la foto 0 y la cancelaba al saltar al color (ERR_ABORTED, bytes perdidos). Ahora la principal se monta un render
++   * después (los efectos de la ficha y el de acá se agrupan en ese mismo render) y el índice del color se toma durante
++   * el render, no en un efecto: la primera foto que se pide ya es la del color. La ficha está tapada por el gate de
++   * pintado hasta que carga la principal, así que no se ve ninguna diferencia.
++   */
++  const [principalMontable, setPrincipalMontable] = useState(!VARIANTES_DE_FOTOS);
++  useEffect(() => {
++    if (!principalMontable) setPrincipalMontable(true);
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, []);
++  const [indiceAplicado, setIndiceAplicado] = useState<number | undefined>(undefined);
++  // En la pasada que ajusta el índice React descarta lo renderizado y repite el render: no se anota nada en ella.
++  const ajustandoIndice = VARIANTES_DE_FOTOS && activeIndex !== indiceAplicado;
++  if (ajustandoIndice) {
++    setIndiceAplicado(activeIndex);
++    if (typeof activeIndex === 'number') setIdx(activeIndex);
++  }
+ 
+   const hasMany = items.length > 1;
+   const safeIdx = items.length > 0 ? Math.min(idx, items.length - 1) : 0;
+   const active = items[safeIdx] ?? null;
+   const activeIsVideo = active?.kind === 'video';
++  // Mientras no hay miniaturas, cada foto que pasa por la principal queda anotada (Set: idempotente entre renders).
++  if (VARIANTES_DE_FOTOS && principalMontable && !ajustandoIndice && !miniaturasListas && active && !activeIsVideo) fotosPrincipales.current.add(active.src);
+ 
+   // Al cambiar de slide, pausamos el video que estaba sonando.
+   useEffect(() => {
+@@ -78,10 +124,18 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
+   // Si no hay imagen que esperar (galería vacía o el primer ítem es un video),
+   // destrabamos el gate de una: el <img> nunca va a disparar onLoad.
+   useEffect(() => {
++    if (!active || activeIsVideo) habilitarMiniaturas(undefined);
+     if (!onFirstImageReady) return;
+     if (!active || activeIsVideo) onFirstImageReady();
++    // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [active, activeIsVideo, onFirstImageReady]);
+ 
++  // La principal cargó (o falló): se fija la foto inicial y se montan las miniaturas.
++  const principalLista = () => {
++    habilitarMiniaturas(active && !activeIsVideo ? active.src : undefined);
++    onFirstImageReady?.();
++  };
++
+   const goTo = (i: number) => setIdx(Math.max(0, Math.min(i, items.length - 1)));
+ 
+   // Al cambiar de foto no queda ampliada la anterior.
+@@ -150,15 +204,15 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
+         <StoreImage src={item.poster} alt="" transformWidth={160} className="h-full w-full object-cover" style={{ objectPosition: item.objectPosition || '50% 50%' }} />
+       ) : item.kind === 'video' ? (
+         <span className="flex h-full w-full items-center justify-center bg-secondary" />
+-      ) : (
++      ) : !miniaturasListas ? null : (
+         <StoreImage
+           src={item.src}
+           alt=""
+           transformWidth={160}
+           width={80}
+           height={96}
+-          sizes={item.src === primeraFoto.current ? TAMANO_PRINCIPAL : TAMANO_MINIATURA}
+-          proporcionCaja={item.src === primeraFoto.current ? 3 / 4 : 80 / 96}
++          sizes={comoPrincipal(item.src) ? TAMANO_PRINCIPAL : TAMANO_MINIATURA}
++          proporcionCaja={comoPrincipal(item.src) ? 3 / 4 : 80 / 96}
+           className="h-full w-full object-cover"
+         />
+       )}
+@@ -208,7 +262,7 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
+               className="h-full w-full object-cover"
+               style={{ objectPosition: active.objectPosition || '50% 50%' }}
+             />
+-          ) : active ? (
++          ) : active && !principalMontable ? null : active ? (
+             <StoreImage
+               src={active.src}
+               alt={alt}
+@@ -217,7 +271,8 @@ export function ProductGallery({ items, alt, activeIndex, onFirstImageReady }: P
+               proporcionCaja={3 / 4}
+               sinVariantes={!!zoom}
+               loading="eager"
+-              onLoad={onFirstImageReady}
++              onLoad={VARIANTES_DE_FOTOS ? principalLista : onFirstImageReady}
++              onError={VARIANTES_DE_FOTOS ? () => habilitarMiniaturas(active.src) : undefined}
+               className="h-full w-full object-cover transition-transform duration-200"
+               style={zoom ? { transform: 'scale(1.6)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
+             />
+diff --git a/src/components/StoreImage.tsx b/src/components/StoreImage.tsx
+index 1431aa9..c622e40 100644
+--- a/src/components/StoreImage.tsx
++++ b/src/components/StoreImage.tsx
+@@ -91,7 +91,13 @@ function StoreImageClasica({
+  * Con la bandera prendida. `src` es siempre el original (contrato §5); `srcset` suma las copias sólo si la llamada
+  * trae `sizes`. Una foto que ya se pintó con el original no cambia después (§6). Si una copia falla al cargar, la
+  * foto vuelve al original una sola vez.
++ *
++ * VIS-02 F3.3: una foto que ya se pidió como original en esta sesión (sin índice a tiempo, sin copias, sin `sizes`, con
++ * zoom o porque falló su copia) se vuelve a mostrar con ese mismo original, que está en caché, y no se baja aparte
++ * como copia. Caso real: ficha de Juana Garcia; la principal se pintó con el original (el índice llegó después del
++ * tope de espera), la ficha saltó al color elegido y la misma foto, ya como miniatura, pedía además su copia de 320.
+  */
++const ORIGINALES_PEDIDOS = new Set<string>();
+ function StoreImageConVariantes({
+   src,
+   alt,
+@@ -122,9 +128,11 @@ function StoreImageConVariantes({
+     if (sizes && foto.esperar) {
+       return <span aria-hidden="true" className={rest.className} style={{ ...rest.style, display: 'inline-block', visibility: 'hidden' }} />;
+     }
+-    decidido.current = { para: original, srcset: sizes ? srcsetDe(foto) : undefined };
++    decidido.current = { para: original, srcset: sizes && !ORIGINALES_PEDIDOS.has(original) ? srcsetDe(foto) : undefined };
+   }
+   const srcset = copiaFallo || sinVariantes ? undefined : decidido.current.srcset;
++  // Sin srcset el navegador pide el original: queda anotado (Set idempotente) para las próximas apariciones de la foto.
++  if (!srcset) ORIGINALES_PEDIDOS.add(original);
+   const sizesPintado = srcset && sizes ? escalarSizes(sizes, factorDeCobertura(foto.ancho, foto.alto, proporcionCaja)) : undefined;
+ 
+   return (
+diff --git a/src/components/WholesalePurchasePanel.tsx b/src/components/WholesalePurchasePanel.tsx
+index a362ad9..5dbcc48 100644
+--- a/src/components/WholesalePurchasePanel.tsx
++++ b/src/components/WholesalePurchasePanel.tsx
+@@ -726,6 +726,16 @@ export function WholesalePurchasePanel({
+               {selectedPack.pack_type === 'free_color' && (
+                 <p className="mt-2 text-[calc(12px_*_var(--font-scale,1))] font-medium text-subtle">Color a definir con el vendedor.</p>
+               )}
++              {selectedPack.pack_type === 'mixed_models' && (
++                <p className="mt-2 text-[calc(12px_*_var(--font-scale,1))] font-medium text-subtle">Modelos y colores surtidos: los elegimos nosotros para que cada pack venga variado.</p>
++              )}
++            </div>
++          ) : selectedPack.pack_type === 'mixed_models' ? (
++            <div className="rounded-lg border border-line px-3.5 py-3">
++              <p className="text-[calc(14px_*_var(--font-scale,1))] font-medium text-text">
++                {selectedPack.total_units} {selectedPack.total_units === 1 ? 'prenda' : 'prendas'} por pack
++              </p>
++              <p className="mt-1 text-[calc(12px_*_var(--font-scale,1))] font-medium text-subtle">Modelos, talles y colores surtidos: los elegimos nosotros para que cada pack venga variado.</p>
+             </div>
+           ) : (
+             <div className="rounded-lg border border-line px-3.5 py-3 text-[calc(14px_*_var(--font-scale,1))] font-medium text-text">
+diff --git a/src/components/combo/ComboGroupPicker.tsx b/src/components/combo/ComboGroupPicker.tsx
+index 2cc8b13..80b8d2e 100644
+--- a/src/components/combo/ComboGroupPicker.tsx
++++ b/src/components/combo/ComboGroupPicker.tsx
+@@ -1,46 +1,22 @@
+-import { useCallback, useEffect, useMemo, useState } from 'react';
++import { useEffect, useMemo, useRef, useState } from 'react';
+ import { Check } from 'lucide-react';
++import { StoreImage } from '@/components/StoreImage';
+ import { FotoMiniatura } from '@/components/FotoMiniatura';
+-import { PriceStack } from '@/components/PriceStack';
+ import { useCart } from '@/context/CartContext';
+-import { usePromotions } from '@/context/PromotionsContext';
+-import { useStoreType } from '@/context/StoreProvider';
++import { useStore, useStoreType } from '@/context/StoreProvider';
+ import { useWholesalePricing } from '@/context/WholesalePricingContext';
+ import { useProducts } from '@/hooks/useProducts';
+ import { useProductVariants } from '@/hooks/useProductVariants';
+-import { groupCandidates, groupVariants, pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
+-import { minUnitKind, wholesaleUnitLine } from '@/lib/complementarios';
++import { groupCandidates, groupUnitsLeft, groupVariants, pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
++import { minUnitKind } from '@/lib/complementarios';
+ import { comboGroupLabel, type ComboRowGroup } from '@/lib/comboTexts.mjs';
+ import { applyStockOverrides } from '@/lib/productStatus';
+-import { buildSingleCartItem } from '@/lib/tierPurchase';
+-import { formatPrice, getPriceInfo, sortSizes } from '@/lib/utils';
++import { formatPrice, getPriceInfo, resolvePricePair, sortSizes } from '@/lib/utils';
+ import type { CartItem, Product, Variant } from '@/lib/types';
++import { useComboLine } from './useComboLine';
+ 
+-/** Arma la línea del carrito de una unidad suelta, igual que la ficha del producto. */
+-export function useComboLine(): (product: Product, variant: Variant) => CartItem {
+-  const { priceFor, promoForProduct } = usePromotions();
+-  const storeType = useStoreType() ?? 'retail';
+-  return useCallback(
+-    (product, variant) => {
+-      const categories = Array.isArray(product.categories) ? product.categories.filter(Boolean) : [];
+-      const img = product.image_url ?? null;
+-      if (storeType === 'wholesale') return { ...wholesaleUnitLine(product, variant, img), categories };
+-      const { mainPrice, cashPrice } = getPriceInfo(product, { size: variant.size, color: variant.color });
+-      return buildSingleCartItem({
+-        product,
+-        categories,
+-        variant,
+-        finalPrice: priceFor(mainPrice, product, variant.color).finalPrice,
+-        finalCash: cashPrice != null ? priceFor(cashPrice, product, variant.color).finalPrice : null,
+-        mainPrice,
+-        cashPrice,
+-        promo: promoForProduct(product, variant.color),
+-        fallbackImage: img,
+-      });
+-    },
+-    [priceFor, promoForProduct, storeType],
+-  );
+-}
++// La línea suelta vive aparte (la usan también las filas de combo de la ficha).
++export { useComboLine };
+ 
+ /**
+  * Productos de la tienda que se pueden sumar sueltos a un grupo del combo, con
+@@ -65,6 +41,17 @@ export function useComboCandidates(group: ComboRowGroup | null, reserved?: Recor
+   return { candidates, taken, isLoading };
+ }
+ 
++/** Talles con stock en alguno de los productos del grupo (para el filtro por talle). */
++export function groupSizesInStock(group: ComboRowGroup, products: Product[], taken: Map<string, number>): string[] {
++  const out = new Set<string>();
++  for (const p of products) {
++    for (const v of groupVariants(group, p, p.product_variants ?? [])) {
++      if (v.size && stockLeft(p.id, v, taken) > 0) out.add(v.size);
++    }
++  }
++  return sortSizes(Array.from(out));
++}
++
+ interface Props {
+   group: ComboRowGroup;
+   groupIndex: number;
+@@ -76,6 +63,10 @@ interface Props {
+   onChange?: (line: CartItem | null) => void;
+   /** Cuántos productos mostrar antes de «Ver más». */
+   pageSize?: number;
++  /** Sólo los productos con stock en este talle (y viene elegido). */
++  sizeFilter?: string | null;
++  /** Columnas de la grilla en pantallas anchas (en el celular siempre van 2). */
++  columns?: 2 | 3 | 4;
+ }
+ 
+ const chip = (on: boolean, off: boolean): string =>
+@@ -83,20 +74,39 @@ const chip = (on: boolean, off: boolean): string =>
+     on ? 'border-primary bg-primary text-on-primary' : 'border-line text-text hover:border-text'
+   } ${off ? 'cursor-not-allowed opacity-40 line-through' : ''}`;
+ 
++const COLS: Record<2 | 3 | 4, string> = { 2: 'grid-cols-2', 3: 'grid-cols-2 sm:grid-cols-3', 4: 'grid-cols-2 sm:grid-cols-3 lg:grid-cols-4' };
++
++/** Pocas unidades: se avisa en la tarjeta («Últimas 2»). */
++const LOW_STOCK = 3;
++
+ /**
+- * Elegir una prenda de un grupo del combo: producto, color y talle, con el stock
+- * que queda de verdad (el de la tienda menos lo que ya está en el carrito). No
+- * navega ni abre otra pantalla.
++ * Elegir una prenda de un grupo del combo: la foto de cada opción grande, y al
++ * tocar una, su color y talle con el stock que queda de verdad (el de la tienda
++ * menos lo que ya está en el carrito y lo elegido en pantalla). No navega ni abre
++ * otra pantalla.
+  */
+-export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onChange, pageSize = 4 }: Props) {
++export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onChange, pageSize = 6, sizeFilter = null, columns = 2 }: Props) {
++  const config = useStore();
+   const storeType = useStoreType() ?? 'retail';
+-  const { candidates, taken, isLoading } = useComboCandidates(group, reserved);
++  const { candidates: all, taken, isLoading } = useComboCandidates(group, reserved);
+   const buildLine = useComboLine();
+   const [productId, setProductId] = useState<string | null>(null);
+   const [color, setColor] = useState<string | null>(null);
+-  const [size, setSize] = useState<string | null>(null);
++  const [size, setSize] = useState<string | null>(sizeFilter);
+   const [showAll, setShowAll] = useState(false);
+ 
++  // Filtro por talle: sólo lo que tiene ese talle con stock en los colores del grupo.
++  const candidates = useMemo(
++    () =>
++      sizeFilter
++        ? all.filter((p) => groupVariants(group, p, p.product_variants ?? []).some((v) => v.size === sizeFilter && stockLeft(p.id, v, taken) > 0))
++        : all,
++    [all, sizeFilter, group, taken],
++  );
++  useEffect(() => {
++    if (sizeFilter) setSize(sizeFilter);
++  }, [sizeFilter]);
++
+   const product = candidates.find((p) => p.id === productId) ?? (candidates.length === 1 ? candidates[0] : null);
+   const ids = useMemo(() => (product ? [product.id] : []), [product?.id]);
+   const { variantsByProduct, isLoading: loadingVariants } = useProductVariants(ids);
+@@ -116,12 +126,18 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
+   const ofColor = variants.filter((v) => colors.length === 0 || v.color === effColor);
+   const sizes = sortSizes(Array.from(new Set(ofColor.filter((v) => v.size).map((v) => v.size as string))));
+   const sizesLeft = sizes.filter((s) => ofColor.some((v) => v.size === s && left(v) > 0));
+-  const effSize = sizes.length === 0 ? null : sizesLeft.length === 1 ? sizesLeft[0] : size != null && sizes.includes(size) ? size : null;
++  const effSize = sizes.length === 0 ? null : sizesLeft.length === 1 ? sizesLeft[0] : size != null && sizesLeft.includes(size) ? size : null;
+   const variant =
+     product && (colors.length === 0 || effColor != null) && (sizes.length === 0 || effSize != null)
+       ? (ofColor.find((v) => (sizes.length === 0 || v.size === effSize) && left(v) > 0) ?? null)
+       : null;
+ 
++  // Al tocar una prenda, su color y talle quedan a la vista (van debajo de la grilla).
++  const choiceRef = useRef<HTMLDivElement>(null);
++  useEffect(() => {
++    if (productId) choiceRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
++  }, [productId]);
++
+   const line = useMemo(() => (product && variant ? buildLine(product, variant) : null), [product, variant, buildLine]);
+   const lineKey = line ? pickKey(line.product_id, line.color, line.size) : '';
+   useEffect(() => {
+@@ -130,17 +146,27 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [lineKey]);
+ 
+-  const label = comboGroupLabel(group, groupIndex);
+-  if (isLoading && candidates.length === 0) {
+-    return <p className="py-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle" aria-busy="true">Buscando opciones…</p>;
++  const label = comboGroupLabel(group, groupIndex).toLowerCase();
++  if (isLoading && all.length === 0) {
++    return (
++      <div className={`grid gap-3 ${COLS[columns]}`} aria-busy="true" aria-label="Buscando opciones">
++        {[0, 1].map((i) => (
++          <span key={i} className="block aspect-[4/5] animate-pulse rounded-lg bg-secondary" />
++        ))}
++      </div>
++    );
+   }
+   if (candidates.length === 0) {
+-    return <p className="py-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle">Por ahora no hay stock de {label} para este combo.</p>;
++    return (
++      <p className="py-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle">
++        {sizeFilter ? `No quedan ${label} en talle ${sizeFilter} para este combo.` : `Por ahora no hay stock de ${label} para este combo.`}
++      </p>
++    );
+   }
+ 
+   const shown = showAll ? candidates : candidates.slice(0, pageSize);
+   const missing = !product
+-    ? 'Elegí un producto'
++    ? `Elegí ${label}`
+     : loadingVariants && variants.length === 0
+       ? 'Cargando talles…'
+       : colors.length > 0 && effColor == null
+@@ -151,109 +177,119 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
+             ? 'Sin stock'
+             : null;
+ 
+-  return (
+-    <div className="space-y-3" data-combo-picker={group.id}>
+-      {candidates.length > 1 && (
+-        <div>
+-          <ul className="space-y-1.5">
+-            {shown.map((p) => {
+-              const on = product?.id === p.id;
+-              return (
+-                <li key={p.id}>
+-                  <button
+-                    type="button"
+-                    aria-pressed={on}
+-                    onClick={() => {
+-                      setProductId(p.id);
+-                      setColor(null);
+-                      setSize(null);
+-                    }}
+-                    className={`flex min-h-[56px] w-full items-center gap-3 rounded-lg border p-2 text-left transition-colors ${
+-                      on ? 'border-text' : 'border-line hover:border-text'
+-                    }`}
+-                  >
+-                    {p.image_url ? (
+-                      <FotoMiniatura src={p.image_url} alt="" className="h-11 w-11 flex-shrink-0 rounded-md object-cover" />
+-                    ) : (
+-                      <span className="h-11 w-11 flex-shrink-0 rounded-md bg-secondary" />
+-                    )}
+-                    <span className="min-w-0 flex-1">
+-                      <span className="block truncate text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">{p.name}</span>
+-                      {storeType === 'wholesale' ? (
+-                        <span className="block text-[calc(12px_*_var(--font-scale,1))] font-semibold text-text">{formatPrice(p.wholesale_price ?? 0)}</span>
+-                      ) : (
+-                        <PriceStack product={p} variant="compact" />
+-                      )}
+-                    </span>
+-                    {on && <Check className="h-4 w-4 flex-shrink-0 text-text" aria-hidden="true" />}
+-                  </button>
+-                </li>
+-              );
+-            })}
+-          </ul>
+-          {candidates.length > pageSize && !showAll && (
+-            <button
+-              type="button"
+-              onClick={() => setShowAll(true)}
+-              className="mt-1 min-h-[44px] text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text underline underline-offset-4"
+-            >
+-              Ver las {candidates.length} opciones
+-            </button>
+-          )}
+-        </div>
+-      )}
+-
+-      {candidates.length === 1 && product && (
+-        <div className="flex items-center gap-3">
+-          {product.image_url ? (
+-            <FotoMiniatura src={product.image_url} alt="" className="h-11 w-11 flex-shrink-0 rounded-md object-cover" />
+-          ) : (
+-            <span className="h-11 w-11 flex-shrink-0 rounded-md bg-secondary" />
+-          )}
+-          <span className="min-w-0 flex-1">
+-            <span className="block truncate text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">{product.name}</span>
+-            {storeType === 'wholesale' ? (
+-              <span className="block text-[calc(12px_*_var(--font-scale,1))] font-semibold text-text">{formatPrice(product.wholesale_price ?? 0)}</span>
+-            ) : (
+-              <PriceStack product={product} variant="compact" />
+-            )}
+-          </span>
+-        </div>
+-      )}
++  const priceOf = (p: Product) => {
++    if (storeType === 'wholesale') return { big: p.wholesale_price ?? 0, small: null as number | null, smallLabel: '' };
++    const { mainPrice, cashPrice } = getPriceInfo(p);
++    return resolvePricePair(config, cashPrice, mainPrice);
++  };
+ 
+-      {product && colors.length > 1 && (
+-        <div role="group" aria-label="Color" className="flex flex-wrap gap-2">
+-          {colors.map((c) => {
+-            const off = !colorsLeft.includes(c);
+-            return (
++  return (
++    <div className="space-y-4" data-combo-picker={group.id}>
++      <ul className={`grid gap-3 ${COLS[columns]}`}>
++        {shown.map((p) => {
++          const on = product?.id === p.id;
++          const price = priceOf(p);
++          const unitsLeft = groupUnitsLeft(group, p, taken);
++          return (
++            <li key={p.id}>
+               <button
+-                key={c}
+                 type="button"
+-                disabled={off}
+-                aria-pressed={effColor === c}
++                aria-pressed={on}
+                 onClick={() => {
+-                  setColor(c);
+-                  setSize(null);
++                  setProductId(p.id);
++                  setColor(null);
++                  setSize(sizeFilter);
+                 }}
+-                className={chip(effColor === c, off)}
++                className="group block w-full text-left"
+               >
+-                {c}
++                <span
++                  className={`relative block overflow-hidden rounded-lg bg-secondary transition-shadow ${on ? 'ring-2 ring-text ring-offset-2 ring-offset-background' : ''}`}
++                >
++                  {p.image_url ? (
++                    <StoreImage
++                      src={p.image_url}
++                      alt=""
++                      transformWidth={480}
++                      sizes="(min-width: 640px) 240px, 45vw"
++                      proporcionCaja={4 / 5}
++                      className="aspect-[4/5] w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
++                    />
++                  ) : (
++                    <span className="block aspect-[4/5] w-full" />
++                  )}
++                  {on && (
++                    <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-primary text-on-primary" aria-hidden="true">
++                      <Check className="h-4 w-4" />
++                    </span>
++                  )}
++                  {unitsLeft <= LOW_STOCK && (
++                    <span className="absolute bottom-2 left-2 rounded-pill bg-background px-2 py-0.5 text-[calc(11px_*_var(--font-scale,1))] font-semibold text-text">
++                      {unitsLeft === 1 ? 'Última unidad' : `Últimas ${unitsLeft}`}
++                    </span>
++                  )}
++                </span>
++                <span className="mt-2 block text-[calc(13px_*_var(--font-scale,1))] font-semibold leading-snug text-text [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden">
++                  {p.name}
++                </span>
++                <span className="mt-0.5 block text-[calc(13px_*_var(--font-scale,1))] tabular-nums text-muted">
++                  {formatPrice(price.big)}
++                  {price.small != null && <span className="text-subtle"> · {formatPrice(price.small)} {price.smallLabel}</span>}
++                </span>
+               </button>
+-            );
+-          })}
+-        </div>
++            </li>
++          );
++        })}
++      </ul>
++      {candidates.length > pageSize && !showAll && (
++        <button
++          type="button"
++          onClick={() => setShowAll(true)}
++          className="min-h-[44px] text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text underline underline-offset-4"
++        >
++          Ver las {candidates.length} opciones
++        </button>
+       )}
+ 
+-      {product && sizes.length > 1 && (colors.length === 0 || effColor != null) && (
+-        <div role="group" aria-label="Talle" className="flex flex-wrap gap-2">
+-          {sizes.map((s) => {
+-            const off = !sizesLeft.includes(s);
+-            return (
+-              <button key={s} type="button" disabled={off} aria-pressed={effSize === s} onClick={() => setSize(s)} className={chip(effSize === s, off)}>
+-                {s}
+-              </button>
+-            );
+-          })}
++      {product && (colors.length > 1 || sizes.length > 1) && (
++        <div ref={choiceRef} className="space-y-3 rounded-lg bg-secondary p-3" data-combo-choice={product.id}>
++          <p className="flex items-center gap-2.5 text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">
++            {product.image_url && <FotoMiniatura src={product.image_url} alt="" className="h-10 w-8 shrink-0 rounded object-cover" />}
++            {product.name}
++          </p>
++          {colors.length > 1 && (
++            <div role="group" aria-label="Color" className="flex flex-wrap gap-2">
++              {colors.map((c) => {
++                const off = !colorsLeft.includes(c);
++                return (
++                  <button
++                    key={c}
++                    type="button"
++                    disabled={off}
++                    aria-pressed={effColor === c}
++                    onClick={() => {
++                      setColor(c);
++                      setSize(sizeFilter);
++                    }}
++                    className={chip(effColor === c, off)}
++                  >
++                    {c}
++                  </button>
++                );
++              })}
++            </div>
++          )}
++          {sizes.length > 1 && (colors.length === 0 || effColor != null) && (
++            <div role="group" aria-label="Talle" className="flex flex-wrap gap-2">
++              {sizes.map((s) => {
++                const off = !sizesLeft.includes(s);
++                return (
++                  <button key={s} type="button" disabled={off} aria-pressed={effSize === s} onClick={() => setSize(s)} className={chip(effSize === s, off)}>
++                    {s}
++                  </button>
++                );
++              })}
++            </div>
++          )}
+         </div>
+       )}
+ 
+--- /dev/null (archivo nuevo, src/components/combo/ComboSheet.tsx: 352 líneas, ver git show 9d480f9:src/components/combo/ComboSheet.tsx)
+diff --git a/src/components/combo/ComboSuggestionList.tsx b/src/components/combo/ComboSuggestionList.tsx
+index 25369b9..9f22154 100644
+--- a/src/components/combo/ComboSuggestionList.tsx
++++ b/src/components/combo/ComboSuggestionList.tsx
+@@ -1,74 +1,152 @@
+-import { useMemo, useState } from 'react';
+-import { Link } from 'react-router-dom';
++import { lazy, Suspense, useMemo, useState } from 'react';
++import { Plus } from 'lucide-react';
++import { FotoMiniatura } from '@/components/FotoMiniatura';
+ import { useCart } from '@/context/CartContext';
++import { useCombos } from '@/context/CombosContext';
++import { usePromotions } from '@/context/PromotionsContext';
++import { useStore, useStoreType } from '@/context/StoreProvider';
+ import { useProducts } from '@/hooks/useProducts';
+ import type { CartComboSuggestion } from '@/lib/cartCombos';
+-import { suggestionCompletable, takenUnits } from '@/lib/comboPick';
+-import type { CartItem } from '@/lib/types';
+-import { ComboGroupPicker } from './ComboGroupPicker';
++import { groupCandidates, groupVariants, stockLeft, suggestionCompletable, takenUnits } from '@/lib/comboPick';
++import { extraToPay } from '@/lib/comboPurchase';
++import { lineBig } from '@/lib/purchaseOptions';
++import { formatPrice, getPriceInfo } from '@/lib/utils';
++import type { CartItem, Variant } from '@/lib/types';
++import { useComboLine } from './ComboGroupPicker';
++
++// El panel para elegir lo que falta se descarga recién al tocar «Agregar».
++const ComboSheet = lazy(() => import('./ComboSheet'));
+ 
+ /** Cuántos combos se sugieren a la vez en el carrito. */
+ const MAX_SUGGESTIONS = 2;
+ 
++interface Row {
++  s: CartComboSuggestion;
++  thumbs: string[];
++  /** Lo que se paga de más y lo que se ahorra, con la opción más barata que lo completa. */
++  extra: number;
++  savings: number;
++  /** El monto cambia según la prenda que se elija. */
++  from: boolean;
++  upTo: boolean;
++}
++
+ /**
+- * Lista de combos a completar, con el selector de producto, color y talle. Se
+- * descarga aparte (ver ComboCartSuggestions): sólo llega al navegador cuando el
+- * carrito tiene algo para sugerir.
++ * Combos a completar en el carrito: un renglón por combo, con la foto de lo que
++ * falta, cuánto se paga de más y cuánto se ahorra. «Agregar» abre el panel del
++ * combo ahí mismo (sin salir del carrito) con sólo lo que falta. Se descarga
++ * aparte (ver ComboCartSuggestions): sólo llega cuando hay algo para sugerir.
+  */
+ export default function ComboSuggestionList({ list, className }: { list: CartComboSuggestion[]; className: string }) {
+-  const { items, addItem: add, isOpen: drawerOpen, close } = useCart();
+-  // Sumar desde la página del carrito no abre el carrito lateral encima.
+-  const addItem = (line: CartItem) => {
+-    add(line);
+-    if (!drawerOpen) close();
+-  };
+-  const onNavigate = close;
++  const config = useStore();
++  const storeType = useStoreType() ?? 'retail';
++  const { items } = useCart();
+   const { products } = useProducts();
+-  const [open, setOpen] = useState<string | null>(null);
+-  const shown = useMemo(() => {
++  const { engine, categoriesByProduct } = useCombos();
++  const { promotions } = usePromotions();
++  const buildLine = useComboLine();
++  const [open, setOpen] = useState<CartComboSuggestion | null>(null);
++
++  const rows = useMemo<Row[]>(() => {
+     const taken = takenUnits(items);
+-    return list.filter((s) => suggestionCompletable(s, products, taken)).slice(0, MAX_SUGGESTIONS);
+-  }, [list, products, items]);
+-  if (shown.length === 0) return null;
++    const out: Row[] = [];
++    for (const s of list) {
++      if (out.length >= MAX_SUGGESTIONS) break;
++      if (!suggestionCompletable(s, products, taken)) continue;
++      // La opción más barata y la más cara de cada grupo que falta.
++      const low: CartItem[] = [];
++      const high: CartItem[] = [];
++      const thumbs: string[] = [];
++      for (const m of s.missing) {
++        const g = s.combo.groups.find((x) => x.id === m.groupId);
++        if (!g) continue;
++        const lines = groupCandidates(g, products, taken)
++          .filter((p) => getPriceInfo(p).mainPrice > 0)
++          .map((p) => {
++            const v = groupVariants(g, p, p.product_variants ?? []).find((x) => stockLeft(p.id, x, taken) >= m.qty);
++            return v ? { line: { ...buildLine(p, { ...v, id: v.id ?? '' } as Variant), qty: m.qty }, img: v.image_url || p.image_url || '' } : null;
++          })
++          .filter((x): x is { line: CartItem; img: string } => !!x)
++          .sort((a, b) => lineBig(a.line, config) - lineBig(b.line, config));
++        if (lines.length === 0) continue;
++        low.push(lines[0].line);
++        high.push(lines[lines.length - 1].line);
++        // Dos fotos de opciones distintas para mostrar qué se puede sumar.
++        for (const l of lines.slice(0, 2)) if (l.img && thumbs.length < 2) thumbs.push(l.img);
++      }
++      let extra = 0;
++      let savings = 0;
++      let from = false;
++      let upTo = false;
++      if (engine && low.length > 0) {
++        const ctx = { promotions, storeType, combos: [s.combo], engine, accountMoneyAtCard: config.mpCuentaPriceMode === 'card', categoriesByProduct };
++        const a = extraToPay(items, low, ctx, config);
++        const b = extraToPay(items, high, ctx, config);
++        extra = a.extra;
++        savings = Math.max(a.savings, b.savings);
++        from = a.extra !== b.extra;
++        upTo = a.savings !== b.savings;
++      }
++      out.push({ s, thumbs, extra, savings, from, upTo });
++    }
++    return out;
++  }, [list, products, items, engine, promotions, storeType, config, categoriesByProduct, buildLine]);
++
++  if (rows.length === 0) return null;
+ 
+   return (
+     <section className={`space-y-2 ${className}`} aria-label="Combos para completar">
+-      {shown.map((s) => {
+-        const isOpen = open === s.combo.id;
+-        const next = s.missing[0];
+-        const groupIndex = s.combo.groups.findIndex((g) => g.id === next.groupId);
+-        const group = s.combo.groups[groupIndex];
+-        return (
+-          <div key={s.combo.id} className="rounded-lg border border-line p-3" data-combo-suggestion={s.combo.slug}>
+-            <div className="flex items-center gap-3">
+-              <div className="min-w-0 flex-1">
+-                <p className="text-[calc(11px_*_var(--font-scale,1))] font-semibold uppercase tracking-[1.5px] text-subtle">Combo</p>
+-                <p className="text-[calc(13px_*_var(--font-scale,1))] font-semibold leading-snug text-text">{s.text}</p>
+-                <Link
+-                  to={`/combo/${s.combo.slug}`}
+-                  onClick={onNavigate}
+-                  className="mt-0.5 inline-block text-[calc(12px_*_var(--font-scale,1))] text-subtle underline underline-offset-4 hover:text-text"
+-                >
+-                  Ver el combo
+-                </Link>
+-              </div>
+-              <button
+-                type="button"
+-                aria-expanded={isOpen}
+-                onClick={() => setOpen(isOpen ? null : s.combo.id)}
+-                className="min-h-[44px] flex-shrink-0 rounded-button border border-text px-4 text-[calc(13px_*_var(--font-scale,1))] font-bold text-text transition-colors hover:bg-primary hover:text-on-primary"
+-              >
+-                {isOpen ? 'Cerrar' : 'Agregar'}
+-              </button>
+-            </div>
+-            {isOpen && group && (
+-              <div className="mt-3 border-t border-line pt-3">
+-                <ComboGroupPicker key={group.id} group={group} groupIndex={groupIndex} cta="Sumar al carrito" onAdd={addItem} />
+-              </div>
++      {rows.map(({ s, thumbs, extra, savings, from, upTo }) => (
++        <div key={s.combo.id} className="flex items-center gap-3 rounded-lg bg-secondary p-2.5" data-combo-suggestion={s.combo.slug}>
++          <span className="relative flex h-14 shrink-0" style={{ width: `${40 + Math.max(0, thumbs.length - 1) * 24}px` }} aria-hidden="true">
++            {thumbs.length > 0 ? (
++              thumbs.map((src, i) => (
++                <FotoMiniatura
++                  key={src + i}
++                  src={src}
++                  alt=""
++                  className="absolute top-0 h-14 w-10 rounded-md border-2 border-secondary object-cover"
++                  style={{ left: `${i * 24}px`, zIndex: thumbs.length - i }}
++                />
++              ))
++            ) : (
++              <span className="flex h-14 w-10 items-center justify-center rounded-md border border-dashed border-line text-subtle">
++                <Plus className="h-4 w-4" />
++              </span>
++            )}
++          </span>
++          <div className="min-w-0 flex-1">
++            <p className="text-[calc(13px_*_var(--font-scale,1))] font-semibold leading-snug text-text">{s.text}</p>
++            {engine && extra > 0 && (
++              <p className="mt-0.5 text-[calc(12px_*_var(--font-scale,1))] tabular-nums text-subtle" data-combo-extra>
++                <span className="font-semibold text-text">
++                  {from ? 'Desde ' : 'Pagás '}
++                  {formatPrice(extra)} más
++                </span>
++                {savings > 0 && (
++                  <>
++                    {' · '}
++                    <span className="font-semibold text-accent">Ahorrás {upTo ? 'hasta ' : ''}{formatPrice(savings)}</span>
++                  </>
++                )}
++              </p>
+             )}
+           </div>
+-        );
+-      })}
++          <button
++            type="button"
++            aria-haspopup="dialog"
++            onClick={() => setOpen(s)}
++            className="min-h-[44px] shrink-0 rounded-button bg-primary px-4 text-[calc(13px_*_var(--font-scale,1))] font-bold text-on-primary transition-opacity hover:opacity-90"
++          >
++            Agregar
++          </button>
++        </div>
++      ))}
++      {open && (
++        <Suspense fallback={null}>
++          <ComboSheet combo={open.combo} missing={open.missing} onClose={() => setOpen(null)} />
++        </Suspense>
++      )}
+     </section>
+   );
+ }
+--- /dev/null (archivo nuevo, src/components/combo/useComboLine.ts: 38 líneas, ver git show 9d480f9:src/components/combo/useComboLine.ts)
+diff --git a/src/components/header/useHeaderNav.ts b/src/components/header/useHeaderNav.ts
+index 73462f8..333c270 100644
+--- a/src/components/header/useHeaderNav.ts
++++ b/src/components/header/useHeaderNav.ts
+@@ -1,6 +1,6 @@
+ import { useEffect, useState } from 'react';
+ import { useStore, useStoreStatus } from '@/context/StoreProvider';
+-import { applyProductFilter, productFilterKey } from '@/lib/productFilter';
++import { applyListablePrice, applyProductFilter, productFilterKey } from '@/lib/productFilter';
+ import { storeScopeValues } from '@/lib/storeScope';
+ import { usePromotions } from '@/context/PromotionsContext';
+ import { promoVisibleIn } from '@/lib/promoPage';
+@@ -53,8 +53,7 @@ export function useHeaderNav() {
+     if (!cid) return;
+     let cancelled = false;
+     (async () => {
+-      // En mayorista los productos se filtran por wholesale_price>0 (igual que useProducts).
+-      const priceCol = storeType === 'wholesale' ? 'wholesale_price' : 'retail_price';
++      // Mismo filtro de precio que useProducts (applyListablePrice).
+       const [orderRes, prodRes] = await Promise.all([
+         // El orden/visibilidad de categorías también es de ESTA tienda.
+         supabase
+@@ -73,22 +72,26 @@ export function useHeaderNav() {
+         hideOutOfStock
+           ? selectWithVariantStock((stockCol) =>
+               applyProductFilter(
+-                supabase
+-                  .from('products')
+-                  .select(`categories, status, track_stock, product_variants ( ${stockCol} )`)
+-                  .eq('company_id', cid)
+-                  .eq('catalog_visible', true)
+-                  .gt(priceCol, 0),
++                applyListablePrice(
++                  supabase
++                    .from('products')
++                    .select(`categories, status, track_stock, product_variants ( ${stockCol} )`)
++                    .eq('company_id', cid)
++                    .eq('catalog_visible', true),
++                  storeType,
++                ),
+                 productFilter,
+               ),
+             )
+           : applyProductFilter(
+-              supabase
+-                .from('products')
+-                .select('categories, status')
+-                .eq('company_id', cid)
+-                .eq('catalog_visible', true)
+-                .gt(priceCol, 0),
++              applyListablePrice(
++                supabase
++                  .from('products')
++                  .select('categories, status')
++                  .eq('company_id', cid)
++                  .eq('catalog_visible', true),
++                storeType,
++              ),
+               productFilter,
+             ),
+       ]);
+--- /dev/null (archivo nuevo, src/components/home/ChristmasSnow.tsx: 62 líneas, ver git show 9d480f9:src/components/home/ChristmasSnow.tsx)
+--- /dev/null (archivo nuevo, src/components/home/CustomFeaturedProductSection.tsx: 261 líneas, ver git show 9d480f9:src/components/home/CustomFeaturedProductSection.tsx)
+--- /dev/null (archivo nuevo, src/components/home/christmasSnow.css: 40 líneas, ver git show 9d480f9:src/components/home/christmasSnow.css)
+diff --git a/src/components/home/customSectionNode.tsx b/src/components/home/customSectionNode.tsx
+index 003ebb3..8530c91 100644
+--- a/src/components/home/customSectionNode.tsx
++++ b/src/components/home/customSectionNode.tsx
+@@ -1,3 +1,4 @@
++import { ChristmasSnowBanner } from '@/components/home/ChristmasSnow';
+ import type { ReactNode } from 'react';
+ import type { CustomSection } from '@/lib/types';
+ import { CustomBannerSection } from '@/components/home/CustomBannerSection';
+@@ -18,6 +19,7 @@ import { CustomFeaturesSection } from '@/components/home/CustomFeaturesSection';
+ import { CustomTableSection } from '@/components/home/CustomTableSection';
+ import { CustomGallerySection } from '@/components/home/CustomGallerySection';
+ import { CustomSpotlightSection } from '@/components/home/CustomSpotlightSection';
++import { CustomFeaturedProductSection } from '@/components/home/CustomFeaturedProductSection';
+ 
+ /**
+  * Nodo del home para una sección personalizada (catalog_custom_sections). Vivía
+@@ -31,7 +33,7 @@ import { CustomSpotlightSection } from '@/components/home/CustomSpotlightSection
+ export function customSectionNode(cs: CustomSection): ReactNode {
+   switch (cs.section_type) {
+     case 'banner':
+-      return <CustomBannerSection section={cs} />;
++      return <ChristmasSnowBanner><CustomBannerSection section={cs} /></ChristmasSnowBanner>;
+     case 'text':
+       return <CustomTextSection section={cs} />;
+     case 'marquee':
+@@ -69,6 +71,8 @@ export function customSectionNode(cs: CustomSection): ReactNode {
+       return <CustomGallerySection section={cs} />;
+     case 'spotlight':
+       return <CustomSpotlightSection section={cs} />;
++    case 'featured_product':
++      return <CustomFeaturedProductSection section={cs} />;
+     default:
+       return null;
+   }
+--- /dev/null (archivo nuevo, src/components/purchase/ComboRows.tsx: 98 líneas, ver git show 9d480f9:src/components/purchase/ComboRows.tsx)
+--- /dev/null (archivo nuevo, src/components/purchase/PurchaseOptions.tsx: 159 líneas, ver git show 9d480f9:src/components/purchase/PurchaseOptions.tsx)
+diff --git a/src/context/WholesalePricingContext.tsx b/src/context/WholesalePricingContext.tsx
+index dd820b8..d40e0df 100644
+--- a/src/context/WholesalePricingContext.tsx
++++ b/src/context/WholesalePricingContext.tsx
+@@ -121,7 +121,8 @@ export function WholesalePricingProvider({ children }: { children: ReactNode })
+           .filter((i) => i.pack_id === p.id)
+           .map((i) => ({ color: i.color, size: i.size, quantity: i.quantity }));
+         // Packs con distribución pero sin items cargados se omiten (igual que PublicCatalog).
+-        if (p.pack_type !== 'no_distribution' && items.length === 0) continue;
++        // Modelos surtidos sin items = talles libres (válido, como no_distribution).
++        if (p.pack_type !== 'no_distribution' && p.pack_type !== 'mixed_models' && items.length === 0) continue;
+         const price_tiers = packTiers
+           .filter((t) => t.pack_id === p.id)
+           .map((t) => ({ min_packs: t.min_packs, max_packs: t.max_packs, price_per_unit: Number(t.price_per_unit) }));
+diff --git a/src/hooks/useCartPromos.ts b/src/hooks/useCartPromos.ts
+index 6bad7ef..8611cff 100644
+--- a/src/hooks/useCartPromos.ts
++++ b/src/hooks/useCartPromos.ts
+@@ -3,12 +3,8 @@ import { useCart } from '@/context/CartContext';
+ import { usePromotions } from '@/context/PromotionsContext';
+ import { useStoreStatus } from '@/context/StoreProvider';
+ import { cartLineKey } from '@/lib/cart';
+-import {
+-  computeQuantityPromos,
+-  quantityPromoMessage,
+-  type QtyPromoCartLine,
+-  type QtyPromoLineResult,
+-} from '@/lib/promotions';
++import { computeQuantityPromos, quantityPromoMessage, type QtyPromoLineResult } from '@/lib/promotions';
++import { qtyPromoLines } from '@/lib/qtyPromoLines';
+ import type { CartItem } from '@/lib/types';
+ 
+ export interface CartNudge {
+@@ -44,26 +40,9 @@ export function useCartPromos(): CartPromosValue {
+   const effectiveStoreType = storeType ?? 'retail';
+ 
+   return useMemo(() => {
+-    // Las líneas de "volume tiers" (source='tier') tienen su precio propio, resuelto
+-    // por el motor de escalones por categoría (category_volume_tiers) al agregarlas.
+-    // NO deben pasar por las promos por cantidad de ecommerce_promotions: son dos
+-    // sistemas separados. Excluirlas evita el doble descuento y hace que el subtotal
+-    // cierre exacto con las filas del carrito (su unit_price ya baja al subtotal
+-    // por el loop de abajo, que recorre TODOS los items).
+-    const lines: QtyPromoCartLine[] = items
+-      .filter((it) => it.source !== 'tier')
+-      .map((it) => ({
+-        key: cartLineKey(it),
+-        productId: it.product_id,
+-        categories: Array.isArray(it.categories) ? (it.categories.filter(Boolean) as string[]) : [],
+-        // Color de la línea: lo necesitan las promos acotadas a un color.
+-        color: it.color ?? null,
+-        qty: it.qty,
+-        unitPriceBase: it.unit_price,
+-        unitPriceOriginal: it.unit_price_original ?? it.unit_price,
+-      }));
+-
+-    const byLine = computeQuantityPromos(lines, promotions, effectiveStoreType);
++    // Las líneas de "volume tiers" (source='tier') quedan afuera (lib/qtyPromoLines):
++    // su unit_price ya baja al subtotal por el loop de abajo, que recorre TODOS los items.
++    const byLine = computeQuantityPromos(qtyPromoLines(items), promotions, effectiveStoreType);
+ 
+     const unitFinal = (item: CartItem): number => {
+       const r = byLine.get(cartLineKey(item));
+diff --git a/src/hooks/useProducts.ts b/src/hooks/useProducts.ts
+index 34a6f18..54a8d23 100644
+--- a/src/hooks/useProducts.ts
++++ b/src/hooks/useProducts.ts
+@@ -4,7 +4,7 @@ import { variantStockCol, isMissingCatalogStock } from '@/lib/variantStock';
+ import { useStoreStatus } from '@/context/StoreProvider';
+ import { hasStock } from '@/lib/utils';
+ import { applyStoreStatusList } from '@/lib/productStatus';
+-import { applyProductFilter, productFilterKey } from '@/lib/productFilter';
++import { applyListablePrice, applyProductFilter, productFilterKey } from '@/lib/productFilter';
+ import type { Product } from '@/lib/types';
+ 
+ interface ProductsState {
+@@ -131,17 +131,18 @@ export function useProducts(): ProductsState {
+ 
+     // 2) Revalidación contra Supabase. SIEMPRE corre.
+     (async () => {
+-      // En mayorista filtramos por wholesale_price>0 (los productos pueden tener
+-      // retail_price 0/null); en minorista, por retail_price>0 como siempre.
+-      const priceCol = storeType === 'wholesale' ? 'wholesale_price' : 'retail_price';
++      // Precio: en mayorista wholesale_price>0 o solo-pack; en minorista
++      // retail_price>0 (ver applyListablePrice).
+       const runQuery = (columns: string) =>
+         applyProductFilter(
+-          supabase
+-            .from('products')
+-            .select(columns)
+-            .eq('company_id', companyId)
+-            .eq('catalog_visible', true)
+-            .gt(priceCol, 0),
++          applyListablePrice(
++            supabase
++              .from('products')
++              .select(columns)
++              .eq('company_id', companyId)
++              .eq('catalog_visible', true),
++            storeType,
++          ),
+           productFilter,
+         )
+           // Más nuevos primero. Desempate por id: productos con la MISMA fecha de
+--- /dev/null (archivo nuevo, src/hooks/usePurchaseOptions.ts: 146 líneas, ver git show 9d480f9:src/hooks/usePurchaseOptions.ts)
+diff --git a/src/lib/cart.ts b/src/lib/cart.ts
+index b85ea4a..e36980d 100644
+--- a/src/lib/cart.ts
++++ b/src/lib/cart.ts
+@@ -1,5 +1,5 @@
+ import type { CartItem, StoreType } from './types';
+-import { applyPromoToPrice, type QtyPromoLineResult } from './promotions';
++import { applyPromoToPrice, promoUsesCardBase, type QtyPromoLineResult } from './promotions';
+ 
+ /**
+  * Clave de línea del carrito. En mayorista, una misma variante puede estar como
+@@ -31,6 +31,10 @@ export function cartLineKey(
+  * lista de ESE medio (tarjeta: unit_price_original; contado:
+  * unit_price_cash_original). Si la de cantidad no mejora nada, la línea queda
+  * igual, con los datos de su promo.
++ *
++ * Excepción: promo con `discount_base = 'card'`. El contado NO recibe el % sobre
++ * su propio precio: paga el menor entre lo que ya tenía y el precio de tarjeta
++ * con la promo (newCard). Así el descuento de contado y el de la promo no se suman.
+  */
+ export function priceCartItems(
+   items: CartItem[],
+@@ -51,7 +55,9 @@ export function priceCartItems(
+     // base para la promo en contado: conserva su precio, con tope en la tarjeta.
+     const newCash = !hasCash
+       ? cash
+-      : typeof cashBase === 'number'
++      : promoUsesCardBase(r.promo)
++        ? Math.min(cash, newCard)
++        : typeof cashBase === 'number'
+         ? Math.min(cash, applyPromoToPrice(cashBase, r.promo, storeType))
+         : Math.min(cash, newCard);
+     if (newCard >= it.unit_price && (!hasCash || newCash >= cash)) return it;
+--- /dev/null (archivo nuevo, src/lib/christmasSnow.ts: 13 líneas, ver git show 9d480f9:src/lib/christmasSnow.ts)
+--- /dev/null (archivo nuevo, src/lib/comboPurchase.ts: 92 líneas, ver git show 9d480f9:src/lib/comboPurchase.ts)
+diff --git a/src/lib/complementarios.ts b/src/lib/complementarios.ts
+index 7550497..e1f0b47 100644
+--- a/src/lib/complementarios.ts
++++ b/src/lib/complementarios.ts
+@@ -148,7 +148,7 @@ export function curvaColorInStock(p: Product, color: string | null, w: Wholesale
+ export function packCanComplete(p: Product, w: WholesaleData): boolean {
+   const pack = activePacks(w.packs)[0];
+   if (!pack) return false;
+-  if (pack.pack_type === 'no_distribution' || pack.pack_type === 'free_color' || pack.items.length === 0) {
++  if (pack.pack_type === 'no_distribution' || pack.pack_type === 'free_color' || pack.pack_type === 'mixed_models' || pack.items.length === 0) {
+     return true;
+   }
+   return pack.items.every((it) => {
+--- /dev/null (archivo nuevo, src/lib/couponPreview.ts: 66 líneas, ver git show 9d480f9:src/lib/couponPreview.ts)
+--- /dev/null (archivo nuevo, src/lib/listFilters.ts: 99 líneas, ver git show 9d480f9:src/lib/listFilters.ts)
+diff --git a/src/lib/orders.ts b/src/lib/orders.ts
+index 50a0156..5d6ad1d 100644
+--- a/src/lib/orders.ts
++++ b/src/lib/orders.ts
+@@ -1,6 +1,7 @@
+ import { supabase } from './supabase';
+ import { getAttribution } from './attribution';
+ import { assertRealVisit } from './previewGuard';
++import { comboOrderFields } from './comboLines';
+ import type { CartItem, StoreConfig } from './types';
+ 
+ /** Códigos de error de cupón que ahora emite la RPC create_catalog_order_dedup
+@@ -29,6 +30,18 @@ export class CouponError extends Error {
+   }
+ }
+ 
++/** El servidor rechazó el pedido por un combo (`PC_COMBO_INVALIDO`). `code` es el
++ * motivo (`PC_COMBO_PRECIO`, `PC_COMBO_NO_VIGENTE`, `PC_COMBO_CUPON`…): el
++ * checkout recarga los combos y le pide al cliente que revise el total. */
++export class ComboError extends Error {
++  code: string;
++  constructor(code: string) {
++    super('PC_COMBO_INVALIDO');
++    this.name = 'ComboError';
++    this.code = code;
++  }
++}
++
+ /** Una línea del carrito que se quedó sin stock suficiente. La devuelve la RPC
+  * `catalog_cart_stock_shortfalls` y también viaja en el DETAIL del error
+  * `STOCK_INSUFICIENTE` que lanza el trigger de `catalog_orders`. */
+@@ -144,6 +157,11 @@ export interface PriceBreakdown {
+   micorreo_agency?: { code: string; name: string } | null;
+   total: number;
+   items: PriceBreakdownItem[];
++  /**
++   * Combos de productos aplicados (sólo si hay). Su descuento ya está sumado
++   * dentro de `promo_discount`: esto es el detalle, no otro renglón de la cuenta.
++   */
++  combos?: { combo_id: string; name: string; sets: number; discount: number }[];
+ }
+ 
+ /** Datos del cliente que se cargan en el checkout. */
+@@ -179,12 +197,12 @@ function itemPrice(i: CartItem, priceMode: 'cash' | 'card'): number {
+   return i.unit_price;
+ }
+ 
+-function mapItems(items: CartItem[], priceMode: 'cash' | 'card') {
++export function mapItems(items: CartItem[], priceMode: 'cash' | 'card') {
+   return items.map((i) => ({
+     name: i.name,
+     product_id: i.product_id,
+-    // Curva surtida: sin variante (la asigna el server al confirmar).
+-    variant_id: i.source === 'curva_surtida' ? null : i.variant_id,
++    // Curva surtida y pack de modelos surtidos: sin variante (la asigna el server al confirmar).
++    variant_id: i.source === 'curva_surtida' || i.packMixed ? null : i.variant_id,
+     image_url: i.image_url,
+     size: i.size,
+     color: i.color,
+@@ -209,6 +227,11 @@ function mapItems(items: CartItem[], priceMode: 'cash' | 'card') {
+     // Oferta antes de pagar: `price` es el especial y `price_original` el de
+     // lista. Sin promotion_id a propósito: no es una fila de la tabla promotions.
+     ...(i.order_bump ? { order_bump: true, price_original: i.unit_price_original } : {}),
++    // Combo de productos: el tramo declara su combo, su grupo y sus juegos, y
++    // `price_original` pasa a ser el precio sobre el que se calculó el combo. Lo
++    // verifica el servidor (PC_COMBO_INVALIDO si no cierra). Va al final a
++    // propósito: pisa el price_original de la promo. Sin combo no agrega nada.
++    ...comboOrderFields(i, priceMode),
+   }));
+ }
+ 
+@@ -340,6 +363,11 @@ export async function createCatalogOrder(
+     // código COUPON_* (RAISE EXCEPTION). Lo detectamos en el mensaje del error
+     // de Postgres y lo re-lanzamos tipado para que el checkout lo humanice y
+     // limpie el cupón. Cualquier otro error cae al genérico de abajo.
++    // Combo que no cierra con lo que el servidor tiene cargado (cambió, venció,
++    // otro precio): el trigger rechaza con PC_COMBO_INVALIDO y el código en DETAIL.
++    if (/PC_COMBO_/.test(String(error.message || ''))) {
++      throw new ComboError(String(error.details || '').match(/PC_COMBO_[A-Z_]+/)?.[0] ?? 'PC_COMBO_INVALIDO');
++    }
+     const couponCode = String(error.message || '').match(/COUPON_[A-Z_]+/)?.[0];
+     if (couponCode) {
+       throw new CouponError(couponCode as CouponErrorCode);
+diff --git a/src/lib/packs.ts b/src/lib/packs.ts
+index 36a14db..d3a2102 100644
+--- a/src/lib/packs.ts
++++ b/src/lib/packs.ts
+@@ -22,7 +22,9 @@ function packNoun(pack: ProductPack): { one: string; many: string } {
+     case 'dozen':
+       return { one: 'docena', many: 'docenas' };
+     default:
+-      return { one: 'bulto', many: 'bultos' };
++      // Cantidad libre (ej. una curva de 5): el comprador lo lee como "pack";
++      // "bulto" sonaba a fardo de depósito.
++      return { one: 'pack', many: 'packs' };
+   }
+ }
+ 
+@@ -175,6 +177,23 @@ export function packCartLines(
+     packs: numPacks,
+   };
+ 
++  // Modelos surtidos: UNA línea por pack con el total de prendas. Viaja al pedido SIN
++  // variante (packMixed) y el servidor arma las prendas de los modelos al confirmar.
++  if (pack.pack_type === 'mixed_models') {
++    return [
++      {
++        ...base,
++        variant_id: `mix-${pack.id}`,
++        size: null,
++        color: null,
++        qty: pack.total_units * numPacks,
++        image_url: fallbackImg,
++        packLabel: `${pack.name} · modelos y colores surtidos`,
++        packMixed: true,
++      },
++    ];
++  }
++
+   // no_distribution: una sola línea sintética con el total de unidades.
+   if (pack.pack_type === 'no_distribution' || pack.items.length === 0) {
+     return [
+diff --git a/src/lib/productFilter.ts b/src/lib/productFilter.ts
+index 9392de0..e1334e3 100644
+--- a/src/lib/productFilter.ts
++++ b/src/lib/productFilter.ts
+@@ -66,6 +66,27 @@ export function applyProductFilter<T>(query: T, filter: ProductFilter | null | u
+   return (column === 'categories' ? q.overlaps(column, f.values) : q.in(column, f.values)) as T;
+ }
+ 
++/**
++ * Deja en la query solo los productos que esta tienda puede vender.
++ *
++ * Minorista: precio minorista > 0, como siempre.
++ * Mayorista: precio mayorista > 0 O venta solo por pack. Un producto solo-pack
++ * (por ejemplo una curva de modelos surtidos) cobra el precio de su pack y no
++ * tiene por qué tener precio por unidad: exigirlo lo ocultaba, y cargarlo a mano
++ * mostraría en la tarjeta una fila "Por talle" que no se puede comprar.
++ * Si el pack no tiene precio, la tarjeta dice "Consultar precio" y el servidor
++ * rechaza el pedido igual que antes.
++ *
++ * Mismo criterio de tipos que applyProductFilter (T libre + cast adentro).
++ * Ojo: un .or() se combina con AND con cualquier otro .or() de la query.
++ */
++export function applyListablePrice<T>(query: T, storeType: string | null | undefined): T {
++  const q = query as any;
++  return (storeType === 'wholesale'
++    ? q.or('wholesale_price.gt.0,pack_only_sale.is.true')
++    : q.gt('retail_price', 0)) as T;
++}
++
+ /**
+  * Versión en memoria, para lo que ya vino de la base sin poder filtrarse en la
+  * query (por ejemplo los más vendidos, que salen de una RPC).
+diff --git a/src/lib/promotions.ts b/src/lib/promotions.ts
+index b43040d..817fc8c 100644
+--- a/src/lib/promotions.ts
++++ b/src/lib/promotions.ts
+@@ -58,6 +58,12 @@ export interface Promotion {
+   promo_type?: 'automatic' | 'quantity' | null;
+   min_quantity?: number | null;
+   quantity_message?: string | null;
++  // Base del descuento POR CANTIDAD (migración 20261340):
++  //  - 'method' (o undefined/null, filas viejas): el % se calcula sobre el precio
++  //    de cada medio de pago (contado sobre contado, tarjeta sobre tarjeta).
++  //  - 'card': el % se calcula sobre el precio de tarjeta y el contado paga el
++  //    MENOR entre su precio y tarjeta − %. No se suman los dos descuentos.
++  discount_base?: 'method' | 'card' | null;
+   discount_type: 'percentage' | 'fixed';
+   discount_value_minorista: number;
+   discount_value_mayorista: number;
+@@ -93,6 +99,11 @@ export interface PromoResult {
+   discountPct: number;
+ }
+ 
++/** ¿La promo por cantidad calcula el contado sobre el precio de tarjeta? */
++export function promoUsesCardBase(promo: Promotion): boolean {
++  return isQuantityPromo(promo) && promo.discount_base === 'card';
++}
++
+ /** ¿Es una promo por cantidad? (las viejas sin promo_type son 'automatic'). */
+ export function isQuantityPromo(promo: Promotion): boolean {
+   return promo.promo_type === 'quantity';
+--- /dev/null (archivo nuevo, src/lib/purchaseOptions.ts: 256 líneas, ver git show 9d480f9:src/lib/purchaseOptions.ts)
+--- /dev/null (archivo nuevo, src/lib/qtyPromoLines.ts: 28 líneas, ver git show 9d480f9:src/lib/qtyPromoLines.ts)
+diff --git a/src/lib/storeConfig.ts b/src/lib/storeConfig.ts
+index eaf39e6..691ae00 100644
+--- a/src/lib/storeConfig.ts
++++ b/src/lib/storeConfig.ts
+@@ -13,6 +13,7 @@ import { resolveProductLayoutOrNull } from './productLayout';
+ import { resolveTitleCase, savedTypographyVersion } from './typography';
+ import { TYPOGRAPHY_V2_STAGE } from './typographyRollout';
+ import { resolveTemplateRef } from './storeTemplates';
++import { resolveChristmasSnow } from './christmasSnow';
+ import { resolveCategoriesLayout } from './categoryLayouts';
+ import { resolveQuantityTiersSettings } from '../components/QuantityTierSelector';
+ 
+@@ -673,7 +674,11 @@ export function normalizeStoreConfig(resolved: ResolvedStorefront): StoreConfig
+     contactEmail: str(s.contact_email),
+ 
+     footerText: str(s.footer_text),
+-    showPoweredBy: bool(s.show_powered_by, true),
++    // Sacar «Powered by ProCurva» es del plan Profesional: el plan sale del
++    // servidor, así que un show_powered_by=false escrito con otro plan no oculta
++    // nada, y si la tienda baja de plan el pie vuelve a aparecer solo.
++    showPoweredBy: !isPro || bool(s.show_powered_by, true),
++    christmasSnowUntil: resolveChristmasSnow(s.christmas_snow, s.christmas_snow_until),
+     paymentMethods: Array.isArray(s.payment_methods_icons) ? s.payment_methods_icons : [],
+     mercadopagoEnabled: bool(s.mercadopago_enabled, false),
+     gocuotasEnabled: bool(s.gocuotas_enabled, false),
+diff --git a/src/lib/types.ts b/src/lib/types.ts
+index 22a641a..18d0b16 100644
+--- a/src/lib/types.ts
++++ b/src/lib/types.ts
+@@ -48,7 +48,9 @@ export type CustomSectionType =
+   | 'features'
+   | 'table'
+   | 'gallery'
+-  | 'spotlight';
++  | 'spotlight'
++  // Un producto en grande con compra directa desde el inicio (solo home).
++  | 'featured_product';
+ export type CustomSectionPageContext = 'home' | 'product_detail';
+ export type ProductDetailSlot =
+   | 'above_description'
+@@ -247,6 +249,34 @@ export interface CustomSectionGalleryContent {
+   slot?: ProductDetailSlot;
+ }
+ 
++/** Un producto de la sección "Producto destacado", con lo que le suma el comercio. */
++export interface FeaturedProductItem {
++  product_id: string;
++  /** Volanta chica arriba del nombre ("Nuevo", "Lo más pedido"). */
++  label?: string;
++  /** Texto corto debajo del nombre. Texto plano. */
++  body?: string;
++}
++
++/**
++ * Producto destacado: uno o varios productos en grande en el inicio, con su compra
++ * ahí mismo (en mayorista, el mismo panel de la ficha: packs, curvas, talles
++ * sueltos). Con varios, carrusel. Foto, nombre y precio salen del producto; acá
++ * solo va lo que agrega el comercio.
++ *
++ * `items` es la forma actual; `product_id`/`label`/`body` sueltos, la de la
++ * primera versión (un solo producto). Ver featuredProductItems.
++ */
++export interface CustomSectionFeaturedProductContent {
++  items?: FeaturedProductItem[];
++  product_id?: string;
++  label?: string;
++  body?: string;
++  image_side?: 'left' | 'right';
++  background_color?: string;
++  text_color?: string;
++}
++
+ /** Foto grande con puntos destacados al costado. */
+ export interface CustomSectionSpotlightContent {
+   heading?: string;
+@@ -402,7 +432,8 @@ export interface CustomSection {
+     | CustomSectionFeaturesContent
+     | CustomSectionTableContent
+     | CustomSectionGalleryContent
+-    | CustomSectionSpotlightContent;
++    | CustomSectionSpotlightContent
++    | CustomSectionFeaturedProductContent;
+   is_visible: boolean;
+   page_context: CustomSectionPageContext;
+   position: number;
+@@ -529,8 +560,11 @@ export interface CurveDist {
+  *  - assorted: colores surtidos.
+  *  - free_color: color a definir por el comprador (items con color vacío).
+  *  - no_distribution: sin distribución de talles (solo total_units).
++ *  - mixed_models: pack de modelos surtidos. El producto es una vitrina: las prendas
++ *    salen de OTROS productos y las arma el servidor al confirmar. Items con color
++ *    vacío = talles fijos; sin items = talles libres (solo total_units).
+  */
+-export type PackType = 'single_color' | 'assorted' | 'free_color' | 'no_distribution';
++export type PackType = 'single_color' | 'assorted' | 'free_color' | 'no_distribution' | 'mixed_models';
+ 
+ /** Item de distribución de un pack (color + talle). product_pack_items. */
+ export interface PackItem {
+@@ -890,6 +924,8 @@ export interface RawCatalogSettings {
+   // Footer
+   footer_text?: string;
+   show_powered_by?: boolean;
++  christmas_snow?: boolean;
++  christmas_snow_until?: string;
+   // SEO
+   meta_title?: string;
+   meta_description?: string;
+@@ -1337,6 +1373,7 @@ export interface StoreConfig {
+   // Footer
+   footerText: string;
+   showPoweredBy: boolean;
++  christmasSnowUntil?: number | null;
+   paymentMethods: string[];
+   // Pagos online (MercadoPago Checkout Pro). true si el comercio conectó su MP.
+   mercadopagoEnabled: boolean;
+@@ -1432,6 +1469,10 @@ export interface CartItem {
+   packLabel?: string;
+   // Cantidad de packs elegida (solo source==='pack').
+   packs?: number;
++  // Pack de modelos surtidos (pack_type 'mixed_models'): la línea viaja SIN variante
++  // (variant_id null en el pedido) y el servidor arma las prendas al confirmar. En el
++  // carrito usa un variant_id sintético `mix-<packId>` solo para la clave de la línea.
++  packMixed?: boolean;
+   // ── Promoción automática aplicada a este item (si la hubo). El `unit_price`
+   // (y `unit_price_cash`) YA vienen con el descuento de la promo restado; estos
+   // campos son para mostrar el ahorro en el carrito y trackear la venta por
+@@ -1466,4 +1507,28 @@ export interface CartItem {
+   // precio especial ya en unit_price/unit_price_cash y el de lista en
+   // unit_price_original. Queda afuera de cupones y promos por cantidad.
+   order_bump?: boolean;
++  // ── Combo de productos (ecommerce_combos) ───────────────────────────────────
++  // NUNCA vive en el carrito guardado: es estado derivado (lib/cartCombos.ts). La
++  // línea que entra en un combo se parte en tramos y cada tramo lleva esto, con su
++  // precio final ya en unit_price / unit_price_cash.
++  combo?: CartItemCombo;
++}
++
++/** Datos del combo en un tramo de línea (ver lib/cartCombos.ts). */
++export interface CartItemCombo {
++  /** uuid del combo (ecommerce_combos.id). */
++  id: string;
++  name: string;
++  /** Grupo del combo que ocupa este tramo. */
++  group: string;
++  /** Unidades del tramo por juego: `s` = índice del juego dentro del combo. Σq = qty. */
++  sets: { s: number; q: number }[];
++  /** Precio unitario sobre el que se calculó el combo, por modo de pago. */
++  base_card: number;
++  base_cash: number;
++  /** ¿El combo descuenta pagando con tarjeta / de contado? */
++  card: boolean;
++  cash: boolean;
++  /** false = el combo no se combina con cupones. */
++  coupons: boolean;
+ }
+diff --git a/src/pages/Checkout.tsx b/src/pages/Checkout.tsx
+index 0fbb896..456d873 100644
+--- a/src/pages/Checkout.tsx
++++ b/src/pages/Checkout.tsx
+@@ -12,7 +12,10 @@ import { Spinner } from '@/components/Spinner';
+ import { formatPrice, whatsappLink } from '@/lib/utils';
+ import { groupCartItems, evalMinOrder, priceCartItems } from '@/lib/cart';
+ import { buildWhatsappOrderWithCustomer } from '@/lib/checkout';
+-import { createCatalogOrder, startMercadoPagoCheckout, startGoCuotasCheckout, checkCartStock, CouponError, StockError, type CouponErrorCode, type CustomerInfo, type StockShortfall, type PriceBreakdown } from '@/lib/orders';
++import { sumCartSubtotals } from '@/lib/cartAmounts';
++import { comboBreakdown, comboInMode, comboNamesByLine, noCombos } from '@/lib/comboLines';
++import { useCombos } from '@/context/CombosContext';
++import { createCatalogOrder, startMercadoPagoCheckout, startGoCuotasCheckout, checkCartStock, ComboError, CouponError, StockError, type CouponErrorCode, type CustomerInfo, type StockShortfall, type PriceBreakdown } from '@/lib/orders';
+ import { FALLBACK_SHIPPING_OPTIONS, effectiveShippingCost, evalFreeShipping, expandMethod, hasOwnZoneCoverage, isFreeByPromo, methodAvailableForChannel, methodAvailableForPostalCode, normalizePostalCode, type FreeShippingStatus, type ShippingOption, type StoreChannel } from '@/lib/shipping';
+ import { looksLikePhone } from '@/lib/phone';
+ import { computeDiscount, eligibleSubtotal, eligibleItems, minimumBase } from '@/lib/coupons';
+@@ -175,7 +178,9 @@ export function Checkout() {
+ 
+   // Items con la promo POR CANTIDAD ya aplicada al precio (ver priceCartItems).
+   // La oferta antes de pagar va al final y SIN promo: ya tiene su precio.
+-  const pricedItems = useMemo(
++  // Son los precios de ANTES de los combos; `pricedItems` (más abajo, cuando ya
++  // se sabe el medio de pago) son estos mismos con los combos aplicados.
++  const basePricedItems = useMemo(
+     () => [...priceCartItems(items, byLine, effStoreType), ...(bumpLine ? [bumpLine] : [])],
+     [items, byLine, effStoreType, bumpLine],
+   );
+@@ -183,14 +188,12 @@ export function Checkout() {
+   // la muestra como descuento igual que una promo. `subtotal` del carrito no la ve.
+   const listSubtotal =
+     subtotal + (bumpLine ? (bumpLine.unit_price_original ?? bumpLine.unit_price) * bumpLine.qty : 0);
+-  // El cupón no se suma a la oferta: ya es un precio especial.
+-  const couponItems = useMemo(() => pricedItems.filter((i) => !i.order_bump), [pricedItems]);
+-
+-  // Subtotal de tarjeta/lista ya con las promos por cantidad aplicadas.
+-  const cardSubtotal = useMemo(() => pricedItems.reduce((s, i) => s + i.unit_price * i.qty, 0), [pricedItems]);
++  // Subtotales de antes de los combos (tarjeta y contado), ya con las promos por
++  // cantidad: separan en el desglose lo que descuenta cada cosa.
++  const { cardSubtotal: baseCardSubtotal, cashSubtotal: baseCashSubtotal } = useMemo(() => sumCartSubtotals(basePricedItems), [basePricedItems]);
+   // Mínimo de compra mayorista (unidades / monto / ambos). El monto se mide sobre
+-  // el subtotal de mercadería a precio de lista (cardSubtotal), sin envío.
+-  const min = evalMinOrder(config, isWholesale, itemCount, cardSubtotal);
++  // el subtotal de mercadería a precio de lista (sin combos, como el carrito), sin envío.
++  const min = evalMinOrder(config, isWholesale, itemCount, baseCardSubtotal);
+   const navigate = useNavigate();
+ 
+   // Meta Pixel: InitiateCheckout una sola vez al entrar al checkout con carrito.
+@@ -322,6 +325,43 @@ export function Checkout() {
+     m === 'tarjeta' || (m === 'mp_cuenta' && config.mpCuentaPriceMode === 'card');
+   const priceMode: 'cash' | 'card' = cardPricedMethod(payMethod) ? 'card' : 'cash';
+ 
++  // Etiqueta legible del método elegido (se guarda en catalog_orders.payment_method
++  // y se muestra en el mensaje de WhatsApp).
++  const payLabel: 'Transferencia' | 'Efectivo' | 'Tarjeta' | 'GoCuotas' | 'Dinero en cuenta' =
++    payMethod === 'tarjeta'
++      ? 'Tarjeta'
++      : payMethod === 'mp_cuenta'
++        ? 'Dinero en cuenta'
++        : payMethod === 'gocuotas'
++          ? 'GoCuotas'
++          : payMethod === 'transferencia'
++            ? 'Transferencia'
++            : 'Efectivo';
++
++  // Combos de productos: se aplican DESPUÉS de las promos y con el medio de pago
++  // elegido (un combo puede valer sólo con algunos). Sin combos, `pricedItems`
++  // son exactamente los `basePricedItems` (el motor ni se descarga ni se ejecuta).
++  const { combos: comboRows, engine: comboEngine, refresh: refreshCombos, categoriesByProduct } = useCombos();
++  const accountMoneyAtCard = config.mpCuentaPriceMode === 'card';
++  const combos = useMemo(
++    () =>
++      comboEngine && comboRows.length > 0
++        ? comboEngine.applyCartCombos(basePricedItems, comboRows, {
++            storeType: effStoreType,
++            accountMoneyAtCard,
++            payment: { label: payLabel, mode: priceMode },
++            rawItems: items,
++            categoriesByProduct,
++          })
++        : noCombos(basePricedItems),
++    [basePricedItems, comboRows, comboEngine, effStoreType, accountMoneyAtCard, payLabel, priceMode, items, categoriesByProduct],
++  );
++  const pricedItems = combos.items;
++  // El cupón no se suma a la oferta: ya es un precio especial.
++  const couponItems = useMemo(() => pricedItems.filter((i) => !i.order_bump), [pricedItems]);
++  // Subtotal de tarjeta/lista ya con las promos por cantidad y los combos aplicados.
++  const cardSubtotal = useMemo(() => pricedItems.reduce((s, i) => s + i.unit_price * i.qty, 0), [pricedItems]);
++
+   // Revalidación de stock al entrar al checkout. El carrito vive en localStorage
+   // sin vencimiento y no se revalida nunca, así que un ítem agregado hace días
+   // puede llegar acá con stock 0. Esto es solo el aviso temprano —el bloqueo real
+@@ -550,7 +590,12 @@ export function Checkout() {
+   // p.ej. en mayorista). Se calcula SIEMPRE en vivo desde la diferencia entre el total
+   // de tarjeta y el de contado del carrito actual: así el badge refleja el descuento
+   // real (no depende de ningún campo de config que pueda estar mal cargado).
+-  const cashDiscountPct = cardSubtotal > cashSubtotal ? Math.round(((cardSubtotal - cashSubtotal) / cardSubtotal) * 100) : 0;
++  // Se mide sobre los subtotales de antes de los combos (sin combos son los mismos).
++  const cashDiscountPct = baseCardSubtotal > baseCashSubtotal ? Math.round(((baseCardSubtotal - baseCashSubtotal) / baseCardSubtotal) * 100) : 0;
++  // Lo que descuentan los combos en el medio de pago elegido.
++  const comboDiscount = Math.max(0, priceMode === 'cash' ? baseCashSubtotal - cashSubtotal : baseCardSubtotal - cardSubtotal);
++  // Un combo que no se combina con cupones anula el cupón (como una promo no acumulable).
++  const comboBlocksCoupon = (mode: 'cash' | 'card') => (mode === 'cash' ? combos.blocksCouponCash : combos.blocksCouponCard);
+ 
+   // ── Cupón de descuento ──────────────────────────────────────────────────
+   // Si algún item lleva una promo automática NO acumulable, no se permiten
+@@ -566,7 +611,7 @@ export function Checkout() {
+   // `appliedCoupon` (derivado) es el registro solo cuando está aplicado: el resto
+   // del checkout (descuento, resumen, orden) sigue leyéndolo igual que antes.
+   const { savedCoupon, couponRecord, saveCoupon, setApplied, removeCoupon: clearSavedCoupon } = useCoupon();
+-  const appliedCoupon = savedCoupon?.applied ? couponRecord : null;
++  const appliedCoupon = savedCoupon?.applied && !comboBlocksCoupon(priceMode) ? couponRecord : null;
+ 
+   // ── Envío gratis a partir de $X ────────────────────────────────────────────
+   // Se evalúa contra el subtotal de MERCADERÍA del modo de pago elegido (sin
+@@ -662,8 +707,11 @@ export function Checkout() {
+   const totalForMode = (mode: 'cash' | 'card') => {
+     const sub = mode === 'cash' ? cashSubtotal : cardSubtotal;
+     let disc = 0;
+-    if (appliedCoupon && couponMinMet) {
+-      disc = Math.round(computeDiscount(appliedCoupon, eligibleSubtotal(appliedCoupon, couponItems, mode)));
++    // El cupón se mira POR MODO: un combo que no se combina con cupones puede
++    // valer con un medio de pago y no con el otro. Sin combos es `appliedCoupon`.
++    const coupon = savedCoupon?.applied && !comboBlocksCoupon(mode) ? couponRecord : null;
++    if (coupon && (!coupon.min_subtotal || minimumBase(couponItems) >= coupon.min_subtotal)) {
++      disc = Math.round(computeDiscount(coupon, eligibleSubtotal(coupon, couponItems, mode)));
+     }
+     // El envío se recalcula por modo: con el umbral prendido, pagar con tarjeta
+     // puede alcanzarlo y pagar en contado no.
+@@ -775,19 +823,6 @@ export function Checkout() {
+     return '';
+   }
+ 
+-  // Etiqueta legible del método elegido (se guarda en catalog_orders.payment_method
+-  // y se muestra en el mensaje de WhatsApp).
+-  const payLabel: 'Transferencia' | 'Efectivo' | 'Tarjeta' | 'GoCuotas' | 'Dinero en cuenta' =
+-    payMethod === 'tarjeta'
+-      ? 'Tarjeta'
+-      : payMethod === 'mp_cuenta'
+-        ? 'Dinero en cuenta'
+-        : payMethod === 'gocuotas'
+-          ? 'GoCuotas'
+-          : payMethod === 'transferencia'
+-            ? 'Transferencia'
+-            : 'Efectivo';
+-
+   // Acción única de pago: persiste el pedido y lo rutea a Mercado Pago, GoCuotas o
+   // WhatsApp según el método elegido. Las pasarelas online (MP/GoCuotas) piden email
+   // y necesitan la orden en 'pending' (por eso createCatalogOrder NO auto-confirma).
+@@ -827,12 +862,18 @@ export function Checkout() {
+       const promoNames = Array.from(
+         new Set(pricedItems.filter((i) => i.promo_id && i.promo_name).map((i) => i.promo_name as string)),
+       );
++      // Combos: su descuento va dentro de promo_discount (el desglose sigue
++      // cerrando igual), con su nombre, y aparte el detalle por combo. Sin combos
++      // aplicados, todo esto da exactamente lo de siempre.
++      const appliedCombos = comboBreakdown(combos.applied, priceMode);
++      const comboNames = appliedCombos.map((c) => c.name);
+       const priceBreakdown: PriceBreakdown = {
+         source: 'storefront',
+         list_subtotal: Math.round(listSubtotal),
+-        promo_discount: Math.max(0, Math.round(listSubtotal - cardSubtotal)),
+-        promo_name: promoNames[0] ?? null,
+-        payment_discount: priceMode === 'cash' ? Math.max(0, Math.round(cardSubtotal - cashSubtotal)) : 0,
++        promo_discount: Math.max(0, Math.round(listSubtotal - baseCardSubtotal)) + Math.round(comboDiscount),
++        promo_name: comboNames.length ? Array.from(new Set([...promoNames.slice(0, 1), ...comboNames])).join(' + ') : (promoNames[0] ?? null),
++        ...(appliedCombos.length ? { combos: appliedCombos } : {}),
++        payment_discount: priceMode === 'cash' ? Math.max(0, Math.round(baseCardSubtotal - baseCashSubtotal)) : 0,
+         payment_discount_pct: priceMode === 'cash' ? cashDiscountPct : 0,
+         payment_method: payLabel,
+         coupon_discount: Math.round(discountAmount),
+@@ -852,14 +893,14 @@ export function Checkout() {
+           const priceList = i.unit_price_original ?? i.unit_price;
+           return {
+             product_id: i.product_id,
+-            variant_id: i.source === 'curva_surtida' ? null : i.variant_id,
++            variant_id: i.source === 'curva_surtida' || i.packMixed ? null : i.variant_id,
+             size: i.size ?? null,
+             color: i.color ?? null,
+             name: i.name,
+             quantity: i.qty,
+             price_list: Math.round(priceList),
+             price_final: Math.round(priceFinal),
+-            promo_name: i.promo_name ?? null,
++            promo_name: comboInMode(i, priceMode)?.name ?? i.promo_name ?? null,
+           };
+         }),
+       };
+@@ -972,6 +1013,12 @@ export function Checkout() {
+         // El servidor rechazó el cupón en el paso final: lo sacamos por completo.
+         clearSavedCoupon();
+         setCouponInput('');
++      } else if (e instanceof ComboError) {
++        // El servidor no aceptó un combo (cambió, venció o se desactivó mientras
++        // el cliente completaba el checkout): el pedido NO se registró. Se vuelven
++        // a leer los combos, los precios se actualizan solos y los datos quedan.
++        void refreshCombos();
++        setError('El combo de tu carrito cambió. Actualizamos los precios: revisá el total antes de confirmar.');
+       } else if (e instanceof StockError) {
+         // El pedido NO se registró: alguien se llevó el stock mientras el cliente
+         // completaba el checkout. Mostramos qué faltó y no lo dejamos confirmar
+@@ -1119,8 +1166,10 @@ export function Checkout() {
+   const bumpDiscountDisplay = bumpLine
+     ? Math.max(0, ((bumpLine.unit_price_original ?? bumpLine.unit_price) - bumpLine.unit_price) * bumpLine.qty)
+     : 0;
+-  const qtyDiscountDisplay = Math.max(0, listSubtotal - cardSubtotal - bumpDiscountDisplay);
+-  const paymentDiscountDisplay = priceMode === 'cash' ? Math.max(0, cardSubtotal - cashSubtotal) : 0;
++  // Cantidad y pago se miden antes de los combos; los combos van en su renglón.
++  const qtyDiscountDisplay = Math.max(0, listSubtotal - baseCardSubtotal - bumpDiscountDisplay);
++  const paymentDiscountDisplay = priceMode === 'cash' ? Math.max(0, baseCardSubtotal - baseCashSubtotal) : 0;
++  const comboLineNames = comboNamesByLine(pricedItems.filter((i) => comboInMode(i, priceMode)));
+ 
+   // El CTA queda inactivo si todavía falta cotizar el envío (tienda con envío a
+   // domicilio, sin método elegido y sin CP). El motivo se muestra bajo el botón.
+@@ -1154,6 +1203,12 @@ export function Checkout() {
+           <span className="text-[calc(13px_*_var(--font-scale,1))] font-medium text-[#27ae60]">-{formatPrice(paymentDiscountDisplay)}</span>
+         </div>
+       )}
++      {comboDiscount > 0 && (
++        <div className="flex items-center justify-between" data-combo-savings>
++          <span className="text-[calc(13px_*_var(--font-scale,1))] text-muted">Combos</span>
++          <span className="text-[calc(13px_*_var(--font-scale,1))] font-medium text-[#27ae60]">-{formatPrice(comboDiscount)}</span>
++        </div>
++      )}
+       {discountAmount > 0 && (
+         <div className="flex items-center justify-between">
+           <span className="text-[calc(13px_*_var(--font-scale,1))] text-muted">
+@@ -1612,6 +1667,9 @@ export function Checkout() {
+                       <div className="min-w-0">
+                         <p className="truncate font-medium text-text">{row.name}</p>
+                         {subtitle && <p className="mt-0.5 text-[calc(12px_*_var(--font-scale,1))] text-subtle">{subtitle}</p>}
++                        {row.source === 'suelto' && comboLineNames.get(row.key) && (
++                          <p className="mt-0.5 text-[calc(12px_*_var(--font-scale,1))] font-medium text-text" data-combo-note>Combo: {comboLineNames.get(row.key)}</p>
++                        )}
+                       </div>
+                     </div>
+                     <span className="shrink-0 font-medium text-text">{formatPrice(row.lineTotal)}</span>
+@@ -1639,7 +1697,7 @@ export function Checkout() {
+ 
+             {/* Cupón: colapsado tras un link. Al aplicar, se ve como estado, no como paso. */}
+             <div className="border-b border-line py-4">
+-              {hasNonStackablePromo ? (
++              {hasNonStackablePromo || comboBlocksCoupon(priceMode) ? (
+                 <p className="text-[calc(12px_*_var(--font-scale,1))] leading-snug text-muted">
+                   Este producto ya tiene un descuento promocional aplicado. No se puede combinar con cupones.
+                 </p>
+diff --git a/src/pages/ComboPage.tsx b/src/pages/ComboPage.tsx
+index 3a48f65..ca8d8bf 100644
+--- a/src/pages/ComboPage.tsx
++++ b/src/pages/ComboPage.tsx
+@@ -1,20 +1,24 @@
+-import { useCallback, useMemo, useState } from 'react';
++import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
+ import { Link, useParams } from 'react-router-dom';
+-import { Check } from 'lucide-react';
++import { Check, Plus } from 'lucide-react';
+ import { useCart } from '@/context/CartContext';
+ import { useCombos } from '@/context/CombosContext';
+ import { useFirstPaintGate } from '@/context/FirstPaintContext';
++import { usePromotions } from '@/context/PromotionsContext';
+ import { useStore, useStoreStatus } from '@/context/StoreProvider';
+-import { ComboGroupPicker } from '@/components/combo/ComboGroupPicker';
++import { ComboGroupPicker, groupSizesInStock, useComboCandidates, useComboLine } from '@/components/combo/ComboGroupPicker';
+ import { Seo } from '@/components/Seo';
++import { StoreImage } from '@/components/StoreImage';
++import { FotoMiniatura } from '@/components/FotoMiniatura';
+ import { useTypography } from '@/hooks/useTypography';
+ import { cartLineKey } from '@/lib/cart';
+-import { sumCartSubtotals } from '@/lib/cartAmounts';
+ import { applyCartCombos } from '@/lib/cartCombos';
+-import { pickKey } from '@/lib/comboPick';
+-import { comboGroupPhrase, comboHeadline, type ComboRow, type ComboRowGroup } from '@/lib/comboTexts.mjs';
+-import { formatPrice, resolvePricePair } from '@/lib/utils';
+-import type { CartItem } from '@/lib/types';
++import { groupVariants, pickKey, stockLeft } from '@/lib/comboPick';
++import { comboGroupLabel, comboHeadline, type ComboRow, type ComboRowGroup } from '@/lib/comboTexts.mjs';
++import { comboTotals } from '@/lib/comboPurchase';
++import { lineBig, type CartSimContext } from '@/lib/purchaseOptions';
++import { formatPrice } from '@/lib/utils';
++import type { CartItem, Variant } from '@/lib/types';
+ 
+ /** Vigencia a la vista sólo si el combo termina dentro de estos días. */
+ const ENDS_SOON_DAYS = 7;
+@@ -27,12 +31,10 @@ function endsSoonText(row: ComboRow, now: number): string | null {
+   return `Disponible hasta el ${day}`;
+ }
+ 
+-const cap = (s: string): string => (s ? s[0].toUpperCase() + s.slice(1) : s);
+-
+ /**
+- * Página propia de un combo: qué lleva, cuánto se paga y, grupo por grupo, el
+- * selector de producto, color y talle para armarlo y sumarlo entero al carrito.
+- * Destino de banners, del cartel de la ficha y de enlaces compartidos.
++ * Página propia de un combo: qué lleva, cuánto se paga y, prenda por prenda, las
++ * opciones con foto grande para armarlo y sumarlo entero al carrito. Destino de
++ * banners, de la ficha y de enlaces compartidos (la URL no cambia).
+  *
+  * El combo sale de los VIGENTES que ya cargó CombosProvider. Si no existe,
+  * venció o no aplica en esta tienda, la página lo dice y manda al catálogo.
+@@ -79,9 +81,14 @@ interface Slot {
+   n: number;
+ }
+ 
++/** El motor de combos de la página (la ruta ya trae cartCombos en su chunk). */
++const ENGINE = { applyCartCombos };
++
+ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retail' | 'wholesale' }) {
+   const config = useStore();
+   const { addItem } = useCart();
++  const { promotions } = usePromotions();
++  const { categoriesByProduct } = useCombos();
+   const { ty } = useTypography();
+   const [picked, setPicked] = useState<Record<string, CartItem | null>>({});
+   const [added, setAdded] = useState(false);
+@@ -100,31 +107,42 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
+   const endsSoon = endsSoonText(combo, Date.now());
+   const lines = slots.map((s) => picked[s.key] ?? null);
+   const complete = lines.every(Boolean);
++  const chosenCount = lines.filter(Boolean).length;
+ 
+-  // Lo elegido, fusionado por variante, y lo que costaría con el combo aplicado.
+-  const total = useMemo(() => {
+-    if (!complete) return null;
+-    const merged = new Map<string, CartItem>();
+-    for (const l of lines as CartItem[]) {
+-      const k = cartLineKey(l);
+-      const prev = merged.get(k);
+-      merged.set(k, prev ? { ...prev, qty: prev.qty + l.qty } : l);
+-    }
+-    const items = Array.from(merged.values());
+-    const before = sumCartSubtotals(items);
+-    const after = sumCartSubtotals(
+-      applyCartCombos(items, [combo], { storeType, accountMoneyAtCard: config.mpCuentaPriceMode === 'card', rawItems: items }).items,
+-    );
+-    const pair = resolvePricePair(config, after.cashSubtotal, after.cardSubtotal);
+-    const pairBefore = resolvePricePair(config, before.cashSubtotal, before.cardSubtotal);
+-    return { items, pair, strike: pairBefore.isCash === pair.isCash && pairBefore.big > pair.big ? pairBefore.big : null };
+-    // `lines` se rearma en cada render: alcanza con lo elegido.
++  // Por grupo, la opción más barata y la más cara con stock: portada y estimación.
++  const { cheapest, probes } = useCheapestPerGroup(combo);
++
++  // Total con el combo aplicado: con lo elegido y, en lo que falta, la opción más
++  // barata y la más cara. Si el total no cambia (combo a precio fijo) se muestra
++  // tal cual; si cambia, «desde». El ahorro, «hasta» si depende de la elección.
++  // Mismo cálculo que el carrito y el checkout.
++  const ctx: CartSimContext = { promotions, storeType, combos: [combo], engine: ENGINE, accountMoneyAtCard: config.mpCuentaPriceMode === 'card', categoriesByProduct };
++  const summary = useMemo(() => {
++    const totalsWith = (pick: 'line' | 'high') => {
++      const fill = slots.map((s) => picked[s.key] ?? cheapest[s.group.id]?.[pick] ?? null);
++      if (fill.some((l) => !l)) return null;
++      const merged = new Map<string, CartItem>();
++      for (const l of fill as CartItem[]) {
++        const k = cartLineKey(l);
++        const prev = merged.get(k);
++        merged.set(k, prev ? { ...prev, qty: prev.qty + l.qty } : { ...l, qty: 1 });
++      }
++      const items = Array.from(merged.values());
++      return { items, ...comboTotals(items, combo, ctx, config) };
++    };
++    const low = totalsWith('line');
++    if (!low) return null;
++    if (complete) return { ...low, estimate: false, from: false, upTo: false };
++    const high = totalsWith('high') ?? low;
++    const upTo = high.savings !== low.savings;
++    return { ...low, savings: Math.max(low.savings, high.savings), estimate: true, from: high.pair.big !== low.pair.big, upTo };
++    // `ctx` se rearma en cada render: alcanza con sus datos.
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+-  }, [picked, complete, combo, storeType, config]);
++  }, [picked, cheapest, slots, complete, combo, config, promotions, storeType, categoriesByProduct]);
+ 
+   const addAll = () => {
+-    if (!total) return;
+-    total.items.forEach(addItem);
++    if (!complete || !summary) return;
++    summary.items.forEach(addItem);
+     // Lo sumado ya cuenta como stock tomado por el carrito: los casilleros arrancan de nuevo.
+     setPicked({});
+     setRound((r) => r + 1);
+@@ -132,94 +150,244 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
+     window.setTimeout(() => setAdded(false), 2500);
+   };
+ 
++  const firstEmpty = slots.find((s) => !picked[s.key]);
++  const cta = added
++    ? 'Combo agregado'
++    : complete
++      ? 'Sumar el combo al carrito'
++      : firstEmpty
++        ? `Elegí ${slotTitle(firstEmpty, slots).toLowerCase()}`
++        : 'Elegí cada prenda';
++
++  const cover = (combo.image_url ?? '').trim();
++  const collage = slots
++    .filter((s, i, all) => all.findIndex((o) => o.group.id === s.group.id) === i)
++    .map((s) => ({ key: s.group.id, label: comboGroupLabel(s.group, s.groupIndex), src: cheapest[s.group.id]?.image ?? null }));
++
++  const priceBlock = (big: boolean, mark = true) =>
++    summary ? (
++      <div className={big ? 'space-y-1' : 'min-w-0'} data-combo-total={mark ? '' : undefined}>
++        {!summary.from && !summary.upTo && summary.savings > 0 && summary.full > summary.pair.big && (
++          <p className={`tabular-nums text-subtle line-through ${big ? 'text-[calc(15px_*_var(--font-scale,1))]' : 'text-[calc(12px_*_var(--font-scale,1))] leading-none'}`}>{formatPrice(summary.full)}</p>
++        )}
++        <p className={`font-extrabold tabular-nums text-text ${big ? 'text-[calc(30px_*_var(--font-scale,1))] leading-none' : 'text-[calc(20px_*_var(--font-scale,1))] leading-tight'}`}>
++          {summary.from && <span className="mr-1 align-middle text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">desde</span>}
++          {formatPrice(summary.pair.big)}
++          {big && summary.pair.bigLabel && <span className="ml-2 align-middle text-[calc(13px_*_var(--font-scale,1))] font-medium text-subtle">{summary.pair.bigLabel}</span>}
++        </p>
++        {big && summary.pair.small != null && (
++          <p className="text-[calc(13px_*_var(--font-scale,1))] tabular-nums text-subtle">
++            {formatPrice(summary.pair.small)} {summary.pair.smallLabel}
++          </p>
++        )}
++        {summary.savings > 0 && (
++          <p className={`inline-block rounded-pill bg-[color:color-mix(in_srgb,var(--color-accent)_12%,transparent)] font-bold tabular-nums text-accent ${big ? 'mt-2 px-3 py-1 text-[calc(14px_*_var(--font-scale,1))]' : 'mt-1 px-2 py-0.5 text-[calc(11px_*_var(--font-scale,1))]'}`}>
++            Ahorrás {summary.upTo ? 'hasta ' : ''}
++            {formatPrice(summary.savings)}
++          </p>
++        )}
++      </div>
++    ) : null;
++
++  const ctaButton = (extra: string) => (
++    <button
++      type="button"
++      disabled={!complete && !added}
++      onClick={addAll}
++      data-combo-cta
++      className={`flex min-h-[52px] items-center justify-center gap-2 rounded-button bg-primary px-6 text-[calc(15px_*_var(--font-scale,1))] font-bold text-on-primary transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${extra}`}
++    >
++      {added && <Check className="h-4 w-4" aria-hidden="true" />}
++      {cta}
++    </button>
++  );
++
+   return (
+-    <div className="mx-auto max-w-[1100px] px-6 py-10 md:py-14">
++    <div className="pb-28 md:pb-0" data-combo-page={combo.slug}>
++      {probes}
+       <Seo
+         title={`${combo.name} · ${config.name}`}
+         description={description || `${headline} — ${config.name}.`}
+-        image={combo.image_url || config.ogImageUrl}
++        image={cover || config.ogImageUrl}
+         slug={config.slug}
+         siteName={config.name}
+       />
+ 
+-      <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-12">
+-        <header>
+-          {combo.image_url && <img src={combo.image_url} alt={combo.name} className="mb-6 aspect-[4/5] w-full rounded-lg object-cover" loading="eager" />}
+-          <span className={ty('text-[calc(11px_*_var(--font-scale,1))] font-semibold uppercase tracking-[2px] text-subtle', 'eyebrow', 'text-subtle')}>
+-            {(combo.badge_text ?? '').trim() || 'Combo'}
+-          </span>
+-          <h1 className={ty('mt-2 font-heading text-[calc(30px_*_var(--font-scale,1))] font-semibold tracking-[-0.5px] text-text md:text-[calc(40px_*_var(--font-scale,1))]', 'page-title', 'mt-2 text-text')}>
+-            {headline}
+-          </h1>
+-          {/* El nombre que le puso el comercio, salvo que el título ya lo diga. */}
+-          {combo.name.trim() && !headline.toLowerCase().includes(combo.name.trim().toLowerCase()) && <p className="mt-2 text-[calc(15px_*_var(--font-scale,1))] font-semibold text-text">{combo.name}</p>}
+-          {description && <p className="mt-3 max-w-xl whitespace-pre-line text-[calc(15px_*_var(--font-scale,1))] leading-relaxed text-muted">{description}</p>}
+-          {endsSoon && <p className="mt-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle">{endsSoon}</p>}
+-        </header>
+-
+-        <div>
+-          <ol className="space-y-6">
+-            {slots.map((slot, i) => (
+-              <SlotPicker
+-                key={`${slot.key}:${round}`}
+-                slot={slot}
+-                step={i + 1}
+-                chosen={!!picked[slot.key]}
+-                // Unidades que ya eligieron los otros casilleros (para no pasarse del stock).
+-                others={slots
+-                  .filter((o) => o.key !== slot.key && picked[o.key])
+-                  .map((o) => {
+-                    const l = picked[o.key] as CartItem;
+-                    return pickKey(l.product_id, l.color, l.size);
+-                  })
+-                  .sort()
+-                  .join('\n')}
+-                onPick={setPicked}
+-              />
+-            ))}
+-          </ol>
+-
+-          <div className="mt-8 border-t border-line pt-6">
+-            {total && (
+-              <p className="mb-4 flex items-baseline justify-between gap-3" data-combo-total>
+-                <span className="text-[calc(14px_*_var(--font-scale,1))] text-muted">Total del combo</span>
+-                <span className="text-right">
+-                  {total.strike != null && <span className="mr-2 text-[calc(14px_*_var(--font-scale,1))] text-subtle line-through">{formatPrice(total.strike)}</span>}
+-                  <span className="text-[calc(22px_*_var(--font-scale,1))] font-extrabold text-text">{formatPrice(total.pair.big)}</span>
+-                  {total.pair.small != null && (
+-                    <span className="block text-[calc(12px_*_var(--font-scale,1))] text-subtle">
+-                      {formatPrice(total.pair.small)} {total.pair.smallLabel}
++      {/* Portada: la imagen del combo (cargada en el ERP) o las prendas que lo arman. */}
++      <section className="mx-auto max-w-[1200px] px-4 pt-4 md:px-6 md:pt-8">
++        <div className="grid items-end gap-6 md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] md:gap-12">
++          <div className="relative overflow-hidden rounded-xl bg-secondary">
++            {cover ? (
++              <StoreImage src={cover} alt={combo.name} transformWidth={1200} sizes="(min-width: 768px) 56vw, 100vw" proporcionCaja={4 / 3} loading="eager" className="aspect-[4/3] w-full object-cover md:aspect-[5/4]" />
++            ) : (
++              <div className="grid aspect-[4/3] grid-cols-2 md:aspect-[5/4]" aria-hidden="true">
++                {collage.slice(0, 2).map((c, i) => (
++                  <div key={c.key} className="relative h-full overflow-hidden">
++                    {c.src ? (
++                      <StoreImage src={c.src} alt="" transformWidth={700} sizes="(min-width: 768px) 28vw, 50vw" proporcionCaja={3 / 4} loading={i === 0 ? 'eager' : 'lazy'} className="h-full w-full object-cover" />
++                    ) : (
++                      <span className="block h-full w-full bg-secondary" />
++                    )}
++                    <span className="absolute bottom-3 left-3 rounded-pill bg-[color:color-mix(in_srgb,var(--color-background)_90%,transparent)] px-2.5 py-1 text-[calc(12px_*_var(--font-scale,1))] font-semibold text-text backdrop-blur">
++                      {c.label}
+                     </span>
+-                  )}
+-                </span>
+-              </p>
++                  </div>
++                ))}
++                {collage.length >= 2 && (
++                  <span className="absolute left-1/2 top-1/2 flex h-10 w-10 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-background text-text shadow-lg">
++                    <Plus className="h-5 w-5" />
++                  </span>
++                )}
++              </div>
+             )}
+-            <button
+-              type="button"
+-              disabled={!complete}
+-              onClick={addAll}
+-              className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-button bg-accent px-6 text-[calc(14px_*_var(--font-scale,1))] font-bold text-on-accent transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+-            >
+-              {added && <Check className="h-4 w-4" aria-hidden="true" />}
+-              {added ? 'Combo agregado' : complete ? 'Sumar el combo al carrito' : 'Elegí cada prenda para sumarlo'}
+-            </button>
+-            <p className="mt-3 text-[calc(12px_*_var(--font-scale,1))] text-subtle">El descuento se aplica solo en el carrito cuando el combo está completo.</p>
+           </div>
++
++          <header className="pb-1">
++            <span className={ty('text-[calc(11px_*_var(--font-scale,1))] font-semibold uppercase tracking-[2px] text-accent', 'eyebrow', 'text-accent')}>
++              {(combo.badge_text ?? '').trim() || 'Combo'}
++            </span>
++            <h1 className={ty('mt-2 font-heading text-[calc(32px_*_var(--font-scale,1))] font-bold leading-[1.05] tracking-[-0.5px] text-text md:text-[calc(44px_*_var(--font-scale,1))]', 'page-title', 'mt-2 text-text')}>
++              {headline}
++            </h1>
++            {/* El nombre que le puso el comercio, salvo que el título ya lo diga. */}
++            {combo.name.trim() && !headline.toLowerCase().includes(combo.name.trim().toLowerCase()) && (
++              <p className="mt-2 text-[calc(14px_*_var(--font-scale,1))] font-semibold uppercase tracking-[1px] text-subtle">{combo.name}</p>
++            )}
++            {description && <p className="mt-3 max-w-md whitespace-pre-line text-[calc(15px_*_var(--font-scale,1))] leading-relaxed text-muted">{description}</p>}
++            <div className="mt-6 hidden md:block">{priceBlock(true, false)}</div>
++            {endsSoon && <p className="mt-4 text-[calc(13px_*_var(--font-scale,1))] text-subtle">{endsSoon}</p>}
++          </header>
++        </div>
++      </section>
++
++      {/* Armado: prenda por prenda; a la derecha, el resumen fijo con el botón. */}
++      <div className="mx-auto mt-10 grid max-w-[1200px] gap-10 px-4 md:mt-14 md:grid-cols-[minmax(0,1fr)_320px] md:px-6 lg:gap-14">
++        <ol className="space-y-12">
++          {slots.map((slot, i) => (
++            <SlotSection
++              key={`${slot.key}:${round}`}
++              slot={slot}
++              step={i + 1}
++              title={slotTitle(slot, slots)}
++              chosen={!!picked[slot.key]}
++              // Unidades que ya eligieron los otros casilleros (para no pasarse del stock).
++              others={slots
++                .filter((o) => o.key !== slot.key && picked[o.key])
++                .map((o) => {
++                  const l = picked[o.key] as CartItem;
++                  return pickKey(l.product_id, l.color, l.size);
++                })
++                .sort()
++                .join('\n')}
++              onPick={setPicked}
++            />
++          ))}
++        </ol>
++
++        <aside className="hidden md:block" aria-label="Tu combo">
++          <div className="sticky top-24 rounded-xl border border-line p-5">
++            <p className="text-[calc(12px_*_var(--font-scale,1))] font-semibold uppercase tracking-[1.5px] text-subtle">Tu combo</p>
++            <ul className="mt-4 space-y-3">
++              {slots.map((s) => {
++                const l = picked[s.key];
++                return (
++                  <li key={s.key} className="flex items-center gap-3">
++                    {l?.image_url ? (
++                      <FotoMiniatura src={l.image_url} alt="" className="h-14 w-11 shrink-0 rounded-md object-cover" />
++                    ) : (
++                      <span className="flex h-14 w-11 shrink-0 items-center justify-center rounded-md border border-dashed border-line text-subtle" aria-hidden="true">
++                        <Plus className="h-4 w-4" />
++                      </span>
++                    )}
++                    <span className="min-w-0 flex-1">
++                      <span className="block text-[calc(12px_*_var(--font-scale,1))] text-subtle">{slotTitle(s, slots)}</span>
++                      <span className="block truncate text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">
++                        {l ? [l.name, l.color, l.size].filter(Boolean).join(' · ') : 'Sin elegir'}
++                      </span>
++                    </span>
++                  </li>
++                );
++              })}
++            </ul>
++            <div className="mt-5 border-t border-line pt-4">{priceBlock(true)}</div>
++            {ctaButton('mt-4 w-full')}
++            <p className="mt-2 text-center text-[calc(12px_*_var(--font-scale,1))] text-subtle">
++              {chosenCount} de {slots.length} elegidas
++            </p>
++          </div>
++        </aside>
++      </div>
++
++      {/* Celular: el total y el botón siempre a mano. */}
++      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-line bg-background px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(0,0,0,0.08)] md:hidden">
++        <div className="flex items-center gap-3">
++          <div className="min-w-0 flex-1">{priceBlock(false)}</div>
++          {ctaButton('min-w-[52%] shrink-0 px-4 text-[calc(14px_*_var(--font-scale,1))]')}
+         </div>
+       </div>
+     </div>
+   );
+ }
+ 
+-function SlotPicker({
++/** «Tu remera», «Remera 2». */
++function slotTitle(slot: Slot, slots: Slot[]): string {
++  const label = comboGroupLabel(slot.group, slot.groupIndex);
++  return slots.filter((s) => s.group.id === slot.group.id).length > 1 ? `${label} ${slot.n}` : `Tu ${label.toLowerCase()}`;
++}
++
++type GroupPick = { line: CartItem; high: CartItem; image: string | null };
++
++/**
++ * Por grupo: la opción más barata y la más cara con stock (líneas listas para el
++ * carrito) y la foto de la barata. Sin tope de grupos: cada grupo lo calcula su
++ * propio componente invisible (un hook por grupo, sin cantidad fija de hooks).
++ */
++function useCheapestPerGroup(combo: ComboRow): { cheapest: Record<string, GroupPick>; probes: ReactElement[] } {
++  const [cheapest, setCheapest] = useState<Record<string, GroupPick>>({});
++  const report = useCallback((groupId: string, pick: GroupPick | null) => {
++    setCheapest((prev) => {
++      if (prev[groupId] === pick || (!pick && !(groupId in prev))) return prev;
++      const next = { ...prev };
++      if (pick) next[groupId] = pick;
++      else delete next[groupId];
++      return next;
++    });
++  }, []);
++  const probes = (combo.groups ?? []).map((g) => <GroupCheapestProbe key={g.id} group={g} onResult={report} />);
++  return { cheapest, probes };
++}
++
++function GroupCheapestProbe({ group, onResult }: { group: ComboRowGroup; onResult: (groupId: string, pick: GroupPick | null) => void }) {
++  const config = useStore();
++  const buildLine = useComboLine();
++  const { candidates, taken } = useComboCandidates(group);
++  const pick = useMemo<GroupPick | null>(() => {
++    let best: { line: CartItem; image: string | null } | null = null;
++    let top: CartItem | null = null;
++    for (const p of candidates) {
++      const v = groupVariants(group, p, p.product_variants ?? []).find((x) => stockLeft(p.id, x, taken) > 0);
++      if (!v) continue;
++      const line = { ...buildLine(p, { ...v, id: v.id ?? '' } as Variant), qty: 1 };
++      if (!best || lineBig(line, config) < lineBig(best.line, config)) best = { line, image: v.image_url || p.image_url || null };
++      if (!top || lineBig(line, config) > lineBig(top, config)) top = line;
++    }
++    return best ? { ...best, high: top ?? best.line } : null;
++  }, [group, candidates, taken, buildLine, config]);
++  useEffect(() => onResult(group.id, pick), [group.id, pick, onResult]);
++  return null;
++}
++
++function SlotSection({
+   slot,
+   step,
++  title,
+   chosen,
+   others,
+   onPick,
+ }: {
+   slot: Slot;
+   step: number;
++  title: string;
+   chosen: boolean;
+   others: string;
+   onPick: (update: (prev: Record<string, CartItem | null>) => Record<string, CartItem | null>) => void;
+@@ -229,18 +397,43 @@ function SlotPicker({
+     for (const k of others ? others.split('\n') : []) r[k] = (r[k] ?? 0) + 1;
+     return r;
+   }, [others]);
++  const { candidates, taken } = useComboCandidates(slot.group, reserved);
++  const sizes = useMemo(() => groupSizesInStock(slot.group, candidates, taken), [slot.group, candidates, taken]);
++  const [size, setSize] = useState<string | null>(null);
+   const onChange = useCallback((line: CartItem | null) => onPick((prev) => ({ ...prev, [slot.key]: line })), [onPick, slot.key]);
+-  const title = cap(comboGroupPhrase(slot.group, 1, slot.groupIndex));
++
+   return (
+     <li data-combo-slot={slot.key}>
+-      <p className="mb-3 flex items-center gap-2 text-[calc(14px_*_var(--font-scale,1))] font-semibold text-text">
+-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line text-[calc(12px_*_var(--font-scale,1))] text-subtle" aria-hidden="true">
+-          {chosen ? <Check className="h-3.5 w-3.5" /> : step}
+-        </span>
+-        {title}
+-        {slot.group.qty > 1 && <span className="font-normal text-subtle">({slot.n} de {slot.group.qty})</span>}
+-      </p>
+-      <ComboGroupPicker group={slot.group} groupIndex={slot.groupIndex} reserved={reserved} onChange={onChange} pageSize={6} />
++      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
++        <h2 className="flex items-center gap-3 font-heading text-[calc(22px_*_var(--font-scale,1))] font-bold leading-tight text-text">
++          <span
++            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[calc(14px_*_var(--font-scale,1))] ${chosen ? 'bg-primary text-on-primary' : 'border border-line text-subtle'}`}
++            aria-hidden="true"
++          >
++            {chosen ? <Check className="h-4 w-4" /> : step}
++          </span>
++          {title}
++        </h2>
++        {sizes.length > 1 && (
++          <div role="group" aria-label={`Filtrar ${title.toLowerCase()} por talle`} className="flex flex-wrap items-center gap-1.5" data-combo-size-filter>
++            <span className="mr-1 text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">Tu talle</span>
++            {[null, ...sizes].map((s) => (
++              <button
++                key={s ?? 'todos'}
++                type="button"
++                aria-pressed={size === s}
++                onClick={() => setSize(s)}
++                className={`inline-flex min-h-[36px] min-w-[36px] items-center justify-center rounded-pill border px-3 text-[calc(12px_*_var(--font-scale,1))] font-semibold transition-colors ${
++                  size === s ? 'border-primary bg-primary text-on-primary' : 'border-line text-text hover:border-text'
++                }`}
++              >
++                {s ?? 'Todos'}
++              </button>
++            ))}
++          </div>
++        )}
++      </div>
++      <ComboGroupPicker group={slot.group} groupIndex={slot.groupIndex} reserved={reserved} onChange={onChange} pageSize={8} columns={4} sizeFilter={size} />
+     </li>
+   );
+ }
+diff --git a/src/pages/ProductDetail.tsx b/src/pages/ProductDetail.tsx
+index 1209c47..45f40a9 100644
+--- a/src/pages/ProductDetail.tsx
++++ b/src/pages/ProductDetail.tsx
+@@ -17,11 +17,11 @@ import { SizeFinder } from '@/components/SizeFinder';
+ import { TrustBadges } from '@/components/TrustBadges';
+ import { ShippingCalculator } from '@/components/ShippingCalculator';
+ import { PriceStack } from '@/components/PriceStack';
+-import { CouponPdpChip } from '@/components/CouponChip';
++import { CouponPdpLine } from '@/components/CouponPdpLine';
+ import { WholesalePurchasePanel } from '@/components/WholesalePurchasePanel';
+ import { PromoCountdown } from '@/components/PromoCountdown';
+-import { ComboProductHint } from '@/components/combo/ComboProductHint';
+-import { QuantityTierSelector } from '@/components/QuantityTierSelector';
++import { PurchaseOptions } from '@/components/purchase/PurchaseOptions';
++import { usePurchaseOptions } from '@/hooks/usePurchaseOptions';
+ import { CardBadge } from '@/components/CardBadge';
+ import { ProductDetailCustomSlot, CustomSectionNode } from '@/components/ProductDetailCustomSlot';
+ import { RelatedProducts } from '@/components/RelatedProducts';
+@@ -39,7 +39,6 @@ import { VirtualTryOn, mapFashnCategory } from '@/components/VirtualTryOn';
+ import { useProductDetailCustomSections } from '@/hooks/useProductDetailCustomSections';
+ import { useProductBadges } from '@/hooks/useProductBadges';
+ import { formatPrice, getPriceInfo, productImages, resolvePricePair, sortSizes } from '@/lib/utils';
+-import { cardAvailable } from '@/lib/payMethods';
+ import { buildWhatsappInquiry } from '@/lib/checkout';
+ import { track } from '@/lib/tracking';
+ import { DEFAULT_PRODUCT_LAYOUT, resolveProductLayoutOrNull, type ProductLayout } from '@/lib/productLayout';
+@@ -299,12 +298,21 @@ export function ProductDetail() {
+   // Compra por escalones «Lleva N» (category_volume_tiers): estado, validación y
+   // agregado en hooks/useTierPurchase.ts, compartido con las plantillas. Va acá,
+   // antes de los returns tempranos, en el lugar de sus dos efectos.
++  const tier = useTierPurchase({
++    product,
++    variants,
++    colors,
++    sizes,
++    selectedSize,
++    selectedColor,
++    setSelectedSize,
++    setSelectedColor,
++    images,
++    trackAddToCart,
++  });
+   const {
+     tierUnits,
+-    setTierUnits,
+     tierSelections,
+-    hasTiers,
+-    tierOptions,
+     inTierMode,
+     perUnitOpen,
+     tierVariantLabel,
+@@ -314,18 +322,11 @@ export function ProductDetail() {
+     updateTierUnit,
+     setAllUnitSizes,
+     handleAddTier,
+-  } = useTierPurchase({
+-    product,
+-    variants,
+-    colors,
+-    sizes,
+-    selectedSize,
+-    selectedColor,
+-    setSelectedSize,
+-    setSelectedColor,
+-    images,
+-    trackAddToCart,
+-  });
++  } = tier;
++
++  // «Elegí cómo comprar»: escalones, promos por cantidad y combos en una sola
++  // lista (hooks/usePurchaseOptions). Los escalones siguen en useTierPurchase.
++  const purchase = usePurchaseOptions({ product, variants, selectedColor, selectedSize, tier });
+ 
+   // Color pre-seleccionado vía ?color= (lo setean las "cards por color" del
+   // catálogo). Sólo aplica si el color existe en el producto y el usuario todavía
+@@ -417,7 +418,11 @@ export function ProductDetail() {
+   const needSize = sizes.length > 0;
+   // Producto totalmente agotado: ninguna variante con stock.
+   const outOfStock = variants.length > 0 && variants.every((v) => (v.stock ?? 0) <= 0);
+-  const canAdd = Boolean(variant && (variant.stock ?? 0) > 0 && displayPrice > 0);
++  // Con las cantidades de una promo por cantidad («2 remeras») se agregan N
++  // unidades de la variante elegida; el carrito aplica la promo como siempre.
++  const units = purchase.quantityMode ? purchase.activeUnits : 1;
++  const shortStock = !!variant && (variant.stock ?? 0) > 0 && (variant.stock ?? 0) < units;
++  const canAdd = Boolean(variant && (variant.stock ?? 0) >= units && displayPrice > 0);
+   const ctaLabel = outOfStock
+     ? 'SIN STOCK'
+     : !variant
+@@ -428,14 +433,18 @@ export function ProductDetail() {
+           : 'ELEGÍ UN TALLE'
+       : (variant.stock ?? 0) <= 0
+         ? 'SIN STOCK'
+-        : 'AGREGAR AL CARRITO';
++        : shortStock
++          ? `QUEDAN ${variant.stock} EN ESTE TALLE`
++          : units > 1
++            ? `AGREGAR ${units} AL CARRITO`
++            : 'AGREGAR AL CARRITO';
+ 
+   const handleAdd = () => {
+     if (!variant || !canAdd) return;
+     // Precio ya con la promo aplicada (el cliente paga lo que ve), contado si hay
+     // descuento y datos de la promo: lib/tierPurchase.ts buildSingleCartItem.
+-    addItem(
+-      buildSingleCartItem({
++    addItem({
++      ...buildSingleCartItem({
+         product,
+         categories: cats,
+         variant,
+@@ -446,9 +455,11 @@ export function ProductDetail() {
+         promo,
+         fallbackImage: images[0] ?? null,
+       }),
+-    );
++      qty: units,
++    });
+     // Meta Pixel: AddToCart con el precio efectivamente agregado (ya con promo).
+-    trackAddToCart({ contentId: product.id, name: product.name, value: finalPrice });
++    trackAddToCart({ contentId: product.id, name: product.name, value: finalPrice * units });
++    if (units > 1) purchase.selectUnits(1);
+   };
+ 
+   const inquiry = buildWhatsappInquiry(config, product.name);
+@@ -494,7 +505,9 @@ export function ProductDetail() {
+           <>
+             {/* Promo por cantidad: banner informativo. El precio NO se tacha (el
+                 descuento se aplica recién al llegar al mínimo en el carrito). */}
+-            {qtyPromo && qtyPromoMsg && (
++            {/* Con «Elegí cómo comprar» visible el banner sobra: las cantidades ya
++                muestran el precio y el ahorro de cada opción. */}
++            {!purchase.show && qtyPromo && qtyPromoMsg && (
+               <div
+                 className="flex items-center gap-2.5 rounded-lg border px-3 py-2.5"
+                 style={
+@@ -519,8 +532,6 @@ export function ProductDetail() {
+               </div>
+             )}
+             {qtyPromo?.show_countdown && <PromoCountdown endsAt={qtyPromo.ends_at} color={qtyPromo.badge_color} />}
+-            {/* Combo del que participa el producto: cartel con enlace a su página. */}
+-            <ComboProductHint product={product} color={selectedColor} />
+           </>
+         );
+ 
+@@ -715,19 +726,19 @@ export function ProductDetail() {
+    * el bloque fijo NO se pierde — se reinserta donde lo pone el default.
+    */
+   const rightPins: Record<RightAnchor, ReactNode> = {
+-    // Escalones por categoría (tarjetas seleccionables). El cálculo de precios
+-    // queda afuera (tierPrices); QuantityTierSelector es sólo presentación.
+-    quantity_promo: hasTiers ? (
+-      <QuantityTierSelector
+-        title="Elegí cuántas llevás"
+-        options={tierOptions}
+-        formatPrice={formatPrice}
+-        onSelect={setTierUnits}
+-        layout={config.quantityTiersLayout}
+-        showSavings={config.quantityTiersShowSavings}
+-        // «$X con tarjeta c/u» sólo si el checkout cobra con tarjeta (CLASSIC-FIX-01, H8).
+-        showCardPrice={config.quantityTiersShowCardPrice && cardAvailable(config)}
+-        legible={typoVersion === 'v2'}
++    // «Elegí cómo comprar»: escalones o promos por cantidad + combos del
++    // producto, cada opción con su total y su ahorro. Los precios salen de los
++    // mismos cálculos del carrito (lib/purchaseOptions.ts); acá sólo se pintan.
++    quantity_promo: purchase.show ? (
++      <PurchaseOptions
++        state={purchase}
++        product={product}
++        variants={variants}
++        color={selectedColor}
++        size={selectedSize}
++        onColor={setSelectedColor}
++        onSize={setSelectedSize}
++        showSavings={config.quantityTiersShowSavings !== false}
+       />
+     ) : null,
+ 
+@@ -883,12 +894,13 @@ export function ProductDetail() {
+               {/* Chip informativo del cupón guardado: cuánto pagarías por este
+                   producto con el cupón + copiar el código. No aplica nada (eso
+                   pasa en el checkout). */}
+-              <CouponPdpChip
++              <CouponPdpLine
+                 product={product}
+-                hasNonStackablePromo={promo?.stackable_with_coupons === false}
+                 color={selectedColor}
+                 size={selectedSize}
+-                className="mt-3"
++                units={purchase.activeUnits}
++                tierTotals={purchase.activeTierTotals}
++                className="mt-2"
+               />
+ 
+               {buildRightColumn()}
+diff --git a/src/pages/ProductList.tsx b/src/pages/ProductList.tsx
+index b82267c..7f73d81 100644
+--- a/src/pages/ProductList.tsx
++++ b/src/pages/ProductList.tsx
+@@ -19,6 +19,17 @@ import { Seo } from '@/components/Seo';
+ import { availableColors, availableSizes, listPriceInfo, productCategories, sortSizes } from '@/lib/utils';
+ import { useTypography } from '@/hooks/useTypography';
+ import { useSelectFits } from '@/hooks/useSelectFits';
++import {
++  FILTER_PARAMS,
++  PRICE_MAX_PARAM,
++  PRICE_MIN_PARAM,
++  groupKey,
++  norm,
++  priceParam,
++  resolveFilterValues,
++  toggleFilterValue,
++  withoutFilters,
++} from '@/lib/listFilters';
+ 
+ /**
+  * Opciones de orden: etiqueta completa y etiqueta corta. La corta se usa SOLO
+@@ -34,20 +45,6 @@ const SORT_OPTIONS: ReadonlyArray<{ value: string; label: string; short: string
+   { value: 'az', label: 'Alfabético (A-Z)', short: 'A-Z' },
+ ];
+ 
+-/** Helper para togglear un valor dentro de un Set en el estado. */
+-const toggleInSet = (setter: React.Dispatch<React.SetStateAction<Set<string>>>) => (value: string) =>
+-  setter((prev) => {
+-    const next = new Set(prev);
+-    if (next.has(value)) next.delete(value);
+-    else next.add(value);
+-    return next;
+-  });
+-
+-/** Normaliza texto para buscar sin distinguir acentos ni mayúsculas. */
+-const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
+-
+-/** Clave para agrupar valores cargados a mano: "JORDAN", "Jordan " y "jordán" son la misma marca. */
+-const groupKey = (s: string) => norm(s).replace(/[​-‍﻿]/g, '').replace(/\s+/g, ' ').trim();
+ 
+ /**
+  * Agrupa los valores de un campo libre (marca, segmento) por groupKey y elige
+@@ -130,7 +127,6 @@ export function ProductList() {
+   // El listado aparece de una sola vez: esperamos el catálogo, los filtros
+   // (categorías) y el orden de Destacados/Nuevos, que reordena la grilla.
+   useFirstPaintGate('product-list', isLoading || categoriesLoading || home.loading);
+-  const preCat = searchParams.get('categoria');
+   // Búsqueda por texto (?q=). Filtra por nombre/marca/descripción sin acentos.
+   const query = (searchParams.get('q') ?? '').trim();
+   // Criterio de orden del listado (?orden=). Default: el de la sección cuando se
+@@ -146,14 +142,6 @@ export function ProductList() {
+     [seccion, home, products],
+   );
+ 
+-  // La categoría que viene en la URL (?categoria=) queda preseleccionada.
+-  const [selectedCats, setSelectedCats] = useState<Set<string>>(() => new Set(preCat ? [preCat] : []));
+-  const [selectedSegments, setSelectedSegments] = useState<Set<string>>(new Set());
+-  const [selectedBrands, setSelectedBrands] = useState<Set<string>>(new Set());
+-  const [selectedSizes, setSelectedSizes] = useState<Set<string>>(new Set());
+-  const [selectedColors, setSelectedColors] = useState<Set<string>>(new Set());
+-  const [priceMin, setPriceMin] = useState('');
+-  const [priceMax, setPriceMax] = useState('');
+   const [mobileOpen, setMobileOpen] = useState(false);
+ 
+   const categoryNames = useMemo(() => categories.map((c) => c.name), [categories]);
+@@ -191,6 +179,44 @@ export function ProductList() {
+     return { min: Math.floor(Math.min(...prices)), max: Math.ceil(Math.max(...prices)) };
+   }, [baseProducts]);
+ 
++  // Los filtros viven en la URL (lib/listFilters): el link que se ve en la barra
++  // abre el listado igual a como está, y se puede compartir. Lo que viene en la
++  // URL se traduce a las opciones reales del filtro sin distinguir mayúsculas,
++  // tildes ni espacios (?talle=xl marca "XL"). La categoría conserva el valor
++  // aunque no esté entre las opciones: ya se aceptaba así desde el home.
++  const selectedCats = useMemo(
++    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.cats), categoryNames, true),
++    [searchParams, categoryNames],
++  );
++  const selectedSegments = useMemo(
++    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.segments), allSegments),
++    [searchParams, allSegments],
++  );
++  const selectedBrands = useMemo(
++    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.brands), allBrands),
++    [searchParams, allBrands],
++  );
++  const selectedSizes = useMemo(
++    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.sizes), allSizes),
++    [searchParams, allSizes],
++  );
++  const selectedColors = useMemo(
++    () => resolveFilterValues(searchParams.getAll(FILTER_PARAMS.colors), allColors),
++    [searchParams, allColors],
++  );
++  const priceMin = priceParam(searchParams.get(PRICE_MIN_PARAM));
++  const priceMax = priceParam(searchParams.get(PRICE_MAX_PARAM));
++
++  const toggleFilter = (param: string, selected: Set<string>) => (value: string) =>
++    setSearchParams(toggleFilterValue(searchParams, param, selected, value), { replace: true });
++
++  const setPrice = (param: string) => (value: string) => {
++    const next = new URLSearchParams(searchParams);
++    if (priceParam(value) === '') next.delete(param);
++    else next.set(param, value.trim());
++    setSearchParams(next, { replace: true });
++  };
++
+   const min = priceMin.trim() === '' ? null : Number(priceMin);
+   const max = priceMax.trim() === '' ? null : Number(priceMax);
+ 
+@@ -289,15 +315,7 @@ export function ProductList() {
+     selectedColors.size +
+     (min != null || max != null ? 1 : 0);
+ 
+-  const clearAll = () => {
+-    setSelectedCats(new Set());
+-    setSelectedSegments(new Set());
+-    setSelectedBrands(new Set());
+-    setSelectedSizes(new Set());
+-    setSelectedColors(new Set());
+-    setPriceMin('');
+-    setPriceMax('');
+-  };
++  const clearAll = () => setSearchParams(withoutFilters(searchParams), { replace: true });
+ 
+   // Bloquear scroll del body + Escape mientras el drawer de filtros está abierto.
+   useEffect(() => {
+@@ -327,13 +345,13 @@ export function ProductList() {
+     selectedColors,
+     priceMin,
+     priceMax,
+-    onToggleCat: toggleInSet(setSelectedCats),
+-    onToggleSegment: toggleInSet(setSelectedSegments),
+-    onToggleBrand: toggleInSet(setSelectedBrands),
+-    onToggleSize: toggleInSet(setSelectedSizes),
+-    onToggleColor: toggleInSet(setSelectedColors),
+-    onPriceMin: setPriceMin,
+-    onPriceMax: setPriceMax,
++    onToggleCat: toggleFilter(FILTER_PARAMS.cats, selectedCats),
++    onToggleSegment: toggleFilter(FILTER_PARAMS.segments, selectedSegments),
++    onToggleBrand: toggleFilter(FILTER_PARAMS.brands, selectedBrands),
++    onToggleSize: toggleFilter(FILTER_PARAMS.sizes, selectedSizes),
++    onToggleColor: toggleFilter(FILTER_PARAMS.colors, selectedColors),
++    onPriceMin: setPrice(PRICE_MIN_PARAM),
++    onPriceMax: setPrice(PRICE_MAX_PARAM),
+   };
+ 
+   const countLabel = `${filtered.length} ${filtered.length === 1 ? 'producto' : 'productos'}`;

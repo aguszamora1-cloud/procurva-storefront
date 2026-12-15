@@ -75,9 +75,17 @@ test('Classic no cambia: misma configuración normalizada que 6feaeac, salvo ins
       // shippingPromiseTitleExplicit: el otro campo aprobado (shipping-promise-explicit.test.mjs).
       // mpCuentaPriceMode: lo agregó PR #28 de main después de 6feaeac (aprobado por Agus el
       // 26/11/2026). Estas configuraciones no traen mp_cuenta_price_mode: tiene que valer 'cash'.
-      const { installmentsExplicit, shippingPromiseTitleExplicit: _promesa, mpCuentaPriceMode, ...b } = NEW.normalizeStoreConfig(resolved(settingsFor(v, extra)));
+      // onlineCashPriceMode: lo agrega feat/contado-online (14/12/2026). Sin online_cash_price_mode
+      // tiene que valer 'cash' (las tiendas existentes siguen cobrando el contado con descuento).
+      // christmasSnowUntil: lo agregó PR #56 de main (nieve navideña, 11/12/2026; aprobado por Agus el
+      // 14/12/2026). Estas configuraciones no traen christmas_snow: tiene que quedar apagada (undefined).
+      const { installmentsExplicit, shippingPromiseTitleExplicit: _promesa, mpCuentaPriceMode, onlineCashPriceMode, hideTransferOnline, christmasSnowUntil, ...b } = NEW.normalizeStoreConfig(resolved(settingsFor(v, extra)));
       assert.equal(typeof installmentsExplicit, 'boolean', name);
       assert.equal(mpCuentaPriceMode, 'cash', name);
+      assert.equal(onlineCashPriceMode, 'cash', name);
+      // hideTransferOnline: lo agrega feat/ocultar-transferencia (14/12/2026); sin la clave vale false.
+      assert.equal(hideTransferOnline, false, name);
+      assert.equal(christmasSnowUntil, undefined, `${name}: sin nieve`);
       assert.deepEqual(b, sinVolantaDeFabrica(a, b), `card_installments=${name} ${JSON.stringify(extra)}`);
       for (const price of [0, 1000, 35715]) assert.equal(NEW.installmentsLabel(b, price), NEW.installmentsLabel(a, price));
     }

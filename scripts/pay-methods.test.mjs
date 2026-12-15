@@ -197,3 +197,24 @@ test('5. guardas: nadie vuelve a inventar medios ni a leer las casillas como hab
     assert.doesNotMatch(code(`src/templates/${f}`), /paymentMethods|payment_methods_icons/, f);
   }
 });
+
+test('ocultar transferencia online (hide_transfer_online, LAS POPAS 14/12/2026)', () => {
+  // Sin la clave (o con cualquier cosa que no sea true exacto): igual que siempre.
+  assert.equal(store({}).hideTransferOnline, false);
+  assert.equal(store({ hide_transfer_online: 'true' }).hideTransferOnline, false);
+  assert.equal(store({ hide_transfer_online: true }).hideTransferOnline, true);
+  // Con Mercado Pago: queda dinero en cuenta y tarjeta (y efectivo si hay WhatsApp).
+  assert.deepEqual(M.storePayMethods(cfg({ mercadopagoEnabled: true, hideTransferOnline: true })), ['mp_cuenta', 'tarjeta']);
+  assert.deepEqual(
+    M.storePayMethods(cfg({ mercadopagoEnabled: true, whatsapp: '549341', transferAccount: ACCOUNT, hideTransferOnline: true })),
+    ['efectivo', 'mp_cuenta', 'tarjeta'],
+  );
+  assert.deepEqual(M.storePayMethods(cfg({ gocuotasEnabled: true, transferAccount: ACCOUNT, hideTransferOnline: true })), ['gocuotas']);
+  // Sin Mercado Pago ni GoCuotas no se oculta: la tienda nunca queda sin medios.
+  assert.deepEqual(M.storePayMethods(cfg({ transferAccount: ACCOUNT, hideTransferOnline: true })), ['transferencia']);
+  assert.deepEqual(M.storePayMethods(cfg({ whatsapp: '549341', hideTransferOnline: true })), ['transferencia', 'efectivo']);
+  // El pie tampoco la anuncia.
+  assert.deepEqual(M.footerPayments(M.storePayMethods(cfg({ mercadopagoEnabled: true, hideTransferOnline: true })), null, []), ['Mercado Pago', 'Tarjeta']);
+  // El checkout pasa la clave a la dependencia de la lista.
+  assert.match(code('src/pages/Checkout.tsx'), /config\.hideTransferOnline\]/);
+});
