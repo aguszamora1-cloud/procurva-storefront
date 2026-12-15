@@ -533,7 +533,7 @@ const CLASSIC_APPROVED = {
   'src/pages/Checkout.tsx': 'f50545cb77dc124313eb2f1ed4b5c3add9ec210399c24b79cc91ac617de1eb6c',
   'src/lib/orders.ts': '4448e2779eb99f7457e24873d569c359634a07a22bc971a26c9dc3646fbbc313',
   // LEG en Mostrador (15/12/2026, decisión de Agus: integrar LEG en Mostrador en este PR): la única
-  // diferencia es la variante 'mostrador' en el tipo PlantillaPie. PENDIENTE de OK de Agus.
+  // diferencia es la variante 'mostrador' en el tipo PlantillaPie. APROBADA por Agus el 15/12/2026.
   'src/components/legal/PieLegal.tsx': 'fa2a59a0cfd34f1451f54dbc7815700f230f2055bf8cc57a04f367fc22b1368f',
 };
 const contentHash = (file) =>
