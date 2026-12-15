@@ -26,7 +26,9 @@ export function MostradorCard({ product, priority }: { product: Product; priorit
   const img = mainImage(product);
   const alt = secondImage(product);
   const soldOut = isSoldOut(product);
-  const { badges, showIcons } = useProductBadges(product, { includeQuantityPromo: false });
+  // Mostrador dibuja todos los estados con su etiqueta editorial (.ms-tag): usa el
+  // texto que configuró el comercio, no su color ni su ícono.
+  const { badges } = useProductBadges(product, { includeQuantityPromo: false });
   const badge = soldOut ? null : badges[0];
   const colors = colorCount(product);
   return (
@@ -34,11 +36,9 @@ export function MostradorCard({ product, priority }: { product: Product; priorit
       <Link to={cardHref(product)} className="ms-card__m" tabIndex={-1} aria-hidden="true">
         {img ? <StoreImage src={img} alt="" width={600} height={750} loading={priority ? 'eager' : 'lazy'} /> : <span className="ms-card__noimg">Sin foto</span>}
         {alt && <StoreImage src={alt} alt="" width={600} height={750} className="ms-card__alt" />}
-        {soldOut && <span className="ms-card__flag">Sin stock</span>}
-        {badge && (
-          <span className="ms-card__flag" style={{ background: badge.bg, color: badge.color }}>
-            {showIcons && badge.icon}
-            {badge.label}
+        {(soldOut || badge) && (
+          <span className="ms-card__flags">
+            <span className="ms-tag">{soldOut ? 'Sin stock' : badge!.label}</span>
           </span>
         )}
       </Link>

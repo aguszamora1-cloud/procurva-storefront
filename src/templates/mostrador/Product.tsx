@@ -371,7 +371,9 @@ function ProductView({ product }: { product: Product }) {
             </Surface>
             {config.showShippingCalculator !== false && (
               <Surface ink={ink}>
-                <ShippingCalculator productId={product.id} />
+                <div className="ms-ship">
+                  <ShippingCalculator productId={product.id} />
+                </div>
               </Surface>
             )}
           </>
@@ -441,7 +443,9 @@ function ProductView({ product }: { product: Product }) {
           {badges.length > 0 && (
             <ul className="ms-flags" aria-label="Destacados">
               {badges.map((b) => (
-                <li key={b.key}>{b.label}</li>
+                <li key={b.key} className="ms-tag">
+                  {b.label}
+                </li>
               ))}
             </ul>
           )}

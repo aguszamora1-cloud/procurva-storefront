@@ -11,6 +11,11 @@
   --ms-g: 32px;
   --ms-sec: 80px;
   --ms-hd: 68px;
+  /* Estados de producto (Últimas unidades, Sin stock, Nuevo, promos): una sola etiqueta
+     editorial, beige suave con texto oscuro, sin íconos ni el color del badge. Fijos a
+     propósito: se leen igual sobre cualquier foto y con cualquier paleta (contraste 12:1). */
+  --ms-tag-bg: #EEE8DF;
+  --ms-tag-ink: #2B2621;
   --font-heading: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-body: 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
   min-height: 100vh;
@@ -20,7 +25,11 @@
   background: var(--ms-bg);
   color: var(--ms-ink);
   font: 400 14px/1.5 'Hanken Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  font-variant-numeric: tabular-nums;
+  /* Cifras proporcionales: las tabulares abrían huecos en los precios ($80.100). Las
+     tabulares quedan sólo donde hay columnas que alinear (resumen de la bolsa). */
+  font-variant-numeric: lining-nums proportional-nums;
+  font-kerning: normal;
+  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 :where(.ms) :where(a) { color: inherit; text-decoration: none; }
@@ -185,18 +194,22 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 @media (hover: hover) { .ms-card:hover .ms-card__alt { opacity: 1; } }
 .ms-card--out .ms-card__m img { opacity: 0.45; }
 .ms-card__noimg { display: grid; place-items: center; height: 100%; color: var(--ms-muted); font-size: 13px; }
-.ms-card__flag { position: absolute; left: 8px; top: 8px; display: inline-flex; align-items: center; gap: 4px; background: var(--ms-bg); color: var(--ms-ink); font-size: 12px; padding: 3px 8px; }
-.ms-card--out .ms-card__flag { top: auto; bottom: 8px; }
-.ms-card__n { display: block; margin-top: 14px; font-size: 14px; font-weight: 500; line-height: 1.35; }
+.ms-tag { display: inline-block; background: var(--ms-tag-bg); color: var(--ms-tag-ink); font-size: 11.5px; font-weight: 500; line-height: 1; letter-spacing: 0.015em; padding: 6px 9px 5px; white-space: nowrap; }
+.ms-card__flags { position: absolute; left: 10px; top: 10px; right: 10px; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
+.ms-card__n { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 14px; font-size: 14.5px; font-weight: 400; line-height: 1.4; letter-spacing: -0.003em; }
 .ms-card__n:hover { text-decoration: underline; text-underline-offset: 3px; }
+.ms-card--out .ms-card__n, .ms-card--out .ms-price { color: var(--ms-muted); }
 .ms-card__c { margin-top: 6px; font-size: 12.5px; color: var(--ms-muted); }
-.ms-price { margin-top: 6px; }
-.ms-price__row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; font-size: 16px; line-height: 1.35; }
-.ms-price__big { font-weight: 600; }
-.ms-price__strike { order: -1; color: var(--ms-muted); font-size: 13.5px; }
-.ms-price__label, .ms-price__from, .ms-price__small, .ms-price__inst { font-size: 12.5px; color: var(--ms-muted); }
-.ms-price__off { font-size: 12.5px; color: var(--ms-accent); font-weight: 500; }
-.ms-price__small { margin-top: 3px; }
+/* Precio de la tarjeta: el número solo en su renglón; el medio de pago debajo, como
+   leyenda, y el precio con tarjeta (si lo hay) en el renglón siguiente. */
+.ms-price { margin-top: 4px; }
+.ms-price__row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 15.5px; line-height: 1.3; }
+.ms-price__big { font-weight: 500; letter-spacing: -0.01em; }
+.ms-price__strike { order: -1; color: var(--ms-muted); font-size: 13px; }
+.ms-price__off { order: 2; font-size: 12.5px; color: var(--ms-accent); font-weight: 500; }
+.ms-price__label { order: 3; flex-basis: 100%; margin-top: 2px; }
+.ms-price__label, .ms-price__from, .ms-price__small, .ms-price__inst { font-size: 12.5px; line-height: 1.35; color: var(--ms-muted); }
+.ms-price__small { margin-top: 1px; }
 .ms-price--ask { margin-top: 6px; font-size: 14px; color: var(--ms-muted); }
 
 .ms-sk__img { display: block; aspect-ratio: 4 / 5; background: var(--ms-cell); }
@@ -259,17 +272,17 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-gal--empty { aspect-ratio: 4 / 5; max-width: 640px; background: var(--ms-cell); display: grid; place-items: center; color: var(--ms-muted); }
 .ms-buy { padding-bottom: 24px; min-width: 0; }
 .ms-buy[data-sticky] { position: sticky; top: calc(var(--ms-hd) + 24px); }
-.ms-buy h1 { font-size: 26px; font-weight: 600; line-height: 1.2; letter-spacing: -0.015em; }
+.ms-buy h1 { font-size: 26px; font-weight: 500; line-height: 1.2; letter-spacing: -0.02em; }
 .ms-buy__brand { margin-top: 4px; color: var(--ms-muted); font-size: 14px; }
-.ms-flags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
-.ms-flags li { font-size: 12px; padding: 3px 8px; background: var(--ms-cell); color: var(--ms-on-cell); }
-.ms-pp { margin-top: 14px; }
-.ms-pp__row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
-.ms-pp__big { font-size: 24px; font-weight: 600; line-height: 1.2; }
-.ms-pp__strike { order: -1; font-size: 15px; color: var(--ms-muted); }
-.ms-pp__label, .ms-pp__from { font-size: 13px; color: var(--ms-muted); }
-.ms-pp__off { font-size: 13px; color: var(--ms-accent); font-weight: 600; }
-.ms-pp__small, .ms-pp__inst { font-size: 14px; color: var(--ms-muted); margin-top: 4px; }
+.ms-flags { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.ms-pp { margin-top: 16px; }
+.ms-pp__row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+.ms-pp__big { font-size: 26px; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; }
+.ms-pp__strike { order: -1; font-size: 16px; color: var(--ms-muted); }
+.ms-pp__off { order: 2; font-size: 13.5px; color: var(--ms-accent); font-weight: 500; }
+.ms-pp__label { order: 3; flex-basis: 100%; margin-top: 4px; }
+.ms-pp__label, .ms-pp__from { font-size: 14px; color: var(--ms-muted); }
+.ms-pp__small, .ms-pp__inst { font-size: 14px; color: var(--ms-muted); margin-top: 2px; }
 .ms-pp--ask { margin-top: 14px; font-size: 18px; font-weight: 600; }
 .ms-qpromo { margin-top: 14px; color: var(--ms-accent); font-size: 14px; font-weight: 500; }
 .ms-blk { margin-top: 24px; display: grid; gap: 20px; }
@@ -299,6 +312,10 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-notes { display: grid; gap: 6px; font-size: 13.5px; }
 .ms-note { color: var(--ms-accent); }
 .ms-low { color: var(--ms-muted); }
+/* Calculadora de envío (componente compartido): el título y el enlace usaban el gris tenue
+   del núcleo, que en Mostrador quedaba casi ilegible. Sólo dentro de .ms. */
+.ms-ship > div > p:first-child { font-size: 14px; font-weight: 500; color: var(--ms-ink); }
+.ms-ship .text-subtle { color: var(--ms-muted); }
 .ms-acc-g { margin-top: 28px; }
 .ms-steps h2 { font-size: 16px; font-weight: 600; margin-bottom: 12px; }
 .ms-steps ol { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; border-top: 1px solid var(--ms-ink); counter-reset: ms-paso; }
@@ -361,13 +378,13 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-line:first-child { border-top: 1px solid var(--ms-ink); }
 .ms-line__img { display: block; aspect-ratio: 4 / 5; background: var(--ms-cell); overflow: hidden; }
 .ms-line__img img { width: 100%; height: 100%; object-fit: cover; }
-.ms-line__n { font-size: 15px; font-weight: 500; }
+.ms-line__n { font-size: 15px; font-weight: 400; }
 .ms-line__n:hover { text-decoration: underline; text-underline-offset: 3px; }
 .ms-line__v { margin-top: 2px; font-size: 13px; color: var(--ms-muted); }
 .ms-line__a { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 20px; margin-top: 12px; }
 .ms-line__x { font-size: 13px; color: var(--ms-muted); font-weight: 400; }
 .ms-line__p { text-align: right; font-size: 15px; display: grid; align-content: start; gap: 2px; }
-.ms-line__p b { font-weight: 600; }
+.ms-line__p b { font-weight: 500; letter-spacing: -0.01em; }
 .ms-line__p s, .ms-line__p small { font-size: 12px; color: var(--ms-muted); }
 .ms-qty { display: inline-flex; align-items: center; box-shadow: inset 0 0 0 1px var(--ms-edge); height: 44px; }
 .ms-qty button { width: 44px; height: 44px; font-size: 16px; }
@@ -380,7 +397,7 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-cartp__clear { margin-top: 8px; color: var(--ms-muted); font-weight: 400; font-size: 13px; }
 .ms-sum { position: sticky; top: calc(var(--ms-hd) + 24px); border-top: 1px solid var(--ms-ink); padding-top: 20px; display: grid; gap: 16px; }
 .ms-sum h2 { font-size: 18px; font-weight: 600; }
-.ms-sum__dl { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; font-size: 14px; }
+.ms-sum__dl { display: grid; grid-template-columns: 1fr auto; gap: 10px 16px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .ms-sum__dl dd { text-align: right; }
 .ms-sum__dl dd b { font-size: 20px; font-weight: 600; }
 .ms-sum__dl s { color: var(--ms-muted); font-size: 13px; }
@@ -411,8 +428,11 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
   .ms-cats__t span { display: block; font-size: 12px; }
   .ms-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 8px; }
   .ms-rail { grid-auto-columns: 46%; gap: 8px; margin: 0 calc(var(--ms-g) * -1); padding: 0 var(--ms-g) 8px; scroll-padding: 0 var(--ms-g); }
-  .ms-card__n { font-size: 13px; margin-top: 10px; }
+  .ms-card__n { font-size: 13.5px; margin-top: 10px; }
   .ms-price__row { font-size: 15px; }
+  .ms-price__label, .ms-price__small { font-size: 12px; }
+  .ms-card__flags { left: 8px; top: 8px; right: 8px; }
+  .ms-tag { font-size: 11px; padding: 5px 7px 4px; }
   .ms-ft { margin-top: 72px; padding-top: 32px; }
   /* Áreas táctiles de 44 px en celular: enlaces del pie, migas y «Ver todo». */
   .ms-ft__c li a, .ms-crumbs a, .ms-sh .ms-link { min-height: 44px; }
@@ -450,7 +470,7 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
   .ms-gal__n { display: block; text-align: right; font-size: 12px; color: var(--ms-muted); padding: 8px 16px 0; }
   .ms-buy, .ms-buy[data-sticky] { position: static; padding: 12px 16px 0; }
   .ms-buy h1 { font-size: 22px; }
-  .ms-pp__big { font-size: 22px; }
+  .ms-pp__big { font-size: 24px; }
   .ms-size { height: 48px; }
   .ms-fixed { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--ms-bg); border-top: 1px solid var(--ms-line); padding: 10px 16px; gap: 16px; align-items: center; transform: translateY(100%); transition: transform 0.2s; }
   .ms-fixed[data-on] { transform: none; }
