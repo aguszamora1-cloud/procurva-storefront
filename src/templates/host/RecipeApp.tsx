@@ -14,8 +14,9 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { Analytics } from '@/components/Analytics';
 import { MetaPixelPageView } from '@/components/MetaPixelPageView';
 import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
-import { ClarityLoader } from '@/components/ClarityLoader';
-import { AvisoPrivacidad } from '@/components/AvisoPrivacidad';
+import { CapaPrivacidad } from '@/components/legal/CapaPrivacidad';
+import { PieLegalRespaldo } from '@/components/legal/PieLegal';
+import { rutasLegales } from '@/components/legal/rutasLegales';
 import { PreviewBanner } from '@/components/PreviewBanner';
 import { useStoreType } from '@/context/StoreProvider';
 import { abrirPreferenciasPrivacidad } from '@/lib/clarity/avisoPrivacidad';
@@ -35,8 +36,11 @@ import './host.css';
  * recuperación de efectivo), y agrega lo que a TemplateApp le faltaba para
  * igualar a Classic:
  *
- *  - Privacidad: <ClarityLoader /> y <AvisoPrivacidad /> juntos, los de Classic,
- *    una vez, dentro del router y del carrito. Quién carga Clarity, con qué
+ *  - Privacidad: la capa común de LEG B0 (<CapaPrivacidad />: el cargador de
+ *    Clarity y el aviso, o el gestor de consentimiento de B2 si el servidor lo
+ *    habilitó), la misma que montan Classic y TemplateApp, una vez, dentro del
+ *    router y del carrito. También las rutas legales de LEG B1 y la pieza legal
+ *    de respaldo, como en TemplateApp. Quién carga Clarity, con qué
  *    consentimiento y en qué rutas lo sigue decidiendo lib/clarity: el host no
  *    agrega ni quita condiciones. «Preferencias de privacidad» la ofrece el pie de
  *    la plantilla o, si la receta lo pide, el host. Las plantillas no leen nada de
@@ -124,6 +128,8 @@ function RecipeRoutes({ recipe }: { recipe: Recipe }) {
         <Route path="/checkout/failure" element={<ClassicSurface pay><ClassicCheckoutFailure /></ClassicSurface>} />
         <Route path="/checkout/pending" element={<ClassicSurface pay><ClassicCheckoutPending /></ClassicSurface>} />
         <Route path="/resena/:token" element={<ClassicSurface><ClassicResena /></ClassicSurface>} />
+        {/* LEG B1: las mismas páginas legales que Classic, sobre su superficie (igual que TemplateApp). */}
+        {rutasLegales((pagina) => <ClassicSurface>{pagina}</ClassicSurface>)}
         <Route
           path="*"
           element={
@@ -180,12 +186,14 @@ export function RecipeApp({ recipe, privacyAvailable, devPreview = false, devToo
                         <StorefrontAnalytics />
                       </>
                     )}
-                    <ClarityLoader />
                     <Suspense fallback={<LoadingScreen />}>
                       <RecipeRoutes recipe={recipe} />
                     </Suspense>
-                    {/* Sólo donde el servidor habilitó Clarity para este host; en el resto no renderiza nada. */}
-                    <AvisoPrivacidad />
+                    {/* LEG B0: capa de privacidad común (cargador de Clarity + aviso, o el gestor
+                        de B2), la misma de Classic y TemplateApp; fuera de los hosts habilitados
+                        no renderiza nada. Y la pieza legal del pie si la plantilla no la montó. */}
+                    <CapaPrivacidad />
+                    <PieLegalRespaldo />
                     {devTools}
                   </FirstPaintProvider>
                 </BrowserRouter>

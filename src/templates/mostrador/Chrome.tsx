@@ -28,6 +28,7 @@ import { TemplateNewsletterPopup, TemplateTopBars } from '../shared/StoreContent
 import { TemplateWhatsApp } from '../shared/ClassicExtras';
 import { useFooter, useMenu, useOutfitsJump } from '../shared/useChrome';
 import { usePrivacyPreferences } from '../shared/usePrivacy';
+import { PieLegal } from '@/components/legal/PieLegal';
 import { StoreMark, useCartView, useCloseOnRoute, useOverlay, useSearchSubmit } from '../shared/ui';
 import { useMostradorPalette } from './palette';
 import { MostradorBag } from './Cart';
@@ -417,6 +418,7 @@ function Footer({ menu, cats, footer }: { menu: MenuData; cats: NavCategory[]; f
           {payments}
         </div>
       )}
+      <PieLegal plantilla="mostrador" preferencias={!privacy} />
       <div className="ms-ft__b">
         <span>
           © {year} {footer.name}

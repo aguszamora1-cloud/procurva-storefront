@@ -9,7 +9,7 @@ import { hayPieLegal, registrarPieLegal, suscribirPieLegal } from '@/lib/legal/r
 const Contenido = lazy(() => import('./PieLegalContenido'));
 
 /** Plantillas con un pie propio. Una nueva se agrega acá y en su CSS (ver legal.css). */
-export type PlantillaPie = 'classic' | 'atelier' | 'atelier2' | 'distrito' | 'momentum' | 'respaldo';
+export type PlantillaPie = 'classic' | 'atelier' | 'atelier2' | 'distrito' | 'momentum' | 'mostrador' | 'respaldo';
 
 /**
  * Pieza legal común de todos los pies (LEG B0 + B1). Una sola lógica:

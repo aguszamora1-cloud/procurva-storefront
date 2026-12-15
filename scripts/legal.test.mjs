@@ -19,7 +19,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -436,7 +436,12 @@ function archivos(dir) {
 
 test('toda plantilla tiene un pie y todo pie monta la pieza legal común', () => {
   const base = resolve(repoRoot, 'src/templates');
-  const carpetas = readdirSync(base).filter((n) => statSync(join(base, n)).isDirectory() && n !== 'shared');
+  // Plantilla = carpeta que monta TemplateApp o que tiene receta (host de recetas, VIS-03).
+  // core, host y registry son infraestructura compartida, sin pie propio.
+  const enTemplateApp = new Set([...code('src/templates/TemplateApp.tsx').matchAll(/import\('\.\/([a-z0-9]+)\//g)].map((m) => m[1]));
+  const carpetas = readdirSync(base).filter(
+    (n) => statSync(join(base, n)).isDirectory() && n !== 'shared' && (enTemplateApp.has(n) || existsSync(join(base, n, 'recipe.ts'))),
+  );
   assert.ok(carpetas.length >= 4, carpetas.join(', '));
   for (const carpeta of carpetas) {
     const conPie = archivos(join(base, carpeta)).filter((f) => /<footer\b/.test(readFileSync(f, 'utf8')));
@@ -444,7 +449,9 @@ test('toda plantilla tiene un pie y todo pie monta la pieza legal común', () =>
     for (const f of conPie) {
       const c = readFileSync(f, 'utf8');
       const pies = c.split(/<footer\b/).slice(1).map((x) => x.split('</footer>')[0]);
-      for (const cuerpo of pies) assert.match(cuerpo, /<PieLegal plantilla="[a-z0-9]+" \/>/, `${f}: el pie no monta <PieLegal>`);
+      // `preferencias={!privacy}`: en el host de recetas el pie de la plantilla ya ofrece
+      // «Preferencias de privacidad» (usePrivacyPreferences) y la pieza legal no lo repite.
+      for (const cuerpo of pies) assert.match(cuerpo, /<PieLegal plantilla="[a-z0-9]+"(?: preferencias=\{!privacy\})? \/>/, `${f}: el pie no monta <PieLegal>`);
     }
   }
   // Toda plantilla completa registrada sale de una de esas carpetas.
@@ -467,6 +474,7 @@ test('cada plantilla viste la pieza con su variante', () => {
     classic: 'src/components/legal/legal.css', respaldo: 'src/components/legal/legal.css',
     atelier: 'src/templates/atelier/atelier.css', atelier2: 'src/templates/atelier2/atelier2.css',
     distrito: 'src/templates/distrito/distrito.css', momentum: 'src/templates/momentum/momentum.css',
+    mostrador: 'src/templates/mostrador/mostrador.css',
   };
   for (const v of variantes) {
     assert.ok(css[v], `la variante «${v}» no tiene estilos declarados en esta prueba`);
