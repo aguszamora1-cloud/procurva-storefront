@@ -158,12 +158,15 @@ export interface TemplateCatalogRef {
  * aplica a ninguna tienda: la referencia de la tienda la escribe el servidor.
  * L1 (15/12/2026): mostrador@2 = la misma receta con las insignias de confianza
  * (capacidad `trust-badges` y sección `trust_badges`). La versión 1 no cambia.
+ * L4: mostrador@2 `disponible` (la ve cualquier tienda minorista compatible; igual
+ * manda la lista blanca del servidor) y mostrador@1 `retirada` (quien la tenga la
+ * conserva; nadie nuevo la elige). El estado no entra en la huella.
  */
 export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [
   {
     id: 'mostrador',
     version: 1,
-    status: 'piloto',
+    status: 'retirada',
     stores: ['retail'],
     capabilities: ['clarity', 'filtro-marca-segmento', 'probador', 'reels'],
     sections: {
@@ -182,7 +185,7 @@ export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [
   {
     id: 'mostrador',
     version: 2,
-    status: 'piloto',
+    status: 'disponible',
     stores: ['retail'],
     capabilities: ['clarity', 'trust-badges', 'filtro-marca-segmento', 'probador', 'reels'],
     sections: {

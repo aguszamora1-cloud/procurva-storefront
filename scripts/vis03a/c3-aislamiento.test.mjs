@@ -29,7 +29,7 @@ const TPL_FILES = files('src/templates', /\.tsx?$/);
 // H9 (14/12/2026, con OK de Agus): el montaje de producción src/RecipeStoreApp.tsx
 // (junto a App.tsx, fuera de src/templates por P3.3/PV-3) llega al host y al registro;
 // App.tsx lo carga sólo en diferido y nadie más lo importa.
-test('C3.1 · Classic sólo entra a src/templates por TemplateApp (diferido), RecipeStoreApp (diferido) y storeFacts (puro)', () => {
+test('C3.1 · Classic sólo entra a src/templates por TemplateApp (diferido), RecipeStoreApp (diferido), storeFacts (puro) y el catálogo (vista previa, puro)', () => {
   const found = [];
   for (const f of files('src', /\.tsx?$/)) {
     if (f.startsWith('src/templates/')) continue;
@@ -42,6 +42,9 @@ test('C3.1 · Classic sólo entra a src/templates por TemplateApp (diferido), Re
     'src/RecipeStoreApp.tsx → @/templates/registry/recipes',
     'src/RecipeStoreApp.tsx → @/templates/shared/recipe',
     'src/components/PurchaseFlow.tsx → @/templates/shared/storeFacts',
+    // L2: la vista previa del diseñador y su guarda, sólo el catálogo (datos puros), detrás del interruptor.
+    'src/lib/templatePreview.ts → @/templates/registry/catalog',
+    'src/lib/templatePreviewGuard.ts → @/templates/registry/catalog',
   ]);
   assert.match(read('src/App.tsx'), /lazy\(\(\) => import\('@\/templates\/TemplateApp'\)/, 'TemplateApp sólo con carga diferida');
   assert.match(read('src/App.tsx'), /\? lazy\(\(\) => import\('@\/RecipeStoreApp'\)/, 'RecipeStoreApp sólo con carga diferida y detrás del interruptor');

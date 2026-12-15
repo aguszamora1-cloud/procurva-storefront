@@ -227,7 +227,8 @@ test('C16 · RG-2: el catálogo no admite campos de diseño (ninguna clave de m�
 // C15 EN-1 (igual a la base salvo los dos bloques exactos de la conexión H9).
 // L1 (15/12/2026, autorizado por Agus): mostrador@2 = la misma receta con las insignias de
 // confianza. La versión 1 no cambia (su huella sigue en el lock). Son las únicas publicadas.
-const PUBLICADAS = ['mostrador@1:piloto:retail:mostrador', 'mostrador@2:piloto:retail:mostrador'];
+// L4: la 2 disponible para todas las tiendas minoristas compatibles; la 1 retirada (quien la tiene la conserva).
+const PUBLICADAS = ['mostrador@1:retirada:retail:mostrador', 'mostrador@2:disponible:retail:mostrador'];
 test('C16 · RG-3: el catálogo, la tabla de recetas y el lock tienen sólo mostrador@1 y mostrador@2; el registro de las v1 es el de la base', () => {
   assert.deepEqual(C.TEMPLATE_CATALOG.map((e) => `${e.id}@${e.version}:${e.status}:${e.stores.join("+")}:${e.recipe}`), PUBLICADAS, 'catálogo de la tienda');
   assert.deepEqual(Object.keys(R.RECIPE_LOADERS), ['mostrador'], 'tabla de recetas');
@@ -380,7 +381,11 @@ test('C16 · RG-7: nada de la tienda importa el registro; el registro sólo lleg
   }
   // A.8: sólo la entrada de desarrollo. Ni Classic, ni App.tsx, ni el núcleo, ni los kits.
   // H9 (14/12/2026, con OK de Agus): más el montaje de producción, que App.tsx baja en diferido (C3.1).
-  assert.deepEqual(importers.sort(), [MOUNT_FILE, DEV_CATALOG_FILE, 'src/RecipeStoreApp.tsx'].sort());
+  // L2 (15/12/2026, autorizado por Agus): la vista previa del diseñador y su guarda de escrituras leen
+  // SÓLO el catálogo (datos puros, sin imports), detrás del interruptor; nunca el gate ni las recetas.
+  const PREVIEW = ['src/lib/templatePreview.ts', 'src/lib/templatePreviewGuard.ts'];
+  for (const f of PREVIEW) assert.deepEqual(importsOf(read(f)).filter(isRegistry), ['@/templates/registry/catalog'], `${f}: del registro, sólo el catálogo`);
+  assert.deepEqual(importers.sort(), [MOUNT_FILE, DEV_CATALOG_FILE, 'src/RecipeStoreApp.tsx', ...PREVIEW].sort());
   // Qué importa cada archivo del registro.
   assert.deepEqual(importsOf(read(CATALOG_FILE)), [], 'el catálogo no importa nada');
   // H9: más el import() diferido de Mostrador (el único; los estáticos se revisan abajo y en RG-13).
