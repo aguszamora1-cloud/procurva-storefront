@@ -38,6 +38,7 @@ import { VirtualTryOn, mapFashnCategory } from '@/components/VirtualTryOn';
 import { ComplementaryBlock } from '@/components/ComplementaryBlock';
 import { OutfitForProductBlock } from '@/components/OutfitForProductBlock';
 import { ShippingCalculator } from '@/components/ShippingCalculator';
+import { MostradorTrust } from './Trust';
 import { ProductReels } from '@/components/ProductReels';
 import { ProductReviews } from '@/components/ProductReviews';
 import { CustomSectionNode, ProductDetailCustomSlot } from '@/components/ProductDetailCustomSlot';
@@ -341,7 +342,7 @@ function ProductView({ product }: { product: Product }) {
         return null;
     }
   };
-  /** Bloques fijos anclados (rightPins de Classic), sin «N personas viendo» ni insignias. */
+  /** Bloques fijos anclados (rightPins de Classic), sin «N personas viendo». Insignias: debajo del envío, como Classic. */
   const pin = (anchor: RightAnchor, anchorVisible: boolean): ReactNode => {
     switch (anchor) {
       case 'quantity_promo':
@@ -376,6 +377,7 @@ function ProductView({ product }: { product: Product }) {
                 </div>
               </Surface>
             )}
+            {config.sections.trustBadges && <MostradorTrust variant="list" />}
           </>
         );
     }

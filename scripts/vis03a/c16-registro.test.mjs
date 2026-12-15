@@ -225,10 +225,13 @@ test('C16 · RG-2: el catálogo no admite campos de diseño (ninguna clave de m�
 // H9 (14/12/2026, con OK de Agus): el catálogo, la tabla y el lock tienen UNA sola
 // entrada, mostrador@1 en piloto y sólo minorista. Nada más. App.tsx lo verifica
 // C15 EN-1 (igual a la base salvo los dos bloques exactos de la conexión H9).
-test('C16 · RG-3: el catálogo, la tabla de recetas y el lock tienen sólo mostrador@1 (piloto); el registro de las v1 es el de la base', () => {
-  assert.deepEqual(C.TEMPLATE_CATALOG.map((e) => `${e.id}@${e.version}:${e.status}:${e.stores.join("+")}:${e.recipe}`), ['mostrador@1:piloto:retail:mostrador'], 'catálogo de la tienda');
+// L1 (15/12/2026, autorizado por Agus): mostrador@2 = la misma receta con las insignias de
+// confianza. La versión 1 no cambia (su huella sigue en el lock). Son las únicas publicadas.
+const PUBLICADAS = ['mostrador@1:piloto:retail:mostrador', 'mostrador@2:piloto:retail:mostrador'];
+test('C16 · RG-3: el catálogo, la tabla de recetas y el lock tienen sólo mostrador@1 y mostrador@2; el registro de las v1 es el de la base', () => {
+  assert.deepEqual(C.TEMPLATE_CATALOG.map((e) => `${e.id}@${e.version}:${e.status}:${e.stores.join("+")}:${e.recipe}`), PUBLICADAS, 'catálogo de la tienda');
   assert.deepEqual(Object.keys(R.RECIPE_LOADERS), ['mostrador'], 'tabla de recetas');
-  assert.deepEqual(Object.keys(LOCK.versions), ['mostrador@1'], 'lock del catálogo');
+  assert.deepEqual(Object.keys(LOCK.versions), PUBLICADAS.map((p) => p.split(':')[0]), 'lock del catálogo');
   assert.match(norm(read(RECIPES_FILE)), /export const RECIPE_LOADERS: RecipeLoaders = \{ mostrador: \(\) => import\('\.\.\/mostrador\/recipe'\)\.then\(\(m\) => m\.mostradorRecipe\), \};/);
   for (const f of ['src/lib/storeTemplates.ts', 'scripts/store-templates.lock.json', 'src/lib/templateApp.ts']) {
     assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE, f), `${f} cambió respecto de ${BASE}`);
@@ -556,8 +559,8 @@ test('C16 · RG-13: los borradores quedan fuera de `src/`; la entrada de prueba 
   // El catálogo de prueba vive en dev/ y sólo lo usa el montaje de desarrollo.
   // H7: Mostrador V2 se suma al catálogo de prueba (sólo desarrollo); el montaje sigue con Atelier 2 por defecto.
   assert.deepEqual(D.DEV_CATALOG.map((e) => `${e.id}@${e.version}`), ['atelier-2@1', 'mostrador@1']);
-  // H9: Mostrador está en el catálogo de la tienda sólo como mostrador@1, en piloto (RG-3).
-  assert.deepEqual(C.TEMPLATE_CATALOG.filter((e) => e.recipe === 'mostrador' || /mostrador/.test(e.id)).map((e) => `${e.id}@${e.version}:${e.status}`), ['mostrador@1:piloto']);
+  // H9/L1: Mostrador está en el catálogo de la tienda sólo con las versiones publicadas (RG-3).
+  assert.deepEqual(C.TEMPLATE_CATALOG.filter((e) => e.recipe === 'mostrador' || /mostrador/.test(e.id)).map((e) => `${e.id}@${e.version}:${e.status}`), PUBLICADAS.map((p) => p.split(':').slice(0, 2).join(':')));
   assert.deepEqual(D.DEV_RECIPE_REF, { id: 'atelier-2', version: 1 });
   const usan = [...files('src', /\.tsx?$/), ...files('dev', /\.tsx?$/)].filter((f) => f !== DEV_CATALOG_FILE && /devCatalog/.test(stripComments(read(f))));
   assert.deepEqual(usan, [MOUNT_FILE]);
