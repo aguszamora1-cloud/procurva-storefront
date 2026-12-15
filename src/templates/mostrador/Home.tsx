@@ -27,11 +27,12 @@ import { StoreImage } from '@/components/StoreImage';
 import { Seo } from '@/components/Seo';
 import { PreviewSection } from '@/components/PreviewSection';
 import { ChristmasSnow } from '@/components/home/ChristmasSnow';
-import type { FixedHomeKey } from '@/lib/homeOrder';
+import { orderHomeKeys, type FixedHomeKey } from '@/lib/homeOrder';
 import type { Product } from '@/lib/types';
 import { homeDisplay, homeHeading, homeNativeOrder, homeSectionCards, homeSectionLink, type HomeHeading } from '../core/home/plan';
 import { categoryHref, categoryImage } from '../shared/commerce';
 import { useStoreHomeExtras, type TemplateNatives } from '../shared/StoreContent';
+import { MostradorTrust } from './Trust';
 import { useHeroSlides } from '../shared/useHeroSlides';
 import { MostradorCard, MostradorCardSkeleton } from './Card';
 import { useMostradorPalette } from './palette';
@@ -190,6 +191,19 @@ function Rail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
+/**
+ * Bloques propios de Mostrador en el orden del comercio: los del núcleo más la franja de
+ * insignias (L1, Trust.tsx). Al ser propia, placeAroundNatives no ubica la barra de Classic.
+ * Se pinta sólo si el comercio la tiene prendida (store.on, la regla de Classic). mostrador@1
+ * no declara la capacidad: el registro deja en Classic a las tiendas que la usan.
+ */
+function mostradorNatives(order: readonly string[]): TemplateNatives {
+  const own = new Set<string>(homeNativeOrder(order));
+  return orderHomeKeys(order, [])
+    .filter((k): k is FixedHomeKey => own.has(k) || k === 'trust_badges')
+    .map((k) => [k]);
+}
+
 export function MostradorHome() {
   const config = useStore();
   const { ink } = useMostradorPalette();
@@ -200,10 +214,7 @@ export function MostradorHome() {
 
   const orderKey = config.sectionsOrder.join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const natives: TemplateNatives = useMemo(() => homeNativeOrder(config.sectionsOrder).map((k) => [k]), [orderKey]);
-  // Insignias: Mostrador no declara la capacidad, así que una tienda con insignias prendidas
-  // sigue en Classic (registry/gate). No se ocultan acá: sólo Atelier 2 las oculta
-  // (shipping-promise-explicit «insignias»).
+  const natives: TemplateNatives = useMemo(() => mostradorNatives(config.sectionsOrder), [orderKey]);
   const store = useStoreHomeExtras(natives, ink, { testimonials: 'template' });
 
   const heads = {
@@ -235,6 +246,8 @@ export function MostradorHome() {
     switch (key) {
       case 'hero':
         return <Hero />;
+      case 'trust_badges':
+        return <MostradorTrust variant="band" />;
       case 'categories':
         // Franjas / Editorial (Diseño › Categorías) reemplazan la grilla propia.
         return store.categoriesFeature(categories, products) ?? (categories.length > 1 ? <Categories categories={categories} products={products} /> : null);

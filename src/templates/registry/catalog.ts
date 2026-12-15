@@ -36,6 +36,7 @@
  *     paridad (scripts/vis03a/paridad.json, categoría C) con su evidencia.
  *
  * A.8 (11/12/2026): el catálogo nace VACÍO. H9: primera publicada, mostrador@1 (piloto).
+ * L1: mostrador@2 (insignias de confianza).
  */
 
 /** Versión del formato de este archivo (no de una plantilla). */
@@ -155,18 +156,42 @@ export interface TemplateCatalogRef {
  *
  * H9 (piloto): Mostrador V2, versión 1, en estado `piloto`. Estar acá no la
  * aplica a ninguna tienda: la referencia de la tienda la escribe el servidor.
+ * L1 (15/12/2026): mostrador@2 = la misma receta con las insignias de confianza
+ * (capacidad `trust-badges` y sección `trust_badges`). La versión 1 no cambia.
+ * L4: mostrador@2 `disponible` (la ve cualquier tienda minorista compatible; igual
+ * manda la lista blanca del servidor) y mostrador@1 `retirada` (quien la tenga la
+ * conserva; nadie nuevo la elige). El estado no entra en la huella.
  */
 export const TEMPLATE_CATALOG: readonly TemplateCatalogEntry[] = [
   {
     id: 'mostrador',
     version: 1,
-    status: 'piloto',
+    status: 'retirada',
     stores: ['retail'],
     capabilities: ['clarity', 'filtro-marca-segmento', 'probador', 'reels'],
     sections: {
       exclusive: [],
       optional: [],
       shared: ['hero', 'categories', 'featured', 'new_arrivals', 'offers', 'reels', 'stories', 'social_proof', 'newsletter', 'custom'],
+    },
+    identity: {
+      name: 'Mostrador',
+      description: 'Comercial y directa. Fotos sobre celda neutra, precio en efectivo primero y filtros a la vista.',
+      family: 'Comercial',
+      thumb: { paper: '#ffffff', ink: '#141414', accent: '#d10000', line: '#e3e3df', face: 'sans', dark: false },
+    },
+    recipe: 'mostrador',
+  },
+  {
+    id: 'mostrador',
+    version: 2,
+    status: 'disponible',
+    stores: ['retail'],
+    capabilities: ['clarity', 'trust-badges', 'filtro-marca-segmento', 'probador', 'reels'],
+    sections: {
+      exclusive: [],
+      optional: [],
+      shared: ['hero', 'trust_badges', 'categories', 'featured', 'new_arrivals', 'offers', 'reels', 'stories', 'social_proof', 'newsletter', 'custom'],
     },
     identity: {
       name: 'Mostrador',

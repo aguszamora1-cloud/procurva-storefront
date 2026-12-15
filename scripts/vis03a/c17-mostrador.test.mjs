@@ -291,3 +291,31 @@ test('C17 · preparación piloto · preguntas frecuentes en dos columnas y pie m
   assert.match(mobile, /\.ms-ft__g \{ grid-auto-flow: row dense; \}/, 'pie: sin huecos');
   assert.doesNotMatch(desk, /\.ms-ft__c\[data-long\]/, 'pie: el escritorio no cambia');
 });
+
+test('C17 · L1 · insignias de confianza: datos y reglas de Classic, franja propia, sólo en mostrador@2', { skip: kitFiles.length === 0 && 'todavía sin plantilla' }, async () => {
+  const trust = stripComments(kitSrc('Trust.tsx'));
+  // Los textos del comercio, filtrados con la misma regla de respaldo que la barra de Classic.
+  assert.match(trust, /config\.trustBadgeLabels/);
+  assert.match(trust, /trustBadgeBacked\(labels\[i\], facts\)/);
+  assert.match(trust, /useStorePayFacts\(\)/);
+  assert.match(trust, /useFirstPaintGate\(/, 'espera las entregas antes del primer pintado');
+  // Sus colores (fondo y texto), llevados a contraste legible.
+  assert.match(trust, /config\.trustBadgesBgColor/);
+  assert.match(trust, /config\.trustBadgesTextColorCustom/);
+  assert.match(trust, /readableOn\(/);
+  // Ningún texto propio: sólo lo que guardó el comercio.
+  assert.doesNotMatch(trust, />\s*[A-ZÁÉÍÓÚ][a-záéíóúñ]+[^<{]*</, 'sin textos fijos');
+  assert.doesNotMatch(trust, /from '@\/components\/TrustBadges'/, 'franja propia, no la barra de Classic');
+  // Portada: bloque propio en el orden del comercio y con su interruptor (store.on); ficha: debajo del envío.
+  const home = stripComments(kitSrc('Home.tsx'));
+  assert.match(home, /k === 'trust_badges'/);
+  assert.match(home, /case 'trust_badges':\s*return <MostradorTrust variant="band" \/>;/);
+  assert.match(home, /if \(!store\.on\(key\)\) return null;/);
+  const product = stripComments(kitSrc('Product.tsx'));
+  assert.match(product, /<ShippingCalculator productId=\{product\.id\} \/>[\s\S]{0,200}\{config\.sections\.trustBadges && <MostradorTrust variant="list" \/>\}/);
+  // Registro: sólo la versión 2 declara la capacidad y pinta la sección; la 1 queda como se publicó.
+  const C = await bundle('catalogo-l1', `export * from '@/templates/registry/catalog';`);
+  const v = (n) => C.TEMPLATE_CATALOG.find((e) => e.id === 'mostrador' && e.version === n);
+  assert.ok(!v(1).capabilities.includes('trust-badges') && !v(1).sections.shared.includes('trust_badges'), 'mostrador@1 sin insignias');
+  assert.ok(v(2).capabilities.includes('trust-badges') && v(2).sections.shared.includes('trust_badges'), 'mostrador@2 con insignias');
+});
