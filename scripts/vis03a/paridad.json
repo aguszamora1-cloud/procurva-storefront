@@ -123,14 +123,14 @@
       "cat": "O",
       "classic": {
         "archivo": "src/App.tsx",
-        "patron": "<AvisoPrivacidad"
+        "patron": "<CapaPrivacidad"
       },
       "atelier2": {
         "estado": "cumple",
-        "nota": "A.7b: por el host de recetas van juntos Clarity, el aviso de Classic y «Preferencias de privacidad» en el pie de Atelier 2. Por TemplateApp Clarity sigue apagado de forma coherente (privacidad.test.mjs)",
+        "nota": "A.7b: por el host de recetas van juntos Clarity, el aviso de Classic y «Preferencias de privacidad» en el pie de Atelier 2. Por TemplateApp Clarity sigue apagado de forma coherente (privacidad.test.mjs). LEG B0 (15/12/2026): Classic, TemplateApp y el host montan las dos piezas por la capa común <CapaPrivacidad />",
         "deteccion": {
           "ambito": "recipe-host",
-          "patron": "<AvisoPrivacidad />",
+          "patron": "<CapaPrivacidad />",
           "espera": true
         }
       }
@@ -161,14 +161,14 @@
       "cat": "C",
       "classic": {
         "archivo": "src/App.tsx",
-        "patron": "<ClarityLoader"
+        "patron": "<CapaPrivacidad"
       },
       "atelier2": {
         "estado": "cumple",
-        "nota": "A.7b: el host de recetas monta ClarityLoader; quién carga lo decide lib/clarity, igual que en Classic. El host de recetas es sólo de desarrollo y Clarity sigue apagado en producción",
+        "nota": "A.7b: el host de recetas monta ClarityLoader; quién carga lo decide lib/clarity, igual que en Classic. El host de recetas es sólo de desarrollo y Clarity sigue apagado en producción. LEG B0 (15/12/2026): por la capa común <CapaPrivacidad />, la misma de Classic",
         "deteccion": {
           "ambito": "recipe-host",
-          "patron": "<ClarityLoader />",
+          "patron": "<CapaPrivacidad />",
           "espera": true
         }
       }

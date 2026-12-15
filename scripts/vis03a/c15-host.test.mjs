@@ -45,7 +45,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, exists, files, gitShow, importsOf, read, report, stripComments, table } from './lib.mjs';
+import { BASE, BASE_LEG, exists, files, gitShow, importsOf, read, report, stripComments, table } from './lib.mjs';
 
 const norm = (s) => stripComments(s).replace(/\s+/g, ' ');
 const HOST_FILE = 'src/templates/host/RecipeApp.tsx';
@@ -93,10 +93,18 @@ test('C15 · HO-2: mismas rutas y mismas páginas que TemplateApp', () => {
   assert.match(HOST, /const isWholesale = useStoreType\(\) === 'wholesale';/, 'mayorista: la ficha de Classic');
 });
 
-test('C15 · CL-1: ClarityLoader y AvisoPrivacidad de Classic, una vez, dentro del router y del carrito, sin condiciones', () => {
-  assert.match(HOST, /import \{ ClarityLoader \} from '@\/components\/ClarityLoader';/);
-  assert.match(HOST, /import \{ AvisoPrivacidad \} from '@\/components\/AvisoPrivacidad';/);
-  for (const tag of ['<ClarityLoader />', '<AvisoPrivacidad />']) {
+// LEG B0 (15/12/2026): ClarityLoader y AvisoPrivacidad llegan juntos por la capa común de LEG
+// (CapaPrivacidad), la misma de Classic y TemplateApp; con el gestor de B2 habilitado, el aviso
+// es una categoría del gestor. El host la monta una vez, sin condiciones.
+test('C15 · CL-1: la capa de privacidad de Classic (ClarityLoader + aviso), una vez, dentro del router y del carrito, sin condiciones', () => {
+  assert.match(HOST, /import \{ CapaPrivacidad \} from '@\/components\/legal\/CapaPrivacidad';/);
+  assert.doesNotMatch(HOST, /<ClarityLoader\b|<AvisoPrivacidad\b/, 'sin piezas sueltas: van por la capa');
+  const capa = norm(read('src/components/legal/CapaPrivacidad.tsx'));
+  assert.match(capa, /import \{ ClarityLoader \} from '@\/components\/ClarityLoader';/);
+  assert.match(capa, /import \{ AvisoPrivacidad \} from '@\/components\/AvisoPrivacidad';/);
+  assert.match(capa, /<ClarityLoader \/>/, 'la capa siempre monta el cargador');
+  assert.match(norm(read('src/App.tsx')), /<CapaPrivacidad \/>/, 'Classic monta la misma capa');
+  for (const tag of ['<CapaPrivacidad />']) {
     assert.equal(count(HOST, tag), 1, `${tag} una sola vez`);
     const at = HOST.indexOf(tag);
     assert.ok(at > HOST.indexOf('<BrowserRouter>') && at < HOST.indexOf('</BrowserRouter>'), `${tag} dentro del router`);
@@ -106,7 +114,7 @@ test('C15 · CL-1: ClarityLoader y AvisoPrivacidad de Classic, una vez, dentro d
   }
   // Fuera de la analítica condicionada a la vista previa de desarrollo.
   const analytics = HOST.match(/\{!devPreview && \(.*?\)\}/)[0];
-  assert.doesNotMatch(analytics, /ClarityLoader|AvisoPrivacidad/);
+  assert.doesNotMatch(analytics, /ClarityLoader|AvisoPrivacidad|CapaPrivacidad/);
 });
 
 test('C15 · CL-2 y PV-2: el host no decide nada de Clarity ni trae su propio aviso', () => {
@@ -132,7 +140,8 @@ test('C15 · PV-3: cada montaje entrega la disponibilidad del aviso con la condi
   assert.match(HOST, /privacyAvailable: boolean;/, 'obligatoria: no tiene valor por defecto');
   assert.doesNotMatch(HOST, /privacyAvailable\?:|privacyAvailable = /);
   assert.match(HOST, /<PrivacyAvailableContext\.Provider value=\{privacyAvailable\}>/);
-  assert.match(read('src/components/Footer.tsx'), /const preferencias = useClarityDisponible\(\);/, 'Classic');
+  // LEG B2 (15/12/2026): con el gestor de consentimiento habilitado, el pie de Classic también ofrece preferencias.
+  assert.match(read('src/components/Footer.tsx'), /const preferencias = useClarityDisponible\(\)(?: \|\| gestorConsentimiento)?;/, 'Classic');
   const list = mounts();
   // H9 (14/12/2026, con OK de Agus): suma el montaje de producción, fuera de src/templates.
   assert.deepEqual(list, [PROD_MOUNT_FILE, MOUNT_FILE], 'los montajes son el de producción (H9) y el de la entrada de desarrollo');
@@ -241,15 +250,19 @@ const APP_H9 = [
 const PROD_MOUNT_FILE = 'src/RecipeStoreApp.tsx';
 
 test('C15 · EN-1: entrada sólo de desarrollo; App (salvo la conexión H9), main, index.html y el build no cambian', () => {
+  // LEG (15/12/2026): main.tsx (consentimiento), TemplateApp y App (capa de privacidad y rutas
+  // legales) se congelan con LEG (BASE_LEG, lib.mjs); index.html y vite.config.ts LEG no los toca.
   for (const f of ['src/main.tsx', 'index.html', 'vite.config.ts', 'src/templates/TemplateApp.tsx']) {
-    assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE, f), `${f} cambió respecto de ${BASE}`);
+    assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE_LEG, f), `${f} cambió respecto de ${BASE_LEG}`);
   }
   let app = read('src/App.tsx').replace(/\r\n/g, '\n');
   for (const block of APP_H9) {
     assert.equal(app.split(block).length, 2, 'App.tsx: cada bloque de la conexión H9, exactamente una vez');
     app = app.replace(block, '');
   }
-  assert.equal(app, gitShow(BASE, 'src/App.tsx'), `src/App.tsx cambió respecto de ${BASE} fuera de la conexión H9`);
+  let appLeg = gitShow(BASE_LEG, 'src/App.tsx');
+  for (const block of APP_H9) appLeg = appLeg.replace(block, '');
+  assert.equal(app, appLeg, `src/App.tsx cambió respecto de ${BASE_LEG} fuera de la conexión H9`);
   // Nada de la tienda importa la entrada; al host sólo llega el montaje de producción.
   const bad = [];
   for (const f of files('src', /\.tsx?$/)) {
@@ -285,7 +298,8 @@ test('C15 · EN-2: la entrada instala la guarda de escrituras primero y siempre;
   assert.ok(first);
   assert.match(GUARD, /import \{ installWriteGuard \} from '@\/lib\/writeGuard';/, 'la misma guarda de las vistas previas');
   assert.match(GUARD, /if \(typeof window !== 'undefined' && !devTemplate\) \{ const direct = window\.fetch\.bind\(window\); installWriteGuard\(recipeBlockedRequests, '\[recetas\]'\);/, 'siempre, salvo que ya la haya instalado la vista previa de desarrollo');
-  assert.equal(read('src/lib/writeGuard.ts').replace(/\r\n/g, '\n'), gitShow(BASE, 'src/lib/writeGuard.ts'), 'la guarda compartida no se toca');
+  // LEG (15/12/2026): la guarda deja LEER las RPC legales en la vista previa; se congela con LEG (BASE_LEG).
+  assert.equal(read('src/lib/writeGuard.ts').replace(/\r\n/g, '\n'), gitShow(BASE_LEG, 'src/lib/writeGuard.ts'), 'la guarda compartida no se toca');
   // Única salvedad: la consulta de Clarity (lectura) llega a la red sólo si lo pide el arnés, con una marca previa a la página.
   assert.match(GUARD, /const CLARITY_CONFIG = \/\\\/rest\\\/v1\\\/rpc\\\/clarity_config_tienda\(\\\?\|\$\)\/;/, 'sólo esa RPC, con el nombre completo');
   assert.match(GUARD, /__pcRecipeArnes\?\.clarity === true/);

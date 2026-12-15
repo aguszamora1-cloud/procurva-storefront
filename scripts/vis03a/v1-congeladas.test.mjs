@@ -14,7 +14,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, V1_KITS, files, git, gitShow, hasGit, read } from './lib.mjs';
+import { BASE, BASE_LEG, V1_KITS, files, git, gitShow, hasGit, read } from './lib.mjs';
 
 const FROZEN_FILES = ['src/templates/TemplateApp.tsx'];
 
@@ -24,18 +24,20 @@ test('C9 · hay git y el commit base existe', () => {
 });
 
 for (const kit of V1_KITS) {
-  test(`C9 · ${kit} v1 idéntica a ${BASE}`, () => {
-    const before = git(['ls-tree', '-r', '--name-only', BASE, `src/templates/${kit}/`]).split('\n').filter(Boolean).sort();
+  // LEG (15/12/2026): el pie de cada v1 monta la pieza legal; se congela la v1 con LEG (BASE_LEG, lib.mjs).
+  test(`C9 · ${kit} v1 idéntica a ${BASE_LEG}`, () => {
+    const before = git(['ls-tree', '-r', '--name-only', BASE_LEG, `src/templates/${kit}/`]).split('\n').filter(Boolean).sort();
     const now = files(`src/templates/${kit}`, /./);
     assert.deepEqual(now, before, `${kit}: cambió la lista de archivos`);
     for (const f of before) {
-      assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE, f), `${f} cambió`);
+      assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE_LEG, f), `${f} cambió`);
     }
   });
 }
 
-test(`C9 · el montaje actual (TemplateApp) idéntico a ${BASE}`, () => {
-  for (const f of FROZEN_FILES) assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE, f), `${f} cambió`);
+// LEG (15/12/2026): TemplateApp monta la capa de privacidad y las rutas legales (BASE_LEG).
+test(`C9 · el montaje actual (TemplateApp) idéntico a ${BASE_LEG}`, () => {
+  for (const f of FROZEN_FILES) assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE_LEG, f), `${f} cambió`);
 });
 
 test(`C9 · lock: las versiones v1 publicadas no cambian`, () => {

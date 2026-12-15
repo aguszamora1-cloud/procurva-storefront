@@ -46,7 +46,7 @@ import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
-import { BASE, exists, files, gitShow, importsOf, read, repoRoot, report, stripComments, table } from './lib.mjs';
+import { BASE, BASE_LEG, exists, files, gitShow, importsOf, read, repoRoot, report, stripComments, table } from './lib.mjs';
 
 const CACHE_DIR = resolve(repoRoot, 'node_modules/.cache/vis03a-c16');
 async function load(name, contents) {
@@ -230,9 +230,11 @@ test('C16 · RG-3: el catálogo, la tabla de recetas y el lock tienen sólo most
   assert.deepEqual(Object.keys(R.RECIPE_LOADERS), ['mostrador'], 'tabla de recetas');
   assert.deepEqual(Object.keys(LOCK.versions), ['mostrador@1'], 'lock del catálogo');
   assert.match(norm(read(RECIPES_FILE)), /export const RECIPE_LOADERS: RecipeLoaders = \{ mostrador: \(\) => import\('\.\.\/mostrador\/recipe'\)\.then\(\(m\) => m\.mostradorRecipe\), \};/);
-  for (const f of ['src/lib/storeTemplates.ts', 'scripts/store-templates.lock.json', 'src/lib/templateApp.ts', 'src/templates/TemplateApp.tsx']) {
+  for (const f of ['src/lib/storeTemplates.ts', 'scripts/store-templates.lock.json', 'src/lib/templateApp.ts']) {
     assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE, f), `${f} cambió respecto de ${BASE}`);
   }
+  // LEG (15/12/2026): TemplateApp monta la capa de privacidad y las rutas legales (BASE_LEG, lib.mjs).
+  assert.equal(read('src/templates/TemplateApp.tsx').replace(/\r\n/g, '\n'), gitShow(BASE_LEG, 'src/templates/TemplateApp.tsx'), `TemplateApp cambió respecto de ${BASE_LEG}`);
   // El host de recetas (A.7b) tampoco cambia: A.8 no lo conecta al registro. Única
   // diferencia admitida: las 5 líneas de combos de main #62 (CombosProvider y la ruta
   // /combo/:slug, las mismas que TemplateApp; C15 HO-1 y HO-2 las verifican).
@@ -248,7 +250,12 @@ test('C16 · RG-3: el catálogo, la tabla de recetas y el lock tienen sólo most
     assert.equal(host.split(line).length, 2, `RecipeApp: la línea de combos, una vez: ${line.trim()}`);
     host = host.replace(line, '');
   }
-  assert.equal(host, gitShow(A7B, 'src/templates/host/RecipeApp.tsx'), `RecipeApp cambió respecto de A.7b (${A7B}), además de las líneas de combos`);
+  // LEG B0 + B1 (15/12/2026): el host monta la capa de privacidad de LEG, sus rutas legales y la
+  // pieza de respaldo. Antes se comparaba con A.7b (A7B) más las líneas de combos; desde LEG, con
+  // el host de BASE_LEG (lib.mjs), que ya trae las dos cosas. Las líneas de combos siguen exigidas arriba.
+  let hostLeg = gitShow(BASE_LEG, 'src/templates/host/RecipeApp.tsx');
+  for (const line of COMBOS_HOST) hostLeg = hostLeg.replace(line, '');
+  assert.equal(host, hostLeg, `RecipeApp cambió respecto de ${BASE_LEG}, además de las líneas de combos`);
   assert.doesNotMatch(read('src/lib/storeTemplates.ts'), /components\.recipe|registry\/catalog|TEMPLATE_CATALOG|atelier2|atelier-2/, 'storeTemplates.ts no nombra el catálogo nuevo');
 });
 

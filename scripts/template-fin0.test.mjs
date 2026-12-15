@@ -522,6 +522,19 @@ const CLASSIC_APPROVED = {
   // VIS-03 · H9 (aprobado por Agus 14/12, parche 08): las huellas de App.tsx, StoreProvider.tsx,
   // storeConfig.ts y types.ts (arriba, nota «H9») incluyen la conexión de Mostrador detrás de
   // VITE_TEMPLATE_APPS. Con el interruptor apagado el build no la contiene.
+  // LEG + main ef9c901 (#66 contado online, #67 ocultar transferencia, #68 Mostrador), integrado el
+  // 15/12/2026 en integ/leg-tienda (0f10050). Va al final: estas claves pisan las de arriba.
+  // Revisado: el diff main → integrada de los tres archivos es sólo LEG (ya aprobado).
+  //  · App.tsx: B0 + B1 (CapaPrivacidad en lugar de ClarityLoader + AvisoPrivacidad, rutasLegales())
+  //    sobre el App de main con la conexión H9. APROBADA por Agus el 15/12/2026.
+  //  · Checkout.tsx: A1 + B1 + LEG-6 sobre el Checkout de main con #66 y #67. APROBADA por Agus el 15/12/2026.
+  //  · orders.ts: la misma huella que Agus aprobó el 14/12 (b189602); main no lo cambió después.
+  'src/App.tsx': 'b1d3869844fa40ea8f46c94ba29848c1e1aa521c0f92a506ad3a86f5e64d2f7d',
+  'src/pages/Checkout.tsx': 'f50545cb77dc124313eb2f1ed4b5c3add9ec210399c24b79cc91ac617de1eb6c',
+  'src/lib/orders.ts': '4448e2779eb99f7457e24873d569c359634a07a22bc971a26c9dc3646fbbc313',
+  // LEG en Mostrador (15/12/2026, decisión de Agus: integrar LEG en Mostrador en este PR): la única
+  // diferencia es la variante 'mostrador' en el tipo PlantillaPie. PENDIENTE de OK de Agus.
+  'src/components/legal/PieLegal.tsx': 'fa2a59a0cfd34f1451f54dbc7815700f230f2055bf8cc57a04f367fc22b1368f',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

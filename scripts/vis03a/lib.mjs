@@ -21,6 +21,17 @@ export const TEMPLATES = resolve(SRC, 'templates');
  */
 export const BASE = process.env.VIS03A_BASE || 'da8cbb4';
 
+/**
+ * LEG (privacidad y cumplimiento), integrado con aprobación de Agus el 15/12/2026:
+ * main ef9c901 (Mostrador) + LEG + LEG en Mostrador (integ/leg-tienda 20b7b4c).
+ * LEG cambia archivos que esta suite congela: el pie de las v1 (pieza legal), TemplateApp
+ * y App (capa de privacidad y rutas legales), main.tsx (consentimiento), writeGuard,
+ * Checkout y el host de recetas. Los controles de CONGELAMIENTO comparan contra esta base;
+ * los de EXTRACCIÓN (lo que hacía el código antes de VIS-03) siguen contra BASE.
+ * Se puede pisar con VIS03A_BASE_LEG.
+ */
+export const BASE_LEG = process.env.VIS03A_BASE_LEG || '20b7b4c';
+
 /** Kits de la v1 (congelados) y kit de referencia. */
 export const V1_KITS = ['atelier', 'distrito', 'momentum'];
 export const REFERENCE_KIT = 'atelier2';

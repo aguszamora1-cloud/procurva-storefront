@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
-import { BASE, git, gitShow, hasGit, repoRoot } from './lib.mjs';
+import { BASE, BASE_LEG, git, gitShow, hasGit, repoRoot } from './lib.mjs';
 
 const WORK = mkdtempSync(resolve(tmpdir(), 'vis03a-c11-'));
 process.on('exit', () => rmSync(WORK, { recursive: true, force: true }));
@@ -386,7 +386,8 @@ test('C11 · A.4 · Atelier 2 compra con useBuy (raíz en .a2-pdp); las v1 y lo 
   assert.match(read('src/templates/shared/useBuy.ts'), /from '\.\.\/core\/pdp\/buy'/, 'la decisión es la del núcleo');
   // buyAction / tierBuyAction de las v1, el plan de la ficha y la capa comercial: idénticos a la base.
   const SAME = ['src/templates/shared/commerce.ts', 'src/templates/shared/TierPicker.tsx', 'src/lib/productLayoutPlan.ts', 'src/lib/productLayout.ts', 'src/pages/ProductDetail.tsx', 'src/pages/Checkout.tsx', 'src/hooks/useTierPurchase.ts', 'src/lib/tierPurchase.ts', 'src/context/CartContext.tsx'];
-  assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
+  // LEG (15/12/2026): Checkout trae LEG (A1, B1, LEG-6); lo comercial se congela con LEG (BASE_LEG, lib.mjs).
+  assert.equal(git(['diff', '--name-only', BASE_LEG, '--', ...SAME]).trim(), '');
 });
 
 // ── A.5a · Catálogo (core/catalog/view.ts + shared/useCatalogView.ts, core/catalog/paged.ts) ─
@@ -601,7 +602,8 @@ test('C11 · A.5a · Atelier 2 usa el núcleo del catálogo; las v1, el precio y
   // El precio para ordenar es el principal de la lista (el mismo de useCatalog).
   assert.match(read('src/templates/shared/Price.tsx'), /export function catalogSortPrice\(p: Product\): number \{\r?\n\s*return listPriceInfo\(p\)\.mainPrice;\r?\n\}/);
   const SAME = ['src/templates/shared/commerce.ts', 'src/hooks/useProducts.ts', 'src/hooks/useCategories.ts', 'src/lib/utils.ts', 'src/pages/ProductList.tsx', 'src/pages/Category.tsx', 'src/pages/Checkout.tsx', 'src/context/CartContext.tsx'];
-  assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
+  // LEG (15/12/2026): Checkout trae LEG; se congela con LEG (BASE_LEG, lib.mjs).
+  assert.equal(git(['diff', '--name-only', BASE_LEG, '--', ...SAME]).trim(), '');
 });
 
 // ── A.6a · Portada (core/home/plan.ts) ────────────────────────────────────────
