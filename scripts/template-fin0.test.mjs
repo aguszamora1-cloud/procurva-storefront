@@ -538,7 +538,8 @@ const CLASSIC_APPROVED = {
   // VIS-03 · L2 (15/12/2026, rama feat/mostrador-v2-lanzamiento): la vista previa del diseñador
   // reconoce las plantillas del catálogo nuevo y la guarda de escrituras las cubre. Todo detrás de
   // VITE_TEMPLATE_APPS: el build apagado es idéntico al de main (C8 en main y en la rama).
-  // Pruebas: test:templates (L2), C16 RG-7, C3.1. PENDIENTE de OK de Agus.
+  // Pruebas: test:templates (L2), C16 RG-7, C3.1. APROBADOS por Agus el 15/12/2026, con la condición
+  // verificada de que no cambian el comportamiento habitual de Classic.
   'src/lib/templatePreview.ts': '340093ca32c2ea66f3e7c466dc0544693d3fbe924b28f6f94a619360c8f19910',
   'src/lib/templatePreviewGuard.ts': 'ba591a3c14941947daf9b2ecd35d5dbf9494fa4294165233e2ed04ec2d1aad60',
 };
