@@ -38,6 +38,8 @@
   font: 500 12px/1.3 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: #111;
 }
+/* Herramienta de desarrollo: si el aviso de privacidad ocupa esa esquina, sube para no quedar encima. */
+@media (min-width: 768px) { body:has(section[data-pc-aviso-privacidad]) .tpl-switcher { bottom: auto; top: 12px; } }
 .tpl-switcher__toggle {
   background: #fff;
   border: 1px solid #c9c9c9;

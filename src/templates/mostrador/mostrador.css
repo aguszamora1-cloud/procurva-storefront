@@ -476,3 +476,19 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .ms *, .ms *::before, .ms *::after { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
 }
+
+/* LEG B0 + B1 · Pieza legal común (components/legal/PieLegal): acá sólo se viste.
+   Va arriba de la barra final del pie, con el mismo filete que separa sus bloques. */
+.ms-ft .pc-legal--mostrador {
+  --pcl-tinta: var(--ms-ink);
+  --pcl-suave: var(--ms-muted);
+  --pcl-linea-boton: var(--ms-line);
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ms-line);
+  font-size: 13px;
+}
+.ms-ft .pc-legal--mostrador ul { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.ms-ft .pc-legal--mostrador ul a,
+.ms-ft .pc-legal--mostrador ul button { min-height: 44px; display: inline-flex; align-items: center; }
+.ms-ft .pc-legal--mostrador .pc-legal__boton { min-height: 44px; }

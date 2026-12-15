@@ -7,7 +7,9 @@
 // Si el navegador no deja guardar (Safari privado, almacenamiento bloqueado), la
 // elección vale sólo para este documento.
 
-export type Categoria = 'comportamiento';
+// LEG B2: el gestor universal suma categorías al MISMO almacén (`pc_consent`).
+// Clarity sigue leyendo y escribiendo sólo 'comportamiento'.
+export type Categoria = 'comportamiento' | 'analitica' | 'publicidad' | 'almacenamiento_opcional';
 export type EstadoConsentimiento = 'granted' | 'denied' | null;
 
 export const CLAVE_CONSENTIMIENTO = 'pc_consent';
@@ -16,8 +18,19 @@ export const VERSION_CONSENTIMIENTO = 1;
 /** 6 meses (Clarity admite hasta 9). */
 export const VIGENCIA_MS = 182 * 24 * 60 * 60 * 1000;
 
-interface Guardado {
+/**
+ * LEG B2: formato 2 del mismo objeto (contrato LEG-B2 §2): suma `id` (UUID al azar,
+ * seudónimo del registro en el servidor) y más categorías. Lo escribe SÓLO el
+ * gestor universal (lib/consent). Clarity lee los dos formatos y, al guardar,
+ * conserva el que encuentra: nunca degrada un registro 2 ni pierde su `id`.
+ */
+export const VERSION_CONSENTIMIENTO_B2 = 2;
+const VERSIONES_VALIDAS: readonly number[] = [VERSION_CONSENTIMIENTO, VERSION_CONSENTIMIENTO_B2];
+
+export interface Guardado {
   v: number;
+  /** Sólo en el formato 2. */
+  id?: string;
   c: Partial<Record<Categoria, { e: 'granted' | 'denied'; ts: number }>>;
 }
 
@@ -37,7 +50,7 @@ function parsear(raw: string | null): Guardado | null {
   if (!raw) return null;
   try {
     const g = JSON.parse(raw) as Guardado;
-    if (!g || typeof g !== 'object' || g.v !== VERSION_CONSENTIMIENTO || typeof g.c !== 'object' || !g.c) return null;
+    if (!g || typeof g !== 'object' || !VERSIONES_VALIDAS.includes(g.v) || typeof g.c !== 'object' || !g.c) return null;
     return g;
   } catch {
     return null;
@@ -80,7 +93,17 @@ export function guardarConsentimiento(
   ahora = Date.now(),
 ): boolean {
   const base = leerGuardado() ?? { v: VERSION_CONSENTIMIENTO, c: {} };
-  const nuevo: Guardado = { v: VERSION_CONSENTIMIENTO, c: { ...base.c, [categoria]: { e: estado, ts: ahora } } };
+  // LEG B2: `...base` conserva el formato (1 o 2) y el `id` del registro existente.
+  return escribirRegistroConsentimiento({ ...base, c: { ...base.c, [categoria]: { e: estado, ts: ahora } } });
+}
+
+/** LEG B2: el registro completo, tal como está guardado (o en memoria). Sin validar vigencias. */
+export function leerRegistroConsentimiento(): Guardado | null {
+  return leerGuardado();
+}
+
+/** LEG B2: escribe el registro completo. Devuelve true si quedó persistido en el dispositivo. */
+export function escribirRegistroConsentimiento(nuevo: Guardado): boolean {
   enMemoria = nuevo;
   const s = almacen();
   if (!s) return false;

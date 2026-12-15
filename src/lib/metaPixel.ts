@@ -13,6 +13,7 @@
  */
 
 import { currencyCode } from './regional';
+import { alInstalarEmisores, consentimientoActivo, permitido } from './consent/estado';
 import { isGoogleTagLoaded, trackGoogleAddToCart, trackGoogleBeginCheckout, trackGooglePurchase, trackGoogleViewItem } from './googleTag';
 
 export type MetaPixelEvent =
@@ -59,6 +60,8 @@ export const metaPixelCurrency = (): string => currencyCode();
 /** Devuelve el `fbq` del tenant si el pixel está cargado, si no `null` (no-op). */
 function getFbq(): Fbq | null {
   if (typeof window === 'undefined') return null;
+  // LEG B2: sin `publicidad` (modo activo) el píxel no dispara aunque ya esté cargado.
+  if (!permitido('publicidad')) return null;
   const fbq = window.fbq;
   return typeof fbq === 'function' ? fbq : null;
 }
@@ -69,11 +72,14 @@ function getFbq(): Fbq | null {
  * el mismo evento enviado por CAPI (server-side) con ese id.
  */
 export function trackMetaPixelEvent(event: MetaPixelEvent, params?: MetaPixelParams, eventId?: string): void {
-  const fbq = getFbq();
-  if (!fbq) return;
-  const opts = eventId ? { eventID: eventId } : undefined;
-  if (params) fbq('track', event, params, opts);
-  else fbq('track', event, undefined, opts);
+  // LEG B2: con el build apagado corre en el acto; si no, espera a conocer el modo.
+  alInstalarEmisores(() => {
+    const fbq = getFbq();
+    if (!fbq) return;
+    const opts = eventId ? { eventID: eventId } : undefined;
+    if (params) fbq('track', event, params, opts);
+    else fbq('track', event, undefined, opts);
+  });
 }
 
 // ── Trackers de ecommerce ──────────────────────────────────────────────────
@@ -240,6 +246,12 @@ export function flushPendingPurchase(): boolean {
   // Ni el pixel ni la etiqueta de Google cargados todavía: dejamos el stash y pedimos
   // reintento. Analytics instala los dos snippets en el mismo render, así que cuando
   // aparece uno ya están los dos.
+  // LEG B2: en modo activo, sin `publicidad` ni `analitica` no hay nada que
+  // esperar: la compra no se informa desde el navegador y el pendiente se descarta.
+  if (consentimientoActivo() && !permitido('publicidad') && !permitido('analitica')) {
+    clearStash();
+    return true;
+  }
   const fbq = getFbq();
   if (!fbq && !isGoogleTagLoaded()) return false;
 

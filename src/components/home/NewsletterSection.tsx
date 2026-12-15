@@ -2,6 +2,9 @@ import { useState } from 'react';
 import { useStore } from '@/context/StoreProvider';
 import { useCoupon } from '@/context/CouponContext';
 import { subscribeNewsletter } from '@/lib/newsletter';
+import { CasillaNovedades } from '@/components/LegComercial';
+import { registrarAceptacion } from '@/lib/legComercial';
+import { useLegComercial } from '@/hooks/useLegComercial';
 import { PREVIEW_BLOCKED_MESSAGES } from '@/lib/previewGuard';
 import { contrastColor, rgba, safeFill, safeText } from '@/lib/theme';
 import { accentInk, readableFill } from '@/lib/contrast';
@@ -55,6 +58,8 @@ export function NewsletterSection() {
   const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'duplicate' | 'error' | 'preview'>('idle');
   const [generatedCoupon, setGeneratedCoupon] = useState('');
   const [copied, setCopied] = useState(false);
+  const [aceptaNovedades, setAceptaNovedades] = useState(false);
+  const leg = useLegComercial();
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -66,6 +71,8 @@ export function NewsletterSection() {
       setStatus(res.status);
       return;
     }
+    // LEG-6: la casilla (si existe) es obligatoria para enviar; acá queda el registro de esa aceptación.
+    if (aceptaNovedades) void registrarAceptacion('email', email, 'newsletter');
     if (res.couponCode) setGeneratedCoupon(res.couponCode);
     // Guardar el cupón generado (no aplicado) para que aparezca aplicable al comprar.
     if (res.couponCode) void saveCoupon(res.couponCode, { applied: false });
@@ -120,7 +127,7 @@ export function NewsletterSection() {
           <div className={`mt-6 max-w-md ${boxAlign}`}>
             {/* Un solo campo visible: pedir el email y nada más es lo que menos
                 fricción tiene. El nombre queda a un clic para quien quiera darlo. */}
-            <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submit}>
+            <form className={`flex flex-col gap-2 sm:flex-row${leg?.marketing ? ' sm:flex-wrap' : ''}`} onSubmit={submit}>
               <input
                 type="email"
                 required
@@ -139,6 +146,7 @@ export function NewsletterSection() {
               >
                 {status === 'loading' ? 'Enviando…' : buttonText}
               </button>
+              <CasillaNovedades id="leg-novedades-seccion" heredada required className="mt-1 sm:basis-full" checked={aceptaNovedades} onChange={setAceptaNovedades} />
             </form>
 
             {showName ? (

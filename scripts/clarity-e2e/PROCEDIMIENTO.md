@@ -132,6 +132,7 @@ Cada PR que toca Clarity, el aviso, la llave o el registro corre `.github/workfl
 - `aviso.mjs`
 - `llave.mjs`
 - `llave-limites.mjs` (pestañas abiertas, segundo plano, «Atrás», sin conexión)
+- `gestor.mjs` (LEG B2: con el gestor de consentimiento prendido, Clarity sólo carga con «Uso de la tienda» y las rutas legales, `token` y el checkout siguen excluidos; necesita `dist-C` construido además con `VITE_LEG_TIENDA=1` y `VITE_LEG_CONSENT=1`, y la tienda grabada, no la sintética)
 - `real.mjs`
 
 Todas aceptan la carpeta `sintetica` en lugar de una grabación.

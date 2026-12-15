@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { currencyCode } from './regional';
 import { isPreviewMode } from './previewMode';
 import { getStoredClickId, getMetaCookies } from './attribution';
+import { alResolverConsentimiento, consentimientoActivo, idConsentimiento, permitido } from './consent/estado';
 
 export interface ServerEventInput {
   companyId: string;
@@ -33,6 +34,17 @@ export function sendServerEvent(ev: ServerEventInput): void {
   if (!ev.companyId || !ev.eventId) return;
   // Vista previa desde el ERP: no mandamos conversiones a Meta por mirar la ficha.
   if (isPreviewMode()) return;
+  // LEG B2: sale cuando se conoce el modo de consentimiento (ya, si está resuelto).
+  alResolverConsentimiento(() => enviar(ev));
+}
+
+function enviar(ev: ServerEventInput): void {
+  // LEG B2 (contrato §4.1): en modo activo, sin `publicidad` ni `analitica` no se
+  // llama a track-event; los click-ids y las cookies del píxel sólo viajan con
+  // `publicidad`. Fuera del modo activo, `pub` es true y el cuerpo es el de siempre.
+  const pub = permitido('publicidad');
+  if (consentimientoActivo() && !pub && !permitido('analitica')) return;
+  const consentId = idConsentimiento();
   const body = {
     company_id: ev.companyId,
     event_id: ev.eventId,
@@ -46,10 +58,11 @@ export function sendServerEvent(ev: ServerEventInput): void {
     user_data: ev.userData,
     // El click-id de la URL de aterrizaje ya no está cuando se dispara AddToCart ni el
     // Purchase (que vuelve de la pasarela): caemos al que guardó captureAttribution().
-    fbclid: readParam('fbclid') || getStoredClickId('fbclid'),
-    ttclid: readParam('ttclid') || getStoredClickId('ttclid'),
+    fbclid: pub ? readParam('fbclid') || getStoredClickId('fbclid') : undefined,
+    ttclid: pub ? readParam('ttclid') || getStoredClickId('ttclid') : undefined,
     // Cookies del pixel: Meta matchea el evento server-side con la misma sesión del browser.
-    ...getMetaCookies(),
+    ...(pub ? getMetaCookies() : {}),
+    ...(consentId ? { consent_id: consentId } : {}),
   };
   // No await: el tracking no debe agregar latencia ni romper el flujo de compra.
   supabase.functions.invoke('track-event', { body }).catch(() => {

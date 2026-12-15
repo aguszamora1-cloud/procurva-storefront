@@ -2180,3 +2180,25 @@ span.mo-footer__logo {
   padding-left: 0;
   padding-right: 0;
 }
+
+/* LEG B0 + B1 · Pieza legal común (components/legal/PieLegal): acá sólo se viste. */
+.pc-legal--momentum {
+  --pcl-tinta: #fff;
+  --pcl-suave: #8a919c;
+  --pcl-linea-boton: #454c57;
+  max-width: var(--mo-max);
+  margin: 28px auto 0;
+  padding-top: 20px;
+  border-top: 1px solid #2b3038;
+  font-size: 13px;
+}
+.pc-legal--momentum .pc-legal__razon {
+  color: #c9ced6;
+}
+.pc-legal--momentum .pc-legal__boton {
+  border-radius: var(--mo-r);
+}
+.pc-legal--momentum a:hover,
+.pc-legal--momentum button:hover {
+  text-decoration: none;
+}

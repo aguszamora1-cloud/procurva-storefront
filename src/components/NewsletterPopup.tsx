@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@/context/StoreProvider';
 import { useCoupon } from '@/context/CouponContext';
 import { subscribeNewsletter } from '@/lib/newsletter';
+import { CasillaNovedades } from './LegComercial';
+import { registrarAceptacion } from '@/lib/legComercial';
 import { getPreviewChannel } from '@/lib/previewChannel';
 import { isDesignerFrame } from '@/lib/designerFrame';
 import { PREVIEW_BLOCKED_MESSAGES } from '@/lib/previewGuard';
@@ -50,6 +52,7 @@ export function NewsletterPopup() {
   const [name, setName] = useState('');
   const [status, setStatus] = useState<'idle' | 'loading' | 'done' | 'duplicate' | 'error' | 'preview'>('idle');
   const [copied, setCopied] = useState(false);
+  const [aceptaNovedades, setAceptaNovedades] = useState(false);
   // Cupón único devuelto por la edge function al suscribirse (si la tienda lo
   // tiene activado). Tiene prioridad sobre el código fijo configurado.
   const [generatedCoupon, setGeneratedCoupon] = useState('');
@@ -155,6 +158,8 @@ export function NewsletterPopup() {
       return;
     }
     writeFlag(storageKey, 'subscribed');
+    // LEG-6: la casilla (si existe) es obligatoria para enviar; acá queda el registro de esa aceptación.
+    if (aceptaNovedades) void registrarAceptacion('email', email, 'newsletter');
     if (res.couponCode) setGeneratedCoupon(res.couponCode);
     // Guardar el cupón mostrado (generado o fijo) para que aparezca aplicable en
     // el carrito/checkout. NO aplicado: el cliente lo aplica cuando compra. No
@@ -269,6 +274,7 @@ export function NewsletterPopup() {
                 style={{ borderColor: textColor + '40', color: textColor }}
                 className="w-full rounded-md border bg-transparent px-4 py-3 text-sm outline-none placeholder:opacity-50 focus:border-current"
               />
+              <CasillaNovedades id="leg-novedades-popup" heredada required checked={aceptaNovedades} onChange={setAceptaNovedades} />
               <button
                 type="submit"
                 disabled={status === 'loading'}

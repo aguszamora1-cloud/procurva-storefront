@@ -18,9 +18,9 @@ import { ContrastScope } from '@/components/ContrastScope';
 import { Analytics } from '@/components/Analytics';
 import { MetaPixelPageView } from '@/components/MetaPixelPageView';
 import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
-import { ClarityLoader } from '@/components/ClarityLoader';
+import { CapaPrivacidad } from '@/components/legal/CapaPrivacidad';
+import { rutasLegales } from '@/components/legal/rutasLegales';
 import { CatalogoFrescoEnCarrito } from '@/components/CatalogoFrescoEnCarrito';
-import { AvisoPrivacidad } from '@/components/AvisoPrivacidad';
 import { StoreNotFound } from '@/pages/StoreNotFound';
 import { RouteNotFound } from '@/pages/RouteNotFound';
 import { WholesalePasswordGate } from '@/pages/WholesalePasswordGate';
@@ -126,7 +126,6 @@ function StoreRoutes() {
         <Analytics />
         <MetaPixelPageView />
         <StorefrontAnalytics />
-        <ClarityLoader />
         <CatalogoFrescoEnCarrito />
         <Layout>
           {/* El contenido de la ruta queda retenido hasta que sus bloques estén
@@ -153,13 +152,17 @@ function StoreRoutes() {
               <Route path="/checkout/pending" element={<CheckoutPending />} />
               {/* Link único de la venta para dejar una reseña verificada. */}
               <Route path="/resena/:token" element={<Resena />} />
+              {/* LEG B1: documentos legales, arrepentimiento y solicitudes (sólo con el build habilitado). */}
+              {rutasLegales()}
               <Route path="*" element={<RouteNotFound />} />
             </Routes>
           </Suspense>
           </RouteGate>
         </Layout>
-        {/* Sólo en los hosts del piloto de Clarity; en el resto no renderiza nada. */}
-        <AvisoPrivacidad />
+        {/* LEG B0: capa de privacidad común (cargador de Clarity + aviso). La misma
+            que montan las plantillas completas; fuera de los hosts habilitados no
+            renderiza nada. */}
+        <CapaPrivacidad />
       </FirstPaintProvider>
       </BrowserRouter>
       </CartCashRecoveryProvider>

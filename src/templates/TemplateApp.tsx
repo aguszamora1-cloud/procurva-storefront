@@ -14,11 +14,14 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import { Analytics } from '@/components/Analytics';
 import { MetaPixelPageView } from '@/components/MetaPixelPageView';
 import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
+import { CapaPrivacidad } from '@/components/legal/CapaPrivacidad';
+import { PieLegalRespaldo } from '@/components/legal/PieLegal';
+import { rutasLegales } from '@/components/legal/rutasLegales';
 import { CatalogoFrescoEnCarrito } from '@/components/CatalogoFrescoEnCarrito';
 import { useStoreType } from '@/context/StoreProvider';
 import type { DevTemplateId } from '@/lib/devTemplate';
 import { PreviewSwitcher } from './shared/PreviewSwitcher';
-import { devAtelier2 } from './shared/devAtelier2';
+import { devAtelier2, devCapaPrivacidad } from './shared/devAtelier2';
 import './shared/shared.css';
 
 /**
@@ -142,6 +145,8 @@ function KitRoutes({ kit, id }: { kit: TemplateKit; id: DevTemplateId }) {
           <Route path="/checkout/failure" element={<ClassicSurface pay><ClassicCheckoutFailure /></ClassicSurface>} />
           <Route path="/checkout/pending" element={<ClassicSurface pay><ClassicCheckoutPending /></ClassicSurface>} />
           <Route path="/resena/:token" element={<ClassicSurface><ClassicResena /></ClassicSurface>} />
+          {/* LEG B1: las mismas páginas legales que Classic, sobre su superficie. */}
+          {rutasLegales((pagina) => <ClassicSurface>{pagina}</ClassicSurface>)}
           <Route
             path="*"
             element={
@@ -189,6 +194,11 @@ export function TemplateApp({ id, devPreview = false }: { id: DevTemplateId; dev
                     <Suspense fallback={<LoadingScreen />}>
                       <Kit />
                     </Suspense>
+                    {/* LEG B0: la misma capa de privacidad que Classic (cargador de Clarity
+                        + aviso), y la pieza legal del pie si la plantilla no la montó.
+                        Toda plantilla, actual o futura, las hereda de acá. */}
+                    {(!devPreview || devCapaPrivacidad) && <CapaPrivacidad />}
+                    <PieLegalRespaldo />
                     {import.meta.env.DEV && devPreview && <PreviewSwitcher current={id} />}
                   </FirstPaintProvider>
                 </BrowserRouter>

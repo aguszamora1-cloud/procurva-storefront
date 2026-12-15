@@ -347,7 +347,8 @@ test('C14 · CF-5: useFooter ofrece «Preferencias de privacidad» sólo donde e
   // con la misma condición que usa el pie de Classic (lo verifica C15 sobre cada montaje).
   assert.deepEqual(importsOf(read('src/templates/shared/usePrivacy.ts')).filter((s) => s.startsWith('@/lib/clarity')), ['@/lib/clarity/avisoPrivacidad']);
   assert.match(code, /createContext\(false\)/, 'sin nadie que la entregue, no hay enlace');
-  assert.match(read('src/components/Footer.tsx'), /const preferencias = useClarityDisponible\(\);/);
+  // LEG B2 (15/12/2026): con el gestor de consentimiento habilitado, el pie de Classic también ofrece preferencias.
+  assert.match(read('src/components/Footer.tsx'), /const preferencias = useClarityDisponible\(\)(?: \|\| gestorConsentimiento)?;/);
   assert.doesNotMatch(code, /aceptarClarity|rechazarClarity|intentarCargaClarity|guardarConsentimiento|localStorage|document\./, 'el enlace no consiente ni carga nada');
 });
 

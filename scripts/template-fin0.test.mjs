@@ -272,7 +272,7 @@ const CLASSIC_APPROVED = {
   // Antes 50812144…9355bc (05/12: a110134 + c9e7c8c (#40)).
   'src/pages/ProductDetail.tsx': 'badd49d4b6d7837b07d05f1f7fe16fb45c31a33fd15fb8c7d050aedf4836861a', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
   'src/components/TrustBadges.tsx': '0bba8e56b7e46a565830feb59ca727e9382d3396a4a85f373fc5cda2f8e5bc6c',
-  'src/components/PriceStack.tsx': '8f795069fd3f88ee1826a1a60288179aaac26edc127bbb60a7ee9f6f04322e79', // 05/12: bd6af7e + c9e7c8c (#40)
+  'src/components/PriceStack.tsx': 'aa9d4234f3e3ef7172776ef31143853e49088f9900547476b24b2475be14baf1', // 05/12: bd6af7e + c9e7c8c (#40) // + LEG-6 (pendiente de aprobación)
   'src/lib/productLayoutPlan.ts': '73978dd8a5bfc76a4ccc60d32bec893d4bed1d514b1271f1d5628a93ecd87617',
   // De main (PR #33 Clarity y #34), idénticos a origin/main 617354b.
   // combos (11/12/2026, sujeto a revisión de Agus): +6, CombosProvider alrededor de la tienda y la ruta /combo/:slug (página en diferido).
@@ -289,7 +289,7 @@ const CLASSIC_APPROVED = {
   'src/components/AvisoPrivacidadTarjeta.tsx': 'f0b1ee55c1d0c7180e721ad94a04d618c0a789e92ba20a15257a97482a2f6a33',
   'src/components/ClarityLoader.tsx': '63a47474c76f9455c1ba836ba514f6956db208d3275c5e87a8ac9c0f9d060efd',
   'src/components/CouponChip.tsx': '9cf98c251b0c7951f865024b4c17e1585994519bc319acaba0a17a76d79b7e17', // 05/12: 3e79d53 + c9e7c8c (#40)
-  'src/components/NewsletterPopup.tsx': 'de4b51fa44fd04d141daa22ef2ed375fe24e2c1f9fdf3cb358fdffa34f2aff64',
+  'src/components/NewsletterPopup.tsx': '1446b26bf86724336fd689b914061029b835eaa323770744d63b51e413d4b553', // + LEG-6 (pendiente de aprobación)
   'src/components/ShippingCalculator.tsx': '2a6589740df9d70e0cdc2a29404d0473a6f3167e015d767f798e091a86e1b128',
   'src/components/SizeFinder.tsx': 'd976973b30bc5e92860083abf54374e6447ffda394022e91b88c64d4f2ec87b3',
   'src/components/VirtualTryOn.tsx': '18a30e4d280f49e692a36f21f014d797f6494389b8a9a7310b58acfa30278c7c',
@@ -329,9 +329,10 @@ const CLASSIC_APPROVED = {
   // (aprobado por Agus el 05/12/2026). Apagada, cada vista es idéntica a lo publicado (f2-validacion: 32 de 32 y
   // checkout 6 de 6). Los que ya estaban arriba (categorías, ProductList, StoreProvider, Checkout) se actualizaron
   // ahí. OrderBumpOffer y StoreProvider llevan además el contenido de main al 38e8be1.
-  // combos (11/12/2026, sujeto a revisión de Agus): +8/−2, nota «Combo: …» por fila, sugerencias y renglón «Combos»; sin combos, las mismas filas.
-  // Antes 26e86fcb…29b8a7.
-  'src/components/CartDrawer.tsx': 'dbf64e237e94cf289489f5311edbbde958ef9e508266d2b5bc705095845ceb29',
+  // combos (11/12/2026, sujeto a revisión de Agus) + LEG-6 (aprobado por Agus el 08/12/2026), unidos al integrar main en integ/leg-tienda
+  // el 13/12/2026: la leyenda de LEG-6 queda arriba del renglón de combos. Combinación APROBADA por Agus el 14/12/2026 (huella exacta de b189602).
+  // Antes: LEG-6 sola fd3ed92a…; combos sola dbf64e23….
+  'src/components/CartDrawer.tsx': '3bb2c86eb51363872dee885ff9714b9caa50cb9135b1dc4fe0a7f56017ed88a5',
   'src/components/ComplementaryBlock.tsx': 'c5691641c9a429878d2d299709c81e9b94d62fcfb66b874424eb4cfd638be284',
   'src/components/FotoMiniatura.tsx': 'cfe71c43934fc77d055a08cf60075ee3f5838767bc5bc0659e077a3c44fba4a3',
   'src/components/OrderBumpOffer.tsx': '74b49c06cc52b39caa8d358ae56b57c5be42c4463ee7cdd03b6ba4408c299a5b',
@@ -384,12 +385,111 @@ const CLASSIC_APPROVED = {
   // guardado condicionado (antes 06f2fc5c…cb47625); CartContext = + limpieza diferida.
   // Revisión de Agus (06/12): datos viejos sólo con compra en curso comprobable, vencidos
   // fuera, visitar no renueva. Pruebas: test:datos-recordados (12/12), e2e/leg-a1 (90/90).
+  'src/pages/Checkout.tsx': '581c9370ecf2b986b4fc194d40347e61a5954767dd2f010ca51ae51212c2b2ef', // A1 + una línea de B1 (enlaces legales) + LEG-6, unido a combos de main (14e63d2) el 13/12; revisado 14/12: el diff main → integrada es sólo LEG. Antes 21f1aeeb…. Combinación APROBADA por Agus el 14/12/2026 (huella exacta de b189602)
   'src/pages/Checkout.tsx': '60d9947c6c60ec97c0017e253b7b8a7742186b17ec1b583f21c828426240e668', // main 9d480f9, #51 #60 (controles-grupo-b #51; cart-combos, combo-engine) · da8cbb4: #66 #67 (online-cash, pay-methods)
   'src/context/CartContext.tsx': '174e8d650d7b815c2f79222a9f17699a3e66ced77a01d69b2b7851d4e901ab0e',
   'src/components/RecordarDatos.tsx': '7afffb74363007a2ce970dfc2247c6723ca98aee1d7ffe31c38036b8f61e56f0',
   'src/lib/datosRecordados.ts': '957b8c475b6aa961217609c71d6b29f58d5acec8d8c35190ae2b8b8e224b6e5d',
   // R16-b (05/12/2026): única diferencia con la base, desempate .order('id') después
   // de created_at descendente (scripts/products-order.test.mjs). Aprobado por Agus.
+  'src/hooks/useProducts.ts': 'e0338be91da93dbd1d79241b6b772156aa81d4d4d9f01f92e060ee1acc362bd6',
+  // LEG B0 + B1 (autorizado por Agus el 07/12/2026, finalización integral de LEG): capa de
+  // privacidad común (App monta <CapaPrivacidad>, la misma que las plantillas), pieza legal
+  // del pie (<PieLegal>), rutas /legal/*, /arrepentimiento, /privacidad/solicitud y
+  // /solicitudes/verificar, enlaces informativos del checkout (Checkout = A1 + una línea, sin
+  // casillas) y RPC legales de lectura en la guarda. Todo detrás de VITE_LEG_TIENDA (apagado).
+  // Incluye /baja (contrato LEG-4). Pruebas: test:legal (30/30), e2e/leg-b1 (321/321), e2e/leg-a1 (90/90).
+  // App.tsx: B0+B1 (aprobado 08/12) unido al App.tsx de main (combos el 13/12; CatalogoFrescoEnCarrito de #65 el 14/12/2026).
+  // Revisado el 14/12: el diff main → integrada es sólo lo de LEG aprobado el 08/12 (CapaPrivacidad en lugar de
+  // ClarityLoader + AvisoPrivacidad, y rutasLegales()). Antes 33a2df46… (13/12) y 0b46a891… (LEG sola).
+  // Combinación APROBADA por Agus el 14/12/2026 (huella exacta de b189602).
+  'src/App.tsx': 'eb78b67462d0b42a9c3524fa399a4d1008ca7c7273bf6e1a0ef839fb8b99f89e',
+  'src/main.tsx': '520c2de2453bc4c1f4f8934b959187fe0170d0c49b7f60edde88df33d3c13bbe',
+  'src/components/Footer.tsx': '59cb33f65ba6c1c2f86cdb492633594fcc9a5915605cf43186b3d1ea15639b7b',
+  'src/lib/writeGuard.ts': 'c42503bee3dab163998f999fa807a94903171228b0e087f7232f712890a5a77b',
+  'src/components/legal/CapaPrivacidad.tsx': 'be63de6d5f426f1d571831f873aa42d24e5e2730cb9606cab4404da3a3fb6413',
+  'src/components/legal/EnlacesLegalesCheckout.tsx': '79ab67ec8d769a3c312cbf6dedf4ba22a5f286f87662a899fbc04c5638d97d06',
+  'src/components/legal/legal.css': '34ed8854238fabe5786dd843c1948b518a3e82c85146f641945ef405176041f5',
+  'src/components/legal/PieLegal.tsx': '6df3e9ea93cd3d6a47be9eff8014ae2208a3e7fcd16296daf45af61a7e535106',
+  'src/components/legal/PieLegalContenido.tsx': 'f1de20978cd1b6a17c66d4f20b84c72ac08efe667849e936379da22b95ebc9f4',
+  'src/components/legal/rutasLegales.tsx': '92f53c25409039181971f84f19c6cf7b0642b413812a041ec0122865b7f6eb62',
+  'src/lib/legal/bajas.ts': '63a09511d5e139a43b3a298cc36fa05eee26959758465b1b7f188840536790f4',
+  'src/lib/legal/bandera.ts': '2241f1881f445ec83fbef6d4211157d3dd00322f36762f2f29b7cde895999496',
+  'src/lib/legal/consulta.ts': 'ae2058e3a7b83e7714fe13b0319b4733f4664210acc923d0362b42aca09e9982',
+  'src/lib/legal/datos.ts': '8a0a93d6deb8dbcfaaa54b36f1f74cde3be33d9cc3e3a7712b08d89150d84436',
+  'src/lib/legal/fuente.ts': 'bd529ad478f1cc66059ab4b50f75cbb241a7913664ecbebbf9115fa1c5468a99',
+  'src/lib/legal/registroPie.ts': '8c9e343b8f726b26c6f079adcaed9a407864426eb109c6068ace569312c4d43b',
+  'src/lib/legal/solicitudes.ts': 'b847e894d66833bc804e1478458cedbfd0dd8085b41da3a6891aa27340a4dd4b',
+  'src/lib/legal/tokenVerificacion.ts': '633e19350bde1a63d4ed8849d48548cd83fc6b1765fde2cc4a1d3673a6783f39',
+  'src/pages/legal/Baja.tsx': '3e30956600b7939fe19baf20d06fe4612a9884dd11c27d45d54110a83e0df2b8',
+  'src/pages/legal/comun.tsx': '2879323595be6d7236c99aeaf1b755323eee83ee9df084980b2ed1cd24110773',
+  'src/pages/legal/DocumentoLegal.tsx': 'e2019cea419f834f35eab1fb16c1ab1a5fce307c2d5da05b04eb0acecf9c120a',
+  'src/pages/legal/Solicitudes.tsx': 'a146a13773a76bb1e8a18231f6cd8c2cf9455fb481d8253821cb0b83f2ebf021',
+  // LEG B2 · gestor universal de consentimiento (trabajo autorizado por Agus, directiva del 08/12/2026;
+  // la revisión de cada diferencia queda para el PR). Todo detrás de VITE_LEG_CONSENT (apagado): con la
+  // llave apagada la tienda se comporta igual que B0 + B1 (e2e/leg-b2, paridad P9). Reemplaza los hashes
+  // de arriba de los archivos que B2 vuelve a tocar (la última clave es la que vale):
+  //  · Analytics, metaPixel, googleTag, tracking, serverEvents, attribution: cada emisor consulta
+  //    lib/consent antes de emitir; con el gestor apagado o en sombra hacen lo de siempre.
+  //  · clarity/consentimiento: lee los formatos 1 y 2 de pc_consent y no degrada el 2 (test:clarity 52/52).
+  //  · clarity/rutas: los formularios legales quedan fuera de Clarity.
+  //  · CapaPrivacidad, PieLegal, Footer, AvisoPrivacidadTarjeta: una sola capa (gestor o aviso de Clarity).
+  //  · orders: una llamada aparte, después de crear el pedido (vínculo con el consentimiento); CheckoutResult
+  //    la reintenta. main: inicia el consentimiento antes de la atribución. tokenVerificacion: acepta token y t.
+  // Pruebas: test:consent (72/72), e2e/leg-b2 (454/454), test:clarity (52/52), test:legal (30/30).
+  'src/components/Analytics.tsx': '694f49794099b03541f94e513780d665ec235531cc3a1d913b3f28601e3d2e36',
+  'src/components/AvisoPrivacidadTarjeta.tsx': '8e5abf91c2f902c9bc537f36c57873d15829ca184ae70180bf4a650e79b4e1a5',
+  'src/components/Footer.tsx': '2e922cc7bad690f1b9f939ae3df36d850a87ba5fe9cf65c79c45707b0f6f6ac6',
+  'src/components/consent/GestorConsentimiento.tsx': '9d4063282ba954e359abf7b218d9f61b9b3fd5a11d78764006b248f0a0f4650b',
+  'src/components/consent/GestorConsentimientoPanel.tsx': 'd816a25a59828052171e94c17a3aff9f0d7944bd404f4e48891fb73c49eb4401',
+  'src/components/consent/textos.ts': '28562507da02fc3efed922f88f2794759261f3ca9189a7ae832bf63406a9237c',
+  'src/components/legal/CapaPrivacidad.tsx': '88a6ea911fffb9972e97c46b439df84582d5fb037fc30d90c39ce49bc9258594',
+  'src/components/legal/PieLegal.tsx': '7cf450f3b6662b9a57d2c5b5cbce3744d9ac4ad59ccd9b8abb4a0010f3eecb4a',
+  'src/lib/attribution.ts': 'ac785fef25dccdd59f109c512fda77cfb3bb083b1f22b94c9fb47e4c140c30e4',
+  'src/lib/clarity/consentimiento.ts': '99a006451112a9217ee1b5921216b20eae4c82116ae615ddb5df647af2669036',
+  'src/lib/clarity/rutas.ts': '12f4321147e01db2a9af7e4568dc0a46c6e93b438b38541f3f0453abd23b47f1',
+  'src/lib/consent/bandera.ts': 'c0d6b8b8eafafc34eaaecee173a94748b0867cdd44bf64ae29ca57b036308fea',
+  'src/lib/consent/estado.ts': '952109005a925ab73eecb66c18035b4ce5e76a0a4ae6b4ef7c50b10adb7baa03',
+  'src/lib/consent/limpieza.ts': 'cc250c16d04a3c8c782f38119fe85526a8fa3e019d77e79dfee8e598ee33dc35',
+  'src/lib/googleTag.ts': 'fbc5b62561362c7261239a0df9b53ace38ea113f7b2b20f78a11558ecaab7749',
+  'src/lib/legal/tokenVerificacion.ts': '3280c3cf1818b51955f973ee6723eb0b483fbaab5ba7f2df66e8795e15778672',
+  'src/lib/metaPixel.ts': '24f062d8e656a338874c6c87fd739d4ddddaddadc068ef267c26ad31f2999c51',
+  'src/lib/orders.ts': '4448e2779eb99f7457e24873d569c359634a07a22bc971a26c9dc3646fbbc313', // B2 + combos de main (14e63d2); revisado 14/12: el diff main → integrada es sólo la llamada de B2. Antes 85a6b6b1…. APROBADA por Agus el 14/12/2026 (huella exacta de b189602)
+  'src/lib/serverEvents.ts': '2d783167e2a946c125c06e845785cfd0a733f959bfd2089068462301bfa2efd4',
+  'src/lib/tracking.ts': '4521aa3b8219a3da55ec279817bed7e879666bffa879d4da8fdb7235af17c8ca',
+  'src/main.tsx': '8855db5b77137a10ddb641d93146f4fd1ced4965639e3356d2e54ae1567c2394',
+  'src/pages/CheckoutResult.tsx': '10ba7164bcb759c7fad4e4222debb8a43ed9ffa213b0e90924b6b860ca7792dd',
+  // fin LEG B2
+  // LEG-6 (07/12/2026), aprobado por Agus el 08/12/2026: leyenda del precio sin impuestos,
+  // CFT/TEA junto a las cuotas y casilla aparte de novedades. Todo detrás de VITE_LEG_COMERCIAL (apagada) y
+  // del interruptor del servidor: apagado, el marcado es idéntico a main (e2e/leg-6: 16 comparaciones contra
+  // una copia limpia de main). Los archivos que ya estaban arriba (CartDrawer, NewsletterPopup, PriceStack,
+  // Checkout) llevan su huella actualizada ahí. Pruebas: test:leg-comercial 15/15, e2e/leg-6 92/92.
+  'src/components/home/NewsletterSection.tsx': '6b185b73e6bc8b0d617e41801b66fe2449ef7fc9ac960ec448ea3bc3f93d5e18',
+  'src/components/LegComercial.tsx': 'd66a7699bd46985e9bb60ba709173d5aa095d23d48c63a5eeacbedb479e1aa81',
+  'src/hooks/useLegComercial.ts': 'b4c0ddb6198216c0c00f6a8bb9b722a6dfc7b373e8ab236de1607cf4c7144969',
+  'src/lib/legComercial.ts': '7d5d223f126a9e038cae454a27c3282a1f6ff8a090945a97ca9906c2f0a92fac',
+  // Integración LEG (integ/leg-tienda, 08/12/2026), aprobado por Agus el 08/12/2026: lo que cambia al
+  // juntar B0 + B1, B2 y LEG-6. Reemplaza las huellas de arriba de los archivos que vuelve a tocar:
+  //  · hostTienda (nuevo): una sola definición del host que se manda a las RPC legales; fuente, consent/estado
+  //    y legComercial la usan (LEG-6 mandaba hostname; ahora las tres etapas mandan lo mismo).
+  //  · writeGuard: en una vista previa se pueden LEER leg_comercial_tienda y leg_consent_config; registrar la
+  //    aceptación de novedades, la elección de consentimiento y su vínculo con un pedido siguen cortados.
+  //  · GestorConsentimientoPanel: si el build no trae Clarity, el aviso no espera 2,5 s su respuesta (medido:
+  //    el aviso era el elemento más grande de la pantalla y llegaba a los 3,7 s). Con Clarity en el build, igual que antes.
+  //    Segunda vuelta: el aviso entra transparente un cuadro (como el resto de la tienda), así el navegador
+  //    no lo puede tomar como el elemento más grande de la página (LCP). El corte de emisiones no depende de él.
+  //  · legComercial (tercera vuelta): copia de la respuesta por host en sessionStorage, sólo con la llave prendida.
+  //    Tercera vuelta: la leyenda llegaba con la tienda ya pintada y empujaba 48 px (CLS 0,007 en la ficha);
+  //    con la copia sale en el primer cuadro desde la segunda página. La lectura diferida no cambia.
+  // Pruebas: test:leg-contratos (4/4 con LEG_ERP_DIR), test:legal, test:consent, test:leg-comercial, e2e/leg-integ.
+  'src/lib/hostTienda.ts': '3768962dd8fbee3eef848d4863d2fecb21a23e8d98151a661cd004f9d9311f76',
+  'src/lib/legal/fuente.ts': '3bf970214f225a151d245d747c665d671f8f541f099362453638132507966a50',
+  'src/lib/consent/estado.ts': 'f2e6f441a9f89ffcf92ee5249deafa74788c4a061bec15bd9033bcb1806bf927',
+  'src/lib/legComercial.ts': '83e328896302020af5985a8d361686fa601b8097852d9fc1eec70850e6e540e9',
+  'src/lib/writeGuard.ts': 'bb06bc243cc19a925294c0cb5b5215f2a0da8fcf54f432e26af00ef3cacdb4ae',
+  'src/components/consent/GestorConsentimientoPanel.tsx': '87097ea890d0c064d8606b2930019c0390764c225fb54635a6e9fd16c9d6dccb',
+  // fin integración LEG
   'src/hooks/useProducts.ts': '0c7e24677d2de0e77aaf38507560a2022bab3f8599aff5588e8dcd4009c68579', // main 9d480f9, #53 (controles-grupo-b #53) · da8cbb4: #65 (catalog-store)
   // VIS-03 · fin0 grupo A (aprobado por Agus 14/12): archivos que main 9d480f9 cambió por PR con
   // pruebas propias (#48 #49 #59 #61 #62), sin commits directos ni merges con contenido propio y
@@ -422,6 +522,19 @@ const CLASSIC_APPROVED = {
   // VIS-03 · H9 (aprobado por Agus 14/12, parche 08): las huellas de App.tsx, StoreProvider.tsx,
   // storeConfig.ts y types.ts (arriba, nota «H9») incluyen la conexión de Mostrador detrás de
   // VITE_TEMPLATE_APPS. Con el interruptor apagado el build no la contiene.
+  // LEG + main ef9c901 (#66 contado online, #67 ocultar transferencia, #68 Mostrador), integrado el
+  // 15/12/2026 en integ/leg-tienda (0f10050). Va al final: estas claves pisan las de arriba.
+  // Revisado: el diff main → integrada de los tres archivos es sólo LEG (ya aprobado).
+  //  · App.tsx: B0 + B1 (CapaPrivacidad en lugar de ClarityLoader + AvisoPrivacidad, rutasLegales())
+  //    sobre el App de main con la conexión H9. APROBADA por Agus el 15/12/2026.
+  //  · Checkout.tsx: A1 + B1 + LEG-6 sobre el Checkout de main con #66 y #67. APROBADA por Agus el 15/12/2026.
+  //  · orders.ts: la misma huella que Agus aprobó el 14/12 (b189602); main no lo cambió después.
+  'src/App.tsx': 'b1d3869844fa40ea8f46c94ba29848c1e1aa521c0f92a506ad3a86f5e64d2f7d',
+  'src/pages/Checkout.tsx': 'f50545cb77dc124313eb2f1ed4b5c3add9ec210399c24b79cc91ac617de1eb6c',
+  'src/lib/orders.ts': '4448e2779eb99f7457e24873d569c359634a07a22bc971a26c9dc3646fbbc313',
+  // LEG en Mostrador (15/12/2026, decisión de Agus: integrar LEG en Mostrador en este PR): la única
+  // diferencia es la variante 'mostrador' en el tipo PlantillaPie. PENDIENTE de OK de Agus.
+  'src/components/legal/PieLegal.tsx': 'fa2a59a0cfd34f1451f54dbc7815700f230f2055bf8cc57a04f367fc22b1368f',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

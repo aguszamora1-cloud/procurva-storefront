@@ -34,6 +34,7 @@ import { useFooter, useMenu, useOutfitsJump } from '../shared/useChrome';
 import { usePrivacyPreferences } from '../shared/usePrivacy';
 import { StoreMark, useCartView, useCloseOnRoute, useOverlay, useScrolled, useSearchSubmit } from '../shared/ui';
 import { useAtelier2Palette } from './palette';
+import { PieLegal } from '@/components/legal/PieLegal';
 import { Atelier2Bag } from './Cart';
 
 /** Categorías que entran en la fila del encabezado de escritorio; el resto, en «Más». */
@@ -484,6 +485,7 @@ function Footer({ menu, cats, footer }: { menu: MenuData; cats: NavCategory[]; f
         </div>
       )}
       <div className="a2-wrap a2-ft__legal">
+        <PieLegal plantilla="atelier2" preferencias={!privacy} />
         <span>
           © {year} {footer.name}
         </span>

@@ -9,7 +9,9 @@ import { ChevronDown } from 'lucide-react';
 // Para subir por encima de una barra fija se usa transform, no bottom: mover con
 // transform no cuenta como desplazamiento de diseño (CLS 0).
 // Texto legal definitivo pendiente: al cambiarlo, subir VERSION_CONSENTIMIENTO.
-const CSS = `
+// LEG B2: `CSS` y `alturaBarraInferior` se exportan para que el gestor por
+// categorías use la misma tarjeta (mismo diseño aprobado, misma ubicación).
+export const CSS = `
 .pcp{position:fixed;z-index:45;left:8px;right:8px;bottom:8px;transform:translateY(calc(-1 * var(--pcp-barra,0px)));
   padding:12px 14px max(12px,env(safe-area-inset-bottom));
   background:var(--color-background,#fff);color:var(--color-text,#000);
@@ -47,7 +49,7 @@ const CSS = `
  * chicos de esquina (WhatsApp) y lo que ocupa media pantalla o más (cajones,
  * paneles): esos van por encima del aviso (z-index 50).
  */
-function alturaBarraInferior(propio: HTMLElement): number {
+export function alturaBarraInferior(propio: HTMLElement): number {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const vistos = new Set<Element>();

@@ -1,0 +1,150 @@
+/* LEG B0 + B1 · Pieza legal común de los pies.
+ *
+ * Acá vive sólo la estructura. El color, la tipografía y el ritmo los pone cada
+ * pie con tres variables (y, si hace falta, reglas propias en su CSS):
+ *   --pcl-tinta   texto destacado (razón social, botón de arrepentimiento)
+ *   --pcl-suave   texto secundario (datos y enlaces)
+ *   --pcl-linea   filete que la separa del resto del pie
+ * Sin variables hereda el color del pie. Una plantilla nueva sólo declara su
+ * `.pc-legal--<plantilla>` con esas variables.
+ */
+.pc-legal {
+  display: grid;
+  gap: 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--pcl-suave, inherit);
+}
+.pc-legal p,
+.pc-legal ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pc-legal__vendedor {
+  display: grid;
+  gap: 2px;
+}
+.pc-legal__razon {
+  color: var(--pcl-tinta, inherit);
+  font-weight: 600;
+}
+.pc-legal__datos,
+.pc-legal__enlaces ul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+}
+.pc-legal__enlaces ul {
+  gap: 4px 20px;
+}
+.pc-legal a,
+.pc-legal button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+.pc-legal a:hover,
+.pc-legal button:hover {
+  color: var(--pcl-tinta, inherit);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pc-legal a:focus-visible,
+.pc-legal button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+/* El botón de arrepentimiento tiene que reconocerse a simple vista. */
+.pc-legal .pc-legal__boton {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--pcl-linea-boton, currentColor);
+  color: var(--pcl-tinta, inherit);
+  font-weight: 600;
+}
+.pc-legal .pc-legal__boton:hover {
+  text-decoration: none;
+  border-color: var(--pcl-tinta, currentColor);
+}
+/* Celular: los enlaces en una columna, como el resto de los pies. */
+@media (max-width: 899px) {
+  .pc-legal {
+    gap: 16px;
+  }
+  .pc-legal a,
+  .pc-legal button {
+    min-height: 36px;
+  }
+  .pc-legal__datos {
+    gap: 0 16px;
+  }
+  .pc-legal__datos a {
+    min-height: 32px;
+  }
+  .pc-legal__enlaces ul {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .pc-legal .pc-legal__boton {
+    min-height: 40px;
+    margin-bottom: 8px;
+  }
+}
+
+/* Classic: banda propia entre los medios de pago y la barra inferior. */
+.pc-legal--classic {
+  --pcl-tinta: color-mix(in srgb, var(--color-on-primary) 88%, transparent);
+  --pcl-suave: color-mix(in srgb, var(--color-on-primary) 62%, transparent);
+  --pcl-linea-boton: color-mix(in srgb, var(--color-on-primary) 30%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--color-on-primary) 10%, transparent);
+  padding: 24px;
+  font-size: calc(12px * var(--font-scale, 1));
+}
+.pc-legal--classic .pc-legal__boton {
+  border-radius: var(--radius-button);
+}
+
+.pc-legal--classic a:hover,
+.pc-legal--classic button:hover {
+  color: var(--color-accent);
+  text-decoration: none;
+}
+.pc-legal--classic .pc-legal__boton:hover {
+  border-color: var(--color-accent);
+}
+@media (min-width: 900px) {
+  .pc-legal--classic {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 16px 40px;
+  }
+  .pc-legal--classic .pc-legal__enlaces ul {
+    justify-content: flex-end;
+  }
+  .pc-legal--classic > :only-child {
+    grid-column: 1 / -1;
+  }
+  .pc-legal--classic > .pc-legal__enlaces:only-child ul {
+    justify-content: flex-start;
+  }
+}
+
+/* Respaldo (plantilla que no la montó en su pie): neutra y legible sobre el fondo de la página. */
+.pc-legal--respaldo {
+  padding: 20px 24px 28px;
+  border-top: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+}

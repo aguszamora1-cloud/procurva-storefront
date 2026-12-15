@@ -7,8 +7,10 @@ import { PolicyDialog } from './PolicyDialog';
 import { whatsappLink } from '@/lib/utils';
 import { useClarityDisponible } from '@/lib/clarity/useDisponible';
 import { abrirPreferenciasPrivacidad } from '@/lib/clarity/avisoPrivacidad';
+import { useGestorConsentimiento } from '@/components/consent/GestorConsentimiento';
 import { SILHOUETTE_CLASS, useLogoSilhouette } from '@/hooks/useLogoSilhouette';
 import { useStorePayments } from '@/hooks/useStorePayments';
+import { PieLegal } from './legal/PieLegal';
 
 const IgIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -59,7 +61,9 @@ export function Footer() {
   const [openPolicy, setOpenPolicy] = useState<FooterPolicyKey | null>(null);
   const activePolicy = policies.find((p) => p.key === openPolicy) ?? null;
   // Clarity: sólo en los hosts habilitados por el servidor aparece el enlace para cambiar la elección.
-  const preferencias = useClarityDisponible();
+  // LEG B2: también con el gestor de consentimiento por categorías habilitado.
+  const gestorConsentimiento = useGestorConsentimiento() === 'gestor';
+  const preferencias = useClarityDisponible() || gestorConsentimiento;
 
   return (
     <footer className="bg-primary text-[var(--color-on-primary)]">
@@ -149,6 +153,10 @@ export function Footer() {
           </div>
         </div>
       )}
+
+      {/* LEG B1: datos del vendedor y enlaces legales (sólo si hay con qué). El enlace
+          de preferencias de privacidad sigue en la barra inferior, como siempre. */}
+      <PieLegal plantilla="classic" preferencias={false} />
 
       {/* Bottom bar */}
       <div className="border-t border-[var(--color-on-primary)]/10">

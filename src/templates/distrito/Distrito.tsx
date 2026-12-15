@@ -55,6 +55,7 @@ import { PriceView } from '../shared/Price';
 import { TemplateCartCombos, TemplateCartNudges, TemplateComboSavings, TemplatePdpExtras, TemplatePdpReviews, TemplateWhatsApp } from '../shared/ClassicExtras';
 import { TemplateNewsletterPopup, TemplateTopBars, useStoreHomeExtras, type TemplateInk, type TemplateNatives } from '../shared/StoreContent';
 import { StoreMark, unitsLabel, useCartView, useCloseOnRoute, useFitText, useOverlay, useSearchSubmit } from '../shared/ui';
+import { PieLegal } from '@/components/legal/PieLegal';
 import './distrito.css';
 
 
@@ -260,6 +261,7 @@ function DistritoFooter() {
           </div>
         )}
       </div>
+      <PieLegal plantilla="distrito" />
       <p className="di-meta di-footer__legal">
         © {new Date().getFullYear()} {config.name}
       </p>

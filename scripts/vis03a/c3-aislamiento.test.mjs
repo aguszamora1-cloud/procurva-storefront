@@ -133,13 +133,21 @@ const COMBOS_SHARED = new Set([
   '[data-combo-picker] button',
 ]);
 
+/**
+ * LEG B0 + B1 (15/12/2026): la pieza legal común del pie (components/legal/PieLegal) se viste
+ * en el CSS de cada kit con su variante, `.pc-legal--<kit>` (la pone PieLegal según la plantilla;
+ * test:legal exige que exista). Sólo la variante del MISMO kit; cualquier otro selector sin el
+ * prefijo sigue fallando.
+ */
+const legPie = (kit, s) => new RegExp(`^\\.pc-legal--${kit}(?![\\w-])`).test(s);
+
 test('C3 · informe: alcance del CSS por kit', () => {
   const prefixes = { atelier: /\.at-|\.tpl-atelier\b/, atelier2: /\.a2(?![\w-])|\.a2-|\.tpl-atelier2\b/, distrito: /\.di-|\.tpl-distrito\b/, momentum: /\.mo-|\.tpl-momentum\b/, mostrador: /\.ms(?![\w-])|\.ms-|\.tpl-mostrador\b/, shared: /\.tpl-/ };
   const rows = [];
   for (const [kit, re] of Object.entries(prefixes)) {
     for (const f of files(`src/templates/${kit}`, /\.css$/)) {
       const sels = topSelectors(read(f));
-      const loose = sels.filter((s) => !re.test(s) && !/^:root|^html|^body/.test(s) && !(kit === 'shared' && COMBOS_SHARED.has(s)));
+      const loose = sels.filter((s) => !re.test(s) && !/^:root|^html|^body/.test(s) && !(kit === 'shared' && COMBOS_SHARED.has(s)) && !legPie(kit, s));
       rows.push({ archivo: f, selectores: sels.length, sin_prefijo: loose.length, ejemplo: loose[0] ?? '' });
     }
   }

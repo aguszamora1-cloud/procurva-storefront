@@ -2114,3 +2114,33 @@ span.di-header__logo {
     padding-top: 0;
   }
 }
+
+/* LEG B0 + B1 · Pieza legal común (components/legal/PieLegal): acá sólo se viste. */
+.pc-legal--distrito {
+  --pcl-tinta: var(--di-bone);
+  --pcl-suave: var(--di-gray);
+  --pcl-linea-boton: var(--di-bone);
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 1px solid var(--di-line);
+}
+.pc-legal--distrito .pc-legal__razon,
+.pc-legal--distrito .pc-legal__enlaces {
+  font-stretch: 125%;
+  font-variation-settings: 'wdth' 125;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  font-weight: 500;
+}
+.pc-legal--distrito a:hover,
+.pc-legal--distrito button:hover {
+  color: var(--di-signal);
+  text-decoration: none;
+}
+.pc-legal--distrito .pc-legal__boton:hover {
+  border-color: var(--di-signal);
+}
+.pc-legal--distrito + .di-footer__legal {
+  margin-top: 20px;
+}

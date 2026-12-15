@@ -42,17 +42,28 @@ function hosts() {
 
 const has = (src, tag) => new RegExp(`<${tag}\\b`).test(src);
 
+// LEG B0 (15/12/2026): la capa común de LEG (<CapaPrivacidad />) monta ClarityLoader y el aviso
+// juntos (o el gestor de consentimiento de B2, que incluye a Clarity como categoría). Un montaje
+// con la capa no puede tener además piezas sueltas.
+const CAPA = 'src/components/legal/CapaPrivacidad.tsx';
+
 test('P3.1 · en cada montaje, ClarityLoader y AvisoPrivacidad van juntos o no va ninguno', () => {
+  const capaSrc = stripComments(read(CAPA));
+  assert.ok(has(capaSrc, 'ClarityLoader') && has(capaSrc, 'AvisoPrivacidad'), 'la capa de LEG monta las dos piezas');
   const rows = [];
   for (const h of hosts()) {
     const src = stripComments(read(h));
-    const loader = has(src, 'ClarityLoader');
-    const aviso = has(src, 'AvisoPrivacidad');
-    rows.push({ montaje: h, ClarityLoader: loader ? 'sí' : 'no', AvisoPrivacidad: aviso ? 'sí' : 'no', estado: loader && aviso ? 'Clarity con aviso' : !loader && !aviso ? 'Clarity apagado' : 'INCOHERENTE' });
-    assert.equal(loader, aviso, `${h}: ClarityLoader=${loader} y AvisoPrivacidad=${aviso} tienen que ir juntos`);
+    const capa = has(src, 'CapaPrivacidad');
+    const sueltoLoader = has(src, 'ClarityLoader');
+    const sueltoAviso = has(src, 'AvisoPrivacidad');
+    const loader = capa || sueltoLoader;
+    const aviso = capa || sueltoAviso;
+    rows.push({ montaje: h, ClarityLoader: loader ? 'sí' : 'no', AvisoPrivacidad: aviso ? 'sí' : 'no', estado: capa && !sueltoLoader && !sueltoAviso ? 'Clarity con aviso (capa LEG)' : loader && aviso && !capa ? 'Clarity con aviso' : !loader && !aviso ? 'Clarity apagado' : 'INCOHERENTE' });
+    if (capa) assert.ok(!sueltoLoader && !sueltoAviso, `${h}: con la capa de privacidad no van piezas sueltas`);
+    else assert.equal(sueltoLoader, sueltoAviso, `${h}: ClarityLoader=${sueltoLoader} y AvisoPrivacidad=${sueltoAviso} tienen que ir juntos`);
   }
   report('P3 · privacidad por montaje', table(rows, ['montaje', 'ClarityLoader', 'AvisoPrivacidad', 'estado']));
-  assert.ok(rows.some((r) => r.montaje === 'src/App.tsx' && r.estado === 'Clarity con aviso'), 'Classic monta Clarity con su aviso');
+  assert.ok(rows.some((r) => r.montaje === 'src/App.tsx' && r.estado.startsWith('Clarity con aviso')), 'Classic monta Clarity con su aviso');
 });
 
 test('P3.2 · donde hay aviso, el pie ofrece «Preferencias de privacidad»', () => {
@@ -61,7 +72,7 @@ test('P3.2 · donde hay aviso, el pie ofrece «Preferencias de privacidad»', ()
   assert.match(footer, /abrirPreferenciasPrivacidad/, 'el pie de Classic reabre el aviso');
   for (const h of hosts().filter((x) => x !== 'src/App.tsx')) {
     const src = stripComments(read(h));
-    if (!has(src, 'AvisoPrivacidad')) continue;
+    if (!has(src, 'AvisoPrivacidad') && !has(src, 'CapaPrivacidad')) continue;
     // El host de recetas: su pie (o el host) tiene que usar abrirPreferenciasPrivacidad.
     const scope = [h, ...files(h.replace(/\/[^/]+$/, ''), /\.tsx?$/)].map((f) => read(f)).join('\n');
     assert.match(scope, /abrirPreferenciasPrivacidad/, `${h}: monta el aviso pero su pie no ofrece reabrirlo`);
@@ -81,6 +92,10 @@ test('P3.3 · sólo ClarityLoader entrega la empresa; las plantillas no cargan n
     'src/components/AvisoPrivacidadGestor.tsx:aceptarClarity',
     'src/components/AvisoPrivacidadGestor.tsx:rechazarClarity',
     'src/components/ClarityLoader.tsx:intentarCargaClarity',
+    // LEG B2 (15/12/2026): el gestor de consentimiento por categorías acepta o rechaza Clarity
+    // como una categoría más (con el gestor apagado no se monta; lo cubren test:consent y e2e/leg-b2).
+    'src/components/consent/GestorConsentimientoPanel.tsx:aceptarClarity',
+    'src/components/consent/GestorConsentimientoPanel.tsx:rechazarClarity',
     'src/main.tsx:iniciarClarity',
   ]);
   const allowed = new Set(['@/lib/clarity/navegacionSegura', '@/lib/clarity/avisoPrivacidad']);
