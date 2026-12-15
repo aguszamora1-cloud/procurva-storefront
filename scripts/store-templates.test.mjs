@@ -644,3 +644,32 @@ test('integridad del espejo: con PROCURVA2_DIR, el ERP tiene el mismo archivo by
   const b = lf(readFileSync(resolve(erp, 'components/catalog/editor/storeTemplates.ts'), 'utf8'));
   assert.equal(a, b, 'storeTemplates.ts divergió entre tienda y ERP');
 });
+
+// ── L2 (VIS-03, 15/12/2026): vista previa del diseñador con el catálogo nuevo ──
+test('L2 · findCatalogPreview: versión exacta; sin versión, la más nueva no retirada; nada más', async () => {
+  const L = await load('l2-preview', `export { findCatalogPreview } from './src/lib/templatePreview.ts';
+     export { TEMPLATE_CATALOG } from './src/templates/registry/catalog.ts';`);
+  const ref = (e) => (e ? `${e.id}@${e.version}` : null);
+  assert.equal(ref(L.findCatalogPreview({ id: 'mostrador', version: 2 })), 'mostrador@2');
+  assert.equal(ref(L.findCatalogPreview({ id: 'mostrador', version: 1 })), 'mostrador@1');
+  assert.equal(L.findCatalogPreview({ id: 'mostrador', version: 9 }), null, 'una versión que no existe');
+  assert.equal(L.findCatalogPreview({ id: 'atelier', version: 1 }), null, 'las v1 no son del catálogo');
+  assert.equal(L.findCatalogPreview(null), null);
+  const latest = Math.max(...L.TEMPLATE_CATALOG.filter((e) => e.id === 'mostrador' && e.status !== 'retirada').map((e) => e.version));
+  assert.equal(ref(L.findCatalogPreview({ id: 'mostrador', version: null })), `mostrador@${latest}`);
+  // Una retirada no se ofrece sin versión, pero se puede ver pidiéndola exacta.
+  const cat = L.TEMPLATE_CATALOG.map((e) => ({ ...e, status: e.version === latest ? 'retirada' : e.status }));
+  assert.notEqual(ref(L.findCatalogPreview({ id: 'mostrador', version: null }, cat)), `mostrador@${latest}`);
+  assert.equal(ref(L.findCatalogPreview({ id: 'mostrador', version: latest }, cat)), `mostrador@${latest}`);
+});
+
+test('L2 · la vista previa del catálogo va detrás del interruptor y sólo pone la referencia (sin diseño)', () => {
+  const src = readFileSync(resolve(repoRoot, 'src/lib/templatePreview.ts'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  assert.match(src, /return TEMPLATE_APPS_ENABLED \? findTemplate\(requested\) \?\? catalogPreviewDefinition\(requested\) : findTemplate\(requested\);/);
+  assert.match(src, /\{ id: entry\.id, version: entry\.version, name: entry\.identity\.name, patch: \{\} \}/);
+  // Apagado: la misma respuesta de siempre (el módulo se prueba con import.meta.env vacío).
+  assert.equal(requestedTemplate(), null);
+  const guard = readFileSync(resolve(repoRoot, 'src/lib/templatePreviewGuard.ts'), 'utf8');
+  assert.match(guard, /templateAppKit\(findTemplate\(req\)\) !== null \|\| \(!!req && TEMPLATE_CATALOG\.some\(\(e\) => e\.id === req\.id\)\)/, 'guarda de escrituras también para el catálogo');
+  assert.doesNotMatch(guard, /from '\.\/templatePreview'/, 'la guarda no carga la vista previa (orden del build apagado)');
+});

@@ -1,5 +1,7 @@
-import { findTemplate, parseTemplatePreview, type StoreTemplateDefinition } from './storeTemplates';
+import { findTemplate, parseTemplatePreview, type StoreTemplateDefinition, type TemplateRequest } from './storeTemplates';
 import { getPreviewChannel, type PreviewChannel } from './previewChannel';
+import { TEMPLATE_APPS_ENABLED } from './templateApp';
+import { TEMPLATE_CATALOG, findCatalogEntry, type TemplateCatalogEntry } from '@/templates/registry/catalog';
 
 /**
  * Vista previa de plantilla (P0-1). Son dos preguntas separadas:
@@ -27,6 +29,14 @@ import { getPreviewChannel, type PreviewChannel } from './previewChannel';
  * página de https://procurva.app que la enmarca y completa el handshake es el
  * diseñador, que exige sesión. Es el mismo alcance que E2.0/E3.0.
  *
+ * L2 (VIS-03, 15/12/2026): también una plantilla del CATÁLOGO nuevo (Mostrador), sólo
+ * con el build de plantillas habilitado. Se pide igual (`pc_template=mostrador@2`; sin
+ * versión, la última no retirada) y se aplica igual: en memoria, con el mismo
+ * handshake, sólo la referencia {id, versión} y sin ningún valor de diseño (patch
+ * vacío). La tienda la monta por el camino de siempre (templateRef → RecipeStoreApp,
+ * con el registro y la compatibilidad). Con el interruptor apagado no cambia nada:
+ * la condición es `false` literal y el catálogo no entra al build.
+ *
  * Caché: con un pedido bien formado que existe en el registro, esta pestaña no lee
  * ni escribe la caché de config (autorizada o no). Así lo guardado nunca se mezcla
  * con la plantilla, y recargar sin el parámetro vuelve a lo guardado.
@@ -40,9 +50,37 @@ const requested = (() => {
   }
 })();
 
-/** Plantilla pedida por URL que existe en el registro (autorizada o no), o null. */
+/**
+ * Entrada del catálogo nuevo para un pedido: versión exacta, o sin versión la más
+ * nueva que no esté retirada. Pura (probada en scripts/store-templates.test.mjs).
+ */
+export function findCatalogPreview(
+  req: TemplateRequest | null,
+  catalog: readonly TemplateCatalogEntry[] = TEMPLATE_CATALOG,
+): TemplateCatalogEntry | null {
+  if (!req) return null;
+  if (req.version !== null) return findCatalogEntry({ id: req.id, version: req.version }, catalog);
+  let best: TemplateCatalogEntry | null = null;
+  for (const e of catalog) {
+    if (e.id !== req.id || e.status === 'retirada' || !findCatalogEntry(e, catalog)) continue;
+    if (!best || e.version > best.version) best = e;
+  }
+  return best;
+}
+
+/**
+ * La entrada del catálogo como definición de vista previa: sólo id, versión y nombre,
+ * patch vacío. applyTemplate le agrega a la config en memoria nada más que
+ * `template: {id, version}`.
+ */
+function catalogPreviewDefinition(req: TemplateRequest | null): StoreTemplateDefinition | null {
+  const entry = findCatalogPreview(req);
+  return entry ? { id: entry.id, version: entry.version, name: entry.identity.name, patch: {} } : null;
+}
+
+/** Plantilla pedida por URL que existe en el registro o en el catálogo (autorizada o no), o null. */
 export function requestedTemplate(): StoreTemplateDefinition | null {
-  return findTemplate(requested);
+  return TEMPLATE_APPS_ENABLED ? findTemplate(requested) ?? catalogPreviewDefinition(requested) : findTemplate(requested);
 }
 
 /**

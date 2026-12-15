@@ -1,6 +1,7 @@
 import { TEMPLATE_APPS_ENABLED } from './templateApp';
 import { findTemplate, parseTemplatePreview, templateAppKit } from './storeTemplates';
 import { installWriteGuard } from './writeGuard';
+import { TEMPLATE_CATALOG } from '@/templates/registry/catalog';
 
 /**
  * T6 · Vista previa del diseñador con una plantilla completa: CERO escrituras.
@@ -17,13 +18,18 @@ import { installWriteGuard } from './writeGuard';
  * Sólo con el build de plantillas habilitado (TEMPLATE_APPS_ENABLED). Apagado,
  * la condición es `false` literal y este módulo no deja nada en el bundle.
  * Se importa en main.tsx inmediatamente después de lib/devTemplate.
+ *
+ * L2 (VIS-03): lo mismo para una plantilla del catálogo nuevo (Mostrador): enmarcada y
+ * pidiendo un id del catálogo (cualquier versión: falla hacia lo seguro), guarda puesta
+ * desde el arranque.
  */
 export const templatePreviewBlocked: string[] = [];
 
 function framedKitPreviewRequest(): boolean {
   try {
     if (window.parent === window) return false;
-    return templateAppKit(findTemplate(parseTemplatePreview(window.location.search))) !== null;
+    const req = parseTemplatePreview(window.location.search);
+    return templateAppKit(findTemplate(req)) !== null || (!!req && TEMPLATE_CATALOG.some((e) => e.id === req.id));
   } catch {
     // Acceso al marco o a la URL que falla: por las dudas, guarda puesta.
     return true;
