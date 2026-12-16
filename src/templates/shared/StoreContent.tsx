@@ -219,8 +219,16 @@ export function useStoreHomeExtras(
    * misma suscripción, visibilidad y orden; sólo cambian sus colores). Sin ella, el newsletter queda como siempre.
    * `hideTrustBadges`: la plantilla no pinta la barra de insignias aunque el comercio la tenga prendida (Atelier 2:
    * no se puede demostrar qué etiquetas eligió el comercio). Sin la opción, la barra queda como siempre.
+   * `ownSection`: la plantilla pinta con sus piezas una sección del comercio (devuelve el nodo) o la deja a
+   * Classic (devuelve undefined). Mismo lugar, mismo orden y misma selección en el editor: sólo cambia el dibujo.
+   * Sin la opción, todas las secciones quedan como siempre.
    */
-  opts: { testimonials?: 'classic' | 'template'; newsletterInk?: TemplateInk; hideTrustBadges?: boolean } = {},
+  opts: {
+    testimonials?: 'classic' | 'template';
+    newsletterInk?: TemplateInk;
+    hideTrustBadges?: boolean;
+    ownSection?: (cs: CustomSection) => ReactNode | undefined;
+  } = {},
 ): StoreHomeExtras {
   const config = useStore();
   const { sections: customSections, isLoading } = useCustomSections();
@@ -250,7 +258,8 @@ export function useStoreHomeExtras(
     const key = customSectionKey(cs.id);
     customKeys.push(key);
     if (customSectionSkipsReveal(cs)) noReveal.add(key);
-    const node = customSectionNode(adaptSectionToTemplate(cs, config.colorBackground));
+    const own = opts.ownSection?.(cs);
+    const node = own !== undefined ? own : customSectionNode(adaptSectionToTemplate(cs, config.colorBackground));
     if (node) nodes[key] = node;
   }
 

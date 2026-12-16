@@ -16,7 +16,7 @@
  * demostrar qué etiqueta escribió el comercio). Sin textos ni promociones inventadas.
  */
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode, type RefObject, type SyntheticEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
@@ -29,12 +29,14 @@ import { PreviewSection } from '@/components/PreviewSection';
 import { ChristmasSnow } from '@/components/home/ChristmasSnow';
 import { orderHomeKeys, type FixedHomeKey } from '@/lib/homeOrder';
 import type { Product } from '@/lib/types';
-import { homeDisplay, homeHeading, homeNativeOrder, homeSectionCards, homeSectionLink, type HomeHeading } from '../core/home/plan';
+import { homeDisplay, homeHeading, homeNativeOrder, homeSectionCards, homeSectionLink } from '../core/home/plan';
 import { categoryHref, categoryImage } from '../shared/commerce';
 import { useStoreHomeExtras, type TemplateNatives } from '../shared/StoreContent';
 import { MostradorTrust } from './Trust';
 import { useHeroSlides } from '../shared/useHeroSlides';
 import { MostradorCard, MostradorCardSkeleton } from './Card';
+import { MostradorStrip, useFrameFit } from './Frame';
+import { MostradorSectionHead as SectionHead, MostradorRail as Rail, mostradorOwnSection } from './Sections';
 import { useMostradorPalette } from './palette';
 
 const MOBILE_QUERY = '(max-width: 760px)';
@@ -55,21 +57,34 @@ function SlideLink({ link, label, children }: { link: string | null; label: stri
 }
 
 /**
- * Apertura: el banner de la tienda a ancho completo. Sin texto cargado, la imagen
- * va entera y en su proporción (suele traer el texto adentro); con título, la foto
- * cubre el área y el texto va en un recuadro. Sin ninguna imagen, el nombre de la
- * tienda y el acceso al catálogo.
+ * Apertura: el banner de la tienda, con la composición que permite su resolución real
+ * (core/media/fit, Frame.tsx). Mientras no se conoce la primera foto, y siempre que alcance:
+ *   - pleno: a ancho completo. Sin texto cargado, la imagen va entera y en su proporción
+ *     (suele traer el texto adentro); con título, la foto cubre el área y el texto va en un recuadro.
+ * Si la foto es chica para el ancho (no se estira):
+ *   - lámina: la foto a su tamaño, sobre la celda, al lado del texto del comercio (o, si no
+ *     cargó texto, el nombre y la bajada de la tienda con el acceso al catálogo). Si eligió
+ *     «sólo imagen», la foto sola, centrada.
+ *   - tira: varias fotos chicas verticales, lado a lado y todas a la vista.
+ * Sin ninguna imagen, el nombre de la tienda y el acceso al catálogo.
  */
 function Hero() {
   const config = useStore();
   const { slides, isLoading, index, setIndex, firstLoaded } = useHeroSlides('ms-hero', MOBILE_QUERY);
+  const frame = useFrameFit(slides.length);
   // Hasta que llega la primera imagen, la portada conserva el alto del espacio reservado (data-wait):
   // sin esto el bloque se achica a cero un instante y todo lo de abajo salta.
   const [shown, setShown] = useState(false);
-  const onFirst = () => {
+  const onFirst = (e: SyntheticEvent<HTMLImageElement>) => {
+    frame.onFirstLoad(e);
     setShown(true);
     firstLoaded();
   };
+  const onFirstError = () => {
+    setShown(true);
+    firstLoaded();
+  };
+  const sectionRef = frame.ref as RefObject<HTMLElement>;
   if (isLoading && slides.length === 0) return <div className="ms-hero ms-hero--wait" aria-hidden="true" />;
   if (slides.length === 0)
     return (
@@ -86,6 +101,7 @@ function Hero() {
   const hasText = textAllowed && Boolean(config.heroTitle);
   const hasCta = textAllowed && Boolean(config.heroCtaText);
   const label = config.heroCtaText || `${config.name}, ver productos`;
+  const fit = frame.fit ?? 'pleno';
   const images = slides.map((s, i) => (
     <img
       key={s.image + i}
@@ -97,7 +113,7 @@ function Hero() {
       fetchPriority={i === 0 ? 'high' : undefined}
       loading={i === 0 ? 'eager' : 'lazy'}
       onLoad={i === 0 ? onFirst : undefined}
-      onError={i === 0 ? onFirst : undefined}
+      onError={i === 0 ? onFirstError : undefined}
     />
   ));
   const dots =
@@ -111,9 +127,82 @@ function Hero() {
       </div>
     ) : null;
 
+  const ctaExternal = /^https?:\/\//i.test(config.heroCtaLink);
+  const cta = hasCta ? (
+    ctaExternal ? (
+      <a href={config.heroCtaLink} target="_blank" rel="noreferrer" className="ms-btn ms-btn--auto">
+        {config.heroCtaText}
+      </a>
+    ) : (
+      <Link to={config.heroCtaLink || '/productos'} className="ms-btn ms-btn--auto">
+        {config.heroCtaText}
+      </Link>
+    )
+  ) : null;
+
+  if (fit === 'tira')
+    return (
+      <section ref={sectionRef} className="ms-hero ms-hero--tira" data-fit="tira" aria-labelledby={hasText ? 'ms-hero-t' : undefined} aria-label={hasText ? undefined : config.name}>
+        {!hasText && <h1 className="ms-sr">{config.name}</h1>}
+        <MostradorStrip
+          label="Banners"
+          vars={frame.vars}
+          priority
+          items={slides.map((s, i) => {
+            const link = s.link ?? (config.heroCtaLink || null);
+            return { src: s.image, alt: hasText ? '' : `${config.name}, imagen ${i + 1} de ${slides.length}`, wrap: link ? (img: ReactNode) => <SlideLink link={link} label={label}>{img}</SlideLink> : undefined };
+          })}
+        />
+        {hasText && (
+          <div className="ms-wrap ms-hero__band">
+            <div>
+              <h1 id="ms-hero-t">{config.heroTitle}</h1>
+              {config.heroSubtitle && <p>{config.heroSubtitle}</p>}
+            </div>
+            {cta}
+          </div>
+        )}
+        <ChristmasSnow />
+      </section>
+    );
+
+  if (fit === 'lamina') {
+    const plate = (
+      <figure className="ms-hero__plate">
+        <SlideLink link={slides[index].link ?? (config.heroCtaLink || null)} label={label}>
+          <div className="ms-hero__stack">{images}</div>
+        </SlideLink>
+        {dots}
+      </figure>
+    );
+    if (!textAllowed)
+      return (
+        <section ref={sectionRef} className="ms-hero ms-hero--lamina" data-fit="lamina" data-solo style={frame.vars} aria-label={config.name}>
+          <h1 className="ms-sr">{config.name}</h1>
+          {plate}
+          <ChristmasSnow />
+        </section>
+      );
+    return (
+      <section ref={sectionRef} className="ms-hero ms-hero--lamina" data-fit="lamina" style={frame.vars} aria-labelledby="ms-hero-t">
+        <div className="ms-hero__copy">
+          <h1 id="ms-hero-t">{hasText ? config.heroTitle : config.name}</h1>
+          {(hasText ? config.heroSubtitle : config.tagline) && <p>{hasText ? config.heroSubtitle : config.tagline}</p>}
+          {cta ?? (
+            <Link to="/productos" className="ms-btn ms-btn--auto">
+              Ver todos los productos
+            </Link>
+          )}
+        </div>
+        {plate}
+        <ChristmasSnow />
+      </section>
+    );
+  }
+
   if (!hasText)
     return (
-      <section className="ms-hero ms-hero--img" aria-label={config.name}>
+      <section ref={sectionRef} className="ms-hero ms-hero--img" data-fit={frame.fit ?? undefined} aria-label={config.name}>
         <h1 className="ms-sr">{config.name}</h1>
         <SlideLink link={slides[index].link ?? (config.heroCtaLink || null)} label={label}>
           <div className="ms-hero__stack" data-wait={!shown || undefined}>{images}</div>
@@ -123,43 +212,17 @@ function Hero() {
       </section>
     );
 
-  const ctaExternal = /^https?:\/\//i.test(config.heroCtaLink);
   return (
-    <section className="ms-hero ms-hero--txt" aria-labelledby="ms-hero-t">
+    <section ref={sectionRef} className="ms-hero ms-hero--txt" data-fit={frame.fit ?? undefined} aria-labelledby="ms-hero-t">
       <div className="ms-hero__stack ms-hero__stack--cover">{images}</div>
       <div className="ms-hero__box">
         <h1 id="ms-hero-t">{config.heroTitle}</h1>
         {config.heroSubtitle && <p>{config.heroSubtitle}</p>}
-        {hasCta &&
-          (ctaExternal ? (
-            <a href={config.heroCtaLink} target="_blank" rel="noreferrer" className="ms-btn ms-btn--auto">
-              {config.heroCtaText}
-            </a>
-          ) : (
-            <Link to={config.heroCtaLink || '/productos'} className="ms-btn ms-btn--auto">
-              {config.heroCtaText}
-            </Link>
-          ))}
+        {cta}
       </div>
       <ChristmasSnow />
       {dots}
     </section>
-  );
-}
-
-function SectionHead({ id, heading, to }: { id: string; heading: HomeHeading; to?: string }) {
-  return (
-    <div className="ms-sh">
-      <div>
-        {heading.label && <p className="ms-sh__l">{heading.label}</p>}
-        <h2 id={id}>{heading.title}</h2>
-      </div>
-      {to && (
-        <Link to={to} className="ms-link">
-          Ver todo
-        </Link>
-      )}
-    </div>
   );
 }
 
@@ -179,15 +242,6 @@ function Categories({ categories, products }: { categories: CategoryInfo[]; prod
         ))}
       </div>
     </section>
-  );
-}
-
-/** Carrusel propio (el comercio eligió «carrusel» para la sección): fila con desplazamiento. */
-function Rail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="ms-rail" role="region" aria-label={label} tabIndex={0}>
-      {children}
-    </div>
   );
 }
 
@@ -215,7 +269,7 @@ export function MostradorHome() {
   const orderKey = config.sectionsOrder.join('|');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const natives: TemplateNatives = useMemo(() => mostradorNatives(config.sectionsOrder), [orderKey]);
-  const store = useStoreHomeExtras(natives, ink, { testimonials: 'template' });
+  const store = useStoreHomeExtras(natives, ink, { testimonials: 'template', ownSection: mostradorOwnSection });
 
   const heads = {
     featured: homeHeading(config.sectionHeadings, 'featured', 'Destacados'),
