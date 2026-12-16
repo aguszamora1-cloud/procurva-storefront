@@ -1,0 +1,210 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index e9e148c..8c88a29 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -31,11 +31,35 @@ import { useTemplateOutfitsProbe } from '@/hooks/useTemplateOutfitsProbe';
+ 
+ // Code-splitting: cada página se carga bajo demanda (lazy) para reducir el
+ // bundle inicial. La navegación dispara la descarga del chunk de la página.
+-const Home = lazy(() => import('@/pages/Home').then((m) => ({ default: m.Home })));
+-const ProductList = lazy(() => import('@/pages/ProductList').then((m) => ({ default: m.ProductList })));
+-const ProductDetail = lazy(() => import('@/pages/ProductDetail').then((m) => ({ default: m.ProductDetail })));
+-const CategoriesIndex = lazy(() => import('@/pages/CategoriesIndex').then((m) => ({ default: m.CategoriesIndex })));
+-const Category = lazy(() => import('@/pages/Category').then((m) => ({ default: m.Category })));
++const cargarHome = () => import('@/pages/Home');
++const cargarProductList = () => import('@/pages/ProductList');
++const cargarProductDetail = () => import('@/pages/ProductDetail');
++const cargarCategoriesIndex = () => import('@/pages/CategoriesIndex');
++const cargarCategory = () => import('@/pages/Category');
++const Home = lazy(() => cargarHome().then((m) => ({ default: m.Home })));
++const ProductList = lazy(() => cargarProductList().then((m) => ({ default: m.ProductList })));
++const ProductDetail = lazy(() => cargarProductDetail().then((m) => ({ default: m.ProductDetail })));
++const CategoriesIndex = lazy(() => cargarCategoriesIndex().then((m) => ({ default: m.CategoriesIndex })));
++const Category = lazy(() => cargarCategory().then((m) => ({ default: m.Category })));
++
++/**
++ * STOREFRONT-PERF-01: el chunk de la página de ENTRADA se pide ya, mientras se resuelve la
++ * tienda, en vez de recién cuando <Gate> pinta las rutas (otra ida y vuelta entera en un
++ * celular). Es el mismo import() que usa lazy(): el navegador lo baja una sola vez. Sólo las
++ * páginas por las que se entra a la tienda; las demás siguen bajando al navegar.
++ */
++function precargarPaginaDeEntrada(pathname: string): void {
++  const cargar =
++    pathname === '/' ? cargarHome
++    : pathname === '/productos' ? cargarProductList
++    : pathname.startsWith('/producto/') ? cargarProductDetail
++    : pathname === '/categorias' ? cargarCategoriesIndex
++    : pathname.startsWith('/categoria/') ? cargarCategory
++    : null;
++  // Si falla, lazy() lo vuelve a pedir al montar la ruta y ahí se maneja el error como siempre.
++  cargar?.().catch(() => {});
++}
++if (typeof window !== 'undefined') precargarPaginaDeEntrada(window.location.pathname);
+ const Cart = lazy(() => import('@/pages/Cart').then((m) => ({ default: m.Cart })));
+ const Checkout = lazy(() => import('@/pages/Checkout').then((m) => ({ default: m.Checkout })));
+ const CheckoutSuccess = lazy(() => import('@/pages/CheckoutResult').then((m) => ({ default: m.CheckoutSuccess })));
+diff --git a/src/context/FirstPaintContext.tsx b/src/context/FirstPaintContext.tsx
+index c2003b2..be64c5b 100644
+--- a/src/context/FirstPaintContext.tsx
++++ b/src/context/FirstPaintContext.tsx
+@@ -162,9 +162,13 @@ export function FirstPaintProvider({ children }: { children: ReactNode }) {
+       )}
+       {/* El contenido se monta siempre (así los fetches arrancan), pero recién se
+           ve cuando el gate abre. `invisible` además lo saca del foco/lectores. */}
++      {/* STOREFRONT-PERF-01: la opacidad de partida es 0,01 y no 0. Chrome descarta para el LCP
++          todo lo que se pinta por primera vez con opacidad exactamente 0, y como el fade arranca
++          en 0, la tienda quedaba SIN LCP medido (Lighthouse: NO_LCP; Google no ve el pintado
++          principal). Con 0,01 el primer cuadro cuenta y el fade se ve igual. */}
+       <div
+         className={
+-          coverAll ? 'invisible opacity-0' : 'opacity-100 transition-opacity duration-300 ease-out'
++          coverAll ? 'invisible opacity-[0.01]' : 'opacity-100 transition-opacity duration-300 ease-out'
+         }
+       >
+         {children}
+diff --git a/src/context/StoreProvider.tsx b/src/context/StoreProvider.tsx
+index 2edf348..2f9dc41 100644
+--- a/src/context/StoreProvider.tsx
++++ b/src/context/StoreProvider.tsx
+@@ -9,6 +9,7 @@ import {
+ import { supabase } from '@/lib/supabase';
+ import { useLoadCompanyColors } from '@/hooks/useCompanyColors';
+ import { resolveTenant } from '@/lib/tenant';
++import { rpcDeLaTienda, tomarTiendaTemprana } from '@/lib/tiendaTemprana';
+ import { normalizeStoreConfig } from '@/lib/storeConfig';
+ import { applyDocumentMeta, applyTheme, loadFonts } from '@/lib/theme';
+ import type { RawCatalogSettings, ResolvedStorefront, StoreConfig, StoreType } from '@/lib/types';
+@@ -283,10 +284,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
+ 
+     // Resolvemos acá (con `tenant` ya estrechado) qué RPC usar; el narrowing del
+     // discriminated union no sobrevive dentro del closure `load`.
+-    const rpcCall =
+-      tenant.kind === 'slug'
+-        ? { fn: 'get_storefront_by_slug', params: { p_slug: tenant.slug.toLowerCase() } }
+-        : { fn: 'get_storefront_by_custom_domain', params: { p_domain: tenant.domain.toLowerCase() } };
++    // La misma función que usa el pedido temprano del HTML: así nunca pueden divergir.
++    const rpcResuelta = rpcDeLaTienda();
++    if (!rpcResuelta) {
++      setStatus('not-found');
++      return;
++    }
++    const rpcCall = rpcResuelta;
+ 
+     // 1) Servir desde cache para el primer paint (stale-while-revalidate). Con un
+     // pedido de vista previa de plantilla no: la caché tiene lo guardado, sin la
+@@ -306,7 +310,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
+     // (procurva.app) o por dominio propio (Host) según el tenant resuelto.
+     async function load() {
+       try {
+-        const { data, error } = await supabase.rpc(rpcCall.fn, rpcCall.params);
++        // STOREFRONT-PERF-01: la misma RPC ya salió desde el HTML (lib/tiendaTemprana), en
++        // paralelo con la descarga del JS. Si no sirve (no hubo, no coincide o falló la red),
++        // se pide como siempre.
++        const temprana = await tomarTiendaTemprana(rpcCall.fn, rpcCall.params);
++        const { data, error } = temprana ?? (await supabase.rpc(rpcCall.fn, rpcCall.params));
+ 
+         if (cancelled) return;
+ 
+diff --git a/src/lib/tiendaTemprana.ts b/src/lib/tiendaTemprana.ts
+new file mode 100644
+index 0000000..e35e4cb
+--- /dev/null
++++ b/src/lib/tiendaTemprana.ts
+@@ -0,0 +1,97 @@
++// STOREFRONT-PERF-01 · Pedido temprano de la tienda.
++//
++// Antes, la RPC que resuelve la tienda (get_storefront_by_slug / _by_custom_domain) salía
++// recién cuando terminaba de bajar y ejecutarse todo el JavaScript (~210 KB comprimidos): en
++// un celular con 4G eso es más de un segundo en el que la red queda ociosa, y recién después
++// se abría la conexión con Supabase. Ahora un script mínimo, metido en línea en el <head> del
++// HTML (ver `arranque.ts` y el plugin de vite.config.ts), dispara la misma RPC apenas llega el
++// HTML, y StoreProvider usa esa respuesta en vez de pedirla otra vez.
++//
++// Es la MISMA lectura (misma función, mismos parámetros, misma llave pública): no cambia qué
++// tienda se resuelve ni cómo. Ante cualquier duda (no hay pedido temprano, otra función u otros
++// parámetros, la red falló, la respuesta no es JSON) StoreProvider cae al camino de siempre.
++import { resolveTenant } from './tenant';
++
++const CLAVE = '__pcTiendaTemprana';
++
++interface RespuestaCruda {
++  ok: boolean;
++  status: number;
++  texto: string;
++}
++
++interface PedidoTemprano {
++  fn: string;
++  params: string;
++  promesa: Promise<RespuestaCruda | null>;
++}
++
++type ConPedido = { [CLAVE]?: PedidoTemprano };
++
++/** La RPC que resuelve la tienda para este host, o null si el host no es una tienda. */
++export function rpcDeLaTienda(hostname?: string): { fn: string; params: Record<string, string> } | null {
++  const tenant = resolveTenant(hostname);
++  if (tenant.kind === 'generic') return null;
++  return tenant.kind === 'slug'
++    ? { fn: 'get_storefront_by_slug', params: { p_slug: tenant.slug.toLowerCase() } }
++    : { fn: 'get_storefront_by_custom_domain', params: { p_domain: tenant.domain.toLowerCase() } };
++}
++
++/** Lo corre el script en línea del <head>. No lanza nunca: si algo falla, no deja pedido. */
++export function iniciarTiendaTemprana(supabaseUrl: string, llavePublica: string): void {
++  try {
++    if (!supabaseUrl || !llavePublica || typeof fetch !== 'function') return;
++    const rpc = rpcDeLaTienda();
++    if (!rpc) return;
++    const params = JSON.stringify(rpc.params);
++    const init: RequestInit & { priority?: 'high' } = {
++      method: 'POST',
++      headers: {
++        apikey: llavePublica,
++        Authorization: `Bearer ${llavePublica}`,
++        'Content-Type': 'application/json',
++      },
++      body: params,
++      priority: 'high',
++    };
++    const promesa = fetch(`${supabaseUrl}/rest/v1/rpc/${rpc.fn}`, init)
++      .then((r) => r.text().then((texto) => ({ ok: r.ok, status: r.status, texto })))
++      .catch(() => null);
++    (window as unknown as ConPedido)[CLAVE] = { fn: rpc.fn, params, promesa };
++  } catch {
++    /* sin pedido temprano: StoreProvider pide como siempre */
++  }
++}
++
++export interface ResultadoRpc {
++  data: unknown;
++  error: { message: string; code: string; details: string | null; hint: string | null } | null;
++}
++
++/**
++ * Respuesta del pedido temprano si coincide EXACTAMENTE con la RPC que se iba a hacer
++ * (misma función y mismos parámetros). Resuelve null si no sirve: el que llama pide de nuevo.
++ */
++export function tomarTiendaTemprana(fn: string, params: Record<string, string>): Promise<ResultadoRpc | null> | null {
++  const pedido = typeof window !== 'undefined' ? (window as unknown as ConPedido)[CLAVE] : undefined;
++  if (!pedido || pedido.fn !== fn || pedido.params !== JSON.stringify(params)) return null;
++  return pedido.promesa.then((res) => {
++    if (!res) return null;
++    let cuerpo: unknown = null;
++    try {
++      cuerpo = res.texto ? JSON.parse(res.texto) : null;
++    } catch {
++      return null;
++    }
++    if (!res.ok) {
++      const e = (cuerpo ?? {}) as { message?: string; code?: string; details?: string; hint?: string };
++      // Un error de red/servidor transitorio (5xx) se reintenta por el camino normal.
++      if (res.status >= 500) return null;
++      return {
++        data: null,
++        error: { message: e.message ?? `HTTP ${res.status}`, code: e.code ?? String(res.status), details: e.details ?? null, hint: e.hint ?? null },
++      };
++    }
++    return { data: cuerpo, error: null };
++  });
++}
