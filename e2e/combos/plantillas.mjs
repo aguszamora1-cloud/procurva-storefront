@@ -124,7 +124,7 @@ try {
       // El panel del combo se abre encima del carrito lateral (en portal).
       const panel = page.locator('[data-combo-sheet] [role="dialog"]');
       const picker = panel.locator('[data-combo-picker]');
-      await picker.getByRole('group', { name: 'Color' }).waitFor({ timeout: 10000 }).catch(() => {});
+      await picker.locator('[data-combo-card]').first().waitFor({ timeout: 10000 }).catch(() => {});
       const sumarPanel = panel.locator('footer button');
       check(`${tag} D sin color no se puede sumar`, (await sumarPanel.isDisabled().catch(() => false)) && /Elegí/i.test(await texto(sumarPanel)), await texto(sumarPanel));
       await elegir(panel, { color: 'Azul' });
@@ -132,7 +132,8 @@ try {
       check(`${tag} D el talle sin stock (Azul L) no se puede elegir`, await talles.getByRole('button', { name: 'L', exact: true }).isDisabled().catch(() => false));
       check(`${tag} D el único talle con stock queda elegido`, (await talles.getByRole('button', { name: 'M', exact: true }).getAttribute('aria-pressed').catch(() => '')) === 'true');
       const chips = await picker.locator('[role="group"] button').evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().height)));
-      check(`${tag} D colores y talles táctiles (≥ 44 px)`, chips.length >= 4 && chips.every((h) => h >= 44), chips.join(', '));
+      // El color se elige con la tarjeta de ese color: en el bloque quedan los talles.
+      check(`${tag} D talles táctiles (≥ 44 px)`, chips.length >= 2 && chips.every((h) => h >= 44), chips.join(', '));
       await picker.scrollIntoViewIfNeeded().catch(() => {});
       await revisar('D selector');
       // Con las transiciones de color ya terminadas: el talle elegido y el botón de

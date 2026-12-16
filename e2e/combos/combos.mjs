@@ -127,7 +127,12 @@ const pesos = (t) => Number((t.match(/\$\s?([\d.]+)/)?.[1] ?? '').replace(/\./g,
 async function elegir(scope, { color, size }) {
   const picker = scope.locator('[data-combo-picker]').first();
   await picker.waitFor({ timeout: 10000 });
-  if (color) await picker.getByRole('group', { name: 'Color' }).getByRole('button', { name: color, exact: true }).click();
+  // Una tarjeta por color («Short - Azul»): el color se elige tocando su tarjeta.
+  if (color) {
+    const card = picker.locator(`[data-combo-card$="::${color}"]`);
+    if (await card.count()) await card.first().click();
+    else await picker.getByRole('group', { name: 'Color' }).getByRole('button', { name: color, exact: true }).click();
+  }
   if (size) await picker.getByRole('group', { name: 'Talle' }).getByRole('button', { name: size, exact: true }).click();
   return picker;
 }
@@ -211,7 +216,7 @@ try {
     // El panel se abre encima del carrito, que sigue abierto debajo.
     const panel = page.locator('[data-combo-sheet] [role="dialog"]');
     const picker = panel.locator('[data-combo-picker]');
-    await picker.getByRole('group', { name: 'Color' }).waitFor({ timeout: 10000 });
+    await picker.locator('[data-combo-card]').first().waitFor({ timeout: 10000 });
     const sumar = panel.locator('footer button');
     check(`${tag} C2 sin color no se puede sumar`, (await sumar.isDisabled()) && /Elegí/i.test(await texto(sumar)), await texto(sumar));
     await elegir(panel, { color: 'Azul' });

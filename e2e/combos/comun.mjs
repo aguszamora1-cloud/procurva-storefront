@@ -186,10 +186,24 @@ export const aLaVista = (loc) =>
 export async function elegir(scope, { producto, color, size } = {}) {
   const picker = scope.locator('[data-combo-picker]').first();
   await picker.waitFor({ timeout: 10000 });
-  if (producto) await picker.getByRole('button', { name: new RegExp(producto) }).first().click();
-  if (color) await picker.getByRole('group', { name: 'Color' }).getByRole('button', { name: color, exact: true }).click();
+  await elegirTarjeta(picker, { producto, color });
   if (size) await picker.getByRole('group', { name: 'Talle' }).getByRole('button', { name: size, exact: true }).click();
   return picker;
+}
+
+/**
+ * Hay una tarjeta por color («Short - Azul»): el color se elige tocando su
+ * tarjeta. Si el producto tiene un solo color, la tarjeta es la del producto.
+ */
+export async function elegirTarjeta(picker, { producto, color } = {}) {
+  if (color) {
+    let card = picker.locator(`[data-combo-card$="::${color}"]`);
+    if (producto) card = card.filter({ hasText: new RegExp(producto) });
+    if (await card.count()) return card.first().click();
+  }
+  if (producto) await picker.getByRole('button', { name: new RegExp(producto) }).first().click();
+  if (color && (await picker.getByRole('group', { name: 'Color' }).count()))
+    await picker.getByRole('group', { name: 'Color' }).getByRole('button', { name: color, exact: true }).click();
 }
 
 /** Datos del comprador, retiro en el local y el medio de pago pedido. */
