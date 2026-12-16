@@ -51,12 +51,12 @@ index 0000000..7dd84a8
 +
 +iniciarTiendaTemprana(import.meta.env.VITE_SUPABASE_URL || '', import.meta.env.VITE_SUPABASE_ANON_KEY || '');
 diff --git a/vite.config.ts b/vite.config.ts
-index d2655c2..d037c32 100644
+index d2655c2..87606f4 100644
 --- a/vite.config.ts
 +++ b/vite.config.ts
-@@ -1,31 +1,76 @@
+@@ -1,10 +1,51 @@
 -import { defineConfig } from 'vite';
-+import { defineConfig, loadEnv, type Plugin } from 'vite';
++import { defineConfig, type Plugin } from 'vite';
  import react from '@vitejs/plugin-react';
 +import { build as esbuild } from 'esbuild';
  import path from 'node:path';
@@ -66,11 +66,15 @@ index d2655c2..d037c32 100644
 + * Empaqueta src/arranque.ts con esbuild (iife, ~1 KB) y lo pega EN LÍNEA en el <head>, antes
 + * del CSS y de los módulos: así la RPC de la tienda sale apenas llega el HTML, en paralelo con
 + * la descarga del JavaScript, en vez de esperar a que termine. La URL y la llave pública son
-+ * las mismas VITE_* que ya viajan dentro del bundle.
++ * las mismas VITE_* que ya viajan dentro del bundle (las del entorno que resolvió Vite).
 + */
-+function arranqueEnLinea(env: Record<string, string>): Plugin {
++function arranqueEnLinea(): Plugin {
++  let env: Record<string, string> = {};
 +  return {
 +    name: 'procurva-arranque-en-linea',
++    configResolved(config) {
++      env = config.env;
++    },
 +    transformIndexHtml: {
 +      order: 'pre',
 +      async handler(html) {
@@ -98,58 +102,31 @@ index d2655c2..d037c32 100644
 +}
 +
  // SPA del storefront white-label. Sólo lectura del Supabase de ProCurva.
--export default defineConfig({
+ export default defineConfig({
 -  plugins: [react()],
--  resolve: {
--    alias: {
--      '@': path.resolve(__dirname, './src'),
-+export default defineConfig(({ mode }) => {
-+  const env = loadEnv(mode, process.cwd(), 'VITE_');
-+  return {
-+    plugins: [arranqueEnLinea(env), react()],
-+    resolve: {
-+      alias: {
-+        '@': path.resolve(__dirname, './src'),
-+      },
-+    },
-+    server: {
-+      port: 3000,
-+      host: true,
-     },
--  },
--  server: {
--    port: 3000,
--    host: true,
--  },
--  build: {
--    // Code-splitting: separa las dependencias pesadas en chunks cacheables aparte
--    // del código de la app, así un deploy no invalida el cache de los vendors.
--    rollupOptions: {
--      output: {
++  plugins: [arranqueEnLinea(), react()],
+   resolve: {
+     alias: {
+       '@': path.resolve(__dirname, './src'),
+@@ -17,12 +58,17 @@ export default defineConfig({
+   build: {
+     // Code-splitting: separa las dependencias pesadas en chunks cacheables aparte
+     // del código de la app, así un deploy no invalida el cache de los vendors.
++    // STOREFRONT-PERF-01: con la forma de objeto, `react-dom/client` (~55 KB comprimidos)
++    // quedaba DENTRO del chunk de la app y se volvía a bajar en cada deploy. La forma de
++    // función manda todo el paquete (y scheduler) al chunk de vendors.
+     rollupOptions: {
+       output: {
 -        manualChunks: {
 -          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
 -          supabase: ['@supabase/supabase-js'],
 -          icons: ['lucide-react'],
-+    build: {
-+      // Code-splitting: separa las dependencias pesadas en chunks cacheables aparte
-+      // del código de la app, así un deploy no invalida el cache de los vendors.
-+      // STOREFRONT-PERF-01: con la forma de objeto, `react-dom/client` (~55 KB comprimidos)
-+      // quedaba DENTRO del chunk de la app y se volvía a bajar en cada deploy. La forma de
-+      // función manda todo el paquete (y scheduler) al chunk de vendors.
-+      rollupOptions: {
-+        output: {
-+          manualChunks(id) {
-+            if (!id.includes('node_modules')) return undefined;
-+            if (/node_modules[\\/](react|react-dom|react-router|react-router-dom|@remix-run[\\/]router|scheduler)[\\/]/.test(id)) return 'react-vendor';
-+            if (/node_modules[\\/]@supabase[\\/]/.test(id)) return 'supabase';
-+            if (/node_modules[\\/]lucide-react[\\/]/.test(id)) return 'icons';
-+            return undefined;
-+          },
++        manualChunks(id) {
++          if (!id.includes('node_modules')) return undefined;
++          if (/node_modules[\\/](react|react-dom|react-router|react-router-dom|@remix-run[\\/]router|scheduler)[\\/]/.test(id)) return 'react-vendor';
++          if (/node_modules[\\/]@supabase[\\/]/.test(id)) return 'supabase';
++          if (/node_modules[\\/]lucide-react[\\/]/.test(id)) return 'icons';
++          return undefined;
          },
        },
-+      chunkSizeWarningLimit: 600,
      },
--    chunkSizeWarningLimit: 600,
--  },
-+  };
- });

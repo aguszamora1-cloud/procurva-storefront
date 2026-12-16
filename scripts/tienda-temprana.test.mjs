@@ -114,6 +114,7 @@ test('4. guardas estáticas: StoreProvider, index.html y plugin', () => {
   assert.equal(html.split('<!-- arranque -->').length, 2, 'el marcador tiene que estar una sola vez');
   assert.ok(marca < html.indexOf('<script type="module"'), 'el arranque va antes de los módulos');
   const vite = readFileSync(resolve(repoRoot, 'vite.config.ts'), 'utf8');
-  assert.match(vite, /arranqueEnLinea\(env\)/);
+  assert.match(vite, /plugins: \[arranqueEnLinea\(\), react\(\)\],/);
+  assert.match(vite, /configResolved\(config\) \{\s+env = config\.env;/, 'las VITE_* son las que resolvió Vite');
   assert.match(vite, /src\/arranque\.ts/);
 });

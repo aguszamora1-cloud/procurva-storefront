@@ -2,9 +2,8 @@
 
 Fecha: 16/12/2026 · rama `feat/storefront-perf-01` (local, sin subir) · base: `78bb179` (main al 16/12, con combos #72).
 
-> **Estado: PENDIENTE DE APROBACIÓN DE AGUS. Ninguna guardia fue modificada.**
-> Este documento es el pedido de aprobación con la justificación archivo por archivo y la evidencia.
-> Los bloques propuestos están abajo, sin aplicar. Si Agus los rechaza, no hay nada que revertir en las guardias.
+> **Estado: APROBADO por Agus el 16/12/2026 y aplicado en la rama** (template-fin0 y vis03a C15).
+> `check:classic-bundle` no se tocó (sección 7). Sin push, PR ni merge.
 
 En una línea: la etapa 1 es **sólo de rendimiento**. Cambia cuándo se piden y se descargan las cosas; no cambia
 **qué** se pide, **qué** se muestra ni **cómo** se ve. Medido contra las tiendas reales en celular y escritorio, el texto
@@ -13,11 +12,11 @@ aparecen parpadeos.
 
 ## 1. Qué guardias tocan la rama y cómo están en main
 
-| Guardia | En `main` (78bb179) | En la rama | Motivo en la rama |
-|---|---|---|---|
-| `test:template-fin0` («Classic no cambia») | **ya falla** por `src/components/combo/ComboGroupPicker.tsx` (combos #72 entró sin actualizar la lista) | falla por ese mismo archivo **más** los 4 de esta rama | 4 archivos de Classic (sección 2) |
-| `test:vis03a` C15 EN-1 / EN-5 (entrada de recetas fuera de producción) | pasa | falla | `index.html`, `vite.config.ts` y `App.tsx` dejan de ser idénticos a la base `20b7b4c` (sección 3) |
-| `check:classic-bundle` (C8, huella byte a byte del build) | **ya falla** (la línea base es anterior a combos #72) | falla, con más archivos distintos | es esperado: cualquier optimización cambia el build |
+| Guardia | En `main` (78bb179) | En la rama, con lo aprobado |
+|---|---|---|
+| `test:template-fin0` («Classic no cambia») | **falla** por `src/components/combo/ComboGroupPicker.tsx` (combos #72 entró sin actualizar la lista) | falla **sólo** por ese mismo archivo |
+| `test:vis03a` C15 EN-1 / EN-5 (entrada de recetas fuera de producción) | pasa | **pasa** |
+| `check:classic-bundle` (C8, huella byte a byte del build) | **falla** (línea base anterior, 2c8c595) | falla; guardia sin tocar, diferencia atribuida en la sección 7 |
 
 `ComboGroupPicker.tsx` es del frente de combos y **no se registra acá** (se regulariza en su propio frente).
 
@@ -76,15 +75,15 @@ Diff exacto: [`classic-4-archivos.diff`](classic-4-archivos.diff). Versión de p
 - *Además:* en Las Popas celular, `main` y producción reportan como LCP un `<h2>`, porque la foto del hero no
   cuenta. La rama reporta la foto, que es el pintado principal real.
 
-### Bloque propuesto (NO aplicado)
+### Bloque aplicado (commit 44d74e3)
 
-Para pegar al final de `CLASSIC_APPROVED` en `scripts/template-fin0.test.mjs`, después de `templatePreviewGuard.ts`:
+Va al final de `CLASSIC_APPROVED` en `scripts/template-fin0.test.mjs`, después de `templatePreviewGuard.ts`:
 
 ```js
   // STOREFRONT-PERF-01 etapa 1 (16/12/2026, rama feat/storefront-perf-01, base 78bb179): pedido temprano
   // de la tienda (StoreProvider + lib/tiendaTemprana nuevo), precarga del chunk de la página de entrada
   // (App.tsx) y fade del gate desde opacidad 0,01 (FirstPaintContext). Sólo rendimiento: mismo texto, mismas
-  // lecturas, sin errores ni parpadeos (docs/perf/GUARDAS-STOREFRONT-PERF-01.md). APROBADO por Agus el __/12/2026.
+  // lecturas, sin errores ni parpadeos (docs/perf/GUARDAS-STOREFRONT-PERF-01.md). APROBADO por Agus el 16/12/2026.
   // App.tsx parte de b1d38698… y StoreProvider de 065c998f…, las dos aprobadas acá.
   'src/App.tsx': '381ca5788146d7feca56c6f69d54931b526d3a08999ded3e12e432dfd6e284c9',
   'src/context/FirstPaintContext.tsx': '62704ec8fcf4ede944a55bdb4595a912bcbd546127f2045c69f552743e1c4a82',
@@ -106,7 +105,7 @@ del arnés `__pcRecipeArnes` no lleguen al build de producción. Para eso exigen
 - **`index.html`:** el marcador `<!-- arranque -->` y 4 `preconnect` (Supabase con y sin CORS, Google Fonts).
 - **`vite.config.ts`:**
   - el plugin `arranqueEnLinea`, que empaqueta `src/arranque.ts` con esbuild y lo pega en línea donde está el
-    marcador; si falta el marcador, el build falla;
+    marcador; si falta el marcador, el build falla. Toma las `VITE_*` del entorno que ya resolvió Vite;
   - `manualChunks` pasa de objeto a función para que `react-dom` vaya al chunk de vendors.
 - **`App.tsx`:** lo descripto en la sección 2.
 
@@ -115,15 +114,17 @@ del arnés `__pcRecipeArnes` no lleguen al build de producción. Para eso exigen
 - nada importa `dev/recipe`;
 - el build no usa `vite.recipe.config.ts`.
 
-Las únicas aserciones que fallan son las de igualdad literal con la base.
+**Paso previo en el código de rendimiento (commit 1023666).** La primera versión pasaba `defineConfig({…})` a función y
+reindentaba `vite.config.ts` entero: ninguna exclusión precisa podía cubrir eso. Se reescribió con el cambio mínimo
+(5 bloques). El build con las banderas de producción es idéntico, archivo por archivo, al validado en vivo.
 
-**Ajuste propuesto (NO aplicado).**
-- Opción a: mover la base de esas tres comparaciones al commit que integre esta rama, con la nota de
-  aprobación.
-- Opción b: el mismo patrón que la conexión H9 en `App.tsx`. Se quitan los bloques de STOREFRONT-PERF-01,
-  marcados, y se compara el resto con la base.
-
-Recomiendo la b, porque mantiene la protección literal sobre todo lo demás. Se aplica solo con tu OK.
+**Ajuste aplicado (commit 72b16e4).** Pares literales [texto en la rama, texto de la base], `PERF01` en
+`c15-host.test.mjs`: 1 bloque en `index.html`, 5 en `vite.config.ts` y 1 en `App.tsx`.
+- Cada bloque tiene que estar exactamente una vez y, devuelto a la base, el archivo tiene que ser la base **byte a byte**.
+- Un cambio fuera de los bloques, o dentro de ellos, falla.
+- Las demás aserciones de EN-1 a EN-5 (aislamiento de recetas) no se tocaron.
+- Protección que se agrega: `src/arranque.ts` queda fijado con su contenido exacto, y la cadena de imports del script en
+  línea, cerrada (arranque → tiendaTemprana → tenant).
 
 ## 4. Evidencia: A/B en vivo contra las tiendas reales
 
@@ -229,3 +230,46 @@ inexistente:
 - Plantillas, combos, Demo Express y VIS-02: sin cambios.
 - Checkout, carrito, pagos, pedidos, consentimiento, Clarity, popup y precios: sin cambios.
 - La llave que viaja en el script en línea es la misma llave pública que ya viajaba dentro del bundle.
+
+## 7. Cierre del 16/12: guardias, mutantes y comparación final contra main
+
+### classic-bundle: por qué no se regraba
+
+La línea base es de `2c8c595` y `main` ya difiere en 82 archivos. Regrabarla aprobaría de paso cambios ajenos (entre
+ellos, combos), y `--escribir` sólo lo permite con el código igual a la base común de toda la suite. Queda para un
+frente propio.
+
+Lo que sí se probó (`scripts/perf/atribuir-bundle.mjs`, módulo por módulo, plantillas apagadas y prendidas): de 2002
+módulos, la diferencia entre `main` y la rama es exactamente:
+- los 4 archivos de la sección 2 e `index.html`;
+- una regla de CSS agregada: `.opacity-\[0\.01\]{opacity:.01}`;
+- React DOM, el runtime de JSX y scheduler pasan del chunk de la app al de vendors, con el mismo código. Desaparecen dos
+  envoltorios que generaba la forma de objeto de `manualChunks` (comprobado aplicando sólo ese cambio sobre `main`).
+
+### Las guardias siguen detectando cambios no autorizados
+
+| Arnés | Resultado |
+|---|---|
+| `test:vis03a-mutantes` (387 de antes + 15 de PERF-01) | 402/402 |
+| `scripts/perf/mutantes-fin0.mjs` (lista exacta de archivos marcados) | 11/11 |
+
+### Classic, Mostrador, carrito, combos y checkout
+
+Builds de producción de `main` y de la rama, con Supabase simulado (nada llega a producción):
+
+| Prueba | Resultado |
+|---|---|
+| `scripts/perf/recorrido-compra.mjs`: portada → pedido con combo, Classic y Mostrador, celular y escritorio | 56/56 iguales a `main` |
+| `e2e/combos/paridad.mjs`: pedido campo por campo, 11 casos de pago, cupón, promo y mayorista | 77/77 |
+| `e2e/combos/interruptores.mjs` | 238/238 |
+| `e2e/combos/combos.mjs` | 124/124 |
+| `e2e/combos/reglas.mjs` | 79/79 |
+| `e2e/combos/selector.mjs` | 138/138 |
+| `e2e/combos/plantillas.mjs` | 180/182, mismos resultados que `main` (Atelier 2 sólo existe en el servidor de desarrollo) |
+| `test:turnstile-frame` con `PW_DEPS` | 33/33 |
+
+### Separación de los cambios
+
+- **Rendimiento:** 619bfe7 (etapa 1) y 1023666 (`vite.config.ts` mínimo, mismo build).
+- **Guardias:** 44d74e3 (template-fin0) y 72b16e4 (vis03a C15).
+- **Bancos, pruebas propias y documentos:** el resto.
