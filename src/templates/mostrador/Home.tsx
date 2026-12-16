@@ -105,7 +105,7 @@ function Hero() {
   if (!isLoading && (all.length === 0 || (slides.length === 0 && !hasText)))
     return (
       <section ref={sectionRef} className="ms-wrap ms-intro" data-held={held ? '' : undefined} style={heldStyle} aria-labelledby="ms-intro-t">
-        <h1 id="ms-intro-t">{config.name}</h1>
+        <h1 key="intro" id="ms-intro-t">{config.name}</h1>
         {config.tagline && <p>{config.tagline}</p>}
         <Link to="/productos" className="ms-btn ms-btn--auto">
           Ver todos los productos
