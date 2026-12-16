@@ -108,7 +108,7 @@ function CustomBanner({ section, slides, strip }: { section: CustomSection; slid
         <MostradorStrip
           label={title || section.label}
           vars={frame.vars}
-          onFirstLoad={frame.onFirstLoad}
+          onLoad={frame.onLoad}
           items={slides.map((s) => ({ src: s.image_url as string, alt: s.alt_text || section.label || '', wrap: s.link_url ? (img: ReactNode) => withLink(s, section.label, img) : undefined }))}
         />
       </section>
@@ -117,7 +117,7 @@ function CustomBanner({ section, slides, strip }: { section: CustomSection; slid
   const img = (
     <picture>
       {s.mobile_image_url ? <source media="(max-width: 767px)" srcSet={s.mobile_image_url} /> : null}
-      <img src={s.image_url as string} alt={s.alt_text || section.label || ''} loading="lazy" onLoad={frame.onFirstLoad} />
+      <img src={s.image_url as string} alt={s.alt_text || section.label || ''} loading="lazy" onLoad={(e) => frame.onLoad(0, e)} />
     </picture>
   );
   return (

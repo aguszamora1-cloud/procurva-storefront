@@ -8,7 +8,9 @@
  *  - `pleno`: la foto alcanza para el ancho del marco (densidad ≥ MIN_DENSITY): va a todo
  *    el ancho, como hasta ahora. En celular casi siempre es este caso: una captura de
  *    Instagram de 556 px cubre de sobra 390 px.
- *  - `lamina`: una foto chica sola. Va a su tamaño real (nunca más grande) sobre la celda
+ *    Una foto VERTICAL o cuadrada no va en pleno en un marco ancho (WIDE_FRAME) aunque sea
+ *    grande: a 1440 px de ancho mediría casi 2000 de alto, más de dos pantallas.
+ *  - `lamina`: una foto chica (o vertical) sola. Va a su tamaño real (nunca más grande) sobre la celda
  *    de la plantilla, al lado de un bloque de texto con datos reales de la tienda.
  *  - `tira`: varias fotos chicas verticales o cuadradas (lookbook, capturas de un posteo).
  *    Van juntas, lado a lado, cada una a su tamaño real o menos: llenan el ancho sin estirarse.
@@ -31,6 +33,9 @@ export interface MediaSize {
  */
 export const MIN_DENSITY = 0.8;
 
+/** Desde este ancho de marco (px CSS), una foto vertical o cuadrada a todo el ancho no entra en la pantalla. */
+export const WIDE_FRAME = 900;
+
 /** Máximo de fotos de una tira en una fila; con más, la fila se desplaza. */
 export const STRIP_MAX = 3;
 
@@ -41,14 +46,28 @@ export function density(size: MediaSize, frameWidth: number): number {
   return frameWidth > 0 ? size.w / frameWidth : Infinity;
 }
 
+/** Vertical o cuadrada (con un 10 % de tolerancia). */
+export const isUpright = (s: MediaSize): boolean => s.h >= s.w * 0.9;
+
 /**
  * Composición para un grupo de fotos (los banners de la portada o las fotos de un lookbook).
- * Decide con la PRIMERA (la que espera el primer pintado): las demás de un mismo grupo suelen
- * venir del mismo lugar y con la misma medida. `frameWidth`: el ancho del marco en px CSS.
+ * Decide con la PRIMERA (la que espera el primer pintado). `others`: las medidas que ya se
+ * conocen de las demás; una apaisada en el grupo descarta la tira, que la recortaría.
+ * `frameWidth`: el ancho del marco en px CSS.
  */
-export function mediaFit(first: MediaSize | null | undefined, count: number, frameWidth: number): MediaFit {
+export function mediaFit(first: MediaSize | null | undefined, count: number, frameWidth: number, others: readonly (MediaSize | null | undefined)[] = []): MediaFit {
   if (!valid(first) || !(frameWidth > 0)) return 'pleno';
-  if (density(first, frameWidth) >= MIN_DENSITY) return 'pleno';
-  const upright = first.h >= first.w * 0.9;
-  return upright && count >= 2 ? 'tira' : 'lamina';
+  const upright = isUpright(first);
+  if (density(first, frameWidth) >= MIN_DENSITY && !(upright && frameWidth >= WIDE_FRAME)) return 'pleno';
+  return upright && count >= 2 && others.every((s) => !valid(s) || isUpright(s)) ? 'tira' : 'lamina';
+}
+
+/**
+ * En pleno, la primera foto define la caja y las demás entran en ella. True si cubrirla
+ * obligaría a agrandar `size` más de lo que tolera MIN_DENSITY: va entera y sin estirar.
+ */
+export function tooSmallToCover(size: MediaSize | null | undefined, first: MediaSize | null | undefined, frameWidth: number): boolean {
+  if (!valid(size) || !valid(first) || !(frameWidth > 0)) return false;
+  const boxHeight = (frameWidth * first.h) / first.w;
+  return Math.max(frameWidth / size.w, boxHeight / size.h) > 1 / MIN_DENSITY;
 }

@@ -61,7 +61,9 @@ function SlideLink({ link, label, children }: { link: string | null; label: stri
  * (core/media/fit, Frame.tsx). Mientras no se conoce la primera foto, y siempre que alcance:
  *   - pleno: a ancho completo. Sin texto cargado, la imagen va entera y en su proporción
  *     (suele traer el texto adentro); con título, la foto cubre el área y el texto va en un recuadro.
- * Si la foto es chica para el ancho (no se estira):
+ * En un grupo de medidas mezcladas, la primera define la caja y las demás entran sin estirarse.
+ * Si la foto es chica para el ancho (no se estira), o vertical (a todo el ancho mediría más de
+ * dos pantallas de alto):
  *   - lámina: la foto a su tamaño, sobre la celda, al lado del texto del comercio (o, si no
  *     cargó texto, el nombre y la bajada de la tienda con el acceso al catálogo). Si eligió
  *     «sólo imagen», la foto sola, centrada.
@@ -75,8 +77,9 @@ function Hero() {
   // Hasta que llega la primera imagen, la portada conserva el alto del espacio reservado (data-wait):
   // sin esto el bloque se achica a cero un instante y todo lo de abajo salta.
   const [shown, setShown] = useState(false);
-  const onFirst = (e: SyntheticEvent<HTMLImageElement>) => {
-    frame.onFirstLoad(e);
+  const onLoad = (i: number, e: SyntheticEvent<HTMLImageElement>) => {
+    frame.onLoad(i, e);
+    if (i > 0) return;
     setShown(true);
     firstLoaded();
   };
@@ -109,10 +112,12 @@ function Hero() {
       alt={hasText ? '' : i === index ? config.name : ''}
       className="ms-hero__img"
       data-on={i === index || undefined}
+      data-small={(fit === 'pleno' && frame.small(i)) || undefined}
+      style={frame.own(i)}
       aria-hidden={i === index ? undefined : true}
       fetchPriority={i === 0 ? 'high' : undefined}
       loading={i === 0 ? 'eager' : 'lazy'}
-      onLoad={i === 0 ? onFirst : undefined}
+      onLoad={(e) => onLoad(i, e)}
       onError={i === 0 ? onFirstError : undefined}
     />
   ));
@@ -148,6 +153,8 @@ function Hero() {
           label="Banners"
           vars={frame.vars}
           priority
+          onLoad={onLoad}
+          onFirstError={onFirstError}
           items={slides.map((s, i) => {
             const link = s.link ?? (config.heroCtaLink || null);
             return { src: s.image, alt: hasText ? '' : `${config.name}, imagen ${i + 1} de ${slides.length}`, wrap: link ? (img: ReactNode) => <SlideLink link={link} label={label}>{img}</SlideLink> : undefined };

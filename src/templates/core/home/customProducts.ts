@@ -7,7 +7,7 @@
  * tarjetas; el comercio sigue configurando lo mismo y obtiene los mismos productos.
  *
  * Copia de la función de Classic (no exportada; Classic no se toca). Si cambia una, cambia
- * la otra: lo vigila scripts/custom-products-mirror (pendiente, ver la propuesta).
+ * la otra: lo vigila scripts/custom-products-mirror.test.mjs (npm run test:custom-products).
  */
 import { productCategories, retailPrice } from '@/lib/utils';
 import type { CustomSectionProductsContent, Product } from '@/lib/types';

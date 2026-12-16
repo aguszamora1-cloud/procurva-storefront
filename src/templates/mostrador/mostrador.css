@@ -165,19 +165,24 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-hero__dots button { width: 32px; height: 44px; display: grid; place-items: center; }
 .ms-hero__dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--ms-bg); box-shadow: 0 0 0 1px var(--ms-ink); opacity: 0.6; }
 .ms-hero__dots button[aria-pressed='true'] span { opacity: 1; background: var(--ms-ink); }
+/* En pantallas medianas el recuadro de texto llega al centro: los puntos van a la derecha para no pisarlo. */
+@media (min-width: 761px) and (max-width: 1100px) { .ms-hero--txt .ms-hero__dots { justify-content: flex-end; padding-right: var(--ms-g); } }
 /* Foto chica para el ancho (core/media/fit): nunca se estira. --ms-nat-w = ancho real de la foto. */
 .ms-hero--lamina { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); align-items: stretch; background: var(--ms-cell); }
 .ms-hero--lamina[data-solo] { grid-template-columns: minmax(0, 1fr); }
 .ms-hero__copy { display: grid; align-content: center; justify-items: start; gap: 16px; padding: 56px var(--ms-g); max-width: 560px; justify-self: end; width: 100%; }
 .ms-hero__copy h1 { font-size: clamp(32px, 3.2vw, 48px); font-weight: 600; line-height: 1.08; letter-spacing: -0.025em; }
 .ms-hero__copy p { color: var(--ms-muted); font-size: 16px; max-width: 42ch; }
-.ms-hero__plate { position: relative; display: grid; place-items: center; padding: 40px var(--ms-g); margin: 0; }
-.ms-hero__plate .ms-hero__link { display: grid; place-items: center; }
-.ms-hero__plate .ms-hero__stack { place-items: center; }
-.ms-hero__plate .ms-hero__img { width: auto; max-width: min(100%, var(--ms-nat-w, 100%)); max-height: min(72vh, 760px); height: auto; }
+.ms-hero__plate { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 40px var(--ms-g); margin: 0; }
+.ms-hero__plate .ms-hero__link { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; width: 100%; }
+.ms-hero__plate .ms-hero__stack { grid-template-columns: minmax(0, 1fr); place-items: center; width: 100%; }
+.ms-hero__plate .ms-hero__img { width: auto; max-width: min(100%, var(--ms-own-w, var(--ms-nat-w, 100%))); max-height: min(72vh, 760px); height: auto; }
 .ms-hero__plate .ms-hero__dots { position: static; margin-top: 12px; }
 .ms-strip { display: grid; grid-auto-flow: column; grid-auto-columns: min(var(--ms-nat-w, 100%), calc((100% - 8px) / 3)); justify-content: center; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
 .ms-strip[data-n='2'] { grid-auto-columns: min(var(--ms-nat-w, 100%), calc((100% - 4px) / 2)); }
+/* En la portada, además, la fila entra en la pantalla (dos fotos verticales grandes medirían 960 px de alto). */
+.ms-hero--tira .ms-strip { --ms-strip-top: calc(max(78vh, 480px) * (var(--ms-nat-r, 4 / 5))); grid-auto-columns: min(var(--ms-nat-w, 100%), var(--ms-strip-top), calc((100% - 8px) / 3)); }
+.ms-hero--tira .ms-strip[data-n='2'] { grid-auto-columns: min(var(--ms-nat-w, 100%), var(--ms-strip-top), calc((100% - 4px) / 2)); }
 .ms-strip__i { margin: 0; background: var(--ms-cell); aspect-ratio: var(--ms-nat-r, 4 / 5); overflow: hidden; }
 .ms-strip__i a { display: block; height: 100%; }
 .ms-strip__i img { width: 100%; height: 100%; object-fit: cover; }
@@ -210,7 +215,15 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-own-plate { margin: 0; }
 .ms-own-plate img { display: block; width: 100%; height: auto; }
 .ms-own-plate[data-fit='lamina'] { background: var(--ms-cell); display: grid; place-items: center; padding: 40px; }
-.ms-own-plate[data-fit='lamina'] img { width: auto; max-width: min(100%, var(--ms-nat-w, 100%)); }
+.ms-own-plate[data-fit='lamina'] img { width: auto; max-width: min(100%, var(--ms-nat-w, 100%)); max-height: max(78vh, 480px); }
+/* Banners de medidas mezcladas: la primera foto define la caja; las demás entran
+   en ella, sin estirarse (hasta 1,25 veces su ancho real: MIN_DENSITY en core/media/fit). */
+.ms-hero--img .ms-hero__stack, .ms-hero__stack--cover { position: relative; background: var(--ms-cell); }
+.ms-hero--img .ms-hero__img:not(:first-child), .ms-hero__stack--cover .ms-hero__img:not(:first-child) { position: absolute; inset: 0; margin-inline: auto; height: 100%; }
+.ms-hero--img .ms-hero__img:not(:first-child), .ms-hero__stack--cover .ms-hero__img[data-small] { object-fit: contain; }
+.ms-hero__img[data-small] { max-width: calc(var(--ms-own-w, 100%) * 1.25); }
+/* La cinta de Classic no trae aire propio: sin esto queda pegada a los precios de la sección de arriba. */
+.ms .tpl-store > :has(> .ms-sec[data-ms-own='products']) + .overflow-hidden { margin-top: calc(var(--ms-sec) / 2); }
 .ms-own-cta { padding: 72px 0; background: var(--ms-cell); color: var(--ms-ink); }
 .ms-own-cta__in { display: grid; gap: 14px; justify-items: center; text-align: center; max-width: 760px; }
 .ms-own-cta[data-align='left'] .ms-own-cta__in { justify-items: start; text-align: left; margin-left: 0; max-width: 1600px; }
@@ -482,16 +495,21 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
   img.ms-logo__mark { height: clamp(24px, calc(40px * var(--mark-k, 0.8)), 40px); max-width: 140px; }
   .ms-hd__util { margin-right: -10px; gap: 0; }
   .ms-hero--wait, .ms-hero__stack--cover, .ms-hero__stack[data-wait] { aspect-ratio: 1; }
+  /* Los puntos van entre la foto y el texto: abajo del todo quedaban encima del botón. */
+  .ms-hero--txt { display: flex; flex-direction: column; }
+  .ms-hero--txt .ms-hero__dots { position: static; order: 1; }
+  .ms-hero--txt .ms-hero__box { order: 2; }
   .ms-hero__box { position: static; max-width: none; padding: 20px var(--ms-g) 0; }
   .ms-hero__box h1 { font-size: 26px; }
   .ms-hero--lamina { grid-template-columns: minmax(0, 1fr); }
   .ms-hero__copy { order: 2; padding: 24px var(--ms-g) 28px; justify-self: stretch; max-width: none; }
   .ms-hero__plate { padding: 0; }
   .ms-hero__plate .ms-hero__img { max-height: none; }
-  .ms-strip { grid-auto-columns: 82%; justify-content: start; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .ms-strip, .ms-hero--tira .ms-strip, .ms-hero--tira .ms-strip[data-n='2'] { grid-auto-columns: 82%; justify-content: start; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .ms-strip__i { scroll-snap-align: start; }
   .ms-hero__band { display: grid; justify-items: start; padding-top: 20px; }
   .ms-own-plate[data-fit='lamina'] { padding: 0; background: none; }
+  .ms-own-plate[data-fit='lamina'] img { max-height: none; }
   .ms-own-cta { padding: 48px 0; }
   .ms-native[data-native='hero'] + .ms-native .ms-sec:first-child { margin-top: 32px; }
   .ms-sh { margin-bottom: 20px; }
