@@ -31,11 +31,35 @@ import { useTemplateOutfitsProbe } from '@/hooks/useTemplateOutfitsProbe';
 
 // Code-splitting: cada página se carga bajo demanda (lazy) para reducir el
 // bundle inicial. La navegación dispara la descarga del chunk de la página.
-const Home = lazy(() => import('@/pages/Home').then((m) => ({ default: m.Home })));
-const ProductList = lazy(() => import('@/pages/ProductList').then((m) => ({ default: m.ProductList })));
-const ProductDetail = lazy(() => import('@/pages/ProductDetail').then((m) => ({ default: m.ProductDetail })));
-const CategoriesIndex = lazy(() => import('@/pages/CategoriesIndex').then((m) => ({ default: m.CategoriesIndex })));
-const Category = lazy(() => import('@/pages/Category').then((m) => ({ default: m.Category })));
+const cargarHome = () => import('@/pages/Home');
+const cargarProductList = () => import('@/pages/ProductList');
+const cargarProductDetail = () => import('@/pages/ProductDetail');
+const cargarCategoriesIndex = () => import('@/pages/CategoriesIndex');
+const cargarCategory = () => import('@/pages/Category');
+const Home = lazy(() => cargarHome().then((m) => ({ default: m.Home })));
+const ProductList = lazy(() => cargarProductList().then((m) => ({ default: m.ProductList })));
+const ProductDetail = lazy(() => cargarProductDetail().then((m) => ({ default: m.ProductDetail })));
+const CategoriesIndex = lazy(() => cargarCategoriesIndex().then((m) => ({ default: m.CategoriesIndex })));
+const Category = lazy(() => cargarCategory().then((m) => ({ default: m.Category })));
+
+/**
+ * STOREFRONT-PERF-01: el chunk de la página de ENTRADA se pide ya, mientras se resuelve la
+ * tienda, en vez de recién cuando <Gate> pinta las rutas (otra ida y vuelta entera en un
+ * celular). Es el mismo import() que usa lazy(): el navegador lo baja una sola vez. Sólo las
+ * páginas por las que se entra a la tienda; las demás siguen bajando al navegar.
+ */
+function precargarPaginaDeEntrada(pathname: string): void {
+  const cargar =
+    pathname === '/' ? cargarHome
+    : pathname === '/productos' ? cargarProductList
+    : pathname.startsWith('/producto/') ? cargarProductDetail
+    : pathname === '/categorias' ? cargarCategoriesIndex
+    : pathname.startsWith('/categoria/') ? cargarCategory
+    : null;
+  // Si falla, lazy() lo vuelve a pedir al montar la ruta y ahí se maneja el error como siempre.
+  cargar?.().catch(() => {});
+}
+if (typeof window !== 'undefined') precargarPaginaDeEntrada(window.location.pathname);
 const Cart = lazy(() => import('@/pages/Cart').then((m) => ({ default: m.Cart })));
 const Checkout = lazy(() => import('@/pages/Checkout').then((m) => ({ default: m.Checkout })));
 const CheckoutSuccess = lazy(() => import('@/pages/CheckoutResult').then((m) => ({ default: m.CheckoutSuccess })));

@@ -2,6 +2,15 @@
 <html lang="es-AR">
   <head>
     <meta charset="UTF-8" />
+    <!-- STOREFRONT-PERF-01: el plugin arranqueEnLinea (vite.config.ts) reemplaza este marcador por
+         el script que pide la tienda apenas llega el HTML (src/arranque.ts). -->
+    <!-- arranque -->
+    <!-- Conexiones abiertas de antemano: Supabase para datos (CORS) y para fotos (sin CORS, otra
+         conexión), y Google Fonts (la hoja de estilos y los archivos de fuente). -->
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="icon" href="/favicon.ico" id="favicon" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#ffffff" />
