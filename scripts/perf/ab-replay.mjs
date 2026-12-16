@@ -135,7 +135,9 @@ async function medirUna(browser, url, dist, grab, indice) {
       if (a.restante <= 0) { activas.delete(a); a.listo(); }
     }
   }, PASO);
+  let cerrando = false;
   const demorar = async (conexion, espera, bytes, peso) => {
+    if (cerrando) return;
     let rtt = RED.rtt;
     if (!conexiones.has(conexion)) { conexiones.add(conexion); rtt += RED.rtt * 2; }
     await new Promise((r) => setTimeout(r, rtt + espera));
@@ -179,9 +181,11 @@ async function medirUna(browser, url, dist, grab, indice) {
   await page.addInitScript(OBSERVADOR);
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: RED.cpu });
-  await page.goto(url, { waitUntil: 'load', timeout: 90000 });
-  await page.waitForFunction(() => window.__perf?.destapado > 0, null, { timeout: 30000 }).catch(() => {});
-  await page.waitForTimeout(2000);
+  // No se espera el `load` (con fotos de varios MB a 4G tarda minutos y no cambia lo medido):
+  // destapado + 3 s para que lleguen el hero y el LCP, con tope de 30 s.
+  await page.goto(url, { waitUntil: 'commit', timeout: 90000 });
+  await page.waitForFunction(() => window.__perf?.destapado > 0, null, { timeout: 30000, polling: 100 }).catch(() => {});
+  await page.waitForTimeout(3000);
   const m = await page.evaluate(() => {
     const res = performance.getEntriesByType('resource');
     const fcp = performance.getEntriesByName('first-contentful-paint')[0]?.startTime ?? 0;
@@ -199,7 +203,12 @@ async function medirUna(browser, url, dist, grab, indice) {
       supabaseAntes: res.filter((x) => x.startTime < des && /supabase\.co\/rest/.test(x.name)).length,
     };
   });
+  // Lo que sigue en tránsito se suelta ya: si no, cada handler queda colgado y el cierre espera.
+  cerrando = true;
   clearInterval(reloj);
+  for (const a of activas) a.listo();
+  activas.clear();
+  await ctx.unrouteAll({ behavior: 'ignoreErrors' }).catch(() => {});
   await ctx.close();
   return { ...m, faltantes: faltantes.length, faltantesEj: faltantes.slice(0, 3) };
 }
