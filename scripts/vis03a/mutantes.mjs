@@ -363,6 +363,22 @@ export const z = () => sessionStorage.length;
   ['C15 · EN-4 · el montaje no espera la receta', 'dev/recipe/RecipeMount.tsx', (s) => s.replace('const recipe = use(recipePromise);', 'const recipe = use(recipePromise.then((r) => r));'), T('c15-host.test.mjs'), 'falla'],
   ['C15 · el host nombra una plantilla', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\nexport const kt = 'a2-ft';\n`, T('c15-host.test.mjs'), 'falla'],
   ['C2 · el host pierde el banner y el manifiesto no se entera', 'src/templates/host/RecipeApp.tsx', (s) => s.replaceAll('PreviewBanner', 'PreviewBann3r'), T('c2-paridad.test.mjs'), 'falla'],
+  // STOREFRONT-PERF-01 (16/12/2026): las excepciones de EN-1/EN-5 son sólo sus bloques exactos.
+  ['C15 · PERF-01 · index.html cambia fuera del bloque (otro preconnect)', 'index.html', (s) => s.replace('<link rel="icon" href="/favicon.ico" id="favicon" />', '<link rel="icon" href="/favicon.ico" id="favicon" />\n    <link rel="preconnect" href="https://otro.example" />'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · index.html cambia dentro del bloque (otro origen)', 'index.html', (s) => s.replace('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />', '<link rel="preconnect" href="https://otro.example" crossorigin />'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · index.html con el marcador del script dos veces', 'index.html', (s) => s.replace('    <!-- arranque -->', '    <!-- arranque -->\n    <!-- arranque -->'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · vite.config cambia fuera de los bloques', 'vite.config.ts', (s) => s.replace('port: 3000,', 'port: 3001,'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · el plugin empaqueta la entrada de recetas', 'vite.config.ts', (s) => s.replace("entryPoints: [path.resolve(__dirname, 'src/arranque.ts')],", "entryPoints: [path.resolve(__dirname, 'src/arranque.ts'), path.resolve(__dirname, 'dev/recipe/guard.ts')],"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · el plugin expone otra variable al HTML', 'vite.config.ts', (s) => s.replace("'VITE_DEV_DOMAIN'].map(", "'VITE_DEV_DOMAIN', 'VITE_PREVIEW_PARENT_ORIGINS'].map("), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · el plugin lee el entorno por su cuenta', 'vite.config.ts', (s) => s.replace('env = config.env;', 'env = { ...config.env, ...process.env } as Record<string, string>;'), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · manualChunks manda otro paquete a vendors', 'vite.config.ts', (s) => s.replace("if (/node_modules[\\\\/]lucide-react[\\\\/]/.test(id)) return 'icons';", "if (/node_modules[\\\\/]lucide-react[\\\\/]/.test(id)) return 'icons';\n          if (/node_modules[\\\\/]zod[\\\\/]/.test(id)) return 'react-vendor';"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · App precarga además el checkout', 'src/App.tsx', (s) => s.replace("    : pathname.startsWith('/categoria/') ? cargarCategory\n", "    : pathname.startsWith('/categoria/') ? cargarCategory\n    : pathname === '/checkout' ? cargarHome\n").replace("    : pathname.startsWith('/categoria/') ? cargarCategory\r\n", "    : pathname.startsWith('/categoria/') ? cargarCategory\r\n    : pathname === '/checkout' ? cargarHome\r\n"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · App cambia fuera de los bloques (carrito)', 'src/App.tsx', (s) => s.replace("const Cart = lazy(() => import('@/pages/Cart').then((m) => ({ default: m.Cart })));", "const Cart = lazy(() => import('@/pages/Cart').then((m) => ({ default: m.Cart, extra: 1 })));"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · el bloque de App aparece dos veces', 'src/App.tsx', (s) => s.replace("if (typeof window !== 'undefined') precargarPaginaDeEntrada(window.location.pathname);", "if (typeof window !== 'undefined') precargarPaginaDeEntrada(window.location.pathname);\nif (typeof window !== 'undefined') precargarPaginaDeEntrada(window.location.pathname);"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · el script en línea hace otra cosa', 'src/arranque.ts', (s) => `${s}\nfetch('/x');\n`, T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · el script en línea importa la entrada de recetas', 'src/arranque.ts', (s) => s.replace("import { iniciarTiendaTemprana } from './lib/tiendaTemprana';", "import { iniciarTiendaTemprana } from './lib/tiendaTemprana';\nimport '../dev/recipe/guard';"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · el pedido temprano importa otro módulo', 'src/lib/tiendaTemprana.ts', (s) => s.replace("import { resolveTenant } from './tenant';", "import { resolveTenant } from './tenant';\nimport './supabase';"), T('c15-host.test.mjs'), 'falla'],
+  ['C15 · PERF-01 · control: un comentario en el pedido temprano (lo fija template-fin0, no C15)', 'src/lib/tiendaTemprana.ts', (s) => `${s}\n// vis03a control\n`, T('c15-host.test.mjs'), 'pasa'],
   ['C15 · control: un comentario en el host', 'src/templates/host/RecipeApp.tsx', (s) => `${s}\n// vis03a control\n`, T('c15-host.test.mjs'), 'pasa'],
   ['C15 · control: un comentario en la entrada', 'dev/recipe/RecipeDevApp.tsx', (s) => `${s}\n// vis03a control\n`, T('c15-host.test.mjs'), 'pasa'],
   // D-A7-4 · «dato listo, falta pintar» en la matriz de paridad.
@@ -481,7 +497,7 @@ function run(cmd) {
   return { ok: r.status === 0, status: r.status, out: `${r.stdout}\n${r.stderr}${how}` };
 }
 
-const before = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'package.json', 'scripts/template-catalog.lock.json', 'scripts/check-template-catalog-mirror.mjs', 'scripts/vis03a/paridad.json']);
+const before = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'index.html', 'vite.config.ts', 'package.json', 'scripts/template-catalog.lock.json', 'scripts/check-template-catalog-mirror.mjs', 'scripts/vis03a/paridad.json']);
 const rows = [];
 // --solo <texto>: corre sólo los mutantes cuyo nombre contiene el texto (para iterar; el cierre de una etapa los corre todos).
 const soloAt = process.argv.indexOf('--solo');
@@ -507,7 +523,7 @@ for (const [name, file, mutate, test, expect] of [...MUTANTS, ...C17_MUTANTS, ..
   // Un MAL sin salida no se puede diagnosticar después: se deja el final de lo que imprimió la prueba.
   if (got !== expect) console.error(`── salida de «${name}» ──\n${res.out.split('\n').slice(-40).join('\n')}`);
 }
-const after = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'package.json', 'scripts/template-catalog.lock.json', 'scripts/check-template-catalog-mirror.mjs', 'scripts/vis03a/paridad.json']);
+const after = git(['status', '--porcelain', '--', 'src', 'scripts/store-templates.lock.json', 'scripts/template-atelier2.test.mjs', 'dev', 'vite.recipe.config.ts', 'index.html', 'vite.config.ts', 'package.json', 'scripts/template-catalog.lock.json', 'scripts/check-template-catalog-mirror.mjs', 'scripts/vis03a/paridad.json']);
 for (const [n, r] of rows) console.log(`${r.startsWith('OK') ? '✔' : '✖'} ${n}: ${r}`);
 console.log(after === before ? 'Árbol restaurado: igual que antes de los mutantes.' : `ATENCIÓN: el árbol quedó distinto:\n${after}`);
 const bad = rows.filter(([, r]) => !r.startsWith('OK')).length;
