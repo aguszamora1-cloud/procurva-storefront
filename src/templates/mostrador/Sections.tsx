@@ -26,6 +26,9 @@ import { customProductsPlan } from '../core/home/customProducts';
 import { categoryHref } from '../shared/commerce';
 import { MostradorCard } from './Card';
 import { MostradorStrip, useFrameFit } from './Frame';
+import { bannerPhotoSizes, heroPhotoSizes } from './photoSizes';
+import { useDeclaredPhotos } from './usePhotos';
+import { useMatch } from '../shared/useHeroSlides';
 
 export function MostradorSectionHead({ id, heading, to, linkLabel = 'Ver todo' }: { id: string; heading: HomeHeading; to?: string; linkLabel?: string }) {
   return (
@@ -96,7 +99,20 @@ function withLink(slide: CustomSectionBannerSlide, label: string, node: ReactNod
  * o en lámina, a su tamaño, si es chica.
  */
 function CustomBanner({ section, slides, strip }: { section: CustomSection; slides: CustomSectionBannerSlide[]; strip: boolean }) {
-  const frame = useFrameFit(strip ? slides.length : 1);
+  const isMobile = useMatch('(max-width: 767px)');
+  // La foto que se muestra (la de celular tiene sus propias medidas) y lo que declara el contrato de imágenes.
+  const srcs = slides.map((x) => ((!strip && isMobile && x.mobile_image_url) || x.image_url) as string);
+  const declared = useDeclaredPhotos();
+  const sizes = srcs.map((x) => declared(x).size);
+  const allDeclared = sizes.every(Boolean);
+  const frame = useFrameFit(strip ? slides.length : 1, sizes);
+  const photoAttrs = (i: number) => {
+    const size = sizes[i];
+    if (!size) return {};
+    const srcSet = allDeclared ? declared(srcs[i]).srcSet : undefined;
+    const wanted = strip ? heroPhotoSizes('tira', size, { first: sizes[0] ?? size, index: i, count: slides.length, own: true }) : bannerPhotoSizes(frame.fit ?? 'pleno', size);
+    return { width: size.w, height: size.h, ...(srcSet && { srcSet, sizes: wanted }) };
+  };
   const content = section.content as CustomSectionBannerContent;
   const title = (content.title || '').trim();
   const id = `ms-cs-${section.id}`;
@@ -109,16 +125,13 @@ function CustomBanner({ section, slides, strip }: { section: CustomSection; slid
           label={title || section.label}
           vars={frame.vars}
           onLoad={frame.onLoad}
-          items={slides.map((s) => ({ src: s.image_url as string, alt: s.alt_text || section.label || '', wrap: s.link_url ? (img: ReactNode) => withLink(s, section.label, img) : undefined }))}
+          items={slides.map((s, i) => ({ src: srcs[i], photo: photoAttrs(i), alt: s.alt_text || section.label || '', wrap: s.link_url ? (img: ReactNode) => withLink(s, section.label, img) : undefined }))}
         />
       </section>
     );
   const s = slides[0];
   const img = (
-    <picture>
-      {s.mobile_image_url ? <source media="(max-width: 767px)" srcSet={s.mobile_image_url} /> : null}
-      <img src={s.image_url as string} alt={s.alt_text || section.label || ''} loading="lazy" onLoad={(e) => frame.onLoad(0, e)} />
-    </picture>
+    <img key={srcs[0]} {...photoAttrs(0)} src={srcs[0]} alt={s.alt_text || section.label || ''} loading="lazy" onLoad={(e) => frame.onLoad(0, e)} />
   );
   return (
     <section className="ms-wrap ms-sec" aria-labelledby={title ? id : undefined} aria-label={title ? undefined : section.label} data-ms-own="banner">

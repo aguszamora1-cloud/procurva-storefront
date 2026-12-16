@@ -10,7 +10,7 @@
  * espera, salvo que tarde más que su tope); las demás ajustan al cargar. Cuando los banners
  * traigan el ancho y alto del original (STOREFRONT-PERF-01, P1), `declared` evita esperar.
  */
-import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode, type SyntheticEvent } from 'react';
 import { mediaFit, STRIP_MAX, tooSmallToCover, type MediaFit, type MediaSize } from '../core/media/fit';
 
 const NONE: readonly MediaSize[] = [];
@@ -26,7 +26,7 @@ export interface FrameFit {
   vars: CSSProperties | undefined;
   /** En pleno, la foto `i` es chica para la caja de la primera: va entera, sin estirarse. */
   small: (i: number) => boolean;
-  /** Ancho real de la foto `i` (variable CSS), o undefined si todavía no cargó. */
+  /** Ancho y proporción reales de la foto `i` (variables CSS), o undefined si todavía no cargó. */
   own: (i: number) => CSSProperties | undefined;
 }
 
@@ -75,7 +75,7 @@ export function useFrameFit(count: number, declared: readonly (MediaSize | null 
     small: (i) => i > 0 && tooSmallToCover(sizeOf(i), first, width),
     own: (i) => {
       const s = sizeOf(i);
-      return s ? ({ '--ms-own-w': `${s.w}px` } as CSSProperties) : undefined;
+      return s ? ({ '--ms-own-w': `${s.w}px`, '--ms-own-r': `${s.w} / ${s.h}` } as CSSProperties) : undefined;
     },
   };
 }
@@ -85,6 +85,10 @@ export interface StripItem {
   alt: string;
   /** Envoltorio de cada foto (link del banner); sin él, la foto sola. */
   wrap?: (img: ReactNode) => ReactNode;
+  /** Medida del original y copias (reserva su lugar y elige la copia justa). */
+  photo?: Pick<ImgHTMLAttributes<HTMLImageElement>, 'width' | 'height' | 'srcSet' | 'sizes'>;
+  /** La foto falló con la portada a la vista: queda su celda, sin el ícono de imagen rota. */
+  failed?: boolean;
 }
 
 /**
@@ -97,7 +101,7 @@ export function MostradorStrip({
   vars,
   priority,
   onLoad,
-  onFirstError,
+  onError,
 }: {
   items: StripItem[];
   label: string;
@@ -105,13 +109,13 @@ export function MostradorStrip({
   priority?: boolean;
   /** onLoad de cada foto (para conocer su medida real). */
   onLoad?: (i: number, e: SyntheticEvent<HTMLImageElement>) => void;
-  /** La primera foto falló (la portada libera el primer pintado igual). */
-  onFirstError?: () => void;
+  /** Falló la foto `i` (si es la primera, la portada libera el primer pintado igual). */
+  onError?: (i: number) => void;
 }) {
   return (
     <div className="ms-strip" role="region" aria-label={label} tabIndex={items.length > STRIP_MAX ? 0 : undefined} data-n={Math.min(items.length, STRIP_MAX)} style={vars}>
       {items.map((it, i) => {
-        const img = <img src={it.src} alt={it.alt} loading={priority && i < STRIP_MAX ? 'eager' : 'lazy'} fetchPriority={priority && i === 0 ? 'high' : undefined} onLoad={onLoad ? (e) => onLoad(i, e) : undefined} onError={i === 0 ? onFirstError : undefined} />;
+        const img = <img {...it.photo} src={it.src} alt={it.alt} loading={priority && i < STRIP_MAX ? 'eager' : 'lazy'} fetchPriority={priority && i === 0 ? 'high' : undefined} onLoad={onLoad ? (e) => onLoad(i, e) : undefined} onError={onError ? () => onError(i) : undefined} data-failed={it.failed || undefined} />;
         return (
           <figure key={it.src + i} className="ms-strip__i">
             {it.wrap ? it.wrap(img) : img}
