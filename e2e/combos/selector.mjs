@@ -134,18 +134,25 @@ const aLaVista = (loc) =>
 async function probarSelector(page, scope, tag, captura, cta) {
   const picker = scope.locator('[data-combo-picker="g2"]').first();
   await picker.waitFor({ timeout: 10000 });
-  const verTodas = picker.getByRole('button', { name: /Ver las 10 opciones/ });
+  // Una tarjeta por color: 9 shorts en azul y rojo + el short 3 en un solo color = 19.
+  const verTodas = picker.getByRole('button', { name: /Ver las 19 opciones/ });
   if (await verTodas.count()) await verTodas.click();
-  const tarjeta = (n) => picker.locator('ul > li').filter({ has: page.getByText(`Short ${String(n).padStart(2, '0')}`, { exact: true }) }).first();
-  check(`${tag} lista larga: las diez opciones a la vista`, (await picker.locator('ul > li:not([data-combo-choice])').count()) === 10);
+  const nombre = (n, color) => `Short ${String(n).padStart(2, '0')}${color ? ` - ${color}` : ''}`;
+  const tarjeta = (n, color) => picker.locator('ul > li').filter({ has: page.getByText(nombre(n, color), { exact: true }) }).first();
+  check(`${tag} lista larga: una tarjeta por color, las 19 a la vista`, (await picker.locator('ul > li:not([data-combo-choice])').count()) === 19);
+  check(
+    `${tag} S9 el short 8 aparece una vez por color y el short 3 (un color) una sola vez`,
+    (await tarjeta(8, 'Azul').count()) === 1 && (await tarjeta(8, 'Rojo').count()) === 1 && (await tarjeta(3).count()) === 1,
+  );
   check(`${tag} S7 sin prenda elegida el botón pide la prenda`, (await texto(cta)) === 'Elegí tu short', await texto(cta));
 
-  // S1 · short 8
-  const t8 = tarjeta(8);
+  // S1 · short 8 rojo
+  const t8 = tarjeta(8, 'Rojo');
   await t8.locator('button').first().click();
   await page.waitForTimeout(700);
   const bloque = picker.locator('[data-combo-choice]');
-  check(`${tag} S7 con la prenda elegida el botón pide el color`, (await texto(cta)) === 'Elegí el color de tu short', await texto(cta));
+  check(`${tag} S7 con la tarjeta de un color elegida el botón pide el talle`, (await texto(cta)) === 'Elegí el talle de tu short', await texto(cta));
+  check(`${tag} S9 el color ya viene elegido: no se vuelve a preguntar`, (await bloque.getByRole('group', { name: 'Color' }).count()) === 0);
   check(`${tag} S1 un solo bloque de color y talle, el del short 8`, (await bloque.count()) === 1 && (await bloque.getAttribute('data-combo-choice')) === uuid(8));
   const c8 = await t8.boundingBox();
   const b8 = await bloque.boundingBox();
@@ -157,16 +164,13 @@ async function probarSelector(page, scope, tag, captura, cta) {
 
   // S2 · destacado
   const pressed = await t8.locator('button').first().getAttribute('aria-pressed');
-  const opacidadOtra = await tarjeta(1).locator('button').first().evaluate((el) => Number(getComputedStyle(el).opacity));
+  const opacidadOtra = await tarjeta(8, 'Azul').locator('button').first().evaluate((el) => Number(getComputedStyle(el).opacity));
   check(`${tag} S2 la elegida se destaca y las demás se atenúan`, pressed === 'true' && opacidadOtra < 1, `aria-pressed ${pressed} · opacidad otra ${opacidadOtra}`);
 
   // S4 · color y talle, con confirmación
   check(`${tag} S4 sin elegir todavía no dice «Listo»`, (await bloque.locator('[data-combo-ready]').count()) === 0, await texto(bloque.getByRole('status')));
-  await bloque.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Rojo', exact: true }).click();
-  await page.waitForTimeout(500);
   const talles = bloque.getByRole('group', { name: 'Talle' });
   check(`${tag} S4 los talles aparecen a la vista`, await aLaVista(talles));
-  check(`${tag} S7 con el color elegido el botón pide el talle`, (await texto(cta)) === 'Elegí el talle de tu short', await texto(cta));
   // Short 8 rojo: M y L con stock (el talle sin stock queda deshabilitado en el azul L).
   await talles.getByRole('button', { name: 'M', exact: true }).click();
   await page.waitForTimeout(300);

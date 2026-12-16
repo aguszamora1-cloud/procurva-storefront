@@ -11,7 +11,7 @@ import { groupCandidates, groupUnitsLeft, groupVariants, pickKey, stockLeft, tak
 import { minUnitKind } from '@/lib/complementarios';
 import { comboGroupLabel, type ComboRowGroup } from '@/lib/comboTexts.mjs';
 import { applyStockOverrides } from '@/lib/productStatus';
-import { formatPrice, getPriceInfo, resolvePricePair, sortSizes } from '@/lib/utils';
+import { formatPrice, getPriceInfo, productAsColorCard, resolvePricePair, sortSizes } from '@/lib/utils';
 import type { CartItem, Product, Variant } from '@/lib/types';
 import { useComboLine } from './useComboLine';
 
@@ -98,6 +98,43 @@ export function comboMissingText(stage: ComboPickStage | undefined, title: strin
 /** Pocas unidades: se avisa en la tarjeta («Últimas 2»). */
 const LOW_STOCK = 3;
 
+/** Una tarjeta de la grilla: un producto, o un color de un producto que tiene varios. */
+interface PickCard {
+  key: string;
+  product: Product;
+  /** Color fijo de la tarjeta (null: el producto no tiene colores, o tiene uno solo). */
+  color: string | null;
+  name: string;
+  image: string | null;
+  unitsLeft: number;
+}
+
+/**
+ * Una tarjeta por color, como en el catálogo («Short Nike - Negro», con la foto
+ * de ese color): así se ven todas las opciones de una y al tocar una sólo queda
+ * elegir el talle. Sólo los colores del grupo que tienen stock.
+ */
+function colorCards(group: ComboRowGroup, products: Product[], taken: Map<string, number>, sizeFilter: string | null): PickCard[] {
+  const out: PickCard[] = [];
+  for (const p of products) {
+    const vs = groupVariants(group, p, p.product_variants ?? []).filter(
+      (v) => stockLeft(p.id, v, taken) > 0 && (!sizeFilter || v.size === sizeFilter),
+    );
+    const colors: string[] = [];
+    for (const v of vs) if (v.color && !colors.includes(v.color)) colors.push(v.color);
+    const units = (c: string | null) => vs.filter((v) => c == null || v.color === c).reduce((n, v) => n + stockLeft(p.id, v, taken), 0);
+    if (colors.length <= 1) {
+      out.push({ key: p.id, product: p, color: null, name: p.name, image: p.image_url ?? null, unitsLeft: groupUnitsLeft(group, p, taken) });
+      continue;
+    }
+    for (const c of colors) {
+      const card = productAsColorCard(p, c);
+      out.push({ key: `${p.id}::${c}`, product: p, color: c, name: card.name, image: card.image_url ?? null, unitsLeft: units(c) });
+    }
+  }
+  return out;
+}
+
 /**
  * Elegir una prenda de un grupo del combo: la foto de cada opción grande, y al
  * tocar una, su color y talle con el stock que queda de verdad (el de la tienda
@@ -109,24 +146,19 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
   const storeType = useStoreType() ?? 'retail';
   const { candidates: all, taken, isLoading } = useComboCandidates(group, reserved);
   const buildLine = useComboLine();
-  const [productId, setProductId] = useState<string | null>(null);
+  const [cardKey, setCardKey] = useState<string | null>(null);
   const [color, setColor] = useState<string | null>(null);
   const [size, setSize] = useState<string | null>(sizeFilter);
   const [showAll, setShowAll] = useState(false);
 
-  // Filtro por talle: sólo lo que tiene ese talle con stock en los colores del grupo.
-  const candidates = useMemo(
-    () =>
-      sizeFilter
-        ? all.filter((p) => groupVariants(group, p, p.product_variants ?? []).some((v) => v.size === sizeFilter && stockLeft(p.id, v, taken) > 0))
-        : all,
-    [all, sizeFilter, group, taken],
-  );
+  // Una tarjeta por color; con filtro por talle, sólo los colores con ese talle en stock.
+  const cards = useMemo(() => colorCards(group, all, taken, sizeFilter), [group, all, taken, sizeFilter]);
   useEffect(() => {
     if (sizeFilter) setSize(sizeFilter);
   }, [sizeFilter]);
 
-  const product = candidates.find((p) => p.id === productId) ?? (candidates.length === 1 ? candidates[0] : null);
+  const card = cards.find((c) => c.key === cardKey) ?? (cards.length === 1 ? cards[0] : null);
+  const product = card?.product ?? null;
   const ids = useMemo(() => (product ? [product.id] : []), [product?.id]);
   const { variantsByProduct, isLoading: loadingVariants } = useProductVariants(ids);
 
@@ -141,7 +173,10 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
   const left = (v: Variant) => (product ? stockLeft(product.id, v, taken) : 0);
   const colors = useMemo(() => Array.from(new Set(variants.filter((v) => v.color).map((v) => v.color as string))), [variants]);
   const colorsLeft = colors.filter((c) => variants.some((v) => v.color === c && left(v) > 0));
-  const effColor = colors.length === 0 ? null : colorsLeft.length === 1 ? colorsLeft[0] : color != null && colors.includes(color) ? color : null;
+  // La tarjeta de un color deja ese color elegido: sólo falta el talle.
+  const lockedColor = card?.color != null && colors.includes(card.color) ? card.color : null;
+  const effColor =
+    colors.length === 0 ? null : lockedColor ?? (colorsLeft.length === 1 ? colorsLeft[0] : color != null && colors.includes(color) ? color : null);
   const ofColor = variants.filter((v) => colors.length === 0 || v.color === effColor);
   const sizes = sortSizes(Array.from(new Set(ofColor.filter((v) => v.size).map((v) => v.size as string))));
   const sizesLeft = sizes.filter((s) => ofColor.some((v) => v.size === s && left(v) > 0));
@@ -155,10 +190,10 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
   // a la vista (dentro del panel, de la página o del contenedor que se desplace).
   const choiceRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
-    if (!productId) return;
+    if (!cardKey) return;
     const id = window.requestAnimationFrame(() => choiceRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
     return () => window.cancelAnimationFrame(id);
-  }, [productId, effColor]);
+  }, [cardKey, effColor]);
 
   const line = useMemo(() => (product && variant ? buildLine(product, variant) : null), [product, variant, buildLine]);
   const lineKey = line ? pickKey(line.product_id, line.color, line.size) : '';
@@ -194,7 +229,7 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
       </div>
     );
   }
-  if (candidates.length === 0) {
+  if (cards.length === 0) {
     return (
       <p className="py-3 text-[calc(13px_*_var(--font-scale,1))] text-subtle">
         {sizeFilter ? `No quedan ${label} en talle ${sizeFilter} para este combo.` : `Por ahora no hay stock de ${label} para este combo.`}
@@ -202,7 +237,7 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
     );
   }
 
-  const shown = showAll ? candidates : candidates.slice(0, pageSize);
+  const shown = showAll ? cards : cards.slice(0, pageSize);
   const missing = !product
     ? `Elegí ${label}`
     : loadingVariants && variants.length === 0
@@ -222,18 +257,18 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
   };
 
   // Color y talle de la prenda elegida, con la confirmación cuando ya está todo.
-  const choice = product ? (
+  const choice = product && card ? (
     <li
       ref={choiceRef}
-      key={`elegir:${product.id}`}
+      key={`elegir:${card.key}`}
       className="col-span-full scroll-mt-4 scroll-mb-28 rounded-lg border-2 border-primary bg-secondary p-3 animate-fade-in"
       data-combo-choice={product.id}
     >
       <p className="flex items-center gap-2.5 text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text">
-        {product.image_url && <FotoMiniatura src={product.image_url} alt="" className="h-10 w-8 shrink-0 rounded object-cover" />}
-        <span className="min-w-0 flex-1 truncate">{product.name}</span>
+        {card.image && <FotoMiniatura src={card.image} alt="" className="h-10 w-8 shrink-0 rounded object-cover" />}
+        <span className="min-w-0 flex-1 truncate">{card.name}</span>
       </p>
-      {colors.length > 1 && (
+      {colors.length > 1 && lockedColor == null && (
         <div role="group" aria-label="Color" className="mt-3 flex flex-wrap gap-2">
           {colors.map((c) => {
             const off = !colorsLeft.includes(c);
@@ -288,18 +323,20 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
           elegida y ocupa todo el ancho; las tarjetas que seguían en esa fila
           completan su lugar, así el bloque queda debajo de la fila tocada. */}
       <ul className={`grid grid-flow-row-dense gap-3 ${COLS[columns]}`}>
-        {shown.flatMap((p) => {
-          const on = product?.id === p.id;
+        {shown.flatMap((c) => {
+          const p = c.product;
+          const on = card?.key === c.key;
           const price = priceOf(p);
-          const unitsLeft = groupUnitsLeft(group, p, taken);
-          const card = (
-            <li key={p.id}>
+          const unitsLeft = c.unitsLeft;
+          const tile = (
+            <li key={c.key}>
               <button
                 type="button"
                 aria-pressed={on}
+                data-combo-card={c.key}
                 onClick={() => {
-                  setProductId(p.id);
-                  setColor(null);
+                  setCardKey(c.key);
+                  setColor(c.color);
                   setSize(sizeFilter);
                 }}
                 className={`group block w-full text-left transition-opacity ${product && !on ? 'opacity-60 hover:opacity-100' : ''}`}
@@ -307,9 +344,9 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
                 <span
                   className={`relative block overflow-hidden rounded-lg bg-secondary transition-shadow ${on ? 'ring-[3px] ring-primary ring-offset-2 ring-offset-background' : ''}`}
                 >
-                  {p.image_url ? (
+                  {c.image ? (
                     <StoreImage
-                      src={p.image_url}
+                      src={c.image}
                       alt=""
                       transformWidth={480}
                       sizes="(min-width: 640px) 240px, 45vw"
@@ -331,7 +368,7 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
                   )}
                 </span>
                 <span className="mt-2 block text-[calc(13px_*_var(--font-scale,1))] font-semibold leading-snug text-text [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:2] overflow-hidden">
-                  {p.name}
+                  {c.name}
                 </span>
                 <span className="mt-0.5 block text-[calc(13px_*_var(--font-scale,1))] tabular-nums text-muted">
                   {formatPrice(price.big)}
@@ -340,16 +377,16 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
               </button>
             </li>
           );
-          return on && choice ? [card, choice] : [card];
+          return on && choice ? [tile, choice] : [tile];
         })}
       </ul>
-      {candidates.length > pageSize && !showAll && (
+      {cards.length > pageSize && !showAll && (
         <button
           type="button"
           onClick={() => setShowAll(true)}
           className="min-h-[44px] text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text underline underline-offset-4"
         >
-          Ver las {candidates.length} opciones
+          Ver las {cards.length} opciones
         </button>
       )}
 
