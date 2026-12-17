@@ -9,6 +9,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { useLoadCompanyColors } from '@/hooks/useCompanyColors';
 import { resolveTenant } from '@/lib/tenant';
+import { rpcDeLaTienda, tomarTiendaTemprana } from '@/lib/tiendaTemprana';
 import { normalizeStoreConfig } from '@/lib/storeConfig';
 import { applyDocumentMeta, applyTheme, loadFonts } from '@/lib/theme';
 import type { RawCatalogSettings, ResolvedStorefront, StoreConfig, StoreType } from '@/lib/types';
@@ -283,10 +284,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     // Resolvemos acá (con `tenant` ya estrechado) qué RPC usar; el narrowing del
     // discriminated union no sobrevive dentro del closure `load`.
-    const rpcCall =
-      tenant.kind === 'slug'
-        ? { fn: 'get_storefront_by_slug', params: { p_slug: tenant.slug.toLowerCase() } }
-        : { fn: 'get_storefront_by_custom_domain', params: { p_domain: tenant.domain.toLowerCase() } };
+    // La misma función que usa el pedido temprano del HTML: así nunca pueden divergir.
+    const rpcResuelta = rpcDeLaTienda();
+    if (!rpcResuelta) {
+      setStatus('not-found');
+      return;
+    }
+    const rpcCall = rpcResuelta;
 
     // 1) Servir desde cache para el primer paint (stale-while-revalidate). Con un
     // pedido de vista previa de plantilla no: la caché tiene lo guardado, sin la
@@ -306,7 +310,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // (procurva.app) o por dominio propio (Host) según el tenant resuelto.
     async function load() {
       try {
-        const { data, error } = await supabase.rpc(rpcCall.fn, rpcCall.params);
+        // STOREFRONT-PERF-01: la misma RPC ya salió desde el HTML (lib/tiendaTemprana), en
+        // paralelo con la descarga del JS. Si no sirve (no hubo, no coincide o falló la red),
+        // se pide como siempre.
+        const temprana = await tomarTiendaTemprana(rpcCall.fn, rpcCall.params);
+        const { data, error } = temprana ?? (await supabase.rpc(rpcCall.fn, rpcCall.params));
 
         if (cancelled) return;
 

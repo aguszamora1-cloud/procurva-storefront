@@ -162,9 +162,13 @@ export function FirstPaintProvider({ children }: { children: ReactNode }) {
       )}
       {/* El contenido se monta siempre (así los fetches arrancan), pero recién se
           ve cuando el gate abre. `invisible` además lo saca del foco/lectores. */}
+      {/* STOREFRONT-PERF-01: la opacidad de partida es 0,01 y no 0. Chrome descarta para el LCP
+          todo lo que se pinta por primera vez con opacidad exactamente 0, y como el fade arranca
+          en 0, la tienda quedaba SIN LCP medido (Lighthouse: NO_LCP; Google no ve el pintado
+          principal). Con 0,01 el primer cuadro cuenta y el fade se ve igual. */}
       <div
         className={
-          coverAll ? 'invisible opacity-0' : 'opacity-100 transition-opacity duration-300 ease-out'
+          coverAll ? 'invisible opacity-[0.01]' : 'opacity-100 transition-opacity duration-300 ease-out'
         }
       >
         {children}

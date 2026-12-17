@@ -542,6 +542,17 @@ const CLASSIC_APPROVED = {
   // verificada de que no cambian el comportamiento habitual de Classic.
   'src/lib/templatePreview.ts': '340093ca32c2ea66f3e7c466dc0544693d3fbe924b28f6f94a619360c8f19910',
   'src/lib/templatePreviewGuard.ts': 'ba591a3c14941947daf9b2ecd35d5dbf9494fa4294165233e2ed04ec2d1aad60',
+  // STOREFRONT-PERF-01 etapa 1 (16/12/2026, rama feat/storefront-perf-01, base main 78bb179). Sólo
+  // rendimiento: pedido temprano de la tienda (StoreProvider + lib/tiendaTemprana, nuevo), precarga
+  // del chunk de la página de entrada (App.tsx) y fade del gate desde opacidad 0,01 en vez de 0
+  // (FirstPaintContext, para que Chrome mida el LCP). Mismo texto visible, mismas lecturas, sin
+  // errores ni parpadeos, medido en vivo (docs/perf/GUARDAS-STOREFRONT-PERF-01.md). App.tsx parte de
+  // b1d38698… y StoreProvider de 065c998f…, las dos aprobadas arriba; estas entradas las reemplazan.
+  // APROBADO por Agus el 16/12/2026, sólo estos 4 archivos (ComboGroupPicker.tsx sigue en su frente).
+  'src/App.tsx': '381ca5788146d7feca56c6f69d54931b526d3a08999ded3e12e432dfd6e284c9',
+  'src/context/FirstPaintContext.tsx': '62704ec8fcf4ede944a55bdb4595a912bcbd546127f2045c69f552743e1c4a82',
+  'src/context/StoreProvider.tsx': 'c7116beba5258fee5d52d0240e1f702452930c36a4dded6c1a1886617e1a85af',
+  'src/lib/tiendaTemprana.ts': 'd28124dd50be0c9eb137660e8476ce064580795c201d4dea3fb8b5d5badc40e0',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

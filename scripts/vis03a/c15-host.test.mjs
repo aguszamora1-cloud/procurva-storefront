@@ -248,21 +248,66 @@ const APP_H9 = [
 ];
 /** El montaje de producción (H9): el único archivo de la tienda que llega al host. */
 const PROD_MOUNT_FILE = 'src/RecipeStoreApp.tsx';
+/**
+ * STOREFRONT-PERF-01 etapa 1 (16/12/2026, APROBADO por Agus el 16/12/2026, sólo estos bloques):
+ * pedido temprano de la tienda en un script en línea del <head>, preconnect a Supabase y a
+ * Google Fonts, react-dom al chunk de vendors y precarga del chunk de la página de entrada.
+ * Cada par es [texto EXACTO en la rama, texto EXACTO de la base]: cada bloque tiene que estar
+ * una sola vez y, devolviéndolos a la base, el archivo tiene que ser la base byte a byte. Un
+ * cambio fuera de estos bloques, o dentro de ellos, vuelve a fallar.
+ */
+const PERF01 = {
+  "index.html": [
+    ["    <!-- STOREFRONT-PERF-01: el plugin arranqueEnLinea (vite.config.ts) reemplaza este marcador por\n         el script que pide la tienda apenas llega el HTML (src/arranque.ts). -->\n    <!-- arranque -->\n    <!-- Conexiones abiertas de antemano: Supabase para datos (CORS) y para fotos (sin CORS, otra\n         conexión), y Google Fonts (la hoja de estilos y los archivos de fuente). -->\n    <link rel=\"preconnect\" href=\"%VITE_SUPABASE_URL%\" crossorigin />\n    <link rel=\"preconnect\" href=\"%VITE_SUPABASE_URL%\" />\n    <link rel=\"preconnect\" href=\"https://fonts.googleapis.com\" />\n    <link rel=\"preconnect\" href=\"https://fonts.gstatic.com\" crossorigin />\n", ""],
+  ],
+  "vite.config.ts": [
+    ["import { defineConfig, type Plugin } from 'vite';\nimport react from '@vitejs/plugin-react';\nimport { build as esbuild } from 'esbuild';\n", "import { defineConfig } from 'vite';\nimport react from '@vitejs/plugin-react';\n"],
+    ["/**\n * STOREFRONT-PERF-01 · Pedido temprano de la tienda (ver src/lib/tiendaTemprana.ts).\n * Empaqueta src/arranque.ts con esbuild (iife, ~1 KB) y lo pega EN LÍNEA en el <head>, antes\n * del CSS y de los módulos: así la RPC de la tienda sale apenas llega el HTML, en paralelo con\n * la descarga del JavaScript, en vez de esperar a que termine. La URL y la llave pública son\n * las mismas VITE_* que ya viajan dentro del bundle (las del entorno que resolvió Vite).\n */\nfunction arranqueEnLinea(): Plugin {\n  let env: Record<string, string> = {};\n  return {\n    name: 'procurva-arranque-en-linea',\n    configResolved(config) {\n      env = config.env;\n    },\n    transformIndexHtml: {\n      order: 'pre',\n      async handler(html) {\n        const r = await esbuild({\n          entryPoints: [path.resolve(__dirname, 'src/arranque.ts')],\n          bundle: true,\n          write: false,\n          format: 'iife',\n          minify: true,\n          target: 'es2018',\n          define: Object.fromEntries(\n            ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'VITE_DEV_SLUG', 'VITE_DEV_DOMAIN'].map((k) => [\n              `import.meta.env.${k}`,\n              JSON.stringify(env[k] ?? ''),\n            ]),\n          ),\n        });\n        const codigo = r.outputFiles[0].text.trim().replace(/<\\/script/gi, '<\\\\/script');\n        const marca = '<!-- arranque -->';\n        if (!html.includes(marca)) throw new Error('index.html: falta el marcador <!-- arranque -->');\n        return html.replace(marca, `<script>${codigo}</script>`);\n      },\n    },\n  };\n}\n\n", ""],
+    ["  plugins: [arranqueEnLinea(), react()],\n", "  plugins: [react()],\n"],
+    ["    // STOREFRONT-PERF-01: con la forma de objeto, `react-dom/client` (~55 KB comprimidos)\n    // quedaba DENTRO del chunk de la app y se volvía a bajar en cada deploy. La forma de\n    // función manda todo el paquete (y scheduler) al chunk de vendors.\n", ""],
+    ["        manualChunks(id) {\n          if (!id.includes('node_modules')) return undefined;\n          if (/node_modules[\\\\/](react|react-dom|react-router|react-router-dom|@remix-run[\\\\/]router|scheduler)[\\\\/]/.test(id)) return 'react-vendor';\n          if (/node_modules[\\\\/]@supabase[\\\\/]/.test(id)) return 'supabase';\n          if (/node_modules[\\\\/]lucide-react[\\\\/]/.test(id)) return 'icons';\n          return undefined;\n        },\n", "        manualChunks: {\n          'react-vendor': ['react', 'react-dom', 'react-router-dom'],\n          supabase: ['@supabase/supabase-js'],\n          icons: ['lucide-react'],\n        },\n"],
+  ],
+  "src/App.tsx": [
+    ["const cargarHome = () => import('@/pages/Home');\nconst cargarProductList = () => import('@/pages/ProductList');\nconst cargarProductDetail = () => import('@/pages/ProductDetail');\nconst cargarCategoriesIndex = () => import('@/pages/CategoriesIndex');\nconst cargarCategory = () => import('@/pages/Category');\nconst Home = lazy(() => cargarHome().then((m) => ({ default: m.Home })));\nconst ProductList = lazy(() => cargarProductList().then((m) => ({ default: m.ProductList })));\nconst ProductDetail = lazy(() => cargarProductDetail().then((m) => ({ default: m.ProductDetail })));\nconst CategoriesIndex = lazy(() => cargarCategoriesIndex().then((m) => ({ default: m.CategoriesIndex })));\nconst Category = lazy(() => cargarCategory().then((m) => ({ default: m.Category })));\n\n/**\n * STOREFRONT-PERF-01: el chunk de la página de ENTRADA se pide ya, mientras se resuelve la\n * tienda, en vez de recién cuando <Gate> pinta las rutas (otra ida y vuelta entera en un\n * celular). Es el mismo import() que usa lazy(): el navegador lo baja una sola vez. Sólo las\n * páginas por las que se entra a la tienda; las demás siguen bajando al navegar.\n */\nfunction precargarPaginaDeEntrada(pathname: string): void {\n  const cargar =\n    pathname === '/' ? cargarHome\n    : pathname === '/productos' ? cargarProductList\n    : pathname.startsWith('/producto/') ? cargarProductDetail\n    : pathname === '/categorias' ? cargarCategoriesIndex\n    : pathname.startsWith('/categoria/') ? cargarCategory\n    : null;\n  // Si falla, lazy() lo vuelve a pedir al montar la ruta y ahí se maneja el error como siempre.\n  cargar?.().catch(() => {});\n}\nif (typeof window !== 'undefined') precargarPaginaDeEntrada(window.location.pathname);\n", "const Home = lazy(() => import('@/pages/Home').then((m) => ({ default: m.Home })));\nconst ProductList = lazy(() => import('@/pages/ProductList').then((m) => ({ default: m.ProductList })));\nconst ProductDetail = lazy(() => import('@/pages/ProductDetail').then((m) => ({ default: m.ProductDetail })));\nconst CategoriesIndex = lazy(() => import('@/pages/CategoriesIndex').then((m) => ({ default: m.CategoriesIndex })));\nconst Category = lazy(() => import('@/pages/Category').then((m) => ({ default: m.Category })));\n"],
+  ],
+};
+/** El script en línea de PERF-01, exacto: sólo llama al pedido temprano con la URL y la llave públicas. */
+const PERF01_ARRANQUE = "// STOREFRONT-PERF-01 · Script en línea del <head> (lo arma el plugin `arranqueEnLinea` de\n// vite.config.ts con esbuild y lo pega en el HTML; no es un módulo de la app).\n// Dispara la RPC de la tienda apenas llega el HTML, en paralelo con la descarga del JavaScript.\nimport { iniciarTiendaTemprana } from './lib/tiendaTemprana';\n\niniciarTiendaTemprana(import.meta.env.VITE_SUPABASE_URL || '', import.meta.env.VITE_SUPABASE_ANON_KEY || '');\n";
+/** Devuelve el texto con los bloques de PERF-01 vueltos a la base (cada uno, exactamente una vez). */
+function sinPerf01(f, text) {
+  let s = text.replace(/\r\n/g, '\n');
+  for (const [rama, base] of PERF01[f] ?? []) {
+    assert.equal(s.split(rama).length, 2, `${f}: cada bloque de STOREFRONT-PERF-01, exactamente una vez`);
+    s = s.replace(rama, () => base);
+  }
+  return s;
+}
 
 test('C15 · EN-1: entrada sólo de desarrollo; App (salvo la conexión H9), main, index.html y el build no cambian', () => {
   // LEG (15/12/2026): main.tsx (consentimiento), TemplateApp y App (capa de privacidad y rutas
   // legales) se congelan con LEG (BASE_LEG, lib.mjs); index.html y vite.config.ts LEG no los toca.
+  // STOREFRONT-PERF-01 (16/12/2026, con OK de Agus): index.html, vite.config.ts y App.tsx, iguales
+  // a la base salvo los bloques exactos de PERF01 (main.tsx y TemplateApp no tienen ninguno).
   for (const f of ['src/main.tsx', 'index.html', 'vite.config.ts', 'src/templates/TemplateApp.tsx']) {
-    assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE_LEG, f), `${f} cambió respecto de ${BASE_LEG}`);
+    assert.equal(sinPerf01(f, read(f)), gitShow(BASE_LEG, f), `${f} cambió respecto de ${BASE_LEG} (fuera de los bloques de STOREFRONT-PERF-01)`);
   }
-  let app = read('src/App.tsx').replace(/\r\n/g, '\n');
+  let app = sinPerf01('src/App.tsx', read('src/App.tsx'));
   for (const block of APP_H9) {
     assert.equal(app.split(block).length, 2, 'App.tsx: cada bloque de la conexión H9, exactamente una vez');
     app = app.replace(block, '');
   }
   let appLeg = gitShow(BASE_LEG, 'src/App.tsx');
   for (const block of APP_H9) appLeg = appLeg.replace(block, '');
-  assert.equal(app, appLeg, `src/App.tsx cambió respecto de ${BASE_LEG} fuera de la conexión H9`);
+  assert.equal(app, appLeg, `src/App.tsx cambió respecto de ${BASE_LEG} fuera de la conexión H9 y de STOREFRONT-PERF-01`);
+  // STOREFRONT-PERF-01: lo que cada bloque reemplaza existe una sola vez en la base, y el script en
+  // línea del <head> es exactamente el aprobado, con su cadena de imports cerrada (arranque →
+  // tiendaTemprana → tenant; los dos últimos los fija template-fin0).
+  for (const [f, pares] of Object.entries(PERF01)) {
+    for (const [, base] of pares) if (base) assert.equal(gitShow(BASE_LEG, f).split(base).length, 2, `${f}: el texto de la base que reemplaza PERF-01 está una vez`);
+  }
+  assert.equal(read('src/arranque.ts').replace(/\r\n/g, '\n'), PERF01_ARRANQUE, 'src/arranque.ts es el script en línea aprobado');
+  assert.deepEqual(importsOf(read('src/arranque.ts')), ['./lib/tiendaTemprana']);
+  assert.deepEqual(importsOf(read('src/lib/tiendaTemprana.ts')), ['./tenant']);
   // Nada de la tienda importa la entrada; al host sólo llega el montaje de producción.
   const bad = [];
   for (const f of files('src', /\.tsx?$/)) {
@@ -328,7 +373,8 @@ test('C15 · EN-5: la salvedad de Clarity del arnés no se prende por URL, por a
     assert.doesNotMatch(stripComments(src), /['"`][^'"`\n]*\bdev\/recipe\b/, `${f}: apunta a la entrada de desarrollo`);
   }
   // 2. El build de producción no conoce la entrada: su configuración es la de la base y la de recetas es otro archivo.
-  assert.equal(read('vite.config.ts').replace(/\r\n/g, '\n'), gitShow(BASE, 'vite.config.ts'));
+  // STOREFRONT-PERF-01 (16/12/2026, con OK de Agus): salvo sus bloques exactos (PERF01, EN-1).
+  assert.equal(sinPerf01('vite.config.ts', read('vite.config.ts')), gitShow(BASE, 'vite.config.ts'));
   const cfg = stripComments(read('vite.recipe.config.ts'));
   assert.doesNotMatch(cfg, /\bdefine\b|__pcRecipeArnes|process\.env|loadEnv/, 'la configuración de recetas no define marcas ni lee el entorno');
   const pkg = JSON.parse(read('package.json'));
