@@ -56,6 +56,7 @@
     "test:purchase-options": "node --test scripts/purchase-options.test.mjs",
     "test:online-cash": "node --test scripts/online-cash.test.mjs",
     "test:media-fit": "node --test scripts/media-fit.test.mjs",
+    "test:mostrador-portada": "node --test scripts/mostrador-portada.test.mjs",
     "test:custom-products": "node --test scripts/custom-products-mirror.test.mjs",
     "test:turnstile-frame": "node scripts/turnstile-frame.test.mjs",
     "test:list-filters": "node --test scripts/list-filters.test.mjs",
