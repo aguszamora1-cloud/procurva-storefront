@@ -152,6 +152,11 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-hero { position: relative; }
 .ms-hero--wait { aspect-ratio: 2.2; background: var(--ms-cell); }
 .ms-hero__stack[data-wait] { aspect-ratio: 2.2; background: var(--ms-cell); }
+/* Reservada: todavía no se sabe la composición (falta la medida de la foto). Se ve la celda y nada más. */
+.ms-hero[data-reserved] .ms-hero__img, .ms-hero[data-reserved] .ms-hero__box, .ms-hero[data-reserved] .ms-hero__dots { visibility: hidden; }
+.ms-hero__stack[data-wait] { position: relative; }
+.ms-hero__stack[data-wait] .ms-hero__img, .ms-hero[data-reserved] .ms-hero__stack--cover .ms-hero__img, .ms-hero[data-held] .ms-hero__stack--cover .ms-hero__img { position: absolute; inset: 0; height: 100%; }
+.ms-hero__img[data-failed], .ms-strip__i img[data-failed] { visibility: hidden; }
 .ms-hero__link { display: block; }
 .ms-hero__stack { display: grid; }
 .ms-hero__img { grid-area: 1 / 1; width: 100%; height: auto; opacity: 0; transition: opacity 0.6s; }
@@ -165,6 +170,42 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-hero__dots button { width: 32px; height: 44px; display: grid; place-items: center; }
 .ms-hero__dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--ms-bg); box-shadow: 0 0 0 1px var(--ms-ink); opacity: 0.6; }
 .ms-hero__dots button[aria-pressed='true'] span { opacity: 1; background: var(--ms-ink); }
+/* En pantallas medianas el recuadro de texto llega al centro: los puntos van a la derecha para no pisarlo. */
+@media (min-width: 761px) and (max-width: 1100px) { .ms-hero--txt .ms-hero__dots { justify-content: flex-end; padding-right: var(--ms-g); } }
+/* Foto chica para el ancho (core/media/fit): nunca se estira. --ms-nat-w = ancho real de la foto. */
+.ms-hero--lamina { display: grid; grid-template-columns: minmax(300px, 5fr) minmax(0, 7fr); align-items: stretch; background: var(--ms-cell); }
+.ms-hero--lamina[data-solo] { grid-template-columns: minmax(0, 1fr); }
+.ms-hero__copy { display: grid; align-content: center; justify-items: start; gap: 16px; padding: 56px var(--ms-g); max-width: 560px; justify-self: end; width: 100%; }
+.ms-hero__copy h1 { font-size: clamp(32px, 3.2vw, 48px); font-weight: 600; line-height: 1.08; letter-spacing: -0.025em; }
+.ms-hero__copy p { color: var(--ms-muted); font-size: 16px; max-width: 42ch; }
+.ms-hero__plate { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; padding: 40px var(--ms-g); margin: 0; }
+.ms-hero__plate .ms-hero__link { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; width: 100%; }
+.ms-hero__plate .ms-hero__stack { grid-template-columns: minmax(0, 1fr); place-items: center; width: 100%; }
+/* El ancho sale de la medida real: el lugar queda reservado antes de que la foto termine de bajar. */
+.ms-hero__plate { --ms-plate-top: min(72vh, 760px); }
+.ms-hero__plate .ms-hero__img { width: min(100%, var(--ms-own-w, 100%), calc(var(--ms-plate-top) * (var(--ms-own-r, 4 / 5)))); height: auto; }
+.ms-hero__plate .ms-hero__dots { position: static; margin-top: 12px; }
+.ms-strip { display: grid; grid-auto-flow: column; grid-auto-columns: min(var(--ms-nat-w, 100%), calc((100% - 8px) / 3)); justify-content: center; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.ms-strip[data-n='2'] { grid-auto-columns: min(var(--ms-nat-w, 100%), calc((100% - 4px) / 2)); }
+/* En la portada, además, la fila entra en la pantalla (dos fotos verticales grandes medirían 960 px de alto). */
+.ms-hero--tira .ms-strip { --ms-strip-top: calc(max(78vh, 480px) * (var(--ms-nat-r, 4 / 5))); grid-auto-columns: min(var(--ms-nat-w, 100%), var(--ms-strip-top), calc((100% - 8px) / 3)); }
+.ms-hero--tira .ms-strip[data-n='2'] { grid-auto-columns: min(var(--ms-nat-w, 100%), var(--ms-strip-top), calc((100% - 4px) / 2)); }
+/* La tienda se mostró con la portada reservada (foto más lenta que el tope del primer pintado): la misma
+   composición entra en ese alto (--ms-held), entera y sin estirarse, y lo de abajo no se corre. */
+.ms-hero[data-held], .ms-intro[data-held] { min-height: var(--ms-held); }
+.ms-intro[data-held] { align-content: center; padding-top: 0; }
+.ms-hero--img[data-held] .ms-hero__stack { height: var(--ms-held); }
+.ms-hero--img[data-held] .ms-hero__img { position: absolute; inset: 0; height: 100%; object-fit: contain; }
+.ms-hero--lamina[data-held] .ms-hero__plate { --ms-plate-top: max(120px, min(72vh, 760px, var(--ms-held) - 136px)); }
+.ms-hero--tira[data-held] { display: flex; flex-direction: column; justify-content: center; }
+.ms-hero--tira[data-held] .ms-strip { --ms-strip-top: calc(var(--ms-held) * (var(--ms-nat-r, 4 / 5))); }
+.ms-hero--tira[data-held][data-text] .ms-strip { --ms-strip-top: calc((var(--ms-held) - 140px) * (var(--ms-nat-r, 4 / 5))); }
+.ms-strip__i { margin: 0; background: var(--ms-cell); aspect-ratio: var(--ms-nat-r, 4 / 5); overflow: hidden; }
+.ms-strip__i a { display: block; height: 100%; }
+.ms-strip__i img { width: 100%; height: 100%; object-fit: cover; }
+.ms-hero__band { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding-top: 28px; }
+.ms-hero__band h1 { font-size: clamp(28px, 2.6vw, 40px); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+.ms-hero__band p { color: var(--ms-muted); font-size: 15px; margin-top: 6px; }
 .ms-intro { padding-top: 64px; display: grid; gap: 16px; justify-items: start; }
 .ms-intro h1 { font-size: 40px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
 .ms-intro p { color: var(--ms-muted); font-size: 16px; max-width: 60ch; }
@@ -187,6 +228,27 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px 12px; }
 .ms-rail { display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - 36px) / 4); gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: thin; padding-bottom: 8px; }
 .ms-rail > * { scroll-snap-align: start; }
+/* Secciones del comercio pintadas por Mostrador (Sections.tsx). */
+.ms-own-plate { margin: 0; }
+.ms-own-plate img { display: block; width: 100%; height: auto; }
+.ms-own-plate[data-fit='lamina'] { background: var(--ms-cell); display: grid; place-items: center; padding: 40px; }
+.ms-own-plate[data-fit='lamina'] img { width: min(100%, var(--ms-nat-w, 100%), calc(max(78vh, 480px) * (var(--ms-nat-r, 4 / 5)))); }
+/* Banners de medidas mezcladas: la primera foto define la caja; las demás entran
+   en ella, sin estirarse (hasta 1,25 veces su ancho real: MIN_DENSITY en core/media/fit). */
+.ms-hero--img .ms-hero__stack, .ms-hero__stack--cover { position: relative; background: var(--ms-cell); }
+.ms-hero--img .ms-hero__img:not(:first-child), .ms-hero__stack--cover .ms-hero__img:not(:first-child) { position: absolute; inset: 0; margin-inline: auto; height: 100%; }
+.ms-hero--img .ms-hero__img:not(:first-child), .ms-hero__stack--cover .ms-hero__img[data-small] { object-fit: contain; }
+.ms-hero__img[data-small] { max-width: calc(var(--ms-own-w, 100%) * 1.25); }
+/* La cinta de Classic no trae aire propio: sin esto queda pegada a los precios de la sección de arriba. */
+.ms .tpl-store > :has(> .ms-sec[data-ms-own='products']) + .overflow-hidden { margin-top: calc(var(--ms-sec) / 2); }
+.ms-own-cta { padding: 72px 0; background: var(--ms-cell); color: var(--ms-ink); }
+.ms-own-cta__in { display: grid; gap: 14px; justify-items: center; text-align: center; max-width: 760px; }
+.ms-own-cta[data-align='left'] .ms-own-cta__in { justify-items: start; text-align: left; margin-left: 0; max-width: 1600px; }
+.ms-own-cta[data-align='right'] .ms-own-cta__in { justify-items: end; text-align: right; margin-right: 0; max-width: 1600px; }
+.ms-own-cta h2 { font-size: clamp(28px, 3vw, 40px); font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+.ms-own-cta p { font-size: 16px; opacity: 0.8; max-width: 52ch; }
+.ms-own-cta__btn { margin-top: 8px; }
+.ms-own-cta[data-custom] .ms-own-cta__btn { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
 .ms-card { position: relative; min-width: 0; }
 .ms-card__m { position: relative; display: block; aspect-ratio: 4 / 5; background: var(--ms-cell); overflow: hidden; }
 .ms-card__m img { width: 100%; height: 100%; object-fit: cover; }
@@ -264,7 +326,15 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
 .ms-pdp { display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 0 56px; align-items: start; max-width: 1600px; margin: 0 auto; padding: 12px var(--ms-g) 0; }
 .ms-pdp__crumbs { grid-column: 1 / -1; margin-bottom: 8px; }
 .ms-gal__t { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
-.ms-gal__t[data-one] { grid-template-columns: minmax(0, 640px); }
+/* Una foto: la ficha se centra con la foto a la par de la compra (sin hueco al medio). */
+.ms-pdp[data-media='one'] { grid-template-columns: minmax(0, 620px) 420px; justify-content: center; column-gap: 72px; }
+.ms-gal__t[data-one] { grid-template-columns: minmax(0, 1fr); }
+.ms-gal[data-n='1'] { max-width: var(--ms-nat-w, none); margin-left: auto; }
+/* Tres fotos: una grande y dos apiladas (las celdas conservan el 4:5). */
+.ms-gal[data-n='3'] .ms-gal__t { grid-template-columns: 2fr 1fr; }
+.ms-gal[data-n='3'] .ms-gal__i:first-child { grid-row: span 2; aspect-ratio: auto; }
+.ms-gal[data-n='3'] .ms-gal__i:first-child { position: relative; }
+.ms-gal[data-n='3'] .ms-gal__i:first-child > * { position: absolute; inset: 0; }
 .ms-gal__i { background: var(--ms-cell); aspect-ratio: 4 / 5; overflow: hidden; }
 .ms-gal__i button { display: block; width: 100%; height: 100%; cursor: zoom-in; }
 .ms-gal__i img, .ms-gal__i video { width: 100%; height: 100%; object-fit: cover; }
@@ -442,8 +512,28 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
   img.ms-logo__mark { height: clamp(24px, calc(40px * var(--mark-k, 0.8)), 40px); max-width: 140px; }
   .ms-hd__util { margin-right: -10px; gap: 0; }
   .ms-hero--wait, .ms-hero__stack--cover, .ms-hero__stack[data-wait] { aspect-ratio: 1; }
+  /* Los puntos van entre la foto y el texto: abajo del todo quedaban encima del botón. */
+  .ms-hero--txt { display: flex; flex-direction: column; }
+  .ms-hero--txt .ms-hero__dots { position: static; order: 1; }
+  .ms-hero--txt .ms-hero__box { order: 2; }
   .ms-hero__box { position: static; max-width: none; padding: 20px var(--ms-g) 0; }
   .ms-hero__box h1 { font-size: 26px; }
+  .ms-hero--lamina { grid-template-columns: minmax(0, 1fr); }
+  .ms-hero__copy { order: 2; padding: 24px var(--ms-g) 28px; justify-self: stretch; max-width: none; }
+  .ms-hero__plate { padding: 0; }
+  .ms-hero__plate .ms-hero__img { width: min(100%, var(--ms-own-w, 100%)); }
+  .ms-strip, .ms-hero--tira .ms-strip, .ms-hero--tira .ms-strip[data-n='2'] { grid-auto-columns: 82%; justify-content: start; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  /* El texto ocupa lo suyo (cualquier largo) y la foto, entera, el resto del alto conservado. */
+  .ms-hero--lamina[data-held] { grid-template-rows: minmax(120px, 1fr) auto; }
+  .ms-hero--lamina[data-held] .ms-hero__plate { grid-template-rows: minmax(0, 1fr) auto; }
+  .ms-hero--lamina[data-held] .ms-hero__plate :is(.ms-hero__link, .ms-hero__stack) { position: relative; height: 100%; min-height: 0; }
+  .ms-hero--lamina[data-held] .ms-hero__plate .ms-hero__img { position: absolute; inset: 0; margin: auto; width: min(100%, var(--ms-own-w, 100%)); height: min(100%, calc(var(--ms-own-w, 100%) / (var(--ms-own-r, 1)))); object-fit: contain; }
+  .ms-hero--tira[data-held] .ms-strip, .ms-hero--tira[data-held] .ms-strip[data-n='2'] { grid-auto-columns: min(82%, var(--ms-strip-top)); }
+  .ms-strip__i { scroll-snap-align: start; }
+  .ms-hero__band { display: grid; justify-items: start; padding-top: 20px; }
+  .ms-own-plate[data-fit='lamina'] { padding: 0; background: none; }
+  .ms-own-plate[data-fit='lamina'] img { width: min(100%, var(--ms-nat-w, 100%)); }
+  .ms-own-cta { padding: 48px 0; }
   .ms-native[data-native='hero'] + .ms-native .ms-sec:first-child { margin-top: 32px; }
   .ms-sh { margin-bottom: 20px; }
   .ms-sh h2 { font-size: 22px; }
@@ -493,6 +583,9 @@ html:has(section[data-pc-aviso-privacidad]) .ms-nlpop { display: none; }
   .ms-gal__t, .ms-gal__t[data-one] { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
   .ms-gal__t::-webkit-scrollbar { display: none; }
   .ms-gal__i { flex: 0 0 100%; scroll-snap-align: start; }
+  .ms-gal[data-n='1'] { max-width: none; }
+  .ms-gal[data-n='3'] .ms-gal__i:first-child { grid-row: auto; aspect-ratio: 4 / 5; }
+  .ms-gal[data-n='3'] .ms-gal__i:first-child > * { position: static; }
   .ms-gal__n { display: block; text-align: right; font-size: 12px; color: var(--ms-muted); padding: 8px 16px 0; }
   .ms-buy, .ms-buy[data-sticky] { position: static; padding: 12px 16px 0; }
   .ms-buy h1 { font-size: 22px; }

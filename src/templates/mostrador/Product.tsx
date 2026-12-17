@@ -19,7 +19,7 @@
  * lo calcula con el id del producto, no es un dato real).
  */
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { useStore } from '@/context/StoreProvider';
@@ -56,17 +56,26 @@ import { belowSectionById, rightColumn, useFitsViewport, useOffscreen, usePdpVie
 import { MostradorCard } from './Card';
 import { choicesFor, colorPhotos } from './Choices';
 import { useMostradorPalette } from './palette';
+import { MIN_DENSITY } from '../core/media/fit';
 
 function Surface({ ink, children }: { ink: TemplateInk; children: ReactNode }) {
   return <StoreSurface ink={ink}>{children}</StoreSurface>;
 }
 
-/** Galería: dos columnas en escritorio (4:5), carrusel con contador en celular. Tocar una foto abre el visor de Classic. */
+/**
+ * Galería según la cantidad REAL de fotos (escritorio; en celular siempre carrusel con contador):
+ *   1: una sola foto, a la par de la columna de compra (la ficha se centra; sin hueco al medio).
+ *      Si la foto es chica, la columna no pasa de su ancho real.
+ *   2 o 4+: dos columnas (4:5).
+ *   3: una grande y dos chicas apiladas al lado.
+ * Tocar una foto abre el visor de Classic.
+ */
 function Gallery({ images, videos, name }: { images: string[]; videos: PdpMedia[]; name: string }) {
   const items: PdpMedia[] = [...images.map((src) => ({ kind: 'image' as const, src })), ...videos];
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
+  const [oneWidth, setOneWidth] = useState<number | null>(null);
   const first = items[0]?.src;
   useEffect(() => {
     track.current?.scrollTo({ left: 0 });
@@ -84,14 +93,19 @@ function Gallery({ images, videos, name }: { images: string[]; videos: PdpMedia[
       </div>
     );
   const n = items.length;
+  // Una sola foto chica: la columna se ajusta a su ancho real (no se agranda más de lo que tolera MIN_DENSITY).
+  const onOne = (e: SyntheticEvent<HTMLImageElement>) => {
+    const w = e.currentTarget.naturalWidth;
+    if (n === 1 && w > 0) setOneWidth(w);
+  };
   return (
-    <div className="ms-gal">
+    <div className="ms-gal" data-n={n >= 4 ? 'm' : n} style={oneWidth ? ({ '--ms-nat-w': `${Math.round(oneWidth / MIN_DENSITY)}px` } as CSSProperties) : undefined}>
       <div className="ms-gal__t" data-one={n === 1 || undefined} ref={track} onScroll={onScroll} tabIndex={0} role="region" aria-label={`Fotos de ${name}`}>
         {items.map((m, i) => (
           <figure key={m.src} className="ms-gal__i">
             {m.kind === 'image' ? (
               <button type="button" onClick={() => setViewer(i)} aria-label={`Ampliar foto ${i + 1} de ${name}`}>
-                <StoreImage src={m.src} alt={n > 1 ? `${name}, foto ${i + 1} de ${n}` : name} transformWidth={1000} width={800} height={1000} loading={i < 2 ? 'eager' : 'lazy'} />
+                <StoreImage src={m.src} alt={n > 1 ? `${name}, foto ${i + 1} de ${n}` : name} transformWidth={1000} width={800} height={1000} loading={i < 2 ? 'eager' : 'lazy'} onLoad={i === 0 ? onOne : undefined} />
               </button>
             ) : (
               <video src={m.src} poster={m.poster} controls playsInline preload="metadata" style={m.position ? { objectPosition: m.position } : undefined} aria-label={`Video de ${name}`} />
@@ -430,7 +444,7 @@ function ProductView({ product }: { product: Product }) {
       />
       <ProductJsonLd product={product} images={pdp.images} />
 
-      <div ref={rootRef} className="ms-pdp">
+      <div ref={rootRef} className="ms-pdp" data-media={pdp.images.length + videos.length === 1 ? 'one' : undefined}>
         <nav className="ms-crumbs ms-pdp__crumbs" aria-label="Ruta">
           <Link to="/">Inicio</Link> / {cats[0] ? <Link to={categoryHref(cats[0])}>{cats[0]}</Link> : <Link to="/productos">Productos</Link>}
         </nav>

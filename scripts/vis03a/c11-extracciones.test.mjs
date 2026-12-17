@@ -714,6 +714,54 @@ test('C11 · A.6a/A.9 · Atelier 2 usa core/home/plan; la lógica ya no está en
   assert.match(code, /const max = config\.sectionMaxItems;/);
   for (const k of ['featured', 'newArrivals', 'offers']) assert.match(code, new RegExp(`homeSectionCards\\(sections\\.${k}, max\\)\\.cards`), k);
   assert.match(code, /homeFresh\(newArrivals, feat, freshUsable\)/);
-  const SAME = ['src/lib/homeOrder.ts', 'src/lib/homeSections.ts', 'src/pages/Home.tsx', 'src/hooks/useHomeSections.ts', 'src/hooks/useTopSelling.ts', 'src/components/Hero.tsx', 'src/templates/shared/StoreContent.tsx'];
+  const SAME = ['src/lib/homeOrder.ts', 'src/lib/homeSections.ts', 'src/pages/Home.tsx', 'src/hooks/useHomeSections.ts', 'src/hooks/useTopSelling.ts', 'src/components/Hero.tsx'];
   assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
+});
+
+/**
+ * Ajustes de Mostrador V2 (aprobado por Agus el 16/12/2026): StoreContent acepta UNA opción más,
+ * `ownSection`, para que una plantilla pinte con sus piezas una sección del comercio. Todo lo
+ * demás del archivo sigue congelado: quitando estos tres fragmentos exactos, tiene que quedar
+ * idéntico, letra por letra, al de la base. [fragmento actual, lo que había en la base]
+ */
+const OWN_SECTION = [
+  [
+    `   * \`ownSection\`: la plantilla pinta con sus piezas una sección del comercio (devuelve el nodo) o la deja a
+   * Classic (devuelve undefined). Mismo lugar, mismo orden y misma selección en el editor: sólo cambia el dibujo.
+   * Sin la opción, todas las secciones quedan como siempre.
+`,
+    '',
+  ],
+  [
+    `  opts: {
+    testimonials?: 'classic' | 'template';
+    newsletterInk?: TemplateInk;
+    hideTrustBadges?: boolean;
+    ownSection?: (cs: CustomSection) => ReactNode | undefined;
+  } = {},
+`,
+    `  opts: { testimonials?: 'classic' | 'template'; newsletterInk?: TemplateInk; hideTrustBadges?: boolean } = {},
+`,
+  ],
+  [
+    `    const own = opts.ownSection?.(cs);
+    const node = own !== undefined ? own : customSectionNode(adaptSectionToTemplate(cs, config.colorBackground));
+`,
+    `    const node = customSectionNode(adaptSectionToTemplate(cs, config.colorBackground));
+`,
+  ],
+];
+test('C11 · StoreContent queda como en la base, salvo la opción ownSection (y sólo la usa Mostrador)', async () => {
+  const { files, read, stripComments } = await import('./lib.mjs');
+  const lf = (s) => s.replace(/\r\n/g, '\n');
+  const path = 'src/templates/shared/StoreContent.tsx';
+  let now = lf(read(path));
+  for (const [added, was] of OWN_SECTION) {
+    assert.equal(now.split(added).length, 2, `el fragmento aprobado tiene que estar una sola vez y sin cambios:\n${added}`);
+    now = now.replace(added, () => was);
+  }
+  assert.equal(now, lf(gitShow(BASE, path)), 'StoreContent cambió fuera de la opción ownSection');
+  // Las demás plantillas no la pasan: sus secciones siguen saliendo del componente de Classic.
+  const users = files('src').filter((f) => f !== path && /\bownSection\b/.test(stripComments(read(f))));
+  assert.deepEqual(users, ['src/templates/mostrador/Home.tsx']);
 });
