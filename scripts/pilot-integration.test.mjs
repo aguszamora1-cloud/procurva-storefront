@@ -8,7 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const root = resolve('.');
-const proposal = resolve('node_modules/.cache/pilot-rehearsal');
+const original = (path) => execFileSync('git', ['show', '71ce704:' + path], {encoding:'utf8'}).replace(/\r\n/g, '\n');
 const caseId = '00000000-0000-4000-8000-000000000001';
 const uuid = '11111111-1111-4111-8111-111111111111';
 const text = (p) => readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
@@ -17,7 +17,7 @@ async function load(base, modules) {
   mkdirSync('node_modules/.cache/pilot-checks', { recursive: true });
   const outfile = resolve(
     'node_modules/.cache/pilot-checks',
-    (base === root ? 'branch' : 'proposal') + '-' + process.pid + '.mjs',
+    'branch-' + process.pid + '.mjs',
   );
   await build({
     stdin: {
@@ -32,13 +32,15 @@ async function load(base, modules) {
     outfile,
     alias: { '@': resolve(base, 'src') },
     external: ['../galeria/recipe', '../mostrador/recipe'],
-    define: { 'import.meta.env': '{}' },
+    define: { 'import.meta.env': JSON.stringify({ VITE_DESIGN_PILOT:'1' }) },
   });
   return import(pathToFileURL(outfile).href);
 }
 const registry = ['templates/registry/recipes', 'templates/registry/catalog', 'templates/registry/gate'];
 const branch = await load(root, [
   ...registry,
+  'lib/previewChannel',
+  'lib/writeGuard',
   'design/collection',
   'design/focus',
   'design/approval',
@@ -48,12 +50,25 @@ const branch = await load(root, [
   'design/visual',
   'templates/core/home/customProducts',
 ]);
-const candidate = await load(proposal, [...registry, 'lib/previewChannel', 'lib/writeGuard']);
+
 const retail = { id: 'galeria', version: 1 };
 
 test('Registro y catálogo públicos no resuelven la receta de piloto', () => {
-  assert.equal(branch.resolvePilot(retail), null);
-  for (const m of [branch, candidate]) {
+  assert.match(original('src/templates/registry/recipes.ts'), /const PILOT_LOADERS: RecipeLoaders = \{\};/);
+  const m = branch;
+  assert.deepEqual(m.PILOT_CATALOG, [m.gallery]);
+  assert.deepEqual(Object.keys(m.PILOT_LOADERS), ['galeria']);
+  assert.deepEqual(m.catalogErrors([...m.TEMPLATE_CATALOG, ...m.PILOT_CATALOG]), []);
+  assert.equal(m.catalogVisibility(m.gallery, { esPiloto: true, actual: null }), 'elegible');
+  assert.equal(m.isOfferedToEveryone(m.gallery), false);
+  const usage = outfits => ({ storeType:'retail', uses:{ mayorista:'no-usa', outfits } });
+  assert.equal(m.recipeGate(m.gallery, usage('no-usa')).mount, true);
+  assert.equal(m.recipeGate(m.gallery, usage('leyendo')).block, 'verificando');
+  assert.equal(m.recipeGate(m.gallery, usage('sin-verificar')).block, 'sin-verificar');
+  for (const ref of [null, {...retail,version:'1'}, {...retail,id:'mostrador'}, {...retail,id:'atelier-2'}]) {
+    assert.equal(m.resolvePilot(ref), null);
+  }
+  {
     assert.equal(m.findCatalogEntry(retail), null);
     assert.equal(m.resolveRecipe(retail), null);
     assert.equal(m.catalogVisibility(m.gallery, { esPiloto: false, actual: null }), 'oculta');
@@ -65,11 +80,11 @@ test('Registro y catálogo públicos no resuelven la receta de piloto', () => {
       false,
     );
   }
-  assert.equal(candidate.resolvePilot(retail).entry, candidate.gallery);
-  assert.equal(candidate.resolvePilot({ ...retail, version: 2 }), null);
+  assert.equal(branch.resolvePilot(retail).entry, branch.gallery);
+  assert.equal(branch.resolvePilot({ ...retail, version: 2 }), null);
 });
-test('Contrato propuesto conserva exclusivamente imports diferidos exactos', () => {
-  const src = text(resolve(proposal, 'src/templates/registry/recipes.ts')).replace(/\/\*[^]*?\*\//g, '');
+test('Contrato integrado conserva exclusivamente imports diferidos exactos', () => {
+  const src = text('src/templates/registry/recipes.ts').replace(/\/\*[^]*?\*\//g, '');
   assert.deepEqual(
     [...src.matchAll(/import\('([^']+)'\)/g)].map((m) => m[1]),
     ['../mostrador/recipe', '../galeria/recipe'],
@@ -77,7 +92,7 @@ test('Contrato propuesto conserva exclusivamente imports diferidos exactos', () 
   assert.equal((src.match(/import\s*\(/g) ?? []).length, 2);
   assert.equal((src.match(/from\s+['"]\.\.\/(?:mostrador|galeria)\//g) ?? []).length, 0);
 });
-test('Canal de ensayo deniega origen, ventana, canal, documento, tienda y empresa incorrectos', () => {
+test('Canal de vista previa deniega origen, ventana, canal, documento, tienda y empresa incorrectos', () => {
   const origin = 'https://procurva.app',
     parent = { postMessage() {} };
   let receive;
@@ -88,7 +103,7 @@ test('Canal de ensayo deniega origen, ventana, canal, documento, tienda y empres
     },
     removeEventListener() {},
   };
-  const ch = candidate.createPreviewChannel({ win, marked: true, origins: [origin], timeoutMs: 500 });
+  const ch = branch.createPreviewChannel({ win, marked: true, origins: [origin], timeoutMs: 500 });
   ch.start();
   const id = { companyId: caseId, storeKey: 'retail', slug: 'marca' };
   ch.setIdentity(id);
@@ -109,7 +124,7 @@ test('Canal de ensayo deniega origen, ventana, canal, documento, tienda y empres
   ch.stop();
 });
 test('La nueva lectura de permiso no habilita escrituras', () => {
-  const rpc = (name) => candidate.blockedReason('POST', 'https://example.org/rest/v1/rpc/' + name);
+  const rpc = (name) => branch.blockedReason('POST', 'https://example.org/rest/v1/rpc/' + name);
   assert.equal(rpc('storefront_design_galeria'), null);
   for (const n of ['storefront_design_write', 'storefront_design_read', 'create_order']) assert.ok(rpc(n));
 });
@@ -217,6 +232,12 @@ test('Ocho perfiles, logo aparte y herencia de la plantilla', () => {
 test('Espejos con rutas relativas sin soporte para worktree', () => {
   const erp = process.env.PROCURVA2_DIR;
   if (!erp) throw Error('Definir PROCURVA2_DIR');
+  const descriptor = text(resolve(erp, 'components/catalog/editor/explorer/design.ts'));
+  for (const [k,v] of Object.entries({ id: branch.gallery.id, version: branch.gallery.version,
+    name: branch.gallery.identity.name, description: branch.gallery.identity.description,
+    ...branch.gallery.identity.thumb })) {
+    assert.ok(descriptor.includes(k + ': ' + (typeof v === 'string' ? "'" + v + "'" : v)), k);
+  }
   for (const [file, mirror] of [
     ['lib/colorHelper.ts', 'utils/colorHelper.ts'],
 
@@ -258,7 +279,7 @@ test('Overrides de presentación no reordenan las escalas ni escriben en el cat�
   assert.equal(branch.publishedVisual({ ...store, settings: { design_banners: [{}] } }), undefined);
   assert.equal(
     text('src/context/CategoryTiersContext.tsx'),
-    text(resolve(proposal, 'src/context/CategoryTiersContext.tsx')),
+    original('src/context/CategoryTiersContext.tsx'),
   );
 });
 
@@ -308,4 +329,53 @@ test('ACK sólo para el montaje pedido, jamás para Classic de respaldo', () => 
       .settings.accent_color,
     '#123456',
   );
+});
+
+import { verifyDesign } from './ensayo-diseno.mjs';
+test('Aporte exacto del diseñador sobre main, incluyendo los 15 archivos compartidos y el host', verifyDesign);
+
+import { runInNewContext } from 'node:vm';
+
+test('La comparación corta mutaciones y beacons desde el arranque aun con las plantillas apagadas', async () => {
+  for (const [apps, pilot, frame, search, blocked] of [
+    ['0','1',true,'?pc_preview=1&comparar=1',true],
+    ['1','1',true,'?pc_preview=1&comparar=1&pc_template=galeria@1',true],
+    ['1','0',true,'?pc_preview=1&pc_template=mostrador@2',true],
+    ['0','0',true,'?pc_preview=1&comparar=1',false],
+    ['0','1',true,'?pc_preview=1',false],
+    ['1','1',false,'?pc_preview=1&comparar=1',false],
+  ]) {
+    const result = await build({
+      entryPoints: ['src/lib/templatePreviewGuard.ts'],
+      alias: { '@': resolve('src') },
+      bundle: true, write: false, platform: 'browser', format: 'iife',
+      define: { 'import.meta.env': JSON.stringify({VITE_TEMPLATE_APPS:apps,VITE_DESIGN_PILOT:pilot}) },
+    });
+    const events = [];
+    const window = {location:{search},fetch:async () => { events.push('request'); return 'OK'; }};
+    window.parent = frame ? {} : window;
+    const navigator = { sendBeacon() { events.push('beacon'); } };
+    runInNewContext(result.outputFiles[0].text,{window,navigator,URL,URLSearchParams,Request,console:{info(){}}});
+    const call = (name) => window.fetch('https://mock.invalid/rest/v1/rpc/'+name,{method:'POST'});
+    assert.equal(await call('storefront_design_enabled'),'OK');
+    if (blocked) {
+      await assert.rejects(call('storefront_design_write'), /bloqueada/);
+      await assert.rejects(call('create_order'), /bloqueada/);
+    } else assert.equal(await call('create_order'),'OK');
+    navigator.sendBeacon('https://mock.invalid/analytics');
+    assert.deepEqual(events,blocked ? ['request'] : ['request','request','beacon']);
+  }
+});
+
+test('Sin piloto no se puede resolver Galería ni con id y versión correctos', async () => {
+  const result = await build({
+    entryPoints:['src/templates/registry/recipes.ts'], bundle:true,format:'iife',globalName:'Registry',
+    write:false,external:['../galeria/recipe','../mostrador/recipe'],
+    define:{'import.meta.env':JSON.stringify({VITE_DESIGN_PILOT:'0',VITE_TEMPLATE_APPS:'1'})}
+  });
+  const context = {};
+  runInNewContext(result.outputFiles[0].text, context);
+  assert.equal(context.Registry.resolvePilot(retail), null);
+  assert.equal(context.Registry.resolveRecipe(retail), null);
+  assert.equal(context.Registry.resolveRecipe({id:'mostrador',version:2}).entry.id,'mostrador');
 });

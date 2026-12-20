@@ -22,6 +22,7 @@ process.on('exit', () => rmSync(WORK, { recursive: true, force: true }));
 
 /** Lo que rodea a la selección de Classic: datos de la prueba en lugar de la red y el contexto. */
 const STUBS = {
+  '@/context/PromotionsContext': 'export const usePromotions = () => ({promoForProduct: () => null});',
   react: 'export const useMemo = (f) => f();',
   '@/hooks/useProducts': 'export const useProducts = () => globalThis.__espejo.productos;',
   '@/context/StoreProvider': 'export const useStore = () => globalThis.__espejo.tienda;',

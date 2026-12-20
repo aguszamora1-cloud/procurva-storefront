@@ -1,41 +1,39 @@
-// Copia efímera y explícita sólo para ensayar el contrato propuesto.
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+// La rama ya incluye los dos contratos. Este verificador de solo lectura comprueba
+// el aporte aprobado contra el diff original y no crea otra copia de la tienda.
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
 
-const source = fileURLToPath(new URL('../', import.meta.url));
-const target = resolve(source, 'node_modules/.cache/pilot-rehearsal');
-mkdirSync(target, { recursive: true });
-for (const file of [
-  'package.json',
-  'src',
-  'public',
-  'index.html',
-  'tsconfig.json',
-  'vite.config.ts',
-  'tailwind.config.js',
-  'postcss.config.js',
-]) {
-  cpSync(resolve(source, file), resolve(target, file), { recursive: true });
-}
-for (const patch of ['contrato-fin0.patch', 'registro-galeria.patch'].map((name) =>
-  resolve(source, 'docs/piloto', name),
-)) {
-  const files = Array.from(readFileSync(patch, 'utf8').matchAll(/^--- a\/(src\/[a-zA-Z0-9/.]+)$/gm), (m) => m[1]);
-  for (const file of files) {
-    const path = resolve(target, file);
-    writeFileSync(path, readFileSync(path, 'utf8').replace(/\r\n/g, '\n'));
+const root = fileURLToPath(new URL('../', import.meta.url));
+const git = (...args) => execFileSync('git', args, {cwd:root,encoding:'utf8'}).replace(/\r\n/g,'\n');
+const baseline = '79b5b6053a01559021f5d69a635344e4f07fcfc9';
+export function verifyDesign() {
+  const patch = git('show', '71ce704:docs/piloto/contrato-fin0.patch');
+  const files = [...patch.matchAll(/^--- a\/(src\/.*)$/gm)].map(m => m[1]);
+  assert.equal(new Set(files).size, 15);
+  for (const path of files) {
+    const delta = git('diff', '--no-ext-diff', '--no-color', '--abbrev=7', baseline, '--', path);
+    const original = patch.split(/(?=^diff --git )/m).find(p => p.startsWith('diff --git a/'+path+' '));
+    if (path === 'src/lib/templatePreviewGuard.ts') {
+      // Segunda capa de seguridad: si el piloto se compila sin plantillas, se protege Classic.
+      assert.equal(git('diff', '--abbrev=7',baseline,'e1f6b5e','--',path),original);
+      const expected = git('show','e1f6b5e:'+path)
+        .replace('Sólo con el build de plantillas habilitado (TEMPLATE_APPS_ENABLED). Apagado,\n * la condición es `false` literal y este módulo no deja nada en el bundle.', 'El comparador enmarcado protege también Classic con el catálogo apagado.\n * Sin ambos flags se conserva el camino de arranque habitual.')
+        .replace('    const req = parseTemplatePreview','    if (!TEMPLATE_APPS_ENABLED) return false;\n    const req = parseTemplatePreview')
+        .replace("if (TEMPLATE_APPS_ENABLED && typeof window", "if ((TEMPLATE_APPS_ENABLED || import.meta.env.VITE_DESIGN_PILOT === '1') && typeof window");
+      assert.equal(readFileSync(fileURLToPath(new URL('../'+path, import.meta.url)), 'utf8').replace(/\r\n/g,'\n'),expected);
+    } else assert.equal(delta, original, path);
   }
-  execFileSync('git', ['apply', '--check', patch], {
-    cwd: target,
-    env: { ...process.env, GIT_CEILING_DIRECTORIES: resolve(source, 'node_modules') },
-  });
-  execFileSync('git', ['apply', patch], {
-    cwd: target,
-    env: { ...process.env, GIT_CEILING_DIRECTORIES: resolve(source, 'node_modules') },
-  });
+  const host = 'src/templates/host/RecipeApp.tsx';
+  const hostDiff = git('show','71ce704:docs/piloto/registro-galeria.patch').split(/(?=^diff --git )/m)[0];
+  assert.equal(git('diff', '--no-ext-diff', '--no-color', '--abbrev=7', baseline, '--', host), hostDiff);
+  for (const path of ['scripts/template-fin0.test.mjs','src/components/combo/ComboGroupPicker.tsx',
+    'src/templates/registry/catalog.ts','scripts/template-catalog.lock.json','src/templates/registry/gate.ts']) {
+    assert.equal(git('diff',baseline,'--',path),'',path);
+  }
 }
-if (!readFileSync(resolve(target, 'src/lib/previewChannel.ts'), 'utf8').includes('acceptsDesign'))
-  throw Error('Diff sin aplicar');
-console.log(target);
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  verifyDesign();
+  console.log('OK: 15 archivos, montaje, Combo, catálogo público y FIN0 contra main');
+}
