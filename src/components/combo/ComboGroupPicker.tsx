@@ -7,7 +7,7 @@ import { useStore, useStoreType } from '@/context/StoreProvider';
 import { useWholesalePricing } from '@/context/WholesalePricingContext';
 import { useProducts } from '@/hooks/useProducts';
 import { useProductVariants } from '@/hooks/useProductVariants';
-import { groupCandidates, groupUnitsLeft, groupVariants, pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
+import { groupCandidates, groupVariants, pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
 import { minUnitKind } from '@/lib/complementarios';
 import { comboGroupLabel, type ComboRowGroup } from '@/lib/comboTexts.mjs';
 import { applyStockOverrides } from '@/lib/productStatus';
@@ -60,7 +60,7 @@ interface Props {
   /** Texto del botón. Sin `onAdd` no hay botón: la elección se informa con `onChange`. */
   cta?: string;
   onAdd?: (line: CartItem) => void;
-  onChange?: (line: CartItem | null) => void;
+  onChange?: (line: CartItem | null, available: number) => void;
   /** Qué falta elegir en este grupo (para que el botón del combo lo diga). */
   onStage?: (stage: ComboPickStage) => void;
   /** Cuántos productos mostrar antes de «Ver más». */
@@ -95,6 +95,17 @@ export function comboMissingText(stage: ComboPickStage | undefined, title: strin
   return `Elegí ${t}`;
 }
 
+// Dos casilleros pueden autoseleccionar la última unidad en el mismo render.
+// Validar contra el estado más reciente evita reservarla dos veces.
+export function assignPick(prev: Record<string, CartItem | null>, key: string, line: CartItem | null, limit: number) {
+  if (line) {
+    const id = pickKey(line.product_id, line.color, line.size);
+    const used = Object.entries(prev).filter(([k, v]) => k !== key && v && pickKey(v.product_id, v.color, v.size) === id).length;
+    if (used >= limit) line = null;
+  }
+  return (prev[key] ?? null) === line ? prev : { ...prev, [key]: line };
+}
+
 /** Pocas unidades: se avisa en la tarjeta («Últimas 2»). */
 const LOW_STOCK = 3;
 
@@ -120,11 +131,12 @@ function colorCards(group: ComboRowGroup, products: Product[], taken: Map<string
     const vs = groupVariants(group, p, p.product_variants ?? []).filter(
       (v) => stockLeft(p.id, v, taken) > 0 && (!sizeFilter || v.size === sizeFilter),
     );
+    if (!vs.length) continue;
     const colors: string[] = [];
     for (const v of vs) if (v.color && !colors.includes(v.color)) colors.push(v.color);
     const units = (c: string | null) => vs.filter((v) => c == null || v.color === c).reduce((n, v) => n + stockLeft(p.id, v, taken), 0);
     if (colors.length <= 1) {
-      out.push({ key: p.id, product: p, color: null, name: p.name, image: p.image_url ?? null, unitsLeft: groupUnitsLeft(group, p, taken) });
+      out.push({ key: p.id, product: p, color: null, name: p.name, image: p.image_url ?? null, unitsLeft: units(null) });
       continue;
     }
     for (const c of colors) {
@@ -167,8 +179,8 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
     if (!product) return [];
     const fetched = variantsByProduct[product.id] ?? [];
     const full = applyStockOverrides({ ...product, product_variants: fetched });
-    return groupVariants(group, product, full.product_variants as Variant[]);
-  }, [product, variantsByProduct, group]);
+    return groupVariants(group, product, full.product_variants as Variant[]).filter((v) => !sizeFilter || v.size === sizeFilter);
+  }, [product, variantsByProduct, group, sizeFilter]);
 
   const left = (v: Variant) => (product ? stockLeft(product.id, v, taken) : 0);
   const colors = useMemo(() => Array.from(new Set(variants.filter((v) => v.color).map((v) => v.color as string))), [variants]);
@@ -176,7 +188,7 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
   // La tarjeta de un color deja ese color elegido: sólo falta el talle.
   const lockedColor = card?.color != null && colors.includes(card.color) ? card.color : null;
   const effColor =
-    colors.length === 0 ? null : lockedColor ?? (colorsLeft.length === 1 ? colorsLeft[0] : color != null && colors.includes(color) ? color : null);
+    colors.length === 0 ? null : lockedColor ?? (colorsLeft.length === 1 ? colorsLeft[0] : color != null && colorsLeft.includes(color) ? color : null);
   const ofColor = variants.filter((v) => colors.length === 0 || v.color === effColor);
   const sizes = sortSizes(Array.from(new Set(ofColor.filter((v) => v.size).map((v) => v.size as string))));
   const sizesLeft = sizes.filter((s) => ofColor.some((v) => v.size === s && left(v) > 0));
@@ -197,11 +209,13 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
 
   const line = useMemo(() => (product && variant ? buildLine(product, variant) : null), [product, variant, buildLine]);
   const lineKey = line ? pickKey(line.product_id, line.color, line.size) : '';
+  // Capacidad común de los casilleros, ya descontado el carrito.
+  const available = variant && line ? left(variant) + (reserved?.[lineKey] ?? 0) : 0;
   useEffect(() => {
-    onChange?.(line);
-    // Sólo cuando cambia la variante elegida (la línea se rearma en cada render).
+    onChange?.(line, available);
+    // La línea se rearma en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lineKey]);
+  }, [lineKey, available, onChange]);
 
   const stage: ComboPickStage = !product
     ? 'producto'
