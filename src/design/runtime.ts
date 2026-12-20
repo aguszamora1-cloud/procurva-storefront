@@ -12,7 +12,8 @@ import { readAppearance, usesProfile } from './appearance';
 import type { Draft } from './visual';
 
 const pilot = import.meta.env.VITE_DESIGN_PILOT === '1';
-const params = new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+const params = /* @__PURE__ */ new URLSearchParams(typeof location !== 'undefined' ? location.search : '');
+let parsePreference: typeof import('./profiles').readPreference | undefined;
 async function enabled(company: string, key: string) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
@@ -20,16 +21,24 @@ async function enabled(company: string, key: string) {
     const { data, error } = await supabase
       .rpc('storefront_design_enabled', { p_company_id: company, p_store_key: key })
       .abortSignal(controller.signal);
-    return !error && data === true;
+    if (error || data !== true) return false;
+    // Este módulo contiene las ocho combinaciones. Nunca se carga en tiendas sin permiso.
+    if (import.meta.env.VITE_DESIGN_PILOT === '1') {
+      parsePreference ??= (await import('./profiles')).readPreference;
+    }
+    return true;
   } finally {
     clearTimeout(timeout);
   }
 }
 let inspection: Promise<ReturnType<typeof import('./inspection').installComparison>> | undefined;
-interface Extended {
-  acceptsDesign(event: MessageEvent): boolean;
+// La elección es inmutable por build. Sin piloto Rollup elimina el adaptador.
+export const useDesign = pilot ? useVerifiedDesign : unchanged;
+function unchanged(config: StoreConfig | null, _resolved: ResolvedStorefront | null) {
+  return { presented: config, design: undefined };
 }
-export function useDesign(config: StoreConfig | null, resolved: ResolvedStorefront | null) {
+
+function useVerifiedDesign(config: StoreConfig | null, resolved: ResolvedStorefront | null) {
   const [verified, setVerified] = useState<ResolvedStorefront>();
   useLayoutEffect(() => {
     if (!pilot || !resolved || !hasVisualSettings(resolved)) return;
@@ -45,7 +54,7 @@ export function useDesign(config: StoreConfig | null, resolved: ResolvedStorefro
   const [draft, setDraft] = useState<{ owner: ResolvedStorefront; value: Draft; event: MessageEvent }>();
   useLayoutEffect(() => {
     if (!framed || !resolved) return;
-    const ch = getPreviewChannel() as (ReturnType<typeof getPreviewChannel> & Extended) | null;
+    const ch = getPreviewChannel();
     if (!ch?.acceptsDesign) return;
     let live = true;
     const off = ch.onHandshake((active) => {
@@ -89,7 +98,7 @@ export function useDesign(config: StoreConfig | null, resolved: ResolvedStorefro
         heading.label = '';
     }
     if (design && draft) pendingScreens.set(next, draft.event);
-    return Object.assign(next, readAppearance(settings));
+    return Object.assign(next, readAppearance(settings, parsePreference));
   }, [config, design, resolved, allowed, draft]);
 
   useLayoutEffect(() => {
@@ -101,7 +110,7 @@ export function useDesign(config: StoreConfig | null, resolved: ResolvedStorefro
     if (!pilot || !presented || !usesProfile(presented) || presented.templateRef?.id === 'galeria') return;
     let live = true,
       dispose: (() => void) | undefined;
-    void import('./typeRuntime')
+    if (import.meta.env.VITE_DESIGN_PILOT === '1') void import('./typeRuntime')
       .then((m) => {
         if (live) dispose = m.mountType(presented);
       })

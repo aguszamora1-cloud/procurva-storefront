@@ -1,6 +1,6 @@
 import type { FocusSettings } from './focus';
 import type { StoreConfig } from '@/lib/types';
-import { readPreference, type TypePreference } from './profiles';
+import type { readPreference, TypePreference } from './profiles';
 
 export type Palette = { paper: string; ink: string; accent: string };
 type Appearance = FocusSettings & {
@@ -11,9 +11,9 @@ type Appearance = FocusSettings & {
 export type StyledStore = StoreConfig & Appearance;
 const object = (raw: unknown): Record<string, unknown> =>
   raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
-export function readAppearance(raw: unknown): Appearance {
+export function readAppearance(raw: unknown, parsePreference?: typeof readPreference): Appearance {
   const s = object(raw),
-    pref = readPreference(s.typography_preference),
+    pref = parsePreference?.(s.typography_preference),
     palette = object(s.galeria_palette);
   const hex = (x: unknown): x is string => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x);
   const focus = Object.entries(object(s.galeria_category_focus)).filter((pair): pair is [string, number] => {

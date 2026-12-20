@@ -15,8 +15,8 @@ import { TEMPLATE_CATALOG } from '@/templates/registry/catalog';
  * pedidos, ni pagos, ni eventos. Sin marco (un link con esos parámetros abierto
  * suelto) no se instala nada y la tienda funciona como siempre.
  *
- * Sólo con el build de plantillas habilitado (TEMPLATE_APPS_ENABLED). Apagado,
- * la condición es `false` literal y este módulo no deja nada en el bundle.
+ * El comparador enmarcado protege también Classic con el catálogo apagado.
+ * Sin ambos flags se conserva el camino de arranque habitual.
  * Se importa en main.tsx inmediatamente después de lib/devTemplate.
  *
  * L2 (VIS-03): lo mismo para una plantilla del catálogo nuevo (Mostrador): enmarcada y
@@ -32,6 +32,7 @@ function framedKitPreviewRequest(): boolean {
       const query = new URLSearchParams(window.location.search);
       if (query.get('pc_preview') === '1' && query.get('comparar') === '1') return true;
     }
+    if (!TEMPLATE_APPS_ENABLED) return false;
     const req = parseTemplatePreview(window.location.search);
     return templateAppKit(findTemplate(req)) !== null || (!!req && TEMPLATE_CATALOG.some((e) => e.id === req.id));
   } catch {
@@ -40,6 +41,6 @@ function framedKitPreviewRequest(): boolean {
   }
 }
 
-if (TEMPLATE_APPS_ENABLED && typeof window !== 'undefined' && framedKitPreviewRequest()) {
+if ((TEMPLATE_APPS_ENABLED || import.meta.env.VITE_DESIGN_PILOT === '1') && typeof window !== 'undefined' && framedKitPreviewRequest()) {
   installWriteGuard(templatePreviewBlocked, '[vista previa del diseñador]');
 }

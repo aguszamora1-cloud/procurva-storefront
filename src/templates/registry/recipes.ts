@@ -84,16 +84,19 @@ export const gallery: TemplateCatalogEntry = {
     },
     identity: {
       name: 'Galería',
-      description: 'Fotos de colección, conjuntos para armar y compra rápida por color y talle.',
+      description: 'Colecciones y compra rápida.',
       family: 'Editorial',
-      thumb: { paper: '#fcfbf7', ink: '#241e19', accent: '#50242a', line: '#cec8c1', face: 'sans', dark: false },
+      thumb: { paper: '#fcfbf7', ink: '#241e19', accent: '#50242a', line: '#d2c6c2', face: 'sans', dark: false },
     },
     recipe: 'galeria',
 };
 
-// C16 RG-7 y RG-13 bloquean el registro de otra carga hasta la aprobación expresa.
-const PILOT_LOADERS: RecipeLoaders = {};
+/** Catálogo cerrado. Nunca se mezcla con la tabla histórica ni resuelve por defecto. */
+export const PILOT_CATALOG: readonly TemplateCatalogEntry[] = [gallery];
+export const PILOT_LOADERS: RecipeLoaders = import.meta.env.VITE_DESIGN_PILOT === '1' ? {
+  galeria: () => import('../galeria/recipe').then((m) => m.galeriaRecipe),
+} : {};
 
 export function resolvePilot(ref: TemplateCatalogRef) {
-  return resolveRecipe(ref, [gallery], PILOT_LOADERS);
+  return resolveRecipe(ref, PILOT_CATALOG, PILOT_LOADERS);
 }
