@@ -93,7 +93,7 @@ function fakeDom(href = 'https://tienda.test/?utm_source=ig&fbclid=ABC') {
     location: loc, localStorage: local, sessionStorage: sesion, document,
     addEventListener: (t, fn) => { (listeners[t] ||= []).push(fn); },
     removeEventListener: () => {},
-    setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (t) => clearTimeout(t),
+    setTimeout: (fn, ms) => setTimeout(fn, ms).unref(), clearTimeout: (t) => clearTimeout(t),
     history: { state: null, replaceState() {} },
   };
   window.parent = window;
@@ -614,6 +614,41 @@ test('vista previa del ERP o tienda enmarcada: apagado sin consultar', async () 
   await tick();
   assert.equal(dom.rpc('leg_consent_config').length, 0);
   assert.equal(m.estado.modoConsentimiento(), 'apagado');
+  assert.equal(m.estado.permitido('publicidad'), false);
+  assert.equal(m.estado.permitido('analitica'), false);
+});
+
+test('gestor activo: retirar en otra pestaña y vencer sin navegar revocan las etiquetas cargadas', async () => {
+  for (const evento of ['storage', 'vencimiento']) {
+    const { dom, m } = await conModo('activo', { vigencia_dias: 30 });
+    const mensajes = [];
+    dom.window.fbq = (...a) => mensajes.push(a);
+    dom.window.gtag = (...a) => mensajes.push(a);
+    let timer;
+    dom.window.document.addEventListener = () => {};
+    dom.window.setTimeout = (fn,ms) => { timer = {fn,ms}; return 1; };
+    const ahora = Date.now();
+    m.estado.guardarEleccion({analitica:true, publicidad:true, comportamiento:false}, 'aviso', ahora - 29 * 86400000);
+    assert.equal(m.estado.permitido('publicidad'), true);
+    const original = Date.now;
+    try {
+      if (evento === 'storage') {
+        const g = JSON.parse(dom.local.getItem('pc_consent'));
+        g.c.publicidad.e = 'denied';
+        dom.local.setItem('pc_consent',JSON.stringify(g));
+        dom.emitir('storage',{key:'pc_consent'});
+      } else {
+        assert.ok(timer.ms > 86390000 && timer.ms <= 86400001);
+        Date.now = () => ahora + 86400002;
+        timer.fn();
+      }
+      await tick();
+      assert.equal(m.estado.permitido('publicidad'),false);
+      assert.deepEqual(mensajes[0],['consent','revoke']);
+      assert.equal(mensajes[1][2].ad_storage,'denied');
+      assert.equal(mensajes[1][2].analytics_storage, evento === 'storage' ? 'granted' : 'denied');
+    } finally { Date.now = original; }
+  }
 });
 
 // ── 7. Revocar ───────────────────────────────────────────────────────────────

@@ -58,6 +58,7 @@ const APAGADO: ConfigConsentimiento = {
 // Sin el techo de build el estado nace resuelto y apagado: ninguna espera, ninguna consulta.
 let config: ConfigConsentimiento | null = CONSENT_ENABLED ? null : APAGADO;
 let iniciado = false;
+let sinEmisiones = false;
 const enEspera: Array<() => void> = [];
 const oyentes = new Set<() => void>();
 const TOPE_EN_ESPERA = 200;
@@ -109,7 +110,7 @@ function resolver(nueva: ConfigConsentimiento): void {
       }
     }
   }
-  avisar();
+  actualizarPermisos();
 }
 
 /** Valida la respuesta de `leg_consent_config`. Cualquier forma inesperada vale «apagado». */
@@ -154,11 +155,16 @@ export function iniciarConsentimiento(): void {
     /* acceso denegado: está enmarcada */
   }
   if (isPreviewMode() || enmarcada) {
+    sinEmisiones = true; // No consultar el gestor en un marco tampoco debe dar permiso.
     config = APAGADO; // sin tocar el almacenamiento
     return;
   }
   // Otra pestaña cambió la elección: los emisores de ésta se enteran.
-  escucharConsentimientoExterno(avisar);
+  escucharConsentimientoExterno(actualizarPermisos);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) actualizarPermisos(); });
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && consentimientoActivo()) actualizarPermisos();
+  });
   const alFallar = () => {
     if (config !== null) return;
     // En un piloto acotado tampoco asumimos permiso en una primera visita
@@ -198,6 +204,49 @@ export function consentimientoActivo(): boolean {
   return config?.modo === 'activo';
 }
 
+export function vigenciaGestorMs(): number | undefined {
+  return consentimientoActivo() ? config?.vigenciaMs : undefined;
+}
+
+// Las etiquetas que ya cargaron necesitan enterarse también de una baja
+// desde otra pestaña o del vencimiento, aun cuando no haya navegación.
+let limite: number | undefined;
+let anteriores = { analitica: false, publicidad: false };
+function actualizarPermisos(): void {
+  if (consentimientoActivo() && gestorDisponible()) {
+    const ahora = Date.now();
+    const analitica = permitido('analitica');
+    const publicidad = permitido('publicidad');
+    const retirar = (anteriores.analitica && !analitica) || (anteriores.publicidad && !publicidad);
+    anteriores = { analitica, publicidad };
+    if (retirar) {
+      void import('./limpieza').then(({ avisarHerramientas, limpiarCategoria }) => {
+        const a = permitido('analitica'), p = permitido('publicidad');
+        avisarHerramientas(a, p);
+        if (!a) limpiarCategoria('analitica', analiticaPropiaRequiereConsentimiento());
+        if (!p) limpiarCategoria('publicidad');
+      }).catch(() => {
+        // Si no se pudo cargar la limpieza, al menos retirar el permiso
+        // en los emisores ya instalados. Ningún permiso se concede aquí.
+        type Emisor = (...args: unknown[]) => void;
+        const w = window as unknown as { fbq?: Emisor; gtag?: Emisor };
+        try { w.fbq?.('consent', 'revoke'); } catch { /* Independiente de Google. */ }
+        try {
+          w.gtag?.('consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+        } catch { /* El bloqueo de los emisores propios sigue vigente. */ }
+      });
+    }
+    window.clearTimeout(limite);
+    const fechas = (['analitica', 'publicidad'] as const)
+      .map(c => eleccionVigente(c, ahora)?.ts).filter((ts): ts is number => ts !== undefined);
+    if (fechas.length && config) {
+      const restante = Math.min(...fechas) + config.vigenciaMs + 1 - ahora;
+      limite = window.setTimeout(actualizarPermisos, Math.min(restante, 2_147_483_647));
+    }
+  }
+  avisar();
+}
+
 /** El servidor pide una versión que este bundle no conoce: no se puede registrar nada válido. */
 function versionCompatible(): boolean {
   return !!config && config.version === VERSION_GESTOR;
@@ -228,7 +277,7 @@ export function eleccionVigente(categoria: CategoriaElegible, ahora = Date.now()
  *   activo → sólo con una elección concedida, vigente y de la versión del servidor.
  */
 export function permitido(categoria: 'analitica' | 'publicidad'): boolean {
-  if (!config) return false;
+  if (!config || sinEmisiones) return false;
   if (config.modo !== 'activo') return true;
   return versionCompatible() && eleccionVigente(categoria)?.estado === 'granted';
 }
@@ -337,7 +386,9 @@ export function guardarEleccion(
   ).catch(() => {
     /* el registro no bloquea la elección del navegador */
   });
-  avisar();
+  // La decisión local ya notifica a las herramientas desde el panel.
+  anteriores = { analitica: eleccion.analitica, publicidad: eleccion.publicidad };
+  actualizarPermisos();
 }
 
 const CLAVE_VINCULO = 'pc_consent_pedido_';

@@ -48,6 +48,8 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
   };
   const nodos = {};
   const intervalos = [];
+  const vencimientos = new Map();
+  let siguiente = 1;
   const head = { children: [], appendChild(el) { this.children.push(el); if (el.id) nodos[el.id] = el; return el; } };
   const body = { attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; } };
   const docListeners = {};
@@ -63,7 +65,14 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
     location, history, localStorage: storage, sessionStorage: storage, document,
     addEventListener: (t, fn) => { (listeners[t] ||= []).push(fn); },
     removeEventListener: (t, fn) => { listeners[t] = (listeners[t] || []).filter((f) => f !== fn); },
-    setTimeout: (fn) => { fn(); return 1; }, clearTimeout: () => {},
+    setTimeout: (fn, ms = 0) => {
+      // El reloj de la simulación no adelanta días en la misma pila.
+      const id = siguiente++;
+      if (ms > 60_000) vencimientos.set(id, { fn, ms });
+      else fn();
+      return id;
+    },
+    clearTimeout: id => vencimientos.delete(id),
     setInterval: (fn) => { intervalos.push(fn); return intervalos.length; },
     requestIdleCallback: (fn) => { fn(); return 1; },
   };
@@ -73,7 +82,7 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
   Object.defineProperty(globalThis, 'navigator', { value: { webdriver }, configurable: true, writable: true });
   const emitir = (t, ev) => { for (const fn of listeners[t] || []) fn(ev); };
   const emitirDoc = (t, ev) => { for (const fn of docListeners[t] || []) fn(ev); };
-  return { window, document, nav, historial, listeners, docListeners, emitir, emitirDoc, intervalos, cookies, head, body, loc, mapa };
+  return { window, document, nav, historial, listeners, docListeners, emitir, emitirDoc, intervalos, vencimientos, cookies, head, body, loc, mapa };
 }
 
 const RSW = '71ee0d15-57c6-4f9d-9f3e-0585e2479d71';
@@ -494,6 +503,31 @@ test('flujo: en ruta excluida no carga; rechazo con Clarity presente recarga', a
   m.rechazarClarity();
   assert.equal(dom.nav.reload, 1);
   assert.match(dom.mapa.get('pc_consent'), /"denied"/);
+});
+
+test('vence en una pestaña quieta aunque la llave siga abierta y el proyecto sea el mismo', async () => {
+  for (const dias of [30, 182]) {
+    const dom = fakeDom();
+    const hoy = Date.now();
+    consentir(dom, 'granted', hoy - (dias - 1) * 86400000);
+    const m = await load(INDEX + " export * as b2 from '@/lib/consent/estado';", ENV_OK);
+    if (dias === 30) m.b2._fijarConfigConsentimiento(m.b2.leerConfigConsentimiento({
+      modo:'activo', gestor:true, version:2, vigencia_dias:dias,
+    }));
+    m.iniciarClarity();
+    m.intentarCargaClarity(RSW);
+    assert.equal(dom.head.children.length, 1);
+    assert.equal(dom.vencimientos.size, 1);
+    const [{ fn, ms }] = dom.vencimientos.values();
+    assert.ok(ms > 86390000 && ms <= 86400001);
+    const original = Date.now;
+    try {
+      Date.now = () => hoy + 86400002;
+      fn();
+      assert.equal(dom.nav.reload, 1);
+      assert.equal(m.llaveClarityAbierta(), true);
+    } finally { Date.now = original; }
+  }
 });
 
 test('flujo: revocación en otra pestaña y página restaurada (bfcache) recargan', async () => {
