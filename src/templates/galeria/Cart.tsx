@@ -1,6 +1,6 @@
 import { StoreSurface } from '../shared/StoreContent';
 import { useStyle } from './context';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useStore, useStoreType } from '@/context/StoreProvider';
 
 import { useProducts } from '@/hooks/useProducts';
@@ -11,7 +11,8 @@ import { FreeShippingProgress } from '@/components/FreeShippingProgress';
 import { ComboCartSuggestions, ComboSavingsRow } from '@/components/combo/ComboCartSuggestions';
 import { revalidarCatalogoCritico } from '@/lib/catalogoTienda';
 import { evalMinOrder } from '@/lib/cart';
-import { stockLeft, takenUnits } from '@/lib/comboPick';
+import type { CartItem } from '@/lib/types';
+import { pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
 import { freeShippingBase, cartSubtotalAmount } from '@/lib/cartAmounts';
 import { EditLine } from './EditLine';
 import { Link } from 'react-router-dom';
@@ -36,9 +37,23 @@ export function Cart({ drawer = false }: { drawer?: boolean }) {
   useEffect(() => {
     if (!drawer) revalidarCatalogoCritico();
   }, [drawer]);
-  const variants = new Map(products.flatMap((p) => p.product_variants.map((v) => [v.id, v] as const)));
+  // useProducts omite los IDs de variante. Usamos la misma clave de producto,
+  // color y talle que las reservas del combo. Un ID disponible tiene prioridad.
+  const byProduct = useMemo(() => new Map(products.map((p) => [p.id, p.product_variants])), [products]);
+  const variantOf = (it: CartItem) => {
+    const variants = byProduct.get(it.product_id);
+    const key = pickKey(it.product_id, it.color, it.size);
+    return (
+      variants?.find((v) => v.id && v.id === it.variant_id) ??
+      variants?.find((v) => !v.id && pickKey(it.product_id, v.color, v.size) === key)
+    );
+  };
+  const atLimit = (it: CartItem) => {
+    const variant = variantOf(it);
+    return !!variant && stockLeft(it.product_id, variant, taken) === 0;
+  };
   const excess = items.some((it) => {
-    const variant = variants.get(it.variant_id);
+    const variant = variantOf(it);
     return variant && stockLeft(it.product_id, variant, takenUnits(items.filter((i) => i !== it))) < it.qty;
   });
   const blocked = !min.ok || !!excess || isLoading;
@@ -89,11 +104,7 @@ export function Cart({ drawer = false }: { drawer?: boolean }) {
                       </button>
                       <span>{r.units}</span>
                       <button
-                        disabled={
-                          !!r.item &&
-                          variants.has(r.item.variant_id) &&
-                          stockLeft(r.productId, variants.get(r.item.variant_id)!, taken) === 0
-                        }
+                        disabled={!!r.item && atLimit(r.item)}
                         onClick={r.qty.inc}
                         aria-label={'Sumar ' + r.name}
                       >
