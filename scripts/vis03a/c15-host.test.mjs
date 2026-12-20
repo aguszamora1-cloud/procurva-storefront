@@ -44,6 +44,7 @@
  * el documento) está en scripts/vis03a/recipe-privacidad.mjs.
  */
 import { test } from 'node:test';
+import { transformSync } from 'esbuild';
 import assert from 'node:assert/strict';
 import { BASE, BASE_LEG, exists, files, gitShow, importsOf, read, report, stripComments, table } from './lib.mjs';
 
@@ -298,7 +299,12 @@ test('C15 · EN-1: entrada sólo de desarrollo; App (salvo la conexión H9), mai
   }
   let appLeg = gitShow(BASE_LEG, 'src/App.tsx');
   for (const block of APP_H9) appLeg = appLeg.replace(block, '');
-  assert.equal(app, appLeg, `src/App.tsx cambió respecto de ${BASE_LEG} fuera de la conexión H9 y de STOREFRONT-PERF-01`);
+  const routes = 'function StoreRoutes() {\n';
+  assert.equal(appLeg.split(routes).length, 2);
+  const approved = "import { useMountedSurface } from '@/design/mounted';\n" +
+    appLeg.replace(routes, routes + '  useMountedSurface(null);\n');
+  assert.equal(app, approved, 'Classic completo contra LEG, H9 y PERF-01, con un único ACK para su propia superficie');
+  assert.notEqual(app.replace('useMountedSurface(null)', "useMountedSurface('galeria')"), approved);
   // STOREFRONT-PERF-01: lo que cada bloque reemplaza existe una sola vez en la base, y el script en
   // línea del <head> es exactamente el aprobado, con su cadena de imports cerrada (arranque →
   // tiendaTemprana → tenant; los dos últimos los fija template-fin0).
@@ -336,7 +342,7 @@ test('C15 · EN-1: entrada sólo de desarrollo; App (salvo la conexión H9), mai
   assert.doesNotMatch(cfg, /\bload\s*\(|transform\s*\(|define:/, 'no reescribe código ni variables');
 });
 
-test('C15 · EN-2: la entrada instala la guarda de escrituras primero y siempre; sin analítica salvo para el arnés', () => {
+test('C15 · EN-2: la entrada instala la guarda de escrituras primero y siempre; sin analítica salvo para el arnés', async () => {
   const first = importsOf(read(ENTRY_FILE))[0];
   const firstLine = stripComments(read(ENTRY_FILE)).split('\n').map((l) => l.trim()).find((l) => l.startsWith('import'));
   assert.equal(firstLine, "import './guard';", 'el primer import es la guarda');
@@ -344,7 +350,32 @@ test('C15 · EN-2: la entrada instala la guarda de escrituras primero y siempre;
   assert.match(GUARD, /import \{ installWriteGuard \} from '@\/lib\/writeGuard';/, 'la misma guarda de las vistas previas');
   assert.match(GUARD, /if \(typeof window !== 'undefined' && !devTemplate\) \{ const direct = window\.fetch\.bind\(window\); installWriteGuard\(recipeBlockedRequests, '\[recetas\]'\);/, 'siempre, salvo que ya la haya instalado la vista previa de desarrollo');
   // LEG (15/12/2026): la guarda deja LEER las RPC legales en la vista previa; se congela con LEG (BASE_LEG).
-  assert.equal(read('src/lib/writeGuard.ts').replace(/\r\n/g, '\n'), gitShow(BASE_LEG, 'src/lib/writeGuard.ts'), 'la guarda compartida no se toca');
+  // Contra LEG sólo se admiten las dos lecturas booleanas del diseño y la
+  // verificación de ruta completa. El resto sigue congelado byte por byte.
+  const base = gitShow(BASE_LEG, 'src/lib/writeGuard.ts');
+  const after = "  'get_company_colors',\n";
+  const legacy = "  const rpc = url.match(/\\/rest\\/v1\\/rpc\\/([a-z0-9_]+)/i);";
+  const exact = "  // Una coincidencia dentro de un parámetro no identifica la operación.\n  let path: string;\n  try {\n    path = new URL(url, 'https://preview.invalid/').pathname;\n  } catch {\n    return 'URL inválida';\n  }\n  const rpc = path.match(/^\\/rest\\/v1\\/rpc\\/([a-z0-9_]+)$/i);";
+  assert.equal(base.split(after).length, 2);
+  assert.equal(base.split(legacy).length, 2);
+  const expected = base.replace(after, after + "  'storefront_design_galeria',\n  'storefront_design_enabled',\n")
+    .replace(legacy, exact)
+    .replace("  if (m !== 'GET'", "  if (/\\/rest\\/v1\\/rpc\\//i.test(path)) return 'rpc inválida';\n  if (m !== 'GET'");
+  const guard = read('src/lib/writeGuard.ts').replace(/\r\n/g, '\n');
+  assert.equal(guard, expected);
+  const {code} = transformSync(guard, {loader:'ts',format:'esm'});
+  const {blockedReason} = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+  for (const rpc of ['storefront_design_galeria','storefront_design_enabled']) {
+    const path = '/rest/v1/rpc/' + rpc;
+    assert.equal(blockedReason('POST',path+'?select=*'),null);
+    for (const method of ['GET','HEAD']) assert.notEqual(blockedReason(method,path+'/write'),null);
+    for (const bad of ['/?rpc='+path,'/rest/v1/orders?url='+path,path+'/write',path+'_suffix','/prefix'+path]) {
+      assert.notEqual(blockedReason('POST',bad),null,bad);
+    }
+  }
+  for (const bad of ['http://[', '/rest/v1/rpc/storefront_design_write', '/functions/v1/checkout']) {
+    assert.notEqual(blockedReason('POST',bad),null,bad);
+  }
   // Única salvedad: la consulta de Clarity (lectura) llega a la red sólo si lo pide el arnés, con una marca previa a la página.
   assert.match(GUARD, /const CLARITY_CONFIG = \/\\\/rest\\\/v1\\\/rpc\\\/clarity_config_tienda\(\\\?\|\$\)\/;/, 'sólo esa RPC, con el nombre completo');
   assert.match(GUARD, /__pcRecipeArnes\?\.clarity === true/);

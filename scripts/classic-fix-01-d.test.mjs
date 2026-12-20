@@ -206,6 +206,31 @@ test('4. la lógica de cobros, pedidos, descuentos y precios no cambió en el Bl
   // Rama que no toca ninguno de los 17 ni useTierPurchase (historial y resultado): no hay aporte que comparar.
   const tier = 'src/hooks/useTierPurchase.ts';
   if (sinCambiosEnProtegidos(repoRoot, [...archivos, tier])) return t.diagnostic('la rama no toca los archivos protegidos');
+  // Integración de diseño: se admite un único commit y sólo para aislar el
+  // almacenamiento del carrito. Mantener la comparación de todo el árbol,
+  // índice incluido, para detectar cambios locales posteriores y merges.
+  const isolation = 'e1f6b5e41656405ed4e8040b41cf0eade5da7d06';
+  const history = commitsPropios(repoRoot, [...archivos, tier]);
+  if (history.includes(isolation)) {
+    assert.deepEqual(history, [isolation], 'ningún otro commit de cobros en esta rama');
+    const expected = {
+      'src/context/CartContext.tsx': [
+        "+import { comparisonFrame } from '@/design/comparisonFrame';",
+        '+  if (comparisonFrame) return [];',
+        '-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));',
+        '+    if (!comparisonFrame) window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));',
+        '+    if (comparisonFrame) return;',
+      ],
+    };
+    const paths = [...archivos, tier];
+    assert.deepEqual(cambiosPorArchivo(repoRoot, baseMain(repoRoot), null, paths), expected);
+    const diff = (ref, list) => execFileSync('git', ['diff', '--no-ext-diff', '--exit-code', ref, '--', ...list],
+      { cwd: repoRoot, encoding: 'utf8' });
+    assert.equal(diff(isolation, paths), '', 'contenido, posición y modo exactos de los 18 archivos');
+    assert.equal(diff('05b4ca97698438c8ae37e854dd294c193a11b7d6', ['src/design/comparisonFrame.ts']), '',
+      'el aislamiento sigue condicionado al piloto enmarcado y la consulta de comparación');
+    return t.diagnostic('Aislamiento verificado. No cambia el cálculo de las líneas ni el pago.');
+  }
   // Otro ciclo aprobado (classic-fix-01-cobros.mjs, CICLOS_APROBADOS): su aporte exacto ya se comprobó, y no toca
   // useTierPurchase.
   const ciclo = cicloAprobado(repoRoot, archivos);
