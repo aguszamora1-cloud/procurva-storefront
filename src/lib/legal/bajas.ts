@@ -6,6 +6,7 @@
 // cuerpo, nunca en la URL. El contacto llega enmascarado desde el servidor; si
 // llegara sin máscara, no se muestra (falla cerrado).
 
+import { isConfirmedPreview } from '@/lib/previewGuard';
 import { hostDeLaTienda } from './fuente';
 
 export type CanalBaja = 'email' | 'whatsapp';
@@ -54,6 +55,7 @@ async function cliente() {
 export async function consultarBaja(token: string): Promise<ResultadoBaja> {
   if (!tokenValido(token)) return { estado: 'token_invalido' };
   try {
+    if (await isConfirmedPreview()) return { estado: 'no_disponible' };
     const s = await cliente();
     const { data, error } = await s.rpc('leg_baja_estado', { p_host: hostDeLaTienda(), p_token: token });
     return error ? { estado: 'no_disponible' } : leerResultadoBaja(data);
@@ -65,6 +67,7 @@ export async function consultarBaja(token: string): Promise<ResultadoBaja> {
 export async function aplicarBaja(token: string, accion: Preferencia): Promise<ResultadoAplicarBaja> {
   if (!tokenValido(token)) return { estado: 'token_invalido' };
   try {
+    if (await isConfirmedPreview()) return { estado: 'no_disponible' };
     const s = await cliente();
     const { data, error } = await s.rpc('leg_baja_aplicar', { p_host: hostDeLaTienda(), p_token: token, p_accion: accion });
     return error ? { estado: 'no_disponible' } : leerResultadoAplicarBaja(data);

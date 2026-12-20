@@ -1,0 +1,142 @@
+{
+  "fecha": "2026-12-20 14:24:57 ART",
+  "proyecto": "zk05l0wzs0",
+  "estado": {
+    "fecha": "2026-12-20 13:48:02 ART",
+    "proyecto": "zk05l0wzs0",
+    "tagStatus": 200,
+    "tagError": null,
+    "version": "0.8.78",
+    "beta": false,
+    "plantillaTag": "d37f218ed601955cbbbd8f1969dc3cc6f33b48871ed3ae27a7d87e764b3d65aa",
+    "sincronizacionEnTag": [
+      "https://c.clarity.ms/c.gif"
+    ],
+    "sincronizacionCondicionada": true,
+    "config": {
+      "track": false,
+      "content": false,
+      "expire": 365,
+      "cookies": [
+        "_uetmsclkid",
+        "_uetvid",
+        "_clck"
+      ],
+      "upload": "https://n.clarity.ms/collect",
+      "drop": [
+        "q",
+        "fbclid",
+        "gclid",
+        "gbraid",
+        "wbraid",
+        "msclkid",
+        "ttclid",
+        "dclid",
+        "twclid",
+        "srsltid",
+        "coupon",
+        "email",
+        "token",
+        "FBCLID",
+        "GCLID",
+        "GBRAID",
+        "WBRAID",
+        "MSCLKID",
+        "TTCLID",
+        "DCLID",
+        "TWCLID",
+        "SRSLTID",
+        "Q",
+        "COUPON",
+        "EMAIL",
+        "TOKEN",
+        "gclsrc",
+        "_gl",
+        "igshid",
+        "li_fat_id",
+        "epik",
+        "sccid",
+        "irclickid",
+        "rb_clickid",
+        "yclid",
+        "utm_term",
+        "utm_content",
+        "mc_eid",
+        "_kx",
+        "_hsenc",
+        "_hsmi",
+        "mkt_tok",
+        "mail",
+        "phone",
+        "tel",
+        "telefono",
+        "dni",
+        "cuit",
+        "name",
+        "nombre"
+      ]
+    },
+    "script": {
+      "url": "https://scripts.clarity.ms/0.8.78/clarity.js",
+      "status": 200,
+      "bytes": 74021,
+      "sha256": "485ac38df16d60e1a055fc05662d6eea1e91b52c49adeffb03fc8e886da645e5"
+    }
+  },
+  "alcance": "completa",
+  "datos": "tienda sintética",
+  "pendientes": [],
+  "pruebas": [
+    {
+      "id": "P1",
+      "nombre": "Sin sincronización c.gif",
+      "ok": true,
+      "detalle": "0 pedidos"
+    },
+    {
+      "id": "P2",
+      "nombre": "Sin cookies de terceros ni Set-Cookie de Microsoft",
+      "ok": true,
+      "detalle": "terceros: ninguna; Set-Cookie: 0"
+    },
+    {
+      "id": "P3",
+      "nombre": "Sólo _clck y _clsk propias",
+      "ok": true,
+      "detalle": "_clck,_clsk"
+    },
+    {
+      "id": "P4",
+      "nombre": "Señal de consentimiento [5,0,1] (ads denied)",
+      "ok": true,
+      "detalle": "[5,0,1]"
+    },
+    {
+      "id": "P5",
+      "nombre": "Continuidad de sesión y usuario",
+      "ok": true,
+      "detalle": "{\"misma sesión tras navegación SPA\":true,\"misma sesión tras carga completa (página 2)\":true,\"mismo usuario en pestaña nueva\":true,\"mismo usuario al volver (perfil reabierto)\":true}"
+    },
+    {
+      "id": "P6",
+      "nombre": "Parámetros del panel enmascarados antes de transmitir",
+      "ok": true,
+      "detalle": "ENMASCARADO ANTES DE TRANSMITIR: los controles salen y los enmascarados no, en todos los casos observados."
+    },
+    {
+      "id": "P7",
+      "nombre": "Tienda con script real (R1–R6, R9–R11, R13), tienda sintética",
+      "ok": true,
+      "detalle": "10/10"
+    },
+    {
+      "id": "P8",
+      "nombre": "Rendimiento dentro de los umbrales",
+      "ok": true,
+      "detalle": "todas cumplen (reintentos: 0)"
+    }
+  ],
+  "ok": true,
+  "carpeta": "https://github.com/aguszamora1-cloud/procurva-storefront/actions/runs/50652347249/artifacts/17378356133",
+  "digestZip": "sha256:d2b963e7b5f7c7f1f1f390728253ec70631de704cb2a0b9484a81c836df17477"
+}

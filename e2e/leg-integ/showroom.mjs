@@ -1,0 +1,147 @@
+// node e2e/leg-integ/showroom.mjs. Build aislado, sin servidor ni DNS.
+import assert from 'node:assert/strict';
+import { chromium, datos as catalogo, linea, K_CART, completarCheckout, confirmar, contrato, cerrarImagenes } from '../combos/comun.mjs';
+import { build } from 'vite';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+const MOCK_URL = 'https://supabase.mock.test';
+const base = 'https://showroom.test', erp = 'https://procurva.app';
+// No tomar .env de la tienda ni reemplazar el dist de otra sesión.
+for (const k of Object.keys(process.env)) if (k.startsWith('VITE_')) delete process.env[k];
+Object.assign(process.env, {
+  VITE_SUPABASE_URL:MOCK_URL, VITE_SUPABASE_ANON_KEY:'mock', VITE_DEV_SLUG:'prueba',
+  VITE_LEG_TIENDA:'1', VITE_LEG_CONSENT:'1', VITE_LEG_CONSENT_HOSTS:'showroom.test',
+  VITE_LEG_COMERCIAL:'1', VITE_TEMPLATE_APPS:'1', VITE_CLARITY_ENABLED:'1', VITE_CLARITY_BUSQUEDA_RESUELTA:'1',
+});
+const dist = mkdtempSync('node_modules/showroom-');
+await build({ envDir:dist, logLevel:'error', build:{ outDir:dist, emptyOutDir:false } });
+const html = readFileSync(join(dist,'index.html'), 'utf8');
+assert.ok(html.includes(MOCK_URL));
+const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND'] });
+const malas = [];
+async function comprobar(plantilla, editor) {
+  const nombre = plantilla + (editor ? ' diseñador' : ' público');
+  const ctx = await browser.newContext({ serviceWorkers:'block', viewport: { width: 390, height: 844 } });
+  const pedidos = [], errores = [];
+  try {
+    const settings = { color_primary:'#111111', color_accent:'#111111', newsletter_popup_enabled:false,
+      meta_pixel_id:'123456789012345', ga_id:'G-TEST00000', section_outfits:false,
+      ...(plantilla === 'classic' ? {} : { template: {id:plantilla, version:plantilla === 'mostrador' ? 2 : 1} }) };
+    const datos = catalogo({ s: settings,
+      tienda: { company_id:'00000000-0000-4000-8000-00000000b1b1', name:'Showroom', plan:'PROFESIONAL',
+        store_type:'retail',mode:'retail',store_key:'retail',slug:'showroom',requires_password:false,active:true },
+      rpc:{
+        leg_datos_tienda:{razon_social:'SHOWROOM DEMOSTRACIÓN', cuit:'27333444556', condicion_iva:'Monotributo',
+          domicilio:'Prueba 123, Rosario',email:'showroom@example.test',telefono:null,data_fiscal_url:null,confirmado_en:'2026-12-20T00:00:00Z'},
+        leg_documentos_tienda:[],leg_solicitudes_tienda:{habilitado:true,sin_pedido:true},
+        leg_solicitud_crear:{estado:'verificar_email'},leg_comercial_tienda:{ impuestos:{ alicuota_pct:21, leyenda:'Simulación {importe}' } },
+        leg_consent_registrar:{ok:true},leg_consent_vincular_pedido:{ok:true},catalog_cart_stock_shortfalls:[],
+        leg_consent_config:{modo:'activo',gestor:true,version:2,vigencia_dias:182,analitica_propia:'requiere_consentimiento'},
+        clarity_config_tienda:{p:'abcdefgh12'},
+      },
+    });
+    let orden;
+    const escrituras = [];
+    // Todo queda en el proceso. Ni siquiera el padre simulado llega al ERP.
+    await ctx.route('**/*',route=>{
+      const req=route.request(), url=new URL(req.url());
+      const key=url.pathname.split('/').at(-1);
+      if (url.origin===erp && req.isNavigationRequest()) return route.fulfill({contentType:'text/html',
+        body:'<iframe width="375" height="810" src="'+base+'/privacidad/solicitud?'+(plantilla==='classic'?'':'pc_preview=1&')+(plantilla==='mostrador'?'pc_template=mostrador@2&':'')+'fbclid=prueba"></iframe>'});
+      if (url.origin===base && req.method()==='GET') {
+        if (req.isNavigationRequest()) return route.fulfill({contentType:'text/html',body:html});
+        if (/^\/assets\/[\w.-]+$/.test(url.pathname)) return route.fulfill({path:join(dist,url.pathname)});
+        return route.abort();
+      }
+      if (url.origin===MOCK_URL) {
+        if (req.method()!=='OPTIONS' && !['GET','HEAD'].includes(req.method())) pedidos.push(key);
+        if (req.method()==='OPTIONS') return route.fulfill({status:204,headers:{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'*','Access-Control-Allow-Methods':'GET, POST, HEAD, OPTIONS'}});
+        const rpc = url.pathname.startsWith('/rest/v1/rpc/');
+        if (!rpc && req.method() !== 'GET' && req.method() !== 'HEAD' && !url.pathname.startsWith('/functions/')) escrituras.push(key);
+        if (key==='create_catalog_order_dedup') orden=req.postDataJSON().p_order;
+        const respuesta = key==='get_catalog_shipping_methods' ? datos.envios : key.startsWith('get_storefront_by_') ? datos.tienda :
+          rpc && Object.hasOwn(datos.rpc, key) ? datos.rpc[key] : datos.tablas[key] || [];
+        return route.fulfill({json:respuesta,headers:{'Access-Control-Allow-Origin':'*'}});
+      }
+      if (/clarity\.ms|google-analytics|googletagmanager|facebook\.|doubleclick/.test(url.hostname)) errores.push(url.hostname);
+      return route.abort();
+    });
+    const page=await ctx.newPage();
+    page.setDefaultTimeout(6000);
+    page.on('pageerror',e=>errores.push(e.message));
+    await page.goto(editor ? erp+'/editor-local' : base+'/privacidad/solicitud');
+    const f=editor ? page.frames().find(x=>x.url().startsWith(base)) : page.mainFrame();
+    const form=f.locator('[data-legal-formulario="privacidad"]');
+    await form.waitFor();
+    await f.locator('[data-pie-legal="'+plantilla+'"] [data-legal-vendedor]').first().waitFor({state:'attached'});
+    assert.equal(await f.locator('[data-pie-legal]').count(),1);
+    await form.locator('input[name="name"]').fill('Prueba Sintética');
+    await form.locator('input[name="email"]').fill('prueba@example.test');
+    const correo = editor ? null : page.waitForResponse(r=>r.url().endsWith('/functions/v1/leg-solicitudes-correo') && r.request().method()==='POST');
+    await form.getByRole('button',{name:/enviar solicitud/i}).click();
+    if (editor) {
+      const resultado=await f.evaluate(async baseMock=>{
+        const bloqueadas=['leg_solicitud_crear','leg_solicitud_verificar','leg_solicitud_estado','leg_baja_aplicar',
+          'leg_baja_estado','leg_preferencia_registrar','leg_consent_registrar','leg_consent_vincular_pedido','create_catalog_order_dedup','leg_datos_tienda-no-permitida']
+          .map(x=>'/rest/v1/rpc/'+x).concat(['/functions/v1/track-event','/functions/v1/storefront-track',
+            '/functions/v1/leg-solicitudes-correo','/functions/v1/crear-pago','/rest/v1/catalog_orders','/rest/v1/catalog_orders?x=/rest/v1/rpc/leg_datos_tienda']);
+        const respuestas=await Promise.allSettled(bloqueadas.map(path=>fetch(baseMock+path,{method:'POST',body:'{}'})));
+        navigator.sendBeacon(baseMock+'/functions/v1/storefront-track','prueba');
+        return [respuestas.every(x=>x.status==='rejected'),!!window.clarity,!!window.fbq,!!window.gtag,!!localStorage.getItem('pc_attr_last')];
+      },MOCK_URL);
+      assert.deepEqual(resultado,[true,false,false,false,false]);
+      await f.waitForTimeout(200);
+      assert.deepEqual(pedidos.filter(x=>!['get_storefront_by_custom_domain','get_storefront_by_slug','get_catalog_shipping_methods',
+        'leg_datos_tienda','leg_documentos_tienda','leg_solicitudes_tienda','leg_comercial_tienda',
+        'get_company_colors','get_home_section_pins','get_top_selling_products','tryon_available'].includes(x)),[]);
+    } else {
+      await correo;
+      await f.locator('[data-legal-verificar-email]').waitFor();
+      assert.equal(pedidos.filter(x=>x==='leg_solicitud_crear').length,1);
+      assert.equal(pedidos.filter(x=>x==='leg-solicitudes-correo').length,1);
+      await page.goto(base+'/combo/remera-short');
+      await page.locator('[data-combo-total]:visible [data-leg="impuestos"]').first().waitFor();
+      const banner=page.locator('[data-pc-gestor-consentimiento]');
+      await banner.first().waitFor();
+      assert.equal(await page.locator('[data-pc-aviso-privacidad]').count(),1);
+      await banner.getByRole('button',{name:/rechazar/i}).click();
+      await page.evaluate(([k,val])=>localStorage.setItem(k,JSON.stringify(val)),[K_CART,[linea.remera(),linea.short()]]);
+      await page.goto(base+'/carrito');
+      const importe=page.locator('[data-leg="impuestos"]:visible').first();
+      await importe.waitFor();
+      const leyenda=await importe.innerText();
+      assert.match(leyenda,/Simulación\s+\$24\.793/i);
+      await page.goto(base+'/checkout');
+      await completarCheckout(page);
+      await importe.waitFor();
+      assert.equal((await importe.innerText()).toLowerCase(),leyenda.toLowerCase(),'mismo importe en carrito y checkout');
+      await confirmar(page);
+      await page.waitForURL(/checkout\/success/);
+      const revision=contrato(orden);
+      assert.ok(revision.ok && revision.deCombo.length===2,revision.detalle);
+      assert.equal(pedidos.filter(p=>p==='create_catalog_order_dedup').length,1);
+      assert.ok(pedidos.includes('leg_consent_vincular_pedido'));
+      assert.equal(pedidos.includes('track-event'),false);
+    }
+    if (editor && plantilla === 'classic') {
+      // Otra página en el mismo marco, sin parámetros de vista previa.
+      await f.goto(base + '/combo/remera-short?fbclid=prueba');
+      await f.locator('[data-combo-total]:visible').first().waitFor();
+      assert.ok(!(await f.evaluate(()=>window.clarity || window.fbq || window.gtag || localStorage.getItem('pc_attr_last'))));
+      assert.deepEqual(pedidos.filter(x=>x.includes('track') || x.startsWith('leg_consent_') || x.startsWith('clarity_')),[]);
+    }
+    assert.deepEqual(escrituras,[]);
+    assert.deepEqual(errores,[]);
+    console.log('OK',nombre);
+  } catch(e) {
+    console.error(nombre,e.message.slice(0,300),pedidos,errores.slice(0,3));
+    malas.push(nombre);
+  } finally { await ctx.close(); }
+}
+try {
+  for(const id of (process.env.PLANTILLAS || 'classic,mostrador,atelier,distrito,momentum').split(',')) {
+    await comprobar(id,true);
+    await comprobar(id,false);
+  }
+  assert.deepEqual(malas,[]);
+} finally { await browser.close(); await cerrarImagenes(); }

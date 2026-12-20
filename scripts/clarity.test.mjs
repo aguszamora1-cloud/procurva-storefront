@@ -31,7 +31,7 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
   const nav = { assign: [], replace: [], reload: 0 };
   const loc = new URL(href);
   const location = {
-    get href() { return loc.href; }, get origin() { return loc.origin; }, get hostname() { return loc.hostname; },
+    get href() { return loc.href; }, get origin() { return loc.origin; }, get host() { return loc.host; }, get hostname() { return loc.hostname; },
     get pathname() { return loc.pathname; }, get search() { return loc.search; }, get hash() { return loc.hash; },
     assign: (u) => nav.assign.push(String(u)), replace: (u) => nav.replace.push(String(u)), reload: () => { nav.reload += 1; },
   };
@@ -315,8 +315,28 @@ test('navegación: L5 recarga si con Clarity presente la URL queda sensible (atr
   m.programarCarga('labprueba01', () => true);
   dom.loc.href = 'https://www.rosariosportwear.com/checkout';
   dom.emitir('popstate', {});
-  assert.equal(dom.nav.reload, 1);
+  assert.deepEqual(dom.nav.replace, ['https://www.rosariosportwear.com/checkout']);
+  assert.equal(dom.loc.pathname, '/');
   assert.equal(m.contadoresNavegacion().l5, 1);
+});
+
+test('L5 · fragmento sensible se oculta antes de esperar la red y se conserva el destino', async () => {
+  for (const eventos of [['popstate','hashchange'], ['hashchange']]) {
+    const dom = fakeDom();
+    const m = await load("export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';");
+    m.instalarNavegacionSegura(() => true);
+    m.programarCarga('labprueba01', () => true);
+    window.history.replaceState = () => assert.fail('pasó por el método instrumentado');
+    const destino = dom.loc.href + '#ToKeN=PRUEBA';
+    dom.loc.href = destino;
+    let frenados = 0;
+    for (const evento of eventos) dom.emitir(evento, { stopImmediatePropagation() { frenados++; } });
+    assert.equal(frenados, eventos.length);
+    assert.deepEqual(dom.nav.replace, [destino]);
+    assert.equal(dom.loc.hash, '');
+    assert.notEqual(dom.loc.pathname, '/');
+    assert.ok(m.documentoContaminado());
+  }
 });
 
 // ── orquestación completa ────────────────────────────────────────────────────
@@ -325,6 +345,30 @@ test('navegación: L5 recarga si con Clarity presente la URL queda sensible (atr
 // como arranca un documento real: cerrada hasta que responda clarity_config_tienda.
 const INDEX_SIN_LLAVE = `export * from '@/lib/clarity'; export * from '@/lib/clarity/cargador'; export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/llave';`;
 const INDEX = `import { fijarRespuestaClarity } from '@/lib/clarity/llave'; fijarRespuestaClarity({ p: '${PROY}' }); ${INDEX_SIN_LLAVE}`;
+
+test('B2 · Clarity espera el modo y respeta la vigencia aunque haya permiso anterior', async () => {
+  for (const caso of ['vigente', 'vencido', 'incompatible', 'sin respuesta']) {
+    const dom = fakeDom();
+    consentir(dom, 'granted', Date.now() - 2 * 86400000);
+    const m = await load(INDEX + " export * as b2 from '@/lib/consent/estado';", {
+      ...ENV_OK, VITE_LEG_CONSENT:'1', VITE_LEG_CONSENT_HOSTS:'rosariosportwear.com',
+    });
+    let responder;
+    m.b2._usarPedidoConsentimiento(() => new Promise(r => { responder = r; }));
+    const temporizador = window.setTimeout;
+    window.setTimeout = () => 1;
+    m.b2.iniciarConsentimiento();
+    window.setTimeout = temporizador;
+    m.iniciarClarity();
+    m.intentarCargaClarity('empresa');
+    assert.equal(m.clarityPresente(), false);
+    responder(caso === 'sin respuesta' ? null : { modo:'activo', gestor:true, version:caso==='incompatible'?3:2,
+      vigencia_dias:caso==='vencido'?1:182 });
+    await tic();
+    assert.equal(m.clarityPresente(), caso === 'vigente', caso);
+    assert.equal(m.avisoCorresponde('/'), ['vigente','vencido'].includes(caso), caso);
+  }
+});
 
 test('aislamiento: sin el techo de build no instala NADA (ni historial, ni listeners, ni consultas)', async () => {
   for (const [href, env] of [
@@ -698,7 +742,8 @@ test('parámetros 1C.2: atrás/adelante a una URL sensible con Clarity presente 
     dom.loc.href = `https://www.rosariosportwear.com/producto/1?${encodeURIComponent(v)}=ZQX`;
     let frenado = 0;
     dom.emitir('popstate', { stopImmediatePropagation: () => { frenado += 1; } });
-    assert.equal(dom.nav.reload, 1, `popstate ${v}`);
+    assert.deepEqual(dom.nav.replace, [`https://www.rosariosportwear.com/producto/1?${encodeURIComponent(v)}=ZQX`], `popstate ${v}`);
+    assert.equal(dom.loc.search, '', 'ningún tick puede leer la consulta durante la espera');
     assert.equal(frenado, 1, `el evento siguió hacia Clarity: ${v}`);
   }
   // La recarga por URL sensible no deja que Clarity mande su último paquete (pagehide lleva
@@ -714,7 +759,7 @@ test('parámetros 1C.2: atrás/adelante a una URL sensible con Clarity presente 
     assert.equal(frenados, 0, 'sin recarga sensible, pagehide pasa');
     dom.loc.href = 'https://www.rosariosportwear.com/?fbclid=ZQX';
     dom.emitir('popstate', ev());
-    assert.equal(dom.nav.reload, 1);
+    assert.deepEqual(dom.nav.replace, ['https://www.rosariosportwear.com/?fbclid=ZQX']);
     frenados = 0;
     for (const t of ['pagehide', 'beforeunload', 'unload']) dom.emitir(t, ev());
     dom.emitirDoc('visibilitychange', ev());

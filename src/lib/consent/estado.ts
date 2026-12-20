@@ -25,7 +25,7 @@ import {
 } from '@/lib/clarity/consentimiento';
 import { isPreviewMode } from '@/lib/previewMode';
 import { hostDeLaTienda } from '@/lib/hostTienda';
-import { CONSENT_ENABLED } from './bandera';
+import { CONSENT_ENABLED, PILOTO_ACOTADO } from './bandera';
 
 export type ModoConsentimiento = 'apagado' | 'sombra' | 'activo';
 /** Las que el visitante elige. `necesarias` no se guarda ni se envía. */
@@ -160,14 +160,23 @@ export function iniciarConsentimiento(): void {
   // Otra pestaña cambió la elección: los emisores de ésta se enteran.
   escucharConsentimientoExterno(avisar);
   const alFallar = () => {
-    if (config === null) resolver(ultimoModoActivo() ? { ...APAGADO, modo: 'activo' } : APAGADO);
+    if (config !== null) return;
+    // En un piloto acotado tampoco asumimos permiso en una primera visita
+    // sin respuesta. Versión incompatible: ni emisión ni registro a ciegas.
+    if (PILOTO_ACOTADO) resolver({ ...APAGADO, modo: 'activo', version: -1 });
+    else resolver(ultimoModoActivo() ? { ...APAGADO, modo: 'activo' } : APAGADO);
   };
   const tope = window.setTimeout(alFallar, ESPERA_CONFIG_MS);
   pedir('leg_consent_config', { p_host: host() })
     .then((data) => {
       window.clearTimeout(tope);
       // Una respuesta tardía (después del tope) igual corrige el estado.
-      resolver(leerConfigConsentimiento(data));
+      const nueva = leerConfigConsentimiento(data);
+      if (PILOTO_ACOTADO && nueva.modo === 'apagado') {
+        const d = data as Record<string, unknown> | null;
+        if (d?.modo !== 'apagado' || d.gestor !== false) return alFallar();
+      }
+      resolver(nueva);
     })
     .catch(() => {
       window.clearTimeout(tope);

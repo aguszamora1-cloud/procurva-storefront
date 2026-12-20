@@ -15,6 +15,7 @@
 // Sin el techo de build (VITE_CLARITY_ENABLED) no se instala nada: ni listeners, ni
 // envolturas del historial, ni consultas.
 
+import { alResolverConsentimiento, consentimientoActivo, consentimientoResuelto, eleccionVigente, gestorDisponible } from '@/lib/consent/estado';
 import { isPreviewMode } from '@/lib/previewMode';
 import { leerConfigClarity, type ConfigClarity } from './config';
 import { escucharConsentimientoExterno, guardarConsentimiento, leerConsentimiento } from './consentimiento';
@@ -88,12 +89,20 @@ function enmarcada(): boolean {
   }
 }
 
+// Un permiso anterior nunca debe adelantar la carga a la respuesta de B2.
+// Si el gestor está activo rigen ambas vigencias, incluso tras recargar.
+function consentimientoComportamiento() {
+  if (!consentimientoResuelto()) return null;
+  if (consentimientoActivo() && (!gestorDisponible() || !eleccionVigente('comportamiento'))) return null;
+  return leerConsentimiento('comportamiento');
+}
+
 function contexto(companyId: string | null): ContextoClarity {
   return {
     config: cfg(),
     llaveAbierta: llaveClarityAbierta(),
     companyId,
-    consentimiento: leerConsentimiento('comportamiento'),
+    consentimiento: consentimientoComportamiento(),
     vistaPrevia: isPreviewMode(),
     enmarcada: enmarcada(),
     automatizado: navigator.webdriver === true,
@@ -159,10 +168,13 @@ function revalidar(): void {
 
 export function iniciarClarity(): void {
   try {
-    if (typeof window === 'undefined' || !techo()) return;
+    if (typeof window === 'undefined' || !techo() || isPreviewMode() || enmarcada()) return;
     // Desde el primer instante el documento registra si su URL tuvo alguna vez una
     // ruta o un parámetro sensible (aunque todavía no se sepa si este host tiene Clarity).
     instalarNavegacionSegura(() => defensasActivas(contexto(null)));
+    if (!consentimientoResuelto()) {
+      alResolverConsentimiento(() => intentarCargaClarity(ultimaEmpresa));
+    }
     escucharConsentimientoExterno(revalidar); // otra pestaña revocó
     // Respuesta del servidor: al abrirse, se intenta cargar; al cerrarse con Clarity
     // presente, se corta y recarga.
@@ -200,7 +212,7 @@ export function iniciarClarity(): void {
  */
 export function tiendaListaParaClarity(): void {
   try {
-    if (typeof window === 'undefined' || !techo()) return;
+    if (typeof window === 'undefined' || !techo() || isPreviewMode() || enmarcada()) return;
     tiendaLista = true;
     void consultarLlave(true);
   } catch {
@@ -253,7 +265,8 @@ export function defensasActivasAhora(): boolean {
 /** ¿Este host tiene Clarity? (para mostrar el aviso y el enlace del pie). Cambia con la llave. */
 export function clarityDisponibleEnEsteHost(): boolean {
   try {
-    return techo() && cfg().busquedaResuelta && llaveClarityAbierta();
+    return techo() && cfg().busquedaResuelta && llaveClarityAbierta() &&
+      consentimientoResuelto() && (!consentimientoActivo() || gestorDisponible());
   } catch {
     return false;
   }

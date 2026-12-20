@@ -142,6 +142,44 @@ test('bandera: apagada por defecto; sólo "1" la prende', async () => {
   assert.equal((await load(ON)).bandera.CONSENT_ENABLED, true);
 });
 
+test('piloto: otros dominios no consultan ni esperan para emitir, incluso con nombres parecidos', async () => {
+  for (const h of ['otra.test', 'tienda.test.otra.test', 'mitienda.test']) {
+    const dom = fakeDom('https://' + h + '/?fbclid=ABC');
+    const m = await load({ ...ON, VITE_LEG_CONSENT_HOSTS: 'tienda.test, piloto.procurva.app' });
+    m.estado.iniciarConsentimiento();
+    let n = 0;
+    m.estado.alResolverConsentimiento(() => n++);
+    m.estado.alInstalarEmisores(() => n++);
+    assert.equal(n, 2);
+    assert.equal(dom.fetches.length, 0);
+    assert.equal(m.estado.modoConsentimiento(), 'apagado');
+  }
+});
+
+test('piloto: incluye aliases exactos y una falla inicial no autoriza medición', async () => {
+  for (const h of ['tienda.test','www.tienda.test','piloto.procurva.app']) {
+    const dom = fakeDom('https://' + h);
+    const m = await load({ ...ON, VITE_LEG_CONSENT_HOSTS: 'WWW.TIENDA.TEST, piloto.procurva.app' });
+    m.estado.iniciarConsentimiento();
+    assert.equal(m.estado.permitido('publicidad'), false);
+    await tick();
+    assert.equal(dom.rpc('leg_consent_config').length, 1);
+    assert.equal(m.estado.permitido('analitica'), false);
+    assert.equal(m.estado.permitido('publicidad'), false);
+  }
+});
+
+test('piloto: una lista inválida o un modo activo previo nunca saltean la consulta', async () => {
+  for (const lista of ['*.test', 'https://otra.test', 'otra.test']) {
+    const dom = fakeDom();
+    if (lista === 'otra.test') dom.local.setItem('pc_consent_modo', 'activo');
+    const m = await load({ ...ON, VITE_LEG_CONSENT_HOSTS: lista });
+    m.estado.iniciarConsentimiento();
+    assert.equal(dom.rpc('leg_consent_config').length, 1);
+    await tick();
+  }
+});
+
 test('build apagado: sin consultas, todo permitido, sin gestor, y los cuerpos de siempre', async () => {
   const dom = fakeDom();
   const m = await load();

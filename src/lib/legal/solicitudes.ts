@@ -4,6 +4,7 @@
 // devuelven { estado }. Un error de red o del servidor se trata como «no
 // disponible». Nada de lo que se escribe en estos formularios viaja en la URL.
 
+import { isConfirmedPreview } from '@/lib/previewGuard';
 import { leerDocumento, type DocumentoLegal, type TipoDocumento } from './datos';
 import { hostDeLaTienda } from './fuente';
 
@@ -129,6 +130,7 @@ function avisarCorreo(): void {
 
 export async function crearSolicitud(datos: DatosSolicitud): Promise<ResultadoCrear> {
   try {
+    if (await isConfirmedPreview()) return { estado: 'no_disponible' };
     const s = await cliente();
     const { data, error } = await s.rpc('leg_solicitud_crear', { p_host: hostDeLaTienda(), p_datos: cuerpoSolicitud(datos) });
     if (error) return { estado: 'no_disponible' };
@@ -143,6 +145,7 @@ export async function crearSolicitud(datos: DatosSolicitud): Promise<ResultadoCr
 export async function verificarSolicitud(token: string): Promise<ResultadoVerificar> {
   if (!/^[0-9a-f]{64}$/i.test(token)) return { estado: 'token_invalido' };
   try {
+    if (await isConfirmedPreview()) return { estado: 'no_disponible' };
     const s = await cliente();
     const { data, error } = await s.rpc('leg_solicitud_verificar', { p_host: hostDeLaTienda(), p_token: token });
     if (error) return { estado: 'no_disponible' };
@@ -156,6 +159,7 @@ export async function verificarSolicitud(token: string): Promise<ResultadoVerifi
 
 export async function consultarSolicitud(codigo: string, contacto: string): Promise<ResultadoEstado> {
   try {
+    if (await isConfirmedPreview()) return { estado: 'no_disponible' };
     const s = await cliente();
     const { data, error } = await s.rpc('leg_solicitud_estado', { p_host: hostDeLaTienda(), p_codigo: codigo.trim(), p_contacto: contacto.trim() });
     return error ? { estado: 'no_disponible' } : leerResultadoEstado(data);
