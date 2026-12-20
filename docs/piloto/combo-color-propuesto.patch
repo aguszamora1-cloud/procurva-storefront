@@ -1,0 +1,17 @@
+diff --git a/src/components/combo/ComboGroupPicker.tsx b/src/components/combo/ComboGroupPicker.tsx
+--- a/src/components/combo/ComboGroupPicker.tsx
++++ b/src/components/combo/ComboGroupPicker.tsx
+@@ -9,3 +9,3 @@
+ import { useProductVariants } from '@/hooks/useProductVariants';
+-import { groupCandidates, groupUnitsLeft, groupVariants, pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
++import { groupCandidates, groupVariants, pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
+ import { minUnitKind } from '@/lib/complementarios';
+@@ -122,2 +122,3 @@
+     );
++    if (!vs.length) continue;
+     const colors: string[] = [];
+@@ -126,3 +127,3 @@
+     if (colors.length <= 1) {
+-      out.push({ key: p.id, product: p, color: null, name: p.name, image: p.image_url ?? null, unitsLeft: groupUnitsLeft(group, p, taken) });
++      out.push({ key: p.id, product: p, color: null, name: p.name, image: p.image_url ?? null, unitsLeft: units(null) });
+       continue;

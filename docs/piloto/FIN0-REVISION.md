@@ -46,3 +46,5 @@ Origen 8798c1e8d48fa38b74c4f8fcd8ac958514d4bc9e. La grilla pasó de una tarjeta 
 Revisar por separado git show 8798c1e -- src/components/combo/ComboGroupPicker.tsx. Antes de autorizar la huella de main comprobar selección de color fijo, filtros por talle, agotados parciales, descuento de unidades ya elegidas y producto de un solo color. Si se acepta el comportamiento, aprobar la sustitución de la huella únicamente en un cambio separado y repetir FIN0. Si se rechaza, corregir ese componente en un ciclo propio y obtener otra aprobación. No revertir automáticamente la mejora.
 
 Ambos grupos están pendientes de aprobación independiente. Una discrepancia adicional detiene el proceso. Conservar además los controles de arquitectura y las pruebas de compatibilidad.
+
+**Actualización posterior a la prueba por talle.** La reproducción detectó un error preexistente de disponibilidad. Ver [diagnóstico y candidato separado](COMBO-REVISION.md). No aprobar el hash de main como resolución de este caso.
