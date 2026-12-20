@@ -1,0 +1,56 @@
+# Tienda pública y vista previa · Integración de diseño
+
+20 de diciembre de 2026. Base `79b5b6053a01559021f5d69a635344e4f07fcfc9`, rama local `feat/tienda-diseno-integracion`. No activar el piloto con la rama actual. Los archivos protegidos y sus pruebas siguen intactos.
+
+## Qué se puede ejecutar
+
+| Árbol | Comportamiento |
+|---|---|
+| Rama | Classic y Mostrador mantienen los contratos públicos. Están los fuentes de Galería y su descriptor privado, los perfiles y licencias, el filtro compartido de colecciones, el encuadre y la validación de elegibilidad. El cargador piloto está vacío. Sin resolver el contrato, ni la URL ni las variables de compilación alcanzan para montar Galería. |
+| Ensayo local | Se compila una copia descartable bajo `node_modules/.cache/pilot-rehearsal` con los dos diffs que se describen abajo. Ambas modalidades de Classic y las dos recetas minoristas pasan por el montaje real. Los servicios que atienden el navegador de prueba son locales y sus respuestas están controladas. El ensayo no envía nada a Supabase real. |
+| Pendiente | Aprobación explícita del contrato y revisión de ambos diffs, prueba de permisos y cachés en entorno de ensayo autorizado, verificación de alta, baja y restitución con servicios y medios reales. No usar el build del ensayo para publicar. |
+
+## Incidencias y resolución
+
+| Origen | Consecuencia, decisión y alternativa | Prueba |
+|---|---|---|
+| ComboGroupPicker.tsx, ya en main, commit `8798c1e8` | La selección de combos muestra una tarjeta por color. Conservar ese cambio y revisar su huella por separado con el responsable. Retroceder eliminaría la mejora. | FIN0 antes y después deja sólo esa diferencia. La suite comercial incluye combos. |
+| PriceStack.tsx y templates/shared/commerce.ts, laboratorio | El laboratorio calculaba la leyenda de cuotas sobre el precio promocional. Se conservó la regla de main en ambos para no cambiar presentación comercial ni introducir resultados distintos. Queda pendiente decidir con el equipo comercial si la leyenda debe basarse en el precio posterior al descuento. | Regresión comercial y motor existente. No se modificaron precios, descuentos ni cobros. |
+| StoreProvider.tsx, laboratorio | El laboratorio leía ajustes de tipografía y reemplazaba el contexto. Se propone un único punto de extensión detrás de permiso por tienda. Reutiliza normalización, tema, catálogo, productos y contexto originales. Sin aprobación se conserva el proveedor actual. | Ensayo de ambos builds, validación de campos y separación de ámbitos. |
+| previewChannel.ts, laboratorio | El cambio del laboratorio validaba ventana, origen, canal y documento. El contrato propuesto añade identidad de empresa y tienda. El emisor espera confirmación del diseño aplicado por la superficie montada. Un fallback de Classic no confirma otra receta. | Pruebas de rechazo de origen, ventana, canal, documento, empresa, tienda y versiones incorrectas. |
+| C16 RG-7 y RG-13 de storefront | El contrato permite exactamente un import dinámico de receta y fija Mostrador. Se propone conservarlo y añadir sólo el import diferido de Galería en una tabla de piloto separada. La ampliación debe exigir ambos destinos literales, cero imports estáticos, ninguna receta DEV, catálogo público intacto y comprobación de la puerta de piloto. Nunca aceptar una lista genérica abierta. | Controles originales sobre la rama, pruebas adicionales sobre el ensayo. Los controles históricos fallarían si se aplicara el diff a la rama sin aprobar el nuevo contrato. |
+| RG-10 y RG-13 de ERP | El catálogo y sus miniaturas públicos no reciben una entrada nueva. El selector privado exige permiso del servidor. | Se comprobó el espejo ERP y storefront sin diferencias. Consultar la ejecución de controles de ERP en su informe. |
+
+## Autorización necesaria
+
+1. [Propuesta FIN0](contrato-fin0.patch). Quince archivos de la superficie histórica. La extensión del canal se aplica sólo al marco de diseño. El guardián de escrituras añade dos RPC de consulta booleana y extiende la protección al comparador. La sesión separa carrito, cupón y datos recordados. Los hooks reciben las filas de visualización y el encabezado respeta las categorías de la tienda. El filtro de productos de Classic consume la misma selección que Mostrador. El identificador de instancia se usa en el inspector. App informa cuándo se monta realmente Classic.
+2. [Propuesta del registro](registro-galeria.patch). El cargador diferido queda en el único archivo admitido para importar recetas. RecipeRoutes informa la superficie montada tras superar el control comercial. La validación de la referencia y la carga mantienen el respaldo a Classic.
+3. Revisar los dos diffs juntos antes de aprobar. Nunca activar el ERP si el storefront no confirma la revisión de diseño. Antes de habilitar una empresa hace falta decidir cómo versionar las protecciones, ejecutar el conjunto completo sobre el candidato aprobado y controlar que la activación y desactivación no dejen datos dinámicos interpretados por un cliente antiguo. No se alteraron huellas, listas ni resultados esperados.
+
+## Contrato y límites
+
+- El build habilitado exige `VITE_TEMPLATE_APPS=1` y `VITE_DESIGN_PILOT=1`. La verificación adicional de Galería requiere respuesta estrictamente afirmativa de `storefront_design_galeria`, modo minorista y compatibilidad de la receta. La clasificación de vistas previas depende del handshake. Un error o una demora de más de cinco segundos cierra el acceso. Un permiso de visualización no autoriza a guardar o publicar.
+- La lectura de ajustes nuevos se valida con `storefront_design_enabled` antes de aplicarlos. La consulta se hace al existir campos nuevos o al recibirse una solicitud de comparación válida, nunca por un mero parámetro en la URL. La promesa se comparte sólo durante la vida del documento resuelto. Un dispositivo que ya tiene la tienda abierta necesita recargar para recibir una revocación visual. Al desactivar, restituir la configuración anterior, invalidar caché y verificar desde una sesión nueva y una sesión con datos previos.
+- El mensaje de diseño se restringe al padre directo con origen exacto, a la empresa, clave, documento y canal confirmados. Se normalizan campos visuales admitidos. `design-accepted` incluye el identificador enviado por el editor y se emite tras montar la superficie pedida. El desmontaje emite `design-unmounted`. No se serializa el evento en la configuración. Un ACK acredita el montaje, no que todos los recursos externos hayan descargado.
+- Las colecciones manuales intersectan hasta 48 identificadores con los productos visibles actuales. Con orden predeterminado conservan el orden elegido y sus variantes. Los borrados o despublicados no se reintroducen. El stock se hereda de useProducts y las tarjetas. Las ofertas exigen promoForProduct, como el bloque de ofertas vigente. El orden opcional de una colección es el del comercio, no el ranking de la sección fija. Galería hereda los componentes de secciones personalizados de Classic como en el cierre visual. En la rama sin el diff no publicar colecciones nuevas en Classic o Galería.
+- Los dos overrides de presentación son `settings.design_banners` y `settings.design_category_order`. Ausencia o estructura inválida conserva la lectura antigua. Un array vacío es intencional. Se conservan fotos sólo móviles y encuadres independientes. La precedencia de escalas mayoristas continúa leyendo catalog_category_order en CategoryTiersContext, sin modificaciones. Las consultas históricas de categorías y banners todavía se realizan aunque se aplique la presentación nueva.
+- Los 15 archivos de fuentes tienen procedencia y licencias en src/design/fonts. Sólo se registran familias del perfil elegido. Los caminos históricos del proveedor pueden solicitar CSS de fuentes de la configuración anterior durante el arranque. Verificar cascada y primera pintura en conexiones lentas antes de un piloto.
+- Se conservan proveedores compartidos, checkout, mecanismos legales, consentimiento y analítica. Las pruebas de interfaz usan datos de ensayo. No se validaron cobros, envíos, pedidos, eventos reales, contraseñas mayoristas ni publicación remota.
+
+## Resultados y reproducción
+
+- TypeScript de rama y de ensayo, compilación local de producción, compilaciones e2e, verificación de hashes de assets y controles de opacidad, radios, Clarity y espejos. Los tres verificadores que buscan un checkout vecino fijo omiten el chequeo en el worktree. Las pruebas del piloto cotejan esos contratos contra la ruta explícita de ERP y ejecutan el script original para el layout de producto.
+- Regresión de rama con los comandos de package.json que comienzan por `node --test`, agrupados salvo FIN0. Sobre 892 pruebas pasaron 889 y fallaron 0. Dos se omiten porque los bloques C y D ya están en main y una de Atelier 2 requiere ATELIER2_URL. En la pasada inicial se detectaron usos no permitidos de ownSection y de una tabla adicional. Se corrigieron mediante el componente original y el registro existente. Otra pasada detectó dos índices en dist. Se regeneró el build limpio antes de la ejecución final.
+- FIN0 se ejecutó por separado antes y después con `GIT_TRACE2_EVENT`. Ambas trazas confirman `git diff --name-only 6feaeac` y salida 0. La prueba no omitió el control. Pasaron 8 de 9 en ambas corridas. Los archivos locales de evidencia son antes.txt, despues.txt, antes.jsonl, despues.jsonl, cierre.log y pilot.log. Los registros sin procesar no forman parte del commit.
+- La serie de piloto valida 14 de 14 casos sobre contratos de la rama y del candidato. Definir PROCURVA2_DIR y LEG_ERP_DIR con la ruta al worktree de ERP. Desde la raíz del storefront ejecutar `node scripts/ensayo-diseno.mjs` y luego `node --test scripts/pilot-integration.test.mjs`. El script prepara únicamente el directorio de prueba y comprueba ambos diffs antes de aplicarlos allí. La prueba del registro compara imports y declaraciones. No sustituye la comprobación de montaje en navegador.
+- Para recompilar el ensayo, usar modo Vite e2e desde su directorio con los dos flags indicados, VITE_PREVIEW_PARENT_ORIGINS apuntando al servidor local del ERP, VITE_SUPABASE_URL al servidor local de pruebas, VITE_SUPABASE_ANON_KEY ficticia y VITE_DEV_SLUG de la muestra. En modo producción no se admiten orígenes adicionales. Conservar la compilación final del ERP y la tienda en orígenes distintos.
+
+| Build | Índice JS | Gzip |
+|---|---:|---:|
+| Base de producción con plantillas | 237,20 kB | 79,01 kB |
+| Rama con plantillas, sin piloto | 237,20 kB | 79,01 kB |
+| Rama de producción local sin flags | 225,57 kB | 74,92 kB |
+| Rama e2e con flags | 237,31 kB | 79,07 kB |
+| Ensayo e2e con las dos propuestas | 247,45 kB | 82,80 kB |
+
+Con las plantillas habilitadas y el piloto apagado, 69 archivos de assets en ambos casos. La suma de sus tamaños pasó de 1.620.990 a 1.623.623 bytes. No aparecen los archivos de Jost, Manrope ni la receta Galería. El incremento total de 2.633 bytes incluye código compartido en los paquetes diferidos. El peso total generado y la descarga por visita son métricas distintas. Los avisos de Vite incluyen imports estáticos y diferidos del mismo módulo, datos locales de Browserslist antiguos y ausencia de VITE_SUPABASE_URL en la compilación de producción sin credenciales.
