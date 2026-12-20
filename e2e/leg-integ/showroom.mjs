@@ -1,6 +1,6 @@
 // node e2e/leg-integ/showroom.mjs. Build aislado, sin servidor ni DNS.
 import assert from 'node:assert/strict';
-import { chromium, datos as catalogo, linea, K_CART, completarCheckout, confirmar, contrato, cerrarImagenes } from '../combos/comun.mjs';
+import { chromium, datos as catalogo, linea, K_CART, completarCheckout, confirmar, contrato, cerrarImagenes, REMERA, ESTAMPADA } from '../combos/comun.mjs';
 import { build } from 'vite';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,14 +19,19 @@ const html = readFileSync(join(dist,'index.html'), 'utf8');
 assert.ok(html.includes(MOCK_URL));
 const browser = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND'] });
 const malas = [];
-async function comprobar(plantilla, editor) {
-  const nombre = plantilla + (editor ? ' diseñador' : ' público');
+async function comprobar(variante, editor) {
+  const [plantilla, version] = variante.split('+')[0].split('@');
+  // Con insignias activas, la versión retirada no declara esa capacidad
+  // y el registro debe mostrar Classic sin perder el pie ni el formulario.
+  const respaldo = variante === 'mostrador@1+insignias';
+  const nombre = variante + (editor ? ' diseñador' : ' público');
   const ctx = await browser.newContext({ serviceWorkers:'block', viewport: { width: 390, height: 844 } });
   const pedidos = [], errores = [];
   try {
     const settings = { color_primary:'#111111', color_accent:'#111111', newsletter_popup_enabled:false,
       meta_pixel_id:'123456789012345', ga_id:'G-TEST00000', section_outfits:false,
-      ...(plantilla === 'classic' ? {} : { template: {id:plantilla, version:plantilla === 'mostrador' ? 2 : 1} }) };
+      section_trust_badges: version !== '1' || respaldo,
+      ...(plantilla === 'classic' ? {} : { template: {id:plantilla, version:Number(version ?? (plantilla === 'mostrador' ? 2 : 1))} }) };
     const datos = catalogo({ s: settings,
       tienda: { company_id:'00000000-0000-4000-8000-00000000b1b1', name:'Showroom', plan:'PROFESIONAL',
         store_type:'retail',mode:'retail',store_key:'retail',slug:'showroom',requires_password:false,active:true },
@@ -40,6 +45,11 @@ async function comprobar(plantilla, editor) {
         clarity_config_tienda:{p:'abcdefgh12'},
       },
     });
+    if (editor && plantilla === 'classic') {
+      // Dos productos del mismo grupo que no comparten ningún talle.
+      datos.tablas.products = datos.tablas.products.map(p => [REMERA, ESTAMPADA].includes(p.id)
+        ? {...p, product_variants:p.product_variants.map(v=>({...v,size:p.id===REMERA?'M':'L'}))} : p);
+    }
     let orden;
     const escrituras = [];
     // Todo queda en el proceso. Ni siquiera el padre simulado llega al ERP.
@@ -47,7 +57,7 @@ async function comprobar(plantilla, editor) {
       const req=route.request(), url=new URL(req.url());
       const key=url.pathname.split('/').at(-1);
       if (url.origin===erp && req.isNavigationRequest()) return route.fulfill({contentType:'text/html',
-        body:'<iframe width="375" height="810" src="'+base+'/privacidad/solicitud?'+(plantilla==='classic'?'':'pc_preview=1&')+(plantilla==='mostrador'?'pc_template=mostrador@2&':'')+'fbclid=prueba"></iframe>'});
+        body:'<iframe width="375" height="810" src="'+base+'/privacidad/solicitud?'+(plantilla==='classic'?'':'pc_preview=1&')+(plantilla==='mostrador'?'pc_template=mostrador@'+settings.template.version+'&':'')+'fbclid=prueba"></iframe>'});
       if (url.origin===base && req.method()==='GET') {
         if (req.isNavigationRequest()) return route.fulfill({contentType:'text/html',body:html});
         if (/^\/assets\/[\w.-]+$/.test(url.pathname)) return route.fulfill({path:join(dist,url.pathname)});
@@ -73,7 +83,7 @@ async function comprobar(plantilla, editor) {
     const f=editor ? page.frames().find(x=>x.url().startsWith(base)) : page.mainFrame();
     const form=f.locator('[data-legal-formulario="privacidad"]');
     await form.waitFor();
-    await f.locator('[data-pie-legal="'+plantilla+'"] [data-legal-vendedor]').first().waitFor({state:'attached'});
+    await f.locator('[data-pie-legal="'+(respaldo?'classic':plantilla)+'"] [data-legal-vendedor]').first().waitFor({state:'attached'});
     assert.equal(await f.locator('[data-pie-legal]').count(),1);
     await form.locator('input[name="name"]').fill('Prueba Sintética');
     await form.locator('input[name="email"]').fill('prueba@example.test');
@@ -107,12 +117,16 @@ async function comprobar(plantilla, editor) {
       await banner.getByRole('button',{name:/rechazar/i}).click();
       await page.evaluate(([k,val])=>localStorage.setItem(k,JSON.stringify(val)),[K_CART,[linea.remera(),linea.short()]]);
       await page.goto(base+'/carrito');
+      // La leyenda puede pintar primero el precio de lista. La fila del
+      // ahorro identifica el render en el que se resolvió el combo.
+      await page.locator('[data-combo-savings]:visible').first().waitFor();
       const importe=page.locator('[data-leg="impuestos"]:visible').first();
       await importe.waitFor();
       const leyenda=await importe.innerText();
       assert.match(leyenda,/Simulación\s+\$24\.793/i);
       await page.goto(base+'/checkout');
       await completarCheckout(page);
+      await page.locator('[data-combo-savings]').first().waitFor({state:'attached'});
       await importe.waitFor();
       assert.equal((await importe.innerText()).toLowerCase(),leyenda.toLowerCase(),'mismo importe en carrito y checkout');
       await confirmar(page);
@@ -127,6 +141,12 @@ async function comprobar(plantilla, editor) {
       // Otra página en el mismo marco, sin parámetros de vista previa.
       await f.goto(base + '/combo/remera-short?fbclid=prueba');
       await f.locator('[data-combo-total]:visible').first().waitFor();
+      const grupo=f.locator('[data-combo-slot="g1#0"]:visible').first();
+      for(const [talle,id] of [['M',REMERA],['L',ESTAMPADA]]) {
+        await grupo.locator('[data-combo-size-filter]').getByRole('button',{name:talle,exact:true}).click();
+        const cards=grupo.locator('[data-combo-card]');
+        assert.deepEqual(await cards.evaluateAll(xs=>xs.map(x=>x.dataset.comboCard)),[id]);
+      }
       assert.ok(!(await f.evaluate(()=>window.clarity || window.fbq || window.gtag || localStorage.getItem('pc_attr_last'))));
       assert.deepEqual(pedidos.filter(x=>x.includes('track') || x.startsWith('leg_consent_') || x.startsWith('clarity_')),[]);
     }
@@ -139,7 +159,7 @@ async function comprobar(plantilla, editor) {
   } finally { await ctx.close(); }
 }
 try {
-  for(const id of (process.env.PLANTILLAS || 'classic,mostrador,atelier,distrito,momentum').split(',')) {
+  for(const id of (process.env.PLANTILLAS || 'classic,mostrador@1,mostrador@1+insignias,mostrador,atelier,distrito,momentum').split(',')) {
     await comprobar(id,true);
     await comprobar(id,false);
   }
