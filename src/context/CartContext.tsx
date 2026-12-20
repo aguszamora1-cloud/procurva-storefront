@@ -1,3 +1,4 @@
+import { comparisonFrame } from '@/design/comparisonFrame';
 import {
   createContext,
   useCallback,
@@ -38,6 +39,7 @@ interface CartContextValue {
 const CartContext = createContext<CartContextValue | null>(null);
 
 function loadFromStorage(): CartItem[] {
+  if (comparisonFrame) return [];
   try {
     const raw = window.localStorage.getItem(CART_STORAGE_KEY);
     if (!raw) return [];
@@ -53,7 +55,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+    if (!comparisonFrame) window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
   }, [items]);
 
   // LEG A1: datos del comprador del formato anterior fuera de localStorage (a la
@@ -62,6 +64,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   // si hay alguna clave que mirar (el módulo se descarga recién ahí: no pesa en la
   // carga inicial). No toca el carrito ni otras claves (ver lib/datosRecordados).
   useEffect(() => {
+    if (comparisonFrame) return;
     const correr = () => {
       try {
         let hay = false;

@@ -1,3 +1,4 @@
+import { comparisonFrame } from '@/design/comparisonFrame';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useStore, useStoreType } from '@/context/StoreProvider';
 import { lookupCoupon, isPermanentLookupFailure, type CouponRecord } from '@/lib/coupons';
@@ -38,6 +39,7 @@ const storageKey = (companyId: string) => `procurva_saved_coupon:${companyId}`;
 
 function loadSaved(companyId: string): SavedCoupon | null {
   try {
+    if (comparisonFrame) return null;
     const raw = localStorage.getItem(storageKey(companyId));
     if (!raw) return null;
     const p = JSON.parse(raw);
@@ -50,6 +52,7 @@ function loadSaved(companyId: string): SavedCoupon | null {
 
 function persistSaved(companyId: string, v: SavedCoupon | null): void {
   try {
+    if (comparisonFrame) return;
     if (v) localStorage.setItem(storageKey(companyId), JSON.stringify(v));
     else localStorage.removeItem(storageKey(companyId));
   } catch {

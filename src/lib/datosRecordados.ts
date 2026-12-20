@@ -1,3 +1,4 @@
+import { comparisonFrame } from '@/design/comparisonFrame';
 /**
  * LEG A1 · Datos del comprador guardados en el navegador.
  *
@@ -71,6 +72,7 @@ export interface Entorno {
 
 function almacen(tipo: 'localStorage' | 'sessionStorage'): Almacen | null {
   try {
+    if (comparisonFrame) return null;
     return typeof window !== 'undefined' ? window[tipo] : null;
   } catch {
     return null; // Navegadores con almacenamiento bloqueado.

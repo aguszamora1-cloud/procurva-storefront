@@ -1,3 +1,5 @@
+import { useDesign } from '@/design/runtime';
+import type { Draft } from '@/design/visual';
 import {
   createContext,
   useContext,
@@ -44,6 +46,7 @@ interface PendingStore {
 }
 
 interface StoreContextValue {
+  design?: Draft;
   config: StoreConfig | null;
   companyId: string | null;
   status: StoreStatus;
@@ -433,10 +436,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (VARIANTES_DE_FOTOS) asegurarIndice(import.meta.env.VITE_SUPABASE_URL, previewCompanyId);
   }, [previewCompanyId]);
 
+  const { presented, design } = useDesign(config, resolvedRef.current);
   return (
     <StoreContext.Provider
       value={{
-        config,
+        config: presented,
+        design,
         companyId: config?.companyId ?? null,
         status,
         storeType,
@@ -527,4 +532,8 @@ export function StoreConfigOverride({ patch, children }: { patch: Partial<StoreC
   if (!ctx) throw new Error('StoreConfigOverride must be used within StoreProvider');
   const value = ctx.config ? { ...ctx, config: { ...ctx.config, ...patch } } : ctx;
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export function useDesignDraft(): Draft | undefined {
+  return useContext(StoreContext)?.design;
 }

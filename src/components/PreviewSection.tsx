@@ -1,3 +1,4 @@
+import { isSectionKey } from '@/lib/previewChannel';
 import type { ReactNode } from 'react';
 import { isDesignerFrame } from '@/lib/designerFrame';
 import { isSelectableSection, SECTION_ATTR } from '@/lib/previewInspect';
@@ -14,6 +15,8 @@ import { isSelectableSection, SECTION_ATTR } from '@/lib/previewInspect';
  * remonta nada.
  */
 export function PreviewSection({ id, children }: { id: string; children: ReactNode }) {
+  if (isDesignerFrame() && id.startsWith('custom:') && isSectionKey(id))
+    return <div data-pc-instance={id} style={{display:'contents'}}>{children}</div>;
   if (!isDesignerFrame() || !isSelectableSection(id)) return <>{children}</>;
   return (
     <div {...{ [SECTION_ATTR]: id }} style={{ display: 'contents' }}>

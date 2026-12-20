@@ -26,6 +26,8 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   'get_storefront_by_slug',
   'get_storefront_by_custom_domain',
   'get_company_colors',
+  'storefront_design_galeria',
+  'storefront_design_enabled',
   'get_home_section_pins',
   'get_top_selling_products',
   'get_product_reviews',

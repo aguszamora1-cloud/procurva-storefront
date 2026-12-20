@@ -344,6 +344,12 @@ export function createPreviewChannel(deps: ChannelDeps) {
     get state() {
       return state;
     },
+    acceptsDesign(event: MessageEvent): boolean {
+      return state === 'preview' && acked && !!channel && !!identity && !!parentOrigin &&
+        event.source === win.parent && event.origin === parentOrigin &&
+        event.data?.channel === channel && event.data?.doc === doc &&
+        event.data?.companyId === identity.companyId && event.data?.storeKey === identity.storeKey;
+    },
     get acked() {
       return acked;
     },

@@ -28,6 +28,10 @@ export const templatePreviewBlocked: string[] = [];
 function framedKitPreviewRequest(): boolean {
   try {
     if (window.parent === window) return false;
+    if (import.meta.env.VITE_DESIGN_PILOT === '1') {
+      const query = new URLSearchParams(window.location.search);
+      if (query.get('pc_preview') === '1' && query.get('comparar') === '1') return true;
+    }
     const req = parseTemplatePreview(window.location.search);
     return templateAppKit(findTemplate(req)) !== null || (!!req && TEMPLATE_CATALOG.some((e) => e.id === req.id));
   } catch {
