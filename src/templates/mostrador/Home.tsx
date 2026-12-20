@@ -153,7 +153,7 @@ function Hero() {
       data-on={s === current || undefined}
       data-small={(fit === 'pleno' && frame.small(i)) || undefined}
       data-failed={photos.failed(s.image) || undefined}
-      style={frame.own(i)}
+      style={s.focus ? {...frame.own(i), objectPosition:s.focus} : frame.own(i)}
       aria-hidden={s === current ? undefined : true}
       fetchPriority={i === 0 ? 'high' : shown ? undefined : 'low'}
       loading={i === 0 || !shown ? 'eager' : 'lazy'}

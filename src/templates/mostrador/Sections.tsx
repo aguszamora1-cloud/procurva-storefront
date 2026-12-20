@@ -1,3 +1,5 @@
+import { collectionRows } from '@/design/collection';
+import { usePromotions } from '@/context/PromotionsContext';
 /**
  * Mostrador · Secciones del comercio con la identidad de Mostrador (ajustes de Mostrador V2).
  *
@@ -57,9 +59,11 @@ export function MostradorRail({ label, children }: { label: string; children: Re
 
 /** Productos elegidos por el comercio, con las tarjetas de Mostrador. */
 function CustomProducts({ section }: { section: CustomSection }) {
-  const { products, isLoading } = useProducts();
+  const { products:visible, isLoading } = useProducts();
   const { storeType, productsDisplayMode } = useStore();
   const c = section.content as CustomSectionProductsContent;
+  const { promoForProduct } = usePromotions();
+  const products = useMemo(() => collectionRows(visible,c,promoForProduct), [visible,c,promoForProduct]);
   const plan = useMemo(() => customProductsPlan(products, c, storeType, productsDisplayMode === 'carousel' ? 'carousel' : 'grid'), [products, c, storeType, productsDisplayMode]);
   const cards = useMemo(() => homeSectionCards(plan.products, plan.maxItems).cards, [plan]);
   if (isLoading || cards.length === 0) return null;

@@ -1,3 +1,4 @@
+import {bannerPosition} from '@/design/focus';
 /**
  * Portada de las plantillas nuevas: qué imágenes se muestran, en qué orden y cuándo
  * rotan (VIS-03 · H7, extraído de la portada de Atelier 2 sin cambiar su
@@ -23,6 +24,7 @@ import { useBanners } from '@/hooks/useBanners';
 const ROTATE_MS = 6000;
 
 export interface HeroSlide {
+  focus?:string;
   image: string;
   link: string | null;
 }
@@ -72,8 +74,8 @@ export function useHeroSlides(gateKey: string, mobileQuery: string): HeroSlides 
   const [idx, setIdx] = useState(0);
   const [ready, setReady] = useState(false);
 
-  const mobileSlides: HeroSlide[] = banners.map((b) => ({ image: first(b.image_url_mobile, b.image_url), link: b.link_url || null })).filter((s) => s.image);
-  const desktopOwn: HeroSlide[] = banners.map((b) => ({ image: first(b.image_url), link: b.link_url || null })).filter((s) => s.image);
+  const mobileSlides: HeroSlide[] = banners.map((b) => ({ focus:bannerPosition(b, config, isMobile), image: first(b.image_url_mobile, b.image_url), link: b.link_url || null })).filter((s) => s.image);
+  const desktopOwn: HeroSlide[] = banners.map((b) => ({ focus:bannerPosition(b, config, isMobile), image: first(b.image_url), link: b.link_url || null })).filter((s) => s.image);
   const fromBanners = isMobile ? mobileSlides : desktopOwn.length > 0 ? desktopOwn : mobileSlides;
   const single = isMobile ? first(config.heroImageMobileUrl, config.heroImageUrl) : first(config.heroImageUrl, config.heroImageMobileUrl);
   // Mientras los banners cargan no hay lista: si se mostrara la portada única de

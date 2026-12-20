@@ -1,3 +1,6 @@
+import { useEffect, useState } from 'react';
+import { getPreviewChannel } from '@/lib/previewChannel';
+import { supabase } from '@/lib/supabase';
 import { Component, Suspense, use, useMemo, type ReactNode } from 'react';
 import { useStore, useStoreStatus, useStoreType } from '@/context/StoreProvider';
 import { useTemplateOutfitsProbe } from '@/hooks/useTemplateOutfitsProbe';
@@ -6,7 +9,7 @@ import { LoadingScreen } from '@/components/LoadingScreen';
 import type { StoreTemplateRef } from '@/lib/storeTemplates';
 import { RecipeApp } from '@/templates/host/RecipeApp';
 import { mayoristaUse, outfitsUse, recipeGate, type StoreUsage } from '@/templates/registry/gate';
-import { resolveRecipe, type RegisteredRecipe } from '@/templates/registry/recipes';
+import { resolvePilot, resolveRecipe, type RegisteredRecipe } from '@/templates/registry/recipes';
 import type { Recipe } from '@/templates/shared/recipe';
 
 /**
@@ -35,7 +38,10 @@ import type { Recipe } from '@/templates/shared/recipe';
  */
 export function RecipeStoreApp({ templateRef, fallback }: { templateRef: StoreTemplateRef; fallback: ReactNode }) {
   const registered = useMemo(() => resolveRecipe(templateRef), [templateRef.id, templateRef.version]);
-  if (!registered) return <>{fallback}</>;
+  if (!registered) {
+    const pilot = import.meta.env.VITE_DESIGN_PILOT === '1' ? resolvePilot(templateRef) : null;
+    return pilot ? <PilotCheck registered={pilot} fallback={fallback} /> : <>{fallback}</>;
+  }
   return <GatedRecipe registered={registered} fallback={fallback} />;
 }
 
@@ -104,4 +110,35 @@ class RecipeFallback extends Component<{ fallback: ReactNode; children: ReactNod
   render() {
     return this.state.failed ? this.props.fallback : this.props.children;
   }
+}
+
+function PilotCheck({ registered, fallback }: { registered: RegisteredRecipe; fallback: ReactNode }) {
+  const { companyId, storeKey, storeType } = useStoreStatus();
+  const [allowed, setAllowed] = useState<{key:string; value:boolean}>();
+  const key = JSON.stringify([companyId, storeKey, storeType]);
+  useEffect(() => {
+    if (!companyId || !storeKey || storeType !== 'retail') return;
+    let live = true;
+    const channel = getPreviewChannel();
+    let request = 0;
+    const check = () => {
+      const version = ++request;
+      const result = (value:boolean) => {
+        if (live && version === request) setAllowed({ key, value });
+      };
+      const abort = new AbortController();
+      const timeout = window.setTimeout(() => abort.abort(), 5000);
+      void Promise.resolve(supabase.rpc('storefront_design_galeria', {
+        p_company_id:companyId, p_store_key:storeKey, p_preview:channel?.handshakeComplete === true,
+      }).abortSignal(abort.signal))
+        .then(({data,error}) => result(!error && data === true), () => result(false))
+        .finally(() => window.clearTimeout(timeout));
+    };
+    const off = channel?.onHandshake(() => {setAllowed(undefined); check()});
+    check();
+    return () => {live = false; off?.()};
+  }, [key,companyId,storeKey,storeType]);
+  if (!companyId || !storeKey || storeType !== 'retail') return <>{fallback}</>;
+  if (allowed?.key !== key) return <LoadingScreen />;
+  return allowed.value ? <GatedRecipe registered={registered} fallback={fallback} /> : <>{fallback}</>;
 }

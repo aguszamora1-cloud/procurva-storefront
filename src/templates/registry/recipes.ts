@@ -69,3 +69,31 @@ export function resolveRecipe(
     },
   };
 }
+
+// La receta piloto nunca se agrega al catálogo público.
+export const gallery: TemplateCatalogEntry = {
+    id: 'galeria',
+    version: 1,
+    status: 'piloto',
+    stores: ['retail'],
+    capabilities: ['clarity', 'trust-badges', 'filtro-marca-segmento', 'probador', 'reels'],
+    sections: {
+      exclusive: [],
+      optional: [],
+      shared: ['hero', 'trust_badges', 'categories', 'featured', 'new_arrivals', 'offers', 'reels', 'stories', 'social_proof', 'newsletter', 'custom'],
+    },
+    identity: {
+      name: 'Galería',
+      description: 'Fotos de colección, conjuntos para armar y compra rápida por color y talle.',
+      family: 'Editorial',
+      thumb: { paper: '#fcfbf7', ink: '#241e19', accent: '#50242a', line: '#cec8c1', face: 'sans', dark: false },
+    },
+    recipe: 'galeria',
+};
+
+// C16 RG-7 y RG-13 bloquean el registro de otra carga hasta la aprobación expresa.
+const PILOT_LOADERS: RecipeLoaders = {};
+
+export function resolvePilot(ref: TemplateCatalogRef) {
+  return resolveRecipe(ref, [gallery], PILOT_LOADERS);
+}
