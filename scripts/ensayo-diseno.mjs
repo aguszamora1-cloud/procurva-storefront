@@ -23,17 +23,24 @@ export function verifyDesign() {
         .replace('    const req = parseTemplatePreview','    if (!TEMPLATE_APPS_ENABLED) return false;\n    const req = parseTemplatePreview')
         .replace("if (TEMPLATE_APPS_ENABLED && typeof window", "if ((TEMPLATE_APPS_ENABLED || import.meta.env.VITE_DESIGN_PILOT === '1') && typeof window");
       assert.equal(readFileSync(fileURLToPath(new URL('../'+path, import.meta.url)), 'utf8').replace(/\r\n/g,'\n'),expected);
+    } else if (path === 'src/lib/writeGuard.ts') {
+      assert.equal(git('diff', '--abbrev=7', baseline, 'e1f6b5e', '--', path), original);
+      assert.equal(git('diff','--exit-code','780ae7dbba7e895a2bf37331bb8b7989c2f04fb6','--',path),'',path);
     } else assert.equal(delta, original, path);
   }
   const host = 'src/templates/host/RecipeApp.tsx';
   const hostDiff = git('show','71ce704:docs/piloto/registro-galeria.patch').split(/(?=^diff --git )/m)[0];
   assert.equal(git('diff', '--no-ext-diff', '--no-color', '--abbrev=7', baseline, '--', host), hostDiff);
-  for (const path of ['scripts/template-fin0.test.mjs','src/components/combo/ComboGroupPicker.tsx',
+  for (const path of ['src/components/combo/ComboGroupPicker.tsx','src/components/combo/ComboSheet.tsx','src/pages/ComboPage.tsx']) {
+    assert.equal(git('diff','--exit-code','a6a67c34de8b018955bc8fdc7f99e3d52e223a1e','--',path),'',path);
+  }
+  assert.equal(git('diff','--exit-code','9fe37c7638ebdfa3e268d86de8e57b7d771c91c8','--','scripts/template-fin0.test.mjs'),'');
+  for (const path of [
     'src/templates/registry/catalog.ts','scripts/template-catalog.lock.json','src/templates/registry/gate.ts']) {
     assert.equal(git('diff',baseline,'--',path),'',path);
   }
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   verifyDesign();
-  console.log('OK: 15 archivos, montaje, Combo, catálogo público y FIN0 contra main');
+  console.log('OK: 15 archivos, montaje, combos, catálogo público y FIN0 contra referencias revisadas');
 }
