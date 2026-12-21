@@ -106,7 +106,7 @@ export function paginasLaboratorio(req, res) {
   const estado = u.pathname === '/__lab/aceptar' ? 'granted' : u.pathname === '/__lab/rechazar' ? 'denied' : null;
   if (!estado) return false;
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Laboratorio</title><p style="font:16px system-ui;padding:24px">Laboratorio: consentimiento = <b>${estado}</b>. Volviendo a la tienda…</p><script>localStorage.setItem('pc_consent',JSON.stringify({v:1,c:{comportamiento:{e:'${estado}',ts:Date.now()}}}));setTimeout(function(){location.replace('/')},800)</script>`);
+  res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Laboratorio</title><p style="font:16px system-ui;padding:24px">Laboratorio: consentimiento = <b>${estado}</b>. Volviendo a la tienda…</p><script>localStorage.setItem('pc_consent',JSON.stringify({v:1,c:{comportamiento:{e:'${estado}',aviso: 3, ts:Date.now()}}}));setTimeout(function(){location.replace('/')},800)</script>`);
   return true;
 }
 

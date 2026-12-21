@@ -32,7 +32,7 @@ export const CATEGORIAS: Record<CategoriaElegible, { nombre: string; detalle: st
   comportamiento: {
     nombre: 'Uso de la tienda',
     detalle:
-      'Microsoft Clarity registra clics, desplazamientos y páginas visitadas, con los textos ocultos. No se usa en el checkout ni en las reseñas.',
+      'Microsoft Clarity registra clics, desplazamientos, títulos y páginas para mapas de calor y sesiones. Ocultamos el texto del contenido y excluimos el checkout y las reseñas. Podés retirar el permiso en Preferencias de privacidad.',
   },
   publicidad: {
     nombre: 'Publicidad',

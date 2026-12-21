@@ -93,7 +93,7 @@ function fakeDom(href = 'https://tienda.test/?utm_source=ig&fbclid=ABC') {
     location: loc, localStorage: local, sessionStorage: sesion, document,
     addEventListener: (t, fn) => { (listeners[t] ||= []).push(fn); },
     removeEventListener: () => {},
-    setTimeout: (fn, ms) => setTimeout(fn, ms), clearTimeout: (t) => clearTimeout(t),
+    setTimeout: (fn, ms) => setTimeout(fn, ms).unref(), clearTimeout: (t) => clearTimeout(t),
     history: { state: null, replaceState() {} },
   };
   window.parent = window;
@@ -140,6 +140,44 @@ test('bandera: apagada por defecto; sólo "1" la prende', async () => {
   assert.equal((await load()).bandera.CONSENT_ENABLED, false);
   assert.equal((await load({ VITE_LEG_CONSENT: 'true' })).bandera.CONSENT_ENABLED, false);
   assert.equal((await load(ON)).bandera.CONSENT_ENABLED, true);
+});
+
+test('piloto: otros dominios no consultan ni esperan para emitir, incluso con nombres parecidos', async () => {
+  for (const h of ['otra.test', 'tienda.test.otra.test', 'mitienda.test']) {
+    const dom = fakeDom('https://' + h + '/?fbclid=ABC');
+    const m = await load({ ...ON, VITE_LEG_CONSENT_HOSTS: 'tienda.test, piloto.procurva.app' });
+    m.estado.iniciarConsentimiento();
+    let n = 0;
+    m.estado.alResolverConsentimiento(() => n++);
+    m.estado.alInstalarEmisores(() => n++);
+    assert.equal(n, 2);
+    assert.equal(dom.fetches.length, 0);
+    assert.equal(m.estado.modoConsentimiento(), 'apagado');
+  }
+});
+
+test('piloto: incluye aliases exactos y una falla inicial no autoriza medición', async () => {
+  for (const h of ['tienda.test','www.tienda.test','piloto.procurva.app']) {
+    const dom = fakeDom('https://' + h);
+    const m = await load({ ...ON, VITE_LEG_CONSENT_HOSTS: 'WWW.TIENDA.TEST, piloto.procurva.app' });
+    m.estado.iniciarConsentimiento();
+    assert.equal(m.estado.permitido('publicidad'), false);
+    await tick();
+    assert.equal(dom.rpc('leg_consent_config').length, 1);
+    assert.equal(m.estado.permitido('analitica'), false);
+    assert.equal(m.estado.permitido('publicidad'), false);
+  }
+});
+
+test('piloto: una lista inválida o un modo activo previo nunca saltean la consulta', async () => {
+  for (const lista of ['*.test', 'https://otra.test', 'otra.test']) {
+    const dom = fakeDom();
+    if (lista === 'otra.test') dom.local.setItem('pc_consent_modo', 'activo');
+    const m = await load({ ...ON, VITE_LEG_CONSENT_HOSTS: lista });
+    m.estado.iniciarConsentimiento();
+    assert.equal(dom.rpc('leg_consent_config').length, 1);
+    await tick();
+  }
 });
 
 test('build apagado: sin consultas, todo permitido, sin gestor, y los cuerpos de siempre', async () => {
@@ -253,7 +291,7 @@ for (const modo of ['apagado', 'sombra', 'activo']) {
 }
 
 test('activo con una versión que este bundle no conoce: todo denegado y sin gestor', async () => {
-  const { dom, m } = await conModo('activo', { version: 3 });
+  const { dom, m } = await conModo('activo', { version: 4 });
   dom.local.setItem('pc_consent', JSON.stringify({ v: 2, id: '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11', c: { publicidad: { e: 'granted', ts: Date.now() }, analitica: { e: 'granted', ts: Date.now() } } }));
   assert.equal(m.estado.permitido('publicidad'), false);
   assert.equal(m.estado.permitido('analitica'), false);
@@ -267,27 +305,26 @@ function elegir(dom, { analitica, publicidad }) {
   dom.local.setItem('pc_consent', JSON.stringify({ v: 2, id: '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11', c: { analitica: it(analitica), publicidad: it(publicidad) } }));
 }
 
-test('analítica propia · activo: sin `analitica` no se crea pc_vid ni viaja visitor_id; con ella, sí; siempre consent_id', async () => {
+test('analítica opcional · activo: sin permiso no hay sesión ni eventos, tampoco al revocar', async () => {
   const { dom, m } = await conModo('activo');
   m.tracking.setTrackingTenant(TENANT);
-  m.tracking.track('page_view');
-  let ev = dom.funcion('storefront-track').at(-1);
-  assert.equal('visitor_id' in ev.body, false);
-  assert.equal(dom.local.getItem('pc_vid'), null);
-  assert.equal(typeof ev.body.session_id, 'string', 'la sesión sigue');
-  assert.equal('consent_id' in ev.body, false, 'todavía no eligió: no hay id');
-
+  const navegar = () => ['page_view','product_view','add_to_cart','checkout_start'].forEach(t => m.tracking.track(t));
+  navegar();
   elegir(dom, { analitica: false, publicidad: true });
-  m.tracking.track('product_view');
-  ev = dom.funcion('storefront-track').at(-1);
-  assert.equal('visitor_id' in ev.body, false);
-  assert.equal(ev.body.consent_id, '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11');
-
+  navegar();
+  assert.equal(dom.funcion('storefront-track').length, 0);
+  assert.equal(dom.local.getItem('pc_vid'), null);
+  assert.equal(dom.sesion.getItem('pc_sid'), null);
   elegir(dom, { analitica: true, publicidad: false });
-  m.tracking.track('add_to_cart');
-  ev = dom.funcion('storefront-track').at(-1);
+  navegar();
+  assert.equal(dom.funcion('storefront-track').length, 4);
+  const ev = dom.funcion('storefront-track').at(-1);
   assert.equal(ev.body.visitor_id, dom.local.getItem('pc_vid'));
   assert.match(ev.body.visitor_id, /^[0-9a-f-]{36}$/);
+  assert.equal(ev.body.consent_id, '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11');
+  elegir(dom, { analitica: false, publicidad: false });
+  navegar();
+  assert.equal(dom.funcion('storefront-track').length, 4);
 });
 
 test('analítica propia · activo con `analitica_propia: esencial`: el id del visitante sigue como hoy', async () => {
@@ -452,9 +489,9 @@ test('Purchase del navegador · apagado: espera al píxel como hoy', async () =>
 
 // ── 4. pc_consent ────────────────────────────────────────────────────────────
 test('pc_consent: migra de 1 a 2 conservando la elección y la fecha de Clarity; el id es un UUID al azar y se reutiliza', async () => {
-  const { dom, m } = await conModo('activo');
+  const { dom, m } = await conModo('activo', { version: 3 });
   const tsClarity = Date.now() - 40 * 86_400_000;
-  dom.local.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'granted', ts: tsClarity } } }));
+  dom.local.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'granted', ts: tsClarity, aviso: 3 } } }));
   assert.equal(m.almacen.leerConsentimiento('comportamiento'), 'granted');
   assert.equal(m.estado.idConsentimiento(), undefined);
 
@@ -462,13 +499,23 @@ test('pc_consent: migra de 1 a 2 conservando la elección y la fecha de Clarity;
   const g = JSON.parse(dom.local.getItem('pc_consent'));
   assert.equal(g.v, 2);
   assert.match(g.id, UUID);
-  assert.deepEqual(g.c.comportamiento, { e: 'granted', ts: tsClarity }, 'Clarity intacto');
+  assert.deepEqual(g.c.comportamiento, { e: 'granted', ts: tsClarity, aviso: 3 }, 'Clarity intacto');
   assert.equal(g.c.analitica.e, 'granted');
   assert.equal(g.c.publicidad.e, 'denied');
   assert.deepEqual(Object.keys(g).sort(), ['c', 'id', 'v']);
 
   m.estado.guardarEleccion({ analitica: false, publicidad: false, comportamiento: true }, 'preferencias');
   assert.equal(JSON.parse(dom.local.getItem('pc_consent')).id, g.id, 'mismo id');
+});
+
+test('pc_consent: guardar sin Clarity disponible retira la concesión previa sin inventar otra elección', async () => {
+  const { dom, m } = await conModo('activo');
+  m.almacen.guardarConsentimiento('comportamiento', 'granted');
+  assert.equal(m.almacen.leerConsentimiento('comportamiento'), 'granted');
+  m.estado.guardarEleccion({ analitica: false, publicidad: false, comportamiento: false }, 'revocacion');
+  assert.equal(m.almacen.leerConsentimiento('comportamiento'), null);
+  assert.equal(JSON.parse(dom.local.getItem('pc_consent')).c.comportamiento, undefined);
+  assert.equal(m.almacen.leerConsentimiento('analitica'), 'denied');
 });
 
 test('pc_consent: Clarity lee el formato 2 y, al guardar, no lo degrada ni pierde el id', async () => {
@@ -492,14 +539,41 @@ test('pc_consent: sin gestor, Clarity sigue escribiendo el formato 1 de siempre'
 });
 
 // ── 5. Registro y vínculo ────────────────────────────────────────────────────
+test('C04 exige acuse vigente y descarta una respuesta posterior al retiro', async () => {
+  const { m } = await conModo('activo', { version: 3 });
+  const e = { analitica: false, publicidad: false, comportamiento: true };
+  const vence = Date.now() + 360000;
+  const ok = { ok:true, vence_en: new Date(vence).toISOString() };
+  for (const r of [{ok:false}, {ok:true}, {ok:true,vence_en:'2000-01-01'}, null]) {
+    m.estado._usarPedidoConsentimiento(async () => r);
+    assert.equal(await m.estado.guardarEleccion(e,'aviso'), null);
+  }
+  m.estado._usarPedidoConsentimiento(async () => ok);
+  assert.equal(await m.estado.guardarEleccion(e,'aviso'), vence);
+  const antes = m.estado.guardarEleccion(e,'aviso');
+  await m.estado.guardarEleccion({...e,comportamiento:false},'revocacion');
+  assert.equal(await antes,null);
+  m.almacen.guardarConsentimiento('comportamiento','granted',Date.now(),vence);
+  assert.equal(m.estado.eleccionVigente('comportamiento',vence),null);
+});
+test('C04 v3 no registra comportamiento con aviso anterior ni en sombra', async () => {
+  for (const [modo, version] of [['activo', 2], ['sombra', 3]]) {
+    const { dom, m } = await conModo(modo, { version });
+    assert.equal(m.estado.avisoClarityCompatible(), false);
+    m.estado.guardarEleccion({ analitica: true, comportamiento: true, publicidad: false }, 'aviso');
+    const { body } = dom.rpc('leg_consent_registrar')[0];
+    assert.equal(body.p_version, version);
+    assert.deepEqual(body.p_categorias, { analitica: true, comportamiento: false, publicidad: false });
+  }
+});
 test('registro: sólo host, id seudónimo, versión, categorías en booleanos y origen; sobrevive a una recarga', async () => {
-  const { dom, m } = await conModo('activo', {}, 'https://Tienda.Test:8443/producto/x?email=a@b.c');
+  const { dom, m } = await conModo('activo', { version: 3 }, 'https://Tienda.Test:8443/producto/x?email=a@b.c');
   m.estado.guardarEleccion({ analitica: true, publicidad: false, comportamiento: true }, 'preferencias');
   const [r] = dom.rpc('leg_consent_registrar');
   assert.deepEqual(Object.keys(r.body).sort(), ['p_categorias', 'p_host', 'p_origen', 'p_sujeto', 'p_version']);
   assert.equal(r.body.p_host, 'tienda.test:8443');
   assert.match(r.body.p_sujeto, UUID);
-  assert.equal(r.body.p_version, 2);
+  assert.equal(r.body.p_version, 3);
   assert.deepEqual(r.body.p_categorias, { analitica: true, comportamiento: true, publicidad: false });
   assert.equal(r.body.p_origen, 'preferencias');
   assert.equal(r.keepalive, true);
@@ -576,6 +650,41 @@ test('vista previa del ERP o tienda enmarcada: apagado sin consultar', async () 
   await tick();
   assert.equal(dom.rpc('leg_consent_config').length, 0);
   assert.equal(m.estado.modoConsentimiento(), 'apagado');
+  assert.equal(m.estado.permitido('publicidad'), false);
+  assert.equal(m.estado.permitido('analitica'), false);
+});
+
+test('gestor activo: retirar en otra pestaña y vencer sin navegar revocan las etiquetas cargadas', async () => {
+  for (const evento of ['storage', 'vencimiento']) {
+    const { dom, m } = await conModo('activo', { vigencia_dias: 30 });
+    const mensajes = [];
+    dom.window.fbq = (...a) => mensajes.push(a);
+    dom.window.gtag = (...a) => mensajes.push(a);
+    let timer;
+    dom.window.document.addEventListener = () => {};
+    dom.window.setTimeout = (fn,ms) => { timer = {fn,ms}; return 1; };
+    const ahora = Date.now();
+    m.estado.guardarEleccion({analitica:true, publicidad:true, comportamiento:false}, 'aviso', ahora - 29 * 86400000);
+    assert.equal(m.estado.permitido('publicidad'), true);
+    const original = Date.now;
+    try {
+      if (evento === 'storage') {
+        const g = JSON.parse(dom.local.getItem('pc_consent'));
+        g.c.publicidad.e = 'denied';
+        dom.local.setItem('pc_consent',JSON.stringify(g));
+        dom.emitir('storage',{key:'pc_consent'});
+      } else {
+        assert.ok(timer.ms > 86390000 && timer.ms <= 86400001);
+        Date.now = () => ahora + 86400002;
+        timer.fn();
+      }
+      await tick();
+      assert.equal(m.estado.permitido('publicidad'),false);
+      assert.deepEqual(mensajes[0],['consent','revoke']);
+      assert.equal(mensajes[1][2].ad_storage,'denied');
+      assert.equal(mensajes[1][2].analytics_storage, evento === 'storage' ? 'granted' : 'denied');
+    } finally { Date.now = original; }
+  }
 });
 
 // ── 7. Revocar ───────────────────────────────────────────────────────────────

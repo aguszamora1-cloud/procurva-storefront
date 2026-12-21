@@ -85,9 +85,9 @@ export function track(eventType: TrackEventType, payload: TrackPayload = {}): vo
 }
 
 function enviar(tenant: TrackingTenant, eventType: TrackEventType, payload: TrackPayload): void {
-  // LEG B2 (contrato §4.2): en modo activo, sin `analitica` no se crea ni se manda
-  // el id persistente del visitante; el evento va sólo con la sesión.
-  const conVisitante = !(consentimientoActivo() && analiticaPropiaRequiereConsentimiento() && !permitido('analitica'));
+  // LEG: sin permiso para medición opcional no crear siquiera la sesión
+  // estadística. Pedido, carrito operativo y pago siguen por sus propias vías.
+  if (consentimientoActivo() && analiticaPropiaRequiereConsentimiento() && !permitido('analitica')) return;
   const consentId = idConsentimiento();
   try {
     void fetch(FN_URL, {
@@ -101,7 +101,7 @@ function enviar(tenant: TrackingTenant, eventType: TrackEventType, payload: Trac
       body: JSON.stringify({
         event_type: eventType,
         session_id: getSessionId(),
-        ...(conVisitante ? { visitor_id: getVisitorId() } : {}),
+        visitor_id: getVisitorId(),
         channel: tenant.channel,
         company_slug: tenant.slug,
         ...payload,

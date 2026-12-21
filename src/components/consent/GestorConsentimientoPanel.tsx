@@ -6,7 +6,7 @@ import { isPreviewMode } from '@/lib/previewMode';
 import { aceptarClarity, rechazarClarity } from '@/lib/clarity';
 import { marcarAvisoPrivacidad } from '@/lib/clarity/avisoPrivacidad';
 import { leerConfigClarity } from '@/lib/clarity/config';
-import { alCambiarLlaveClarity, estadoLlaveClarity } from '@/lib/clarity/llave';
+import { alCambiarLlaveClarity, estadoLlaveClarity, proyectoClarity } from '@/lib/clarity/llave';
 import { rutaExcluida } from '@/lib/clarity/rutas';
 import { useClarityDisponible } from '@/lib/clarity/useDisponible';
 import {
@@ -16,6 +16,7 @@ import {
 import { avisarHerramientas, limpiarCategoria } from '@/lib/consent/limpieza';
 import { CSS as CSS_TARJETA, alturaBarraInferior } from '@/components/AvisoPrivacidadTarjeta';
 import { CATEGORIAS, TEXTOS } from './textos';
+import { AvisoClarity } from './AvisoClarity';
 
 // Misma tarjeta que el aviso aprobado de Clarity (clase .pcp: no modal, abajo;
 // colores, tipografías y radios del tema de cada plantilla). Acá sólo se suma
@@ -120,7 +121,8 @@ export default function GestorConsentimientoPanel({ pedidos = 0 }: { pedidos?: n
       const queda = e.analitica || e.publicidad || (clarity && e.comportamiento);
       setReabierto(false);
       setCapa2(false);
-      guardarEleccion(
+      const proyecto = proyectoClarity();
+      const acuse = guardarEleccion(
         { analitica: e.analitica, publicidad: e.publicidad, comportamiento: clarity && e.comportamiento },
         habia && !queda ? 'revocacion' : origen,
       );
@@ -131,7 +133,10 @@ export default function GestorConsentimientoPanel({ pedidos = 0 }: { pedidos?: n
       }
       // Clarity conserva su propio circuito (cargar al aceptar; cortar y recargar al revocar).
       if (clarity) {
-        if (e.comportamiento) aceptarClarity();
+        if (e.comportamiento) void acuse.then(vence => {
+          if (vence && proyecto && proyectoClarity() === proyecto) aceptarClarity(vence);
+          setVersion(v => v + 1);
+        });
         else rechazarClarity();
       }
       setVersion((v) => v + 1);
@@ -250,6 +255,7 @@ function Tarjeta({ categorias, capa2, reabierto, eleccion, ultima, onCapa2, onCa
       >
         <p>
           <b id={`${id}-t`}>{TEXTOS.titulo}</b> {TEXTOS.intro}{' '}
+          {categorias.includes('comportamiento') && <AvisoClarity />}
           <button type="button" className="pcp-mas" aria-expanded={capa2} aria-controls={`${id}-l`} onClick={() => onCapa2(!capa2)}>
             {capa2 ? TEXTOS.cerrarConfiguracion : TEXTOS.configurar} <ChevronDown aria-hidden="true" />
           </button>

@@ -152,7 +152,7 @@ function verificar(estado) {
   pruebas.push({ id: 'P2', nombre: 'Sin cookies de terceros ni Set-Cookie de Microsoft', ok: !!ck && terceros.length === 0 && msSetCookie.length === 0, detalle: ck ? `terceros: ${terceros.map((c) => c.nombre).join(',') || 'ninguna'}; Set-Cookie: ${msSetCookie.length}` : 'sin resultado' });
   pruebas.push({ id: 'P3', nombre: 'Sólo _clck y _clsk propias', ok: !!ck && propias.every((n) => ['_clck', '_clsk'].includes(n)), detalle: propias.join(',') || 'ninguna' });
   pruebas.push({ id: 'P4', nombre: 'Señal de consentimiento [5,0,1] (ads denied)', ok: !!ck && ck.senalesDeConsentimientoTransmitidas.length > 0 && ck.senalesDeConsentimientoTransmitidas.every((s) => s === '[5,0,1]'), detalle: ck?.senalesDeConsentimientoTransmitidas.join(' ') || 'sin resultado' });
-  pruebas.push({ id: 'P5', nombre: 'Continuidad de sesión y usuario', ok: !!ck && Object.values(ck.continuidad).every(Boolean), detalle: ck ? JSON.stringify(ck.continuidad) : 'sin resultado' });
+  pruebas.push({ id: 'P5', nombre: 'Continuidad de sesión y usuario', ok: !!ck && Object.keys(ck.continuidad ?? {}).length === 4 && Object.values(ck.continuidad).every(x => x === true), detalle: ck ? JSON.stringify(ck.continuidad) : 'sin resultado' });
 
   // 2. Parámetros enmascarados antes de transmitir.
   correr('parametros', 'parametros.mjs', [PROYECTO, cert, path.join(dir, 'parametros')], dir);
@@ -170,7 +170,7 @@ function verificar(estado) {
   }
   const st = correr('real', 'real.mjs', [path.join(dists, 'lab-real'), har, cert, path.join(dir, 'real'), '--solo=R1,R2,R3,R4,R5,R6,R9,R10,R11,R13'], dir);
   const rl = lee(path.join(dir, 'real', 'resultado-real.json'));
-  pruebas.push({ id: 'P7', nombre: `Tienda con script real (R1–R6, R9–R11, R13), ${datos}`, ok: st === 0, detalle: rl ? `${rl.ok}/${rl.total}` : 'sin resultado' });
+  pruebas.push({ id: 'P7', nombre: `Tienda con script real (R1–R6, R9–R11, R13), ${datos}`, ok: st === 0 && rl?.total === 10 && rl.ok === 10, detalle: rl ? `${rl.ok}/${rl.total}` : 'sin resultado' });
 
   // 4. Rendimiento (opcional: ~25 min). Umbrales de CLARITY-0.1 §7.
   if (opt('rendimiento')) {
@@ -190,7 +190,15 @@ function verificar(estado) {
     const otra = pf?.conOtra ? filas.filter((f) => f['O-AO med'] > LIM.escritorio[f.metrica] || (f.metrica === 'cls' && f['O-AO p75'] > 0))
       .map((f) => `sin Clarity ${f.disp}/${f.visita}/${f.metrica} med ${f['O-AO med']}`) : ['sin la tienda sin Clarity (falta vr-producto.txt)'];
     if (pf?.clarityEnOtra) otra.push('la tienda sin Clarity habilitado pidió el script');
-    const sinMedir = pf?.coberturaInsuficiente || [];
+    // Una tabla truncada puede tener cero excesos aun faltando mediciones.
+    const sinMedir = [...(pf?.coberturaInsuficiente ?? ['sin informe de cobertura'])];
+    for (const disp of Object.keys(LIM)) for (const visita of ['primera', 'repetida']) {
+      for (const metrica of Object.keys(LIM[disp])) {
+        const celdas = filas.filter(f => f.disp === disp && f.visita === visita && f.metrica === metrica);
+        if (celdas.length !== 1 || !Number.isFinite(celdas[0]['C-A p75']) ||
+            (metrica === 'inp' && !Number.isFinite(celdas[0]['C p75']))) sinMedir.push([disp, visita, metrica].join('/'));
+      }
+    }
     const filasNaN = filas.filter((f) => !Number.isFinite(f['C-A med']) || (pf?.conOtra && !Number.isFinite(f['O-AO med']))).map((f) => `${f.disp}/${f.visita}/${f.metrica}`);
     const invalida = !pf || !pf.clarityCargo || sinMedir.length > 0 || filasNaN.length > 0;
     const problemas = [...malas, ...absolutas, ...otra];
@@ -210,20 +218,47 @@ function verificar(estado) {
 function registrar(archivo) {
   const v = JSON.parse(fs.readFileSync(archivo, 'utf8'));
   const responsable = opt('responsable');
-  if (!v.ok) { console.error('La verificación no dio BIEN: no se registra.'); process.exit(40); }
-  if (!responsable || responsable === true) { console.error('Falta --responsable="<nombre>"'); process.exit(2); }
+  // No confiar en un ok agregado si faltan casos o hay resultados contradictorios.
+  const ids = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8'];
+  const n = Array.isArray(v.pruebas) ? v.pruebas.length : 0;
+  const estado = v.estado;
+  if (v.ok !== true || n < 6 || n > 8 ||
+      !v.pruebas.every((p, i) => p?.id === ids[i] && p.ok === true && p.detalle && p.detalle !== 'sin resultado') ||
+      (n >= 7 && v.pruebas[6].detalle !== '10/10') ||
+      JSON.stringify(v.pendientes) !== JSON.stringify(ids.slice(n)) ||
+      v.alcance !== (n === 6 ? 'sinteticas' : 'completa') ||
+      !estado?.version || v.proyecto !== estado.proyecto || estado.script?.status !== 200 ||
+      !/^[a-f0-9]{64}$/.test(estado.script.sha256) || !/^[a-f0-9]{64}$/.test(estado.plantillaTag) ||
+      !(estado.script.bytes > 0) || !v.fecha || !v.carpeta ||
+      (estado.sincronizacionEnTag?.length && !estado.sincronizacionCondicionada) ||
+      comparar(estado, registro).some(a => a.codigo !== 10)) {
+    console.error('Evidencia fallida, incompleta o incompatible con el panel: no se registra.');
+    process.exit(40);
+  }
+  if (typeof responsable !== 'string' || !responsable.trim() || /^<.*>$/.test(responsable.trim())) { console.error('Falta --responsable="<nombre>"'); process.exit(2); }
   const e = v.estado;
+  // comparar() busca por número. Nunca agregar otro archivo con el mismo
+  // número sin una revisión específica del reemplazo en el PR.
+  if (registro.versiones.some(x => x.version === e.version && x.sha256 !== e.script.sha256)) {
+    console.error('El contenido cambió bajo la misma versión. Revisar y sustituir el registro anterior por PR.');
+    process.exit(40);
+  }
   const pruebas = v.pruebas.map((p) => `${p.id} ${p.ok ? 'BIEN' : 'FALLA'}`).join(', ');
   const conPerf = v.pruebas.some((p) => p.id === 'P8');
   const conTienda = v.pruebas.some((p) => p.id === 'P7');
   const ver = registro.versiones.find((x) => x.version === e.version && x.sha256 === e.script.sha256);
   // Sólo P1–P8 completas dejan la versión "validada": cualquier otro estado sigue avisando [10].
   const estadoVersion = !conTienda ? 'privacidad sintética validada, faltan P7 y rendimiento' : conPerf ? 'validada' : 'privacidad validada, falta rendimiento';
-  const entrada = { version: e.version, sha256: e.script.sha256, bytes: e.script.bytes, estado: estadoVersion, verificada: v.fecha, responsable, pruebas, evidencia: v.carpeta };
+  if (ver?.estado === 'validada' && estadoVersion !== 'validada') {
+    console.error('Un ensayo parcial no reemplaza la evidencia completa.');
+    process.exit(40);
+  }
+  const entrada = { version: e.version, sha256: e.script.sha256, bytes: e.script.bytes, estado: estadoVersion, verificada: v.fecha, responsable, pruebas, evidencia: v.carpeta, ...(v.digestZip ? { digestZip: v.digestZip } : {}) };
   if (ver) Object.assign(ver, entrada); else registro.versiones.push(entrada);
   const pl = registro.plantillasTag.find((p) => p.sha256 === e.plantillaTag);
   const plEntrada = { sha256: e.plantillaTag, estado: conTienda ? 'validada' : 'privacidad sintética validada, falta P7', verificada: v.fecha, responsable, sincronizacion: e.sincronizacionEnTag, condicionada: e.sincronizacionCondicionada };
-  if (pl) Object.assign(pl, plEntrada); else registro.plantillasTag.push(plEntrada);
+  if (!pl) registro.plantillasTag.push(plEntrada);
+  else if (conTienda || pl.estado !== 'validada') Object.assign(pl, plEntrada);
   fs.writeFileSync(REGISTRO, JSON.stringify(registro, null, 2) + '\n');
   console.log(`Registrado ${e.version} (${entrada.estado}) y plantilla ${e.plantillaTag.slice(0, 12)}… en ${REGISTRO}`);
 }

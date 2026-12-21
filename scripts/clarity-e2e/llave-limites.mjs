@@ -12,7 +12,18 @@
 // <dir dists>: dist-C (rama, laboratorio RSW).
 import fs from 'node:fs';
 import path from 'node:path';
-import { chromium, servir, cargarHars, contexto, abrir, esperarCarga, tieneTag } from './comun.mjs';
+import { chromium, servir, cargarHars, contexto as contextoBase, abrir, esperarCarga, tieneTag } from './comun.mjs';
+
+// Los HAR anteriores a B2 no tienen la RPC del gestor. Sin configuración
+// el piloto acotado impide cargar incluso al simular una elección vigente.
+async function contexto(navegador, opciones) {
+  const lab = await contextoBase(navegador, opciones);
+  await lab.ctx.route(/\/rest\/v1\/rpc\/leg_consent_config(?:\?|$)/, r => r.fulfill({
+    json: { gestor:true, modo:'activo', version:2, vigencia_dias:182,
+      categorias:['analitica','comportamiento','publicidad'], analitica_propia:'requiere_consentimiento' },
+  }));
+  return lab;
+}
 
 const [DISTS, HARDIR, CERTDIR, OUT] = process.argv.slice(2);
 fs.mkdirSync(OUT, { recursive: true });
@@ -21,7 +32,7 @@ const PUERTO = 8458;
 const servidores = [await servir(path.join(DISTS, 'dist-C'), PUERTO, cert)];
 const hars = cargarHars(HARDIR);
 const MAP = ['www.rosariosportwear.com', 'rosariosportwear.procurva.app'].map((h) => `MAP ${h} 127.0.0.1`).join(', ');
-const browser = await chromium.launch({ args: [`--host-resolver-rules=${MAP}`] });
+const browser = await chromium.launch({ args: [`--host-resolver-rules=${MAP}, MAP * ~NOTFOUND`] });
 const url = (ruta = '/', host = 'www.rosariosportwear.com') => `https://${host}:${PUERTO}${ruta}`;
 
 const resultados = [];
@@ -100,7 +111,7 @@ await caso('L10 pestaña en segundo plano durante el apagado: sigue hasta su pr�
 await caso('L11 página restaurada con «Atrás» después del apagado', async () => {
   let llave = 'activo';
   // Playwright apaga la caché de ida y vuelta (--disable-back-forward-cache): acá se lanza sin esa bandera.
-  const conBfcache = await chromium.launch({ args: [`--host-resolver-rules=${MAP}`], ignoreDefaultArgs: ['--disable-back-forward-cache'] });
+  const conBfcache = await chromium.launch({ args: [`--host-resolver-rules=${MAP}, MAP * ~NOTFOUND`], ignoreDefaultArgs: ['--disable-back-forward-cache'] });
   const { ctx } = await contexto(conBfcache, { hars, consentimiento: 'granted', llave: () => llave });
   await ctx.addInitScript(() => addEventListener('pageshow', (e) => { if (e.persisted) window.__restaurada = true; }));
   const page = await ctx.newPage();

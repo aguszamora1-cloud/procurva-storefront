@@ -71,7 +71,7 @@ const GOOGLE_HOST = 'www.googletagmanager.com';
 const ATERRIZAJE = '?utm_source=ig&utm_campaign=verano&fbclid=CLICK123';
 
 const config = (modo, extra = {}) => ({
-  gestor: modo !== 'apagado', modo, version: 2, vigencia_dias: 182,
+  gestor: modo !== 'apagado', modo, version: 3, vigencia_dias: 182,
   categorias: ['analitica', 'comportamiento', 'publicidad'], analitica_propia: 'requiere_consentimiento', ...extra,
 });
 
@@ -85,7 +85,7 @@ function tienda({ plantilla = null, modo = 'activo', clarity = true, extra = {},
   const rpc = {
     clarity_config_tienda: clarity ? { p: 'abcdefgh12' } : null,
     leg_consent_config: modo === 'sin_rpc' ? undefined : config(modo, extra),
-    leg_consent_registrar: { ok: true, vence_en: '2027-06-07T12:00:00Z' },
+    leg_consent_registrar: { ok: true, vence_en: new Date(Date.now()+182*86400000).toISOString() },
     leg_consent_vincular_pedido: { ok: true },
     leg_datos_tienda: null, leg_documentos_tienda: [],
     leg_solicitudes_tienda: legal ? { habilitado: true, sin_pedido: true } : { habilitado: false, sin_pedido: false },
@@ -207,7 +207,7 @@ try {
       let a = await almacen(page);
       check(`${tag} antes de elegir: sin id de visitante, sin atribución, sin cookies`, !('pc_vid' in a.local) && !('pc_attr_last' in a.local) && !('pc_attr_first' in a.local) && a.cookies === '', JSON.stringify(Object.keys(a.local)));
       const vistas = de(pedidos, 'fn', 'storefront-track');
-      check(`${tag} la analítica propia sale sólo con la sesión (sin visitor_id ni consent_id)`, vistas.length > 0 && vistas.every((v) => !('visitor_id' in v.cuerpo) && !('consent_id' in v.cuerpo) && typeof v.cuerpo.session_id === 'string'), JSON.stringify(vistas[0]?.cuerpo));
+      check(`${tag} sin elección no viaja ningún evento propio`, vistas.length === 0, String(vistas.length));
       check(`${tag} sin llamadas a la Conversions API`, de(pedidos, 'fn', 'track-event').length === 0);
       check(`${tag} sin registro en el servidor hasta que elige`, de(pedidos, 'rpc', 'leg_consent_registrar').length === 0);
       check(`${tag} sin emojis y sin desborde`, !EMOJI.test(txt) && (await sinDesborde(page)));
@@ -227,7 +227,7 @@ try {
       check(`${tag} rechazado: el gestor no vuelve a aparecer al navegar`, !(await page.locator(GESTOR).isVisible().catch(() => false)));
       check(`${tag} rechazado: ver un producto no llama a la Conversions API ni guarda id ni atribución`, de(pedidos, 'fn', 'track-event').length === 0 && !('pc_vid' in (await almacen(page)).local) && !('pc_attr_last' in (await almacen(page)).local));
       const ult = de(pedidos, 'fn', 'storefront-track').at(-1);
-      check(`${tag} rechazado: la analítica propia lleva consent_id y no visitor_id`, ult?.cuerpo?.consent_id === c?.id && !('visitor_id' in ult.cuerpo), JSON.stringify(ult?.cuerpo));
+      check(`${tag} rechazado: no viaja ningún evento propio`, !ult, String(!!ult));
 
       // Reabrir desde el pie
       check(`${tag} «Preferencias de privacidad» está una sola vez en el pie`, (await enlacePreferencias(page).count()) === 1);
@@ -352,7 +352,7 @@ try {
 
     // ── P5 · servidor apagado, RPC ausente y versión desconocida ─────────────
     if (corre('P5')) {
-      for (const [modo, extra, nombre] of [['apagado', {}, 'servidor apagado'], ['sin_rpc', {}, 'migración sin aplicar'], ['activo', { version: 3 }, 'versión desconocida']]) {
+      for (const [modo, extra, nombre] of [['apagado', {}, 'servidor apagado'], ['sin_rpc', {}, 'migración sin aplicar'], ['activo', { version: 4 }, 'versión desconocida']]) {
         const tag = `[P5 · ${nombre} · ${vista}]`;
         const { ctx, page, log, pedidos } = await abrir(browser, vista, tienda({ modo, extra }));
         await ir(page, `${BASE}/${ATERRIZAJE}`);
@@ -362,12 +362,9 @@ try {
         if (modo === 'activo') {
           check(`${tag} falla cerrado: sin scripts de terceros, sin atribución, sin Conversions API`, !log.externas.has(META_HOST) && !log.externas.has(GOOGLE_HOST) && !('pc_attr_last' in (await almacen(page)).local) && de(pedidos, 'fn', 'track-event').length === 0);
         } else {
-          await page.locator(AVISO).waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
-          check(`${tag} queda el aviso de Clarity de siempre`, /Microsoft Clarity/.test(await page.locator(AVISO).innerText().catch(() => '')));
+          check(`${tag} sin vía alternativa a Clarity`, (await page.locator(AVISO).count()) === 0);
           check(`${tag} los scripts cargan como hoy`, log.externas.has(META_HOST) && log.externas.has(GOOGLE_HOST));
-          await page.locator(AVISO).getByRole('button', { name: /rechazar/i }).click();
-          await page.waitForTimeout(300);
-          check(`${tag} Clarity guarda su formato 1`, JSON.stringify(Object.keys(await consent(page))) === '["v","c"]' && (await consent(page)).v === 1);
+          check(`${tag} sin concesión de Clarity`, !(await consent(page))?.c?.comportamiento);
         }
         await ctx.close();
       }
@@ -439,8 +436,8 @@ try {
         check(`${tag} ${nombre}: el botón de envío queda libre`, libre);
         if (modo === 'activo') await page.screenshot({ path: path.join(OUT, `p7-arrepentimiento-${vista}.png`) });
         await ir(page, `${BASE}/`);
-        await page.locator(AVISO).waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
-        check(`${tag} ${nombre}: en el inicio sí aparece`, await page.locator(AVISO).isVisible().catch(() => false));
+        if (modo === 'activo') await page.locator(AVISO).waitFor({ state: 'visible', timeout: 15000 });
+        check(`${tag} ${nombre}: sólo con LEG activo`, await page.locator(AVISO).isVisible() === (modo === 'activo'));
         await ctx.close();
       }
     }

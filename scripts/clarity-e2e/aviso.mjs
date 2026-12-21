@@ -20,7 +20,7 @@ const browser = await chromium.launch({ args: [`--host-resolver-rules=${MAP}`] }
 const url = (v, host, ruta = '/') => `https://${host}:${PUERTOS[v]}${ruta}`;
 const WWW = 'www.rosariosportwear.com';
 const VR = 'indumentaria-vr.procurva.app';
-const TEXTO = 'Tu privacidad. Usamos Microsoft Clarity para entender cómo navegás y mejorar tu experiencia de compra.';
+const TEXTO = 'Uso de la tienda con Microsoft Clarity. Al aceptar «Uso de la tienda» autorizás enviar tus identificadores e interacciones a Microsoft en EE. UU.';
 const ABSOLUTAS = /publicidad|cookie|nunca|anónim|anonim|responsable|no se usa para|sin ver|no registra/i;
 
 const resultados = [];
@@ -74,6 +74,7 @@ await caso('escritorio: aparece en la primera visita con el texto aprobado y sin
   await esperarAviso(page);
   const texto = (await page.locator(`${AVISO} > p`).first().innerText()).replace(/\s+/g, ' ').trim();
   cierto(texto.startsWith(TEXTO), `texto: ${texto}`);
+  cierto(texto.includes('perfiles publicitarios') && texto.includes('Microsoft Ads'), 'faltan las finalidades y la señal denegada');
   cierto(/Más información$/.test(texto), `falta "Más información": ${texto}`);
   await page.locator(`${AVISO} .pcp-mas`).click();
   const todo = await page.locator(AVISO).innerText();

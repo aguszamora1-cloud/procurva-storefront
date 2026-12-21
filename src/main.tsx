@@ -4,6 +4,7 @@ import './lib/devTemplate';
 // T6: misma guarda para la vista previa del diseñador con una plantilla completa
 // (sólo con el build de plantillas habilitado; apagado no deja nada).
 import './lib/templatePreviewGuard';
+import './lib/legPreviewGuard';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';

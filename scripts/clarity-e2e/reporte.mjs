@@ -117,7 +117,7 @@ try {
   // ── B. Tienda sintética con el script real ──
   {
     const { ctx, reportes, scripts, otros } = await contexto();
-    await ctx.addInitScript(() => { try { localStorage.setItem('procurva_nl_popup:71ee0d15-57c6-4f9d-9f3e-0585e2479d71', 'subscribed'); localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'granted', ts: Date.now() } } })); } catch {} });
+    await ctx.addInitScript(() => { try { localStorage.setItem('procurva_nl_popup:71ee0d15-57c6-4f9d-9f3e-0585e2479d71', 'subscribed'); localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'granted', aviso: 3, ts: Date.now() } } })); } catch {} });
     const producto = fs.readFileSync(path.join(HARDIR, 'rsw-producto.txt'), 'utf8').trim();
     const p = await ctx.newPage();
     await abrir(p, BASE + producto);

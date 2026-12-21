@@ -25,6 +25,7 @@
  * solo parámetros de campaña, click-ids y el host del referrer.
  */
 
+import { isPreviewMode } from './previewMode';
 import { alResolverConsentimiento, consentimientoActivo, permitido, suscribirConsentimiento } from './consent/estado';
 
 const LAST_KEY = 'pc_attr_last';
@@ -98,7 +99,7 @@ function cookie(name: string): string | undefined {
  * nada y no hay referrer externo (entrada directa), no pisa el origen conocido.
  */
 export function captureAttribution(): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || isPreviewMode()) return;
   try {
     const params = new URLSearchParams(window.location.search);
     const touch: Touch = { at: new Date().toISOString() };

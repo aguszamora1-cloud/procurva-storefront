@@ -20,12 +20,14 @@ import {
   escucharConsentimientoExterno,
   escribirRegistroConsentimiento,
   leerRegistroConsentimiento,
+  leerConsentimiento,
+  VERSION_AVISO_CLARITY,
   VERSION_CONSENTIMIENTO_B2,
   type Guardado,
 } from '@/lib/clarity/consentimiento';
 import { isPreviewMode } from '@/lib/previewMode';
 import { hostDeLaTienda } from '@/lib/hostTienda';
-import { CONSENT_ENABLED } from './bandera';
+import { CONSENT_ENABLED, PILOTO_ACOTADO } from './bandera';
 
 export type ModoConsentimiento = 'apagado' | 'sombra' | 'activo';
 /** Las que el visitante elige. `necesarias` no se guarda ni se envía. */
@@ -41,7 +43,7 @@ export interface ConfigConsentimiento {
 }
 
 /** Versión del gestor compilada en este bundle (contrato LEG-B2 §2, regla 5). */
-export const VERSION_GESTOR = VERSION_CONSENTIMIENTO_B2;
+export const VERSION_GESTOR = VERSION_AVISO_CLARITY;
 const VIGENCIA_POR_DEFECTO_MS = 182 * 86_400_000;
 const ESPERA_CONFIG_MS = 4000;
 /** Último modo activo conocido: si el servidor no responde, se sigue fallando cerrado. */
@@ -58,6 +60,7 @@ const APAGADO: ConfigConsentimiento = {
 // Sin el techo de build el estado nace resuelto y apagado: ninguna espera, ninguna consulta.
 let config: ConfigConsentimiento | null = CONSENT_ENABLED ? null : APAGADO;
 let iniciado = false;
+let sinEmisiones = false;
 const enEspera: Array<() => void> = [];
 const oyentes = new Set<() => void>();
 const TOPE_EN_ESPERA = 200;
@@ -109,7 +112,7 @@ function resolver(nueva: ConfigConsentimiento): void {
       }
     }
   }
-  avisar();
+  actualizarPermisos();
 }
 
 /** Valida la respuesta de `leg_consent_config`. Cualquier forma inesperada vale «apagado». */
@@ -154,20 +157,34 @@ export function iniciarConsentimiento(): void {
     /* acceso denegado: está enmarcada */
   }
   if (isPreviewMode() || enmarcada) {
+    sinEmisiones = true; // No consultar el gestor en un marco tampoco debe dar permiso.
     config = APAGADO; // sin tocar el almacenamiento
     return;
   }
   // Otra pestaña cambió la elección: los emisores de ésta se enteran.
-  escucharConsentimientoExterno(avisar);
+  escucharConsentimientoExterno(actualizarPermisos);
+  window.addEventListener('pageshow', (e) => { if (e.persisted) actualizarPermisos(); });
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && consentimientoActivo()) actualizarPermisos();
+  });
   const alFallar = () => {
-    if (config === null) resolver(ultimoModoActivo() ? { ...APAGADO, modo: 'activo' } : APAGADO);
+    if (config !== null) return;
+    // En un piloto acotado tampoco asumimos permiso en una primera visita
+    // sin respuesta. Versión incompatible: ni emisión ni registro a ciegas.
+    if (PILOTO_ACOTADO) resolver({ ...APAGADO, modo: 'activo', version: -1 });
+    else resolver(ultimoModoActivo() ? { ...APAGADO, modo: 'activo' } : APAGADO);
   };
   const tope = window.setTimeout(alFallar, ESPERA_CONFIG_MS);
   pedir('leg_consent_config', { p_host: host() })
     .then((data) => {
       window.clearTimeout(tope);
       // Una respuesta tardía (después del tope) igual corrige el estado.
-      resolver(leerConfigConsentimiento(data));
+      const nueva = leerConfigConsentimiento(data);
+      if (PILOTO_ACOTADO && nueva.modo === 'apagado') {
+        const d = data as Record<string, unknown> | null;
+        if (d?.modo !== 'apagado' || d.gestor !== false) return alFallar();
+      }
+      resolver(nueva);
     })
     .catch(() => {
       window.clearTimeout(tope);
@@ -189,9 +206,59 @@ export function consentimientoActivo(): boolean {
   return config?.modo === 'activo';
 }
 
+export function vigenciaGestorMs(): number | undefined {
+  return consentimientoActivo() ? config?.vigenciaMs : undefined;
+}
+
+// Las etiquetas que ya cargaron necesitan enterarse también de una baja
+// desde otra pestaña o del vencimiento, aun cuando no haya navegación.
+let limite: number | undefined;
+let anteriores = { analitica: false, publicidad: false };
+function actualizarPermisos(): void {
+  if (consentimientoActivo() && gestorDisponible()) {
+    const ahora = Date.now();
+    const analitica = permitido('analitica');
+    const publicidad = permitido('publicidad');
+    const retirar = (anteriores.analitica && !analitica) || (anteriores.publicidad && !publicidad);
+    anteriores = { analitica, publicidad };
+    if (retirar) {
+      void import('./limpieza').then(({ avisarHerramientas, limpiarCategoria }) => {
+        const a = permitido('analitica'), p = permitido('publicidad');
+        avisarHerramientas(a, p);
+        if (!a) limpiarCategoria('analitica', analiticaPropiaRequiereConsentimiento());
+        if (!p) limpiarCategoria('publicidad');
+      }).catch(() => {
+        // Si no se pudo cargar la limpieza, al menos retirar el permiso
+        // en los emisores ya instalados. Ningún permiso se concede aquí.
+        type Emisor = (...args: unknown[]) => void;
+        const w = window as unknown as { fbq?: Emisor; gtag?: Emisor };
+        try { w.fbq?.('consent', 'revoke'); } catch { /* Independiente de Google. */ }
+        try {
+          w.gtag?.('consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' });
+        } catch { /* El bloqueo de los emisores propios sigue vigente. */ }
+      });
+    }
+    window.clearTimeout(limite);
+    const fechas = (['analitica', 'publicidad'] as const)
+      .map(c => eleccionVigente(c, ahora)?.ts).filter((ts): ts is number => ts !== undefined);
+    if (fechas.length && config) {
+      const restante = Math.min(...fechas) + config.vigenciaMs + 1 - ahora;
+      limite = window.setTimeout(actualizarPermisos, Math.min(restante, 2_147_483_647));
+    }
+  }
+  avisar();
+}
+
 /** El servidor pide una versión que este bundle no conoce: no se puede registrar nada válido. */
 function versionCompatible(): boolean {
-  return !!config && config.version === VERSION_GESTOR;
+  // Las categorías ajenas a Clarity conservan el texto de LEG 2.
+  return !!config && (config.version === VERSION_GESTOR || config.version === VERSION_CONSENTIMIENTO_B2);
+}
+
+export function avisoClarityCompatible(): boolean {
+  // Sin gestor compilado se usa el aviso propio. Con LEG nunca se retrocede
+  // al aviso anterior por un timeout, una versión distinta o modo sombra.
+  return !CONSENT_ENABLED || (config?.modo === 'activo' && config.version === VERSION_AVISO_CLARITY);
 }
 
 /** ¿Se muestra el gestor (aviso y preferencias)? Sombra o activo, con versión compatible. */
@@ -205,7 +272,10 @@ export function analiticaPropiaRequiereConsentimiento(): boolean {
 
 /** Elección vigente de una categoría, con la vigencia que publica el servidor. `null` = sin elegir. */
 export function eleccionVigente(categoria: CategoriaElegible, ahora = Date.now()): { estado: 'granted' | 'denied'; ts: number } | null {
+  if (categoria === 'comportamiento' && (!avisoClarityCompatible() || !leerConsentimiento(categoria, ahora))) return null;
   const item = leerRegistroConsentimiento()?.c?.[categoria];
+  if (categoria === 'comportamiento' && consentimientoActivo() && item?.e === 'granted'
+      && (!Number.isFinite(item.vence) || !idConsentimiento())) return null;
   if (!item || (item.e !== 'granted' && item.e !== 'denied')) return null;
   if (typeof item.ts !== 'number' || !Number.isFinite(item.ts)) return null;
   if (item.ts > ahora + 60_000) return null;
@@ -219,7 +289,7 @@ export function eleccionVigente(categoria: CategoriaElegible, ahora = Date.now()
  *   activo → sólo con una elección concedida, vigente y de la versión del servidor.
  */
 export function permitido(categoria: 'analitica' | 'publicidad'): boolean {
-  if (!config) return false;
+  if (!config || sinEmisiones) return false;
   if (config.modo !== 'activo') return true;
   return versionCompatible() && eleccionVigente(categoria)?.estado === 'granted';
 }
@@ -289,20 +359,22 @@ function nuevoId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+let ultimaDecision = 0;
 /**
  * Guarda la elección de `analitica` y `publicidad` en `pc_consent` (formato 2,
  * creando el `id` la primera vez y conservando `comportamiento` con su fecha
- * original) y la registra en el servidor. `comportamiento` se pasa sólo para el
- * registro: en el navegador la guarda lib/clarity (aceptarClarity/rechazarClarity).
+ * original si sigue vigente la decisión) y la registra en el servidor.
+ * Sólo lib/clarity puede conceder o fechar una elección de comportamiento.
  *
- * La elección local vale de inmediato; el registro va en segundo plano.
+ * El rechazo es inmediato. Sólo una nueva concesión de Clarity espera acuse de LEG.
  */
 export function guardarEleccion(
   eleccion: { analitica: boolean; publicidad: boolean; comportamiento: boolean },
   origen: OrigenEleccion,
   ahora = Date.now(),
-): void {
-  if (!gestorDisponible()) return;
+): Promise<number | null> {
+  if (!gestorDisponible()) return Promise.resolve(null);
+  const decision = ++ultimaDecision;
   const previo = leerRegistroConsentimiento();
   const id = previo?.id && UUID.test(previo.id) ? previo.id : nuevoId();
   const nuevo: Guardado = {
@@ -314,21 +386,37 @@ export function guardarEleccion(
       publicidad: { e: eleccion.publicidad ? 'granted' : 'denied', ts: ahora },
     },
   };
+  // Si Clarity no está disponible, el panel no invoca rechazarClarity.
+  // No revivir un permiso anterior al volver a estar disponible. Dejar la
+  // categoría sin elegir hasta que pueda mostrarse, sin simular una elección.
+  const comportamiento = avisoClarityCompatible() && eleccion.comportamiento;
+  if (!comportamiento && nuevo.c.comportamiento?.e === 'granted') {
+    delete nuevo.c.comportamiento;
+  }
   escribirRegistroConsentimiento(nuevo);
-  void pedir(
+  const guardado = JSON.stringify(nuevo);
+  const acuse = pedir(
     'leg_consent_registrar',
     {
       p_host: host(),
       p_sujeto: id,
-      p_version: VERSION_GESTOR,
-      p_categorias: { analitica: eleccion.analitica, comportamiento: eleccion.comportamiento, publicidad: eleccion.publicidad },
+      p_version: config!.version,
+      p_categorias: { analitica: eleccion.analitica, comportamiento, publicidad: eleccion.publicidad },
       p_origen: origen,
     },
     true,
-  ).catch(() => {
-    /* el registro no bloquea la elección del navegador */
-  });
-  avisar();
+  ).then(res => {
+    const r = res as { ok?: unknown; vence_en?: unknown } | null;
+    if (!comportamiento || r?.ok !== true || typeof r.vence_en !== 'string' ||
+        decision !== ultimaDecision || !avisoClarityCompatible() ||
+        JSON.stringify(leerRegistroConsentimiento()) !== guardado) return null;
+    const vence = Date.parse(r.vence_en);
+    return Number.isFinite(vence) && vence > Date.now() ? vence : null;
+  }).catch(() => null);
+  // La decisión local ya notifica a las herramientas desde el panel.
+  anteriores = { analitica: eleccion.analitica, publicidad: eleccion.publicidad };
+  actualizarPermisos();
+  return acuse;
 }
 
 const CLAVE_VINCULO = 'pc_consent_pedido_';

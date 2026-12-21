@@ -98,7 +98,7 @@ for (let i = 0; i < Number(N); i++) {
         const ctx = await browser.newContext({ serviceWorkers: 'block', locale: 'es-AR', ...(movil ? devices['Pixel 7'] : { viewport: { width: 1366, height: 900 } }) });
         await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
         await ctx.addInitScript(() => { try { localStorage.setItem('procurva_nl_popup:71ee0d15-57c6-4f9d-9f3e-0585e2479d71', 'subscribed'); } catch {} });
-        if (v.consent) await ctx.addInitScript((e) => { try { localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts: Date.now() } } })); } catch {} }, v.consent);
+        if (v.consent) await ctx.addInitScript((e) => { try { localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, aviso: 3, ts: Date.now() } } })); } catch {} }, v.consent);
         await ctx.addInitScript(OBS);
         const primera = await visita(ctx, v, movil, true);
         // En corridas largas, Chromium headless a veces no registra el pintado de la

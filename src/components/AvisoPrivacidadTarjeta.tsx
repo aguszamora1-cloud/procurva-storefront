@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { AvisoClarity } from './consent/AvisoClarity';
 
 // Diseño V2 aprobado (CLARITY-1C.3): tarjeta no modal, abajo; en celular ocupa
 // el ancho con 8 px de margen, en escritorio 400 px abajo a la izquierda.
@@ -18,6 +19,7 @@ export const CSS = `
   border:1px solid var(--color-text,#000);border-radius:var(--radius-lg,0);box-shadow:0 10px 30px rgba(0,0,0,.10);
   font-family:var(--font-body,system-ui);-webkit-font-smoothing:antialiased;box-sizing:border-box;
   transition:transform .15s ease-out}
+.pcp{max-height:calc(96dvh - var(--pcp-barra,0px));overflow:auto}
 .pcp *{box-sizing:border-box}
 .pcp:focus{outline:none}
 .pcp p{margin:0;font-size:calc(13px*var(--font-scale,1));line-height:1.45}
@@ -141,8 +143,8 @@ export default function AvisoPrivacidadTarjeta({ reabierto, eleccion, onAceptar,
         style={{ ['--pcp-barra' as string]: `${barra}px` }}
       >
         <p>
-          <b id={`${id}-t`}>Tu privacidad.</b> Usamos Microsoft Clarity para entender cómo navegás y mejorar tu
-          experiencia de compra.{' '}
+          <b id={`${id}-t`}>Uso de la tienda con Microsoft Clarity.</b> <AvisoClarity />
+          Podés rechazarlo y comprar igual.{' '}
           <button
             type="button"
             className="pcp-mas"
@@ -161,11 +163,6 @@ export default function AvisoPrivacidadTarjeta({ reabierto, eleccion, onAceptar,
             <dd>Configuramos Clarity para ocultar los textos de la página. No lo usamos en el checkout ni en las reseñas.</dd>
             <dt>Tu elección</dt>
             <dd>Si rechazás, Clarity no se carga. Podés cambiarla cuando quieras desde «Preferencias de privacidad», al pie de la página.</dd>
-            <dd className="pcp-links">
-              <a href="https://www.microsoft.com/es-ar/privacy/privacystatement" target="_blank" rel="noreferrer">
-                Declaración de privacidad de Microsoft
-              </a>
-            </dd>
           </dl>
         )}
         {reabierto && fecha && (

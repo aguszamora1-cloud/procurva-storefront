@@ -1,0 +1,10 @@
+# 0.8.81-beta · evidencia individual de laboratorio
+
+21/12/2026, 03:06–03:44 ART. [Resumen de P1–P8 y tabla de rendimiento](0.8.81-beta.json). SHA-256 del JSON con LF `d4fdb0b4896c7f90ed9baf9970683b042698042a8e8662e566e5ae1eb56bb286`. Contiene las huellas de los informes locales originales. Se excluyeron rutas locales, datos de navegación y certificados. No hay artefacto de GitHub Actions asociado a esta ejecución local.
+
+- Dos lecturas naturales anteriores del proyecto de laboratorio a las 02:31 y 02:33 dieron la misma beta, 73.438 bytes, SHA-256 `0a995efc7009ee8828da624da3e3dd238a02b8455d722db5b321bf33f0399c73`, plantilla `d37f218ed601955cbbbd8f1969dc3cc6f33b48871ed3ae27a7d87e764b3d65aa`.
+- En las 48 respuestas del ensayo la versión natural fue 0.8.78. Se fijó 0.8.81-beta sólo en el laboratorio según [§3](../../PROCEDIMIENTO.md). Script real y tienda sintética de bcee992. Se conservó el destino report original, ausente o `https://report.clarity.ms/brs`. El subdominio de carga varió dentro del patrón admitido. No extrapolar la versión al proyecto de un comercio.
+- P1–P5 sin sincronización, sin cookies de terceros, únicamente _clck y _clsk, señal [5,0,1] y las cuatro comprobaciones de continuidad conformes. P6 con 50 parámetros en la lista y máscara comprobada. P7 10/10. P8 con ocho corridas, 24 series con cobertura, sin reintentos, fallos ni carga de Clarity en la otra tienda. Se conservaron los umbrales. Revisar en el panel la reproducción de la sesión sintética por separado.
+- Código 10 por versión y plantilla pendientes. El ensayo offline en una copia del registro comprobó idempotencia y rechazo de cambio de huella o evidencia incompleta. No se firmó ni autorizó la versión.
+
+Para la decisión manual, cotejar primero el script servido, la plantilla y la configuración. La entrada que corresponde al §4 es `scripts/clarity-e2e/evidencia/2026-12-21/0.8.81-beta.json`. La autorización en el ERP y el alcance por comercio se deciden por separado. Conservar la [evidencia anterior](../2026-12-20/REVISION.md) incluidas las intermitencias.

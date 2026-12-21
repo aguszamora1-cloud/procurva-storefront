@@ -31,7 +31,7 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
   const nav = { assign: [], replace: [], reload: 0 };
   const loc = new URL(href);
   const location = {
-    get href() { return loc.href; }, get origin() { return loc.origin; }, get hostname() { return loc.hostname; },
+    get href() { return loc.href; }, get origin() { return loc.origin; }, get host() { return loc.host; }, get hostname() { return loc.hostname; },
     get pathname() { return loc.pathname; }, get search() { return loc.search; }, get hash() { return loc.hash; },
     assign: (u) => nav.assign.push(String(u)), replace: (u) => nav.replace.push(String(u)), reload: () => { nav.reload += 1; },
   };
@@ -48,6 +48,8 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
   };
   const nodos = {};
   const intervalos = [];
+  const vencimientos = new Map();
+  let siguiente = 1;
   const head = { children: [], appendChild(el) { this.children.push(el); if (el.id) nodos[el.id] = el; return el; } };
   const body = { attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; } };
   const docListeners = {};
@@ -63,7 +65,14 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
     location, history, localStorage: storage, sessionStorage: storage, document,
     addEventListener: (t, fn) => { (listeners[t] ||= []).push(fn); },
     removeEventListener: (t, fn) => { listeners[t] = (listeners[t] || []).filter((f) => f !== fn); },
-    setTimeout: (fn) => { fn(); return 1; }, clearTimeout: () => {},
+    setTimeout: (fn, ms = 0) => {
+      // El reloj de la simulación no adelanta días en la misma pila.
+      const id = siguiente++;
+      if (ms > 60_000) vencimientos.set(id, { fn, ms });
+      else fn();
+      return id;
+    },
+    clearTimeout: id => vencimientos.delete(id),
     setInterval: (fn) => { intervalos.push(fn); return intervalos.length; },
     requestIdleCallback: (fn) => { fn(); return 1; },
   };
@@ -73,7 +82,7 @@ function fakeDom(href = 'https://www.rosariosportwear.com/', { storageRoto = fal
   Object.defineProperty(globalThis, 'navigator', { value: { webdriver }, configurable: true, writable: true });
   const emitir = (t, ev) => { for (const fn of listeners[t] || []) fn(ev); };
   const emitirDoc = (t, ev) => { for (const fn of docListeners[t] || []) fn(ev); };
-  return { window, document, nav, historial, listeners, docListeners, emitir, emitirDoc, intervalos, cookies, head, body, loc, mapa };
+  return { window, document, nav, historial, listeners, docListeners, emitir, emitirDoc, intervalos, vencimientos, cookies, head, body, loc, mapa };
 }
 
 const RSW = '71ee0d15-57c6-4f9d-9f3e-0585e2479d71';
@@ -87,7 +96,7 @@ const tic = () => new Promise((r) => setImmediate(r));
 const HOSTS_RSW = new Set(['www.rosariosportwear.com', 'rosariosportwear.procurva.app']);
 const servidor = (llamadas = [], resp = (h) => (HOSTS_RSW.has(h) ? { p: PROY } : null)) => async (host) => { llamadas.push(host); return { data: resp(host), error: null }; };
 const consentir = (dom, e = 'granted', ts = Date.now()) =>
-  dom.mapa.set('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts } } }));
+  dom.mapa.set('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts, aviso: 3 } } }));
 
 // ── config ───────────────────────────────────────────────────────────────────
 test('config: apagado por defecto; el build sólo es el techo (sin ID ni lista de hosts)', async () => {
@@ -141,8 +150,33 @@ test('consentimiento: falla cerrado (sin dato, versión, vencido, futuro, roto)'
   assert.equal(m.leerConsentimiento('comportamiento'), null, 'JSON roto');
   dom.mapa.set('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'yes', ts: Date.now() } } }));
   assert.equal(m.leerConsentimiento('comportamiento'), null, 'valor inválido');
+  for (const v of [1, 2]) for (const aviso of [undefined, 2, 4]) {
+    dom.mapa.set('pc_consent', JSON.stringify({ v, c: { comportamiento: { e: 'granted', ts: Date.now(), aviso } } }));
+    assert.equal(m.leerConsentimiento('comportamiento'), null, 'permiso anterior o desconocido');
+  }
   assert.equal(m.guardarConsentimiento('comportamiento', 'granted'), true);
   assert.equal(m.leerConsentimiento('comportamiento'), 'granted');
+});
+
+test('consentimiento: no revive una elección borrada, ilegible o sustituida al agotar cuota', async () => {
+  const dom = fakeDom();
+  const m = await load(`export * from '@/lib/clarity/consentimiento';`);
+  const leer = () => m.leerConsentimiento('comportamiento');
+  m.guardarConsentimiento('comportamiento','granted');
+  dom.mapa.delete('pc_consent');
+  assert.equal(leer(),null);
+  m.guardarConsentimiento('comportamiento','granted');
+  dom.mapa.set('pc_consent','{roto');
+  assert.equal(leer(),null);
+  m.guardarConsentimiento('comportamiento','granted');
+  dom.window.localStorage.setItem = () => { throw new Error('cuota'); };
+  assert.equal(m.guardarConsentimiento('comportamiento','denied'),false);
+  assert.equal(leer(),'denied');
+  assert.equal(dom.mapa.has('pc_consent'),false);
+  const baja = m.escucharConsentimientoExterno(()=>{});
+  dom.emitir('storage',{key:null});
+  assert.equal(leer(),null);
+  baja();
 });
 
 test('consentimiento: sin almacenamiento vale sólo para este documento', async () => {
@@ -315,8 +349,28 @@ test('navegación: L5 recarga si con Clarity presente la URL queda sensible (atr
   m.programarCarga('labprueba01', () => true);
   dom.loc.href = 'https://www.rosariosportwear.com/checkout';
   dom.emitir('popstate', {});
-  assert.equal(dom.nav.reload, 1);
+  assert.deepEqual(dom.nav.replace, ['https://www.rosariosportwear.com/checkout']);
+  assert.equal(dom.loc.pathname, '/');
   assert.equal(m.contadoresNavegacion().l5, 1);
+});
+
+test('L5 · fragmento sensible se oculta antes de esperar la red y se conserva el destino', async () => {
+  for (const eventos of [['popstate','hashchange'], ['hashchange']]) {
+    const dom = fakeDom();
+    const m = await load("export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/cargador';");
+    m.instalarNavegacionSegura(() => true);
+    m.programarCarga('labprueba01', () => true);
+    window.history.replaceState = () => assert.fail('pasó por el método instrumentado');
+    const destino = dom.loc.href + '#ToKeN=PRUEBA';
+    dom.loc.href = destino;
+    let frenados = 0;
+    for (const evento of eventos) dom.emitir(evento, { stopImmediatePropagation() { frenados++; } });
+    assert.equal(frenados, eventos.length);
+    assert.deepEqual(dom.nav.replace, [destino]);
+    assert.equal(dom.loc.hash, '');
+    assert.notEqual(dom.loc.pathname, '/');
+    assert.ok(m.documentoContaminado());
+  }
 });
 
 // ── orquestación completa ────────────────────────────────────────────────────
@@ -325,6 +379,35 @@ test('navegación: L5 recarga si con Clarity presente la URL queda sensible (atr
 // como arranca un documento real: cerrada hasta que responda clarity_config_tienda.
 const INDEX_SIN_LLAVE = `export * from '@/lib/clarity'; export * from '@/lib/clarity/cargador'; export * from '@/lib/clarity/navegacionSegura'; export * from '@/lib/clarity/llave';`;
 const INDEX = `import { fijarRespuestaClarity } from '@/lib/clarity/llave'; fijarRespuestaClarity({ p: '${PROY}' }); ${INDEX_SIN_LLAVE}`;
+
+test('B2 · Clarity espera el modo y respeta la vigencia aunque haya permiso anterior', async () => {
+  for (const caso of ['vigente', 'vencido', 'anterior', 'incompatible', 'sin respuesta']) {
+    const dom = fakeDom();
+    consentir(dom, 'granted', Date.now() - 2 * 86400000);
+    const registro = JSON.parse(dom.mapa.get('pc_consent'));
+    registro.v = 2;
+    registro.id = '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11';
+    registro.c.comportamiento.vence = Date.now() + 86400000;
+    dom.mapa.set('pc_consent', JSON.stringify(registro));
+    const m = await load(INDEX + " export * as b2 from '@/lib/consent/estado';", {
+      ...ENV_OK, VITE_LEG_CONSENT:'1', VITE_LEG_CONSENT_HOSTS:'rosariosportwear.com',
+    });
+    let responder;
+    m.b2._usarPedidoConsentimiento(() => new Promise(r => { responder = r; }));
+    const temporizador = window.setTimeout;
+    window.setTimeout = () => 1;
+    m.b2.iniciarConsentimiento();
+    window.setTimeout = temporizador;
+    m.iniciarClarity();
+    m.intentarCargaClarity('empresa');
+    assert.equal(m.clarityPresente(), false);
+    responder(caso === 'sin respuesta' ? null : { modo:'activo', gestor:true, version:caso==='incompatible'?4:caso==='anterior'?2:3,
+      vigencia_dias:caso==='vencido'?1:182 });
+    await tic();
+    assert.equal(m.clarityPresente(), caso === 'vigente', caso);
+    assert.equal(m.avisoCorresponde('/'), ['vigente','vencido'].includes(caso), caso);
+  }
+});
 
 test('aislamiento: sin el techo de build no instala NADA (ni historial, ni listeners, ni consultas)', async () => {
   for (const [href, env] of [
@@ -450,6 +533,38 @@ test('flujo: en ruta excluida no carga; rechazo con Clarity presente recarga', a
   m.rechazarClarity();
   assert.equal(dom.nav.reload, 1);
   assert.match(dom.mapa.get('pc_consent'), /"denied"/);
+});
+
+test('vence en una pestaña quieta aunque la llave siga abierta y el proyecto sea el mismo', async () => {
+  for (const dias of [30, 182]) {
+    const dom = fakeDom();
+    const hoy = Date.now();
+    consentir(dom, 'granted', hoy - (dias - 1) * 86400000);
+    if (dias === 30) {
+      const registro = JSON.parse(dom.mapa.get('pc_consent'));
+      registro.v = 2;
+      registro.id = '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11';
+      registro.c.comportamiento.vence = hoy + 2 * 86400000;
+      dom.mapa.set('pc_consent', JSON.stringify(registro));
+    }
+    const m = await load(INDEX + " export * as b2 from '@/lib/consent/estado';", ENV_OK);
+    if (dias === 30) m.b2._fijarConfigConsentimiento(m.b2.leerConfigConsentimiento({
+      modo:'activo', gestor:true, version:3, vigencia_dias:dias,
+    }));
+    m.iniciarClarity();
+    m.intentarCargaClarity(RSW);
+    assert.equal(dom.head.children.length, 1);
+    assert.equal(dom.vencimientos.size, 1);
+    const [{ fn, ms }] = dom.vencimientos.values();
+    assert.ok(ms > 86390000 && ms <= 86400001);
+    const original = Date.now;
+    try {
+      Date.now = () => hoy + 86400002;
+      fn();
+      assert.equal(dom.nav.reload, 1);
+      assert.equal(m.llaveClarityAbierta(), true);
+    } finally { Date.now = original; }
+  }
 });
 
 test('flujo: revocación en otra pestaña y página restaurada (bfcache) recargan', async () => {
@@ -698,7 +813,8 @@ test('parámetros 1C.2: atrás/adelante a una URL sensible con Clarity presente 
     dom.loc.href = `https://www.rosariosportwear.com/producto/1?${encodeURIComponent(v)}=ZQX`;
     let frenado = 0;
     dom.emitir('popstate', { stopImmediatePropagation: () => { frenado += 1; } });
-    assert.equal(dom.nav.reload, 1, `popstate ${v}`);
+    assert.deepEqual(dom.nav.replace, [`https://www.rosariosportwear.com/producto/1?${encodeURIComponent(v)}=ZQX`], `popstate ${v}`);
+    assert.equal(dom.loc.search, '', 'ningún tick puede leer la consulta durante la espera');
     assert.equal(frenado, 1, `el evento siguió hacia Clarity: ${v}`);
   }
   // La recarga por URL sensible no deja que Clarity mande su último paquete (pagehide lleva
@@ -714,7 +830,7 @@ test('parámetros 1C.2: atrás/adelante a una URL sensible con Clarity presente 
     assert.equal(frenados, 0, 'sin recarga sensible, pagehide pasa');
     dom.loc.href = 'https://www.rosariosportwear.com/?fbclid=ZQX';
     dom.emitir('popstate', ev());
-    assert.equal(dom.nav.reload, 1);
+    assert.deepEqual(dom.nav.replace, ['https://www.rosariosportwear.com/?fbclid=ZQX']);
     frenados = 0;
     for (const t of ['pagehide', 'beforeunload', 'unload']) dom.emitir(t, ev());
     dom.emitirDoc('visibilitychange', ev());

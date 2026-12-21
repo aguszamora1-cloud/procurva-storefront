@@ -1,0 +1,673 @@
+{
+  "fecha": "2026-12-21 03:44:27 ART",
+  "proyecto": "zk05l0wzs0",
+  "estado": {
+    "fecha": "2026-12-21 03:06:30 ART",
+    "proyecto": "zk05l0wzs0",
+    "tagStatus": 200,
+    "tagError": null,
+    "version": "0.8.81-beta",
+    "beta": true,
+    "plantillaTag": "d37f218ed601955cbbbd8f1969dc3cc6f33b48871ed3ae27a7d87e764b3d65aa",
+    "sincronizacionEnTag": [
+      "https://c.clarity.ms/c.gif"
+    ],
+    "sincronizacionCondicionada": true,
+    "config": {
+      "track": false,
+      "content": false,
+      "expire": 365,
+      "cookies": [
+        "_uetmsclkid",
+        "_uetvid",
+        "_clck"
+      ],
+      "upload": "https://l.clarity.ms/collect",
+      "drop": [
+        "q",
+        "fbclid",
+        "gclid",
+        "gbraid",
+        "wbraid",
+        "msclkid",
+        "ttclid",
+        "dclid",
+        "twclid",
+        "srsltid",
+        "coupon",
+        "email",
+        "token",
+        "FBCLID",
+        "GCLID",
+        "GBRAID",
+        "WBRAID",
+        "MSCLKID",
+        "TTCLID",
+        "DCLID",
+        "TWCLID",
+        "SRSLTID",
+        "Q",
+        "COUPON",
+        "EMAIL",
+        "TOKEN",
+        "gclsrc",
+        "_gl",
+        "igshid",
+        "li_fat_id",
+        "epik",
+        "sccid",
+        "irclickid",
+        "rb_clickid",
+        "yclid",
+        "utm_term",
+        "utm_content",
+        "mc_eid",
+        "_kx",
+        "_hsenc",
+        "_hsmi",
+        "mkt_tok",
+        "mail",
+        "phone",
+        "tel",
+        "telefono",
+        "dni",
+        "cuit",
+        "name",
+        "nombre"
+      ]
+    },
+    "script": {
+      "url": "https://scripts.clarity.ms/0.8.81-beta/clarity.js",
+      "status": 200,
+      "bytes": 73438,
+      "sha256": "0a995efc7009ee8828da624da3e3dd238a02b8455d722db5b321bf33f0399c73"
+    },
+    "versionDelTag": "0.8.78",
+    "forzada": true
+  },
+  "alcance": "completa",
+  "datos": "tienda sintética",
+  "pendientes": [],
+  "pruebas": [
+    {
+      "id": "P1",
+      "nombre": "Sin sincronización c.gif",
+      "ok": true,
+      "detalle": "0 pedidos"
+    },
+    {
+      "id": "P2",
+      "nombre": "Sin cookies de terceros ni Set-Cookie de Microsoft",
+      "ok": true,
+      "detalle": "terceros: ninguna; Set-Cookie: 0"
+    },
+    {
+      "id": "P3",
+      "nombre": "Sólo _clck y _clsk propias",
+      "ok": true,
+      "detalle": "_clck,_clsk"
+    },
+    {
+      "id": "P4",
+      "nombre": "Señal de consentimiento [5,0,1] (ads denied)",
+      "ok": true,
+      "detalle": "[5,0,1]"
+    },
+    {
+      "id": "P5",
+      "nombre": "Continuidad de sesión y usuario",
+      "ok": true,
+      "detalle": "{\"misma sesión tras navegación SPA\":true,\"misma sesión tras carga completa (página 2)\":true,\"mismo usuario en pestaña nueva\":true,\"mismo usuario al volver (perfil reabierto)\":true}"
+    },
+    {
+      "id": "P6",
+      "nombre": "Parámetros del panel enmascarados antes de transmitir",
+      "ok": true,
+      "detalle": "ENMASCARADO ANTES DE TRANSMITIR: los controles salen y los enmascarados no, en todos los casos observados."
+    },
+    {
+      "id": "P7",
+      "nombre": "Tienda con script real (R1–R6, R9–R11, R13), tienda sintética",
+      "ok": true,
+      "detalle": "10/10"
+    },
+    {
+      "id": "P8",
+      "nombre": "Rendimiento dentro de los umbrales",
+      "ok": true,
+      "detalle": "todas cumplen (reintentos: 0)"
+    }
+  ],
+  "ok": true,
+  "origen": "Laboratorio local con tag-forzado, proyecto de pruebas y tienda sintética",
+  "lecturasNaturales": [
+    "2026-12-21 02:31:34 ART",
+    "2026-12-21 02:33:43 ART"
+  ],
+  "etiquetas": {
+    "cantidad": 48,
+    "versionesAntesDeForzar": [
+      "0.8.78"
+    ],
+    "report": [
+      null,
+      "https://report.clarity.ms/brs"
+    ]
+  },
+  "sha256Original": {
+    "verificacion": "38456513b9afb0b8a91f48e7bb7128a080d52e1d05cb5d3c8d824ef535403d75",
+    "perf": "9f59eb760abb5fda90ba26e4a2a5f35905456f6d2ee055a2961f640b2139f834",
+    "proxytag": "32270099d78e3ef4b0cb7ad14d84b6d89c7463a19e1cd302ae4383bdd3e93d85"
+  },
+  "rendimiento": {
+    "corridas": 8,
+    "lcpReal": true,
+    "clarityCargo": true,
+    "clarityEnOtra": false,
+    "conOtra": true,
+    "reintentos": 0,
+    "cobertura": {
+      "A|escritorio|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "A|escritorio|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "R|escritorio|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "R|escritorio|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "C|escritorio|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "C|escritorio|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "V|escritorio|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "V|escritorio|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "AO|escritorio|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "AO|escritorio|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "O|escritorio|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "O|escritorio|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "A|movil|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "A|movil|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "R|movil|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "R|movil|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "C|movil|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "C|movil|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "V|movil|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "V|movil|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "AO|movil|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "AO|movil|repetida": {
+        "medidas": 8,
+        "total": 8
+      },
+      "O|movil|primera": {
+        "medidas": 8,
+        "total": 8
+      },
+      "O|movil|repetida": {
+        "medidas": 8,
+        "total": 8
+      }
+    },
+    "coberturaInsuficiente": [],
+    "tabla": [
+      {
+        "disp": "escritorio",
+        "visita": "primera",
+        "metrica": "lcp",
+        "A med": 476,
+        "R med": 476,
+        "C med": 476,
+        "V med": 824,
+        "AO med": 472,
+        "O med": 480,
+        "C p75": 476,
+        "R-A med": 0,
+        "R-A p75": -4,
+        "C-A med": 0,
+        "C-A p75": -8,
+        "V-A med": 348,
+        "V-A p75": 344,
+        "O-AO med": 8,
+        "O-AO p75": 4
+      },
+      {
+        "disp": "escritorio",
+        "visita": "primera",
+        "metrica": "cls",
+        "A med": 0,
+        "R med": 0,
+        "C med": 0,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 0,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 0,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "escritorio",
+        "visita": "primera",
+        "metrica": "tbt",
+        "A med": 0,
+        "R med": 0,
+        "C med": 0,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 0,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 0,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "escritorio",
+        "visita": "primera",
+        "metrica": "bloqueo",
+        "A med": 0,
+        "R med": 0,
+        "C med": 0,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 0,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 0,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "escritorio",
+        "visita": "primera",
+        "metrica": "inp",
+        "A med": 24,
+        "R med": 24,
+        "C med": 32,
+        "V med": 24,
+        "AO med": 24,
+        "O med": 24,
+        "C p75": 32,
+        "R-A med": 0,
+        "R-A p75": -8,
+        "C-A med": 8,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": -8,
+        "O-AO med": 0,
+        "O-AO p75": 8
+      },
+      {
+        "disp": "escritorio",
+        "visita": "repetida",
+        "metrica": "lcp",
+        "A med": 456,
+        "R med": 452,
+        "C med": 460,
+        "V med": 804,
+        "AO med": 456,
+        "O med": 456,
+        "C p75": 468,
+        "R-A med": -4,
+        "R-A p75": 0,
+        "C-A med": 4,
+        "C-A p75": 8,
+        "V-A med": 348,
+        "V-A p75": 344,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "escritorio",
+        "visita": "repetida",
+        "metrica": "cls",
+        "A med": 0,
+        "R med": 0,
+        "C med": 0,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 0,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 0,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "escritorio",
+        "visita": "repetida",
+        "metrica": "tbt",
+        "A med": 0,
+        "R med": 0,
+        "C med": 0,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 0,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 0,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "escritorio",
+        "visita": "repetida",
+        "metrica": "bloqueo",
+        "A med": 0,
+        "R med": 0,
+        "C med": 0,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 0,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 0,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": 3,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "escritorio",
+        "visita": "repetida",
+        "metrica": "inp",
+        "A med": 24,
+        "R med": 24,
+        "C med": 24,
+        "V med": 24,
+        "AO med": 24,
+        "O med": 24,
+        "C p75": 24,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 0,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "movil",
+        "visita": "primera",
+        "metrica": "lcp",
+        "A med": 1060,
+        "R med": 1084,
+        "C med": 1064,
+        "V med": 1492,
+        "AO med": 1068,
+        "O med": 1056,
+        "C p75": 1080,
+        "R-A med": 24,
+        "R-A p75": 20,
+        "C-A med": 4,
+        "C-A p75": 16,
+        "V-A med": 432,
+        "V-A p75": 432,
+        "O-AO med": -12,
+        "O-AO p75": 8
+      },
+      {
+        "disp": "movil",
+        "visita": "primera",
+        "metrica": "cls",
+        "A med": 0,
+        "R med": 0,
+        "C med": 0,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 0,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 0,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "movil",
+        "visita": "primera",
+        "metrica": "tbt",
+        "A med": 0,
+        "R med": 0,
+        "C med": 37,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 38,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 37,
+        "C-A p75": 38,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "movil",
+        "visita": "primera",
+        "metrica": "bloqueo",
+        "A med": 286,
+        "R med": 294,
+        "C med": 316,
+        "V med": 293,
+        "AO med": 298,
+        "O med": 271,
+        "C p75": 321,
+        "R-A med": 8,
+        "R-A p75": 16,
+        "C-A med": 30,
+        "C-A p75": 31,
+        "V-A med": 7,
+        "V-A p75": 4,
+        "O-AO med": -27,
+        "O-AO p75": -22
+      },
+      {
+        "disp": "movil",
+        "visita": "primera",
+        "metrica": "inp",
+        "A med": 88,
+        "R med": 88,
+        "C med": 96,
+        "V med": 96,
+        "AO med": 88,
+        "O med": 88,
+        "C p75": 96,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 8,
+        "C-A p75": 8,
+        "V-A med": 8,
+        "V-A p75": 8,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "movil",
+        "visita": "repetida",
+        "metrica": "lcp",
+        "A med": 1032,
+        "R med": 1020,
+        "C med": 1052,
+        "V med": 1416,
+        "AO med": 1004,
+        "O med": 1012,
+        "C p75": 1052,
+        "R-A med": -12,
+        "R-A p75": -12,
+        "C-A med": 20,
+        "C-A p75": 0,
+        "V-A med": 384,
+        "V-A p75": 384,
+        "O-AO med": 8,
+        "O-AO p75": 24
+      },
+      {
+        "disp": "movil",
+        "visita": "repetida",
+        "metrica": "cls",
+        "A med": 0,
+        "R med": 0,
+        "C med": 0,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 0,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 0,
+        "C-A p75": 0,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "movil",
+        "visita": "repetida",
+        "metrica": "tbt",
+        "A med": 0,
+        "R med": 0,
+        "C med": 36,
+        "V med": 0,
+        "AO med": 0,
+        "O med": 0,
+        "C p75": 37,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 36,
+        "C-A p75": 37,
+        "V-A med": 0,
+        "V-A p75": 0,
+        "O-AO med": 0,
+        "O-AO p75": 0
+      },
+      {
+        "disp": "movil",
+        "visita": "repetida",
+        "metrica": "bloqueo",
+        "A med": 329,
+        "R med": 320,
+        "C med": 375,
+        "V med": 318,
+        "AO med": 310,
+        "O med": 317,
+        "C p75": 378,
+        "R-A med": -9,
+        "R-A p75": -9,
+        "C-A med": 46,
+        "C-A p75": 40,
+        "V-A med": -11,
+        "V-A p75": -14,
+        "O-AO med": 7,
+        "O-AO p75": 11
+      },
+      {
+        "disp": "movil",
+        "visita": "repetida",
+        "metrica": "inp",
+        "A med": 56,
+        "R med": 56,
+        "C med": 72,
+        "V med": 56,
+        "AO med": 56,
+        "O med": 56,
+        "C p75": 72,
+        "R-A med": 0,
+        "R-A p75": 0,
+        "C-A med": 16,
+        "C-A p75": 16,
+        "V-A med": 0,
+        "V-A p75": 8,
+        "O-AO med": 0,
+        "O-AO p75": 16
+      }
+    ],
+    "fallos": 0
+  },
+  "carpeta": "scripts/clarity-e2e/evidencia/2026-12-21/0.8.81-beta.json"
+}

@@ -13,7 +13,7 @@
 //       el valor no llega a ningún envío
 //   G8  con comportamiento concedido, el checkout no carga Clarity
 //   G9  revocar «Uso de la tienda» desde «Preferencias de privacidad»: el documento siguiente no carga
-//   G10 el servidor apaga el gestor: vuelve el aviso de Clarity de siempre y sin elección no carga
+//   G10 con el build del piloto, sin LEG activo se bloquea Clarity
 // Clarity es el DOBLE del laboratorio (comun.mjs): nunca sale nada. No toca la lógica de Clarity.
 //
 // Uso: node scripts/clarity-e2e/gestor.mjs <dir dists> <dir HAR o sintetica> <dir cert> <dir salida>
@@ -28,28 +28,31 @@ if (!OUT) { console.error('uso: gestor.mjs <dir dists> <dir HAR o sintetica> <di
 fs.mkdirSync(OUT, { recursive: true });
 const cert = { key: path.join(CERTDIR, 'lab.key'), crt: path.join(CERTDIR, 'lab.crt') };
 const PUERTO = 8457;
+process.env.LAB_HOST_BIND = '127.0.0.1';
 const servidor = await servir(path.join(DISTS, 'dist-C'), PUERTO, cert);
 const hars = cargarHars(HARDIR);
 const PRODUCTO = fs.readFileSync(path.join(HARDIR, 'rsw-producto.txt'), 'utf8').trim();
 const MAP = ['www.rosariosportwear.com', 'rosariosportwear.procurva.app'].map((h) => `MAP ${h} 127.0.0.1`).join(', ');
-const browser = await chromium.launch({ args: [`--host-resolver-rules=${MAP}`] });
+const browser = await chromium.launch({ args: ['--no-proxy-server', `--host-resolver-rules=${MAP}, MAP * ~NOTFOUND`] });
 const url = (ruta = '/') => `https://www.rosariosportwear.com:${PUERTO}${ruta}`;
 
 // Respuestas de LEG (todas inventadas). El gestor queda «activo» con las tres categorías.
-const CONSENT = { gestor: true, modo: 'activo', version: 2, vigencia_dias: 182, categorias: ['analitica', 'comportamiento', 'publicidad'], analitica_propia: 'requiere_consentimiento' };
+const CONSENT = { gestor: true, modo: 'activo', version: 3, vigencia_dias: 182, categorias: ['analitica', 'comportamiento', 'publicidad'], analitica_propia: 'requiere_consentimiento' };
 const VENDEDOR = { razon_social: 'Tienda de Prueba S.A.', cuit: '30712345671', condicion_iva: 'Responsable Inscripto', domicilio: 'Calle Falsa 123', email: 'hola@tiendadeprueba.test', telefono: '341 555 0000', data_fiscal_url: null, confirmado_en: '2026-12-07T22:10:00+00:00' };
 const DOCUMENTOS = [{ tipo: 'privacidad', titulo: 'Política de privacidad', version: 1, vigente_desde: '2026-12-01T15:00:00+00:00' }];
 
 /** Contexto del laboratorio + las RPC de LEG (se registran después: ganan sobre los HAR). */
-async function abrirContexto({ gestor = true } = {}) {
-  const { ctx, registro } = await contexto(browser, { hars });
+async function abrirContexto({ gestor = true, propio = true, acuse = true } = {}) {
+  const { ctx, registro } = await contexto(browser, { hars, origenLocal: new URL(url()).origin,
+    proyecto:'labprueba01', llave: propio ? 'activo' : 'apagada' });
   registro.leg = [];
   await ctx.route(/supabase\.co\/rest\/v1\/rpc\/leg_[a-z_]+/, (r) => {
     const rpc = /rpc\/(leg_[a-z_]+)/.exec(r.request().url())[1];
     registro.leg.push({ rpc, cuerpo: r.request().postData() || '' });
     const respuestas = {
-      leg_consent_config: gestor ? CONSENT : null,
-      leg_consent_registrar: { ok: true, vence_en: '2027-06-07T12:00:00Z' },
+      // RPC real para un host activo con gestor apagado. NULL es host inválido.
+      leg_consent_config: gestor ? CONSENT : { ...CONSENT, gestor:false, modo:'apagado' },
+      leg_consent_registrar: { ok: acuse, vence_en: new Date(Date.now()+182*86400000).toISOString() },
       leg_consent_vincular_pedido: { ok: true },
       leg_datos_tienda: VENDEDOR,
       leg_documentos_tienda: DOCUMENTOS,
@@ -61,8 +64,10 @@ async function abrirContexto({ gestor = true } = {}) {
   return { ctx, registro, page };
 }
 
+const soloG7 = process.argv.includes('--solo-g7');
 const resultados = [];
 async function caso(nombre, fn) {
+  if (soloG7 && !nombre.startsWith('G7 ')) return;
   const t0 = Date.now();
   try {
     const detalle = await fn();
@@ -118,6 +123,9 @@ await caso('G1 sin elegir: un solo aviso (el gestor), con «Uso de la tienda», 
   await esperarCarga(page);
   cierto((await page.locator(AVISO).count()) === 1, `avisos en pantalla: ${await page.locator(AVISO).count()}`);
   cierto(!/microsoft clarity/i.test(await page.locator(AVISO).innerText()) || (await page.locator(GESTOR).count()) === 1, 'no es el gestor');
+  const aviso = await page.locator(GESTOR).innerText();
+  cierto(aviso.includes('EE. UU.') && aviso.includes('perfiles publicitarios') &&
+    aviso.includes('Microsoft Ads'), 'falta información previa antes de aceptar');
   await page.locator(GESTOR).getByRole('button', { name: /configurar/i }).click();
   cierto((await page.locator(GESTOR).getByRole('switch', { name: /uso de la tienda/i }).count()) === 1, 'falta la categoría de Clarity');
   cierto((await page.locator(GESTOR).getByRole('switch', { name: /uso de la tienda/i }).getAttribute('aria-checked')) === 'false', 'la categoría viene prendida');
@@ -164,6 +172,8 @@ await caso('G4 sólo «Uso de la tienda»: Clarity carga una vez; publicidad que
   const { ctx, registro, page } = await conComportamiento();
   const c = await consent(page);
   cierto(c?.c?.comportamiento?.e === 'granted' && c.c?.publicidad?.e === 'denied' && c.c?.analitica?.e === 'denied', `elección: ${JSON.stringify(c)}`);
+  cierto(c.c.comportamiento.aviso === 3 && registro.leg.some(x => x.rpc === 'leg_consent_registrar' &&
+    JSON.parse(x.cuerpo).p_version === 3 && JSON.parse(x.cuerpo).p_categorias.comportamiento === true), 'falta registro v3');
   cierto(await tieneTag(page), 'no está el tag');
   cierto(registro.erroresPagina.length === 0, `errores: ${registro.erroresPagina.join(' | ')}`);
   const d = await diag(page);
@@ -202,13 +212,22 @@ for (const [nombre, sufijo] of [['?token=', '/?token=TRAMPATOKENINICIO'], ['#tok
   await caso(`G7 con «Uso de la tienda» concedido, un documento con ${nombre} no carga Clarity y el valor no sale`, async () => {
     const { ctx, registro, page } = await conComportamiento();
     const antes = { tag: registro.tag.length, envios: registro.collect.length };
+    // Un tick del doble ocurre a los 1500 ms. Forzarlo mientras llega el
+    // siguiente HTML para detectar la exposición transitoria del fragmento.
+    if (nombre === '#token=') {
+      await page.route(url(), async r => {
+        if (r.request().isNavigationRequest()) await new Promise(resolve => setTimeout(resolve, 1900));
+        await r.continue();
+      });
+    }
     await abrir(page, url(sufijo));
     await esperarCarga(page);
     cierto(!(await tieneTag(page)), 'el documento con token tiene el tag de Clarity');
     const nuevos = enviosDesde(registro, antes.envios, 'token=');
-    cierto(registro.tag.length === antes.tag && nuevos.length === 0, `tag +${registro.tag.length - antes.tag}, envíos desde el documento con token: ${nuevos.length}`);
+    cierto(registro.tag.length === antes.tag && nuevos.length === 0, `tag +${registro.tag.length - antes.tag}, envíos desde el documento con token: ${nuevos.length} (${nuevos.map(b=>JSON.parse(b).k).join(',')})`);
     cierto(!/TRAMPATOKEN/.test(registro.collect.join('\n') + registro.tag.join('\n')), 'el token aparece en un envío a Clarity');
     const d = await diag(page);
+    cierto(d?.contaminado === true, 'el destino no quedó protegido');
     await ctx.close();
     return d;
   });
@@ -241,24 +260,43 @@ await caso('G9 revocar «Uso de la tienda» desde «Preferencias de privacidad»
   await ctx.close();
 });
 
-await caso('G10 el servidor apaga el gestor: vuelve el aviso de Clarity de siempre y sin elección no carga', async () => {
+await caso('G10 sin gestor activo ni aviso alternativo ni captura aunque haya permiso previo', async () => {
   const { ctx, registro, page } = await abrirContexto({ gestor: false });
+  await ctx.addInitScript(() => localStorage.setItem('pc_consent', JSON.stringify({v:2,c:{comportamiento:{e:'granted',ts:Date.now(),aviso:3}}})));
   await abrir(page, url());
-  await page.locator(AVISO).waitFor({ state: 'visible', timeout: 20000 });
   await esperarCarga(page);
   cierto((await page.locator(GESTOR).count()) === 0, 'apareció el gestor');
-  cierto(/microsoft clarity/i.test(await page.locator(AVISO).innerText()), 'no es el aviso de Clarity');
+  cierto((await page.locator(AVISO).count()) === 0, 'apareció otro aviso');
   cierto(registro.tag.length === 0 && registro.collect.length === 0, `tag ${registro.tag.length}, envíos ${registro.collect.length}`);
-  await page.locator(AVISO).getByRole('button', { name: /aceptar/i }).click();
-  await esperarCarga(page);
-  cierto(registro.tag.length === 1, `tras aceptar en el aviso de Clarity, pedidos del tag: ${registro.tag.length}`);
-  cierto((await consent(page))?.v === 1, 'el aviso de Clarity no guardó su formato 1');
   await ctx.close();
 });
 
+await caso('G11 otra sesión con llave cerrada y aceptación total nunca mide Clarity', async () => {
+  const { ctx, registro, page } = await abrirContexto({ propio: false });
+  await page.setViewportSize({width:390,height:760});
+  await abrir(page,url());
+  await esperarGestor(page);
+  cierto(!(await page.locator(GESTOR).innerText()).includes('Microsoft'), 'aviso ajeno');
+  await page.locator(GESTOR).getByRole('button',{name:/^aceptar todo$/i}).click();
+  await esperarCarga(page);
+  cierto(registro.clarityRpc.length > 0 && registro.tag.length === 0 && registro.collect.length === 0 && !(await tieneTag(page)), 'carga en la sesión de control');
+  await ctx.close();
+});
+
+await caso('G12 sin acuse de LEG no se concede ni se mide', async () => {
+  const { ctx, registro, page } = await abrirContexto({ acuse: false });
+  await page.setViewportSize({ width:390, height:760 });
+  await abrir(page,url());
+  await esperarGestor(page);
+  await page.locator(GESTOR).getByRole('button',{name:/^aceptar todo$/i}).click();
+  await esperarCarga(page);
+  cierto(registro.leg.some(x=>x.rpc==='leg_consent_registrar') && (await consent(page))?.c?.comportamiento?.e !== 'granted'
+    && registro.tag.length === 0 && registro.collect.length === 0 && !(await tieneTag(page)), 'se concedió sin acuse');
+  await ctx.close();
+});
 await browser.close();
 servidor.close?.();
 const bien = resultados.filter((r) => r.ok).length;
-fs.writeFileSync(path.join(OUT, 'gestor.json'), JSON.stringify(resultados, null, 2));
+fs.writeFileSync(path.join(OUT, soloG7 ? 'gestor-g7.json' : 'gestor.json'), JSON.stringify(resultados, null, 2));
 console.log(`\n${bien}/${resultados.length} · GESTOR + CLARITY E2E`);
-process.exit(bien === resultados.length ? 0 : 1);
+process.exit(bien === resultados.length && (!soloG7 || bien === 2) ? 0 : 1);

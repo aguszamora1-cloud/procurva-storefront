@@ -100,7 +100,7 @@ async function correr(v, disp) {
   const ctx = await browser.newContext({ serviceWorkers: 'block', locale: 'es-AR', ...(movil ? devices['Pixel 7'] : { viewport: { width: 1366, height: 900 } }) });
   await ctx.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
   await ctx.addInitScript(() => { try { localStorage.setItem('procurva_nl_popup:71ee0d15-57c6-4f9d-9f3e-0585e2479d71', 'subscribed'); } catch {} });
-  if (v.consent) await ctx.addInitScript((e) => { try { if (!localStorage.getItem('pc_consent')) localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts: Date.now() } } })); } catch {} }, v.consent);
+  if (v.consent) await ctx.addInitScript((e) => { try { if (!localStorage.getItem('pc_consent')) localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, aviso: 3, ts: Date.now() } } })); } catch {} }, v.consent);
   await ctx.addInitScript(MARCA);
   const page = await ctx.newPage();
   // Red: escritorio 40 ms y ~10 MB/s; móvil 4G lenta 150 ms y 200 KB/s + CPU x4.

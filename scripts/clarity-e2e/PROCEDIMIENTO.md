@@ -1,74 +1,35 @@
-# Clarity: procedimiento ante cambios y apagado de emergencia
+# Microsoft Clarity en ProCurva
 
-Piloto de Microsoft Clarity en la tienda. Lo usan quien recibe un aviso del control diario y quien opera el piloto.
+## 0. Quién puede recibir el script
 
-## 0. Cómo está protegido
+La tienda necesita `VITE_CLARITY_ENABLED=1`, búsqueda resuelta (`VITE_CLARITY_BUSQUEDA_RESUELTA=1`), una respuesta fresca válida de `clarity_config_tienda(host)` y una elección vigente que permita el análisis de comportamiento. Con LEG B2 activo decide la categoría «Uso de la tienda». Publicidad para Clarity siempre denegada. Siguen todas las exclusiones de ruta, parámetros sensibles, vista previa y marcos. La llave antigua en settings quedó obsoleta.
 
-Clarity carga sólo si se cumplen **todas** estas condiciones:
+El servidor exige plataforma habilitada, comercio autorizado según el alcance, conexión verificada, activación solicitada, host admitido y lectura vigente. Una versión sin autorización pausa preventivamente las conexiones vigentes. Con la configuración actual, el control corre cada 10 minutos y la autorización caduca a los 30 minutos sin renovación. Para recuperarse hacen falta al menos tres lecturas buenas que cubran 10 minutos o más. El cron y la tienda no comprueban el hash de cada descarga. Microsoft puede alternar versiones entre lecturas y proyectos.
 
-1. **Build:** las variables `VITE_CLARITY_*` permiten el par empresa + dominio, y la búsqueda está resuelta.
-2. **Llave de la tienda:** el payload *fresco* de la tienda trae `settings.clarity === "activo"`. No vale la caché de sessionStorage. Ver `src/lib/clarity/llave.ts`.
-3. **Consentimiento:** el visitante aceptó en el aviso. La publicidad siempre va denegada.
-4. **Ruta y parámetros:** fuera de checkout y reseñas, sin parámetros sensibles, sin vista previa ni iframe.
+## 1. Operación ante cambios de Microsoft
 
-Si cualquiera de las cuatro falla, Clarity no se carga, y la tienda funciona igual.
+Mantener los dos controles. El responsable técnico revisa el aviso diario de GitHub Actions a las 09:00 ART y las versiones en revisión del ERP antes de habilitar un comercio o investigar una pausa. El workflow `.github/workflows/clarity-vigilancia.yml` lee los proyectos del registro, hoy el laboratorio. El control de producción consulta cada conexión. Una corrida verde en GitHub no demuestra cuál es la versión que recibe Rosario.
 
-## 1. Avisos del control diario
+| Código | Acción |
+|---|---|
+| 10 | Cambió la versión, el hash o la plantilla del tag. Examinar P1–P8 del artefacto. Si cambió contenido bajo el mismo número, suspender la autorización previa y revisar el reemplazo sin dejar dos hashes vigentes. |
+| 20 | Revisar Strict, Cookies OFF, track, content, destinos y lista de parámetros. Si hay riesgo de transmisión, aplicar §2. Corregir la configuración antes de registrar. |
+| 30 | Tag ausente o inválido. Mantener la pausa, revisar estado del proyecto y volver a leer. |
+| 40 | Falló P1–P7. Aplicar §2, guardar evidencia, distinguir una muestra faltante de una fuga. Escalar a Microsoft si se confirma la regresión. |
 
-El control corre en GitHub Actions todos los días a las 09:00 ART (`.github/workflows/clarity-vigilancia.yml`). También se puede correr a mano:
+El issue `clarity-vigilancia` concentra las alertas. Por cada versión observada cotejar versión exacta, SHA-256 y bytes del script, hash normalizado del tag, destinos (incluido report) y configuración. Conservar el resumen y el digest del ZIP antes de su vencimiento. Si alternan estable y beta se evalúa cada una por separado. Ante una versión ausente del laboratorio, usar el procedimiento forzado de §3. Nunca probar con compradores.
 
-```
-node scripts/clarity-e2e/vigilancia.mjs --todos
-```
+Una ausencia de muestras no demuestra una fuga ni aprueba. Conservar los fallos. Para P5 comprobar la misma sesión en SPA y recarga y el mismo usuario en nueva pestaña y perfil reabierto. Para P8, descartar mediciones incompletas y repetir en laboratorio si no existe ya otra corrida válida. Reutilizar evidencia completa posterior para el mismo archivo y configuración si no hay regresión sin explicar. Un resultado positivo aislado no invalida una fuga confirmada. Si cambian los controles afectados, repetirlos. Los umbrales siguen en §3.
 
-| Código | Qué significa | Qué hacer |
-|---|---|---|
-| `10` | Microsoft cambió la versión, el contenido o la plantilla del tag | El workflow ya corrió P1–P8 sobre la tienda sintética. Si dieron BIEN: revisar la evidencia (artefacto) y registrar (§4). Si sólo falló P8: repetir P8 en el laboratorio local antes de decidir. |
-| `20` · `track: true` | Alguien volvió a encender Cookies en el panel: reaparecen MUID y `c.gif` | Apagar Cookies en el panel. Hasta que esté hecho: apagado de emergencia. |
-| `20` · faltan parámetros | Se borraron parámetros enmascarados del panel | Volver a cargarlos. El código igual bloquea los 52: no hace falta apagar. |
-| `20` · host de subida | Microsoft cambió el destino de los envíos | Si no es `*.clarity.ms`: apagado de emergencia. |
-| `30` | El tag no tiene configuración: proyecto borrado, ID equivocado o caída de Microsoft | Clarity no carga y la tienda funciona igual. Revisar el panel. |
-| `40` | Regresión de privacidad confirmada | Apagado de emergencia, guardar el artefacto de la corrida, avisar a Microsoft. No reactivar hasta que una verificación dé BIEN. |
+## 2. Emergencia y recuperación
 
-Mientras haya un `10` sin registrar, la versión **no** está validada. El aviso se repite todos los días en el mismo issue (etiqueta `clarity-vigilancia`). Se cierra a mano cuando el registro entra a `main`.
+El responsable autorizado pausa el comercio afectado o, para riesgo compartido, usa `supabase/verificaciones/clarity_v1_8_APAGADO_GLOBAL_emergencia.sql` del ERP. Verificar con `clarity_v1_7_estado_piloto_SOLO_LECTURA.sql`, respuesta NULL del host y cero tráfico a Clarity en una carga nueva. Las pestañas visibles con el script consultan cada cinco minutos y al recuperar visibilidad con límite de frecuencia. Una pestaña suspendida o sin red puede demorar. No prometer apagado instantáneo.
 
-### Entre la detección y la validación
-
-El piloto no fija ni aloja el script: carga el de Microsoft. Cuando Microsoft publica una versión nueva:
-
-1. **Desde que Microsoft la publica hasta el control siguiente** (hasta 24 h, porque el control corre una vez por día): los visitantes que aceptaron reciben la versión nueva, sin verificar. Nadie lo sabe todavía.
-2. **Control (09:00 ART):** detecta el cambio (`10`) y corre P1–P8 en el acto, en menos de una hora:
-   - Si falla la privacidad (P1–P7), el código es `40`: issue y apagado de emergencia (§2), que ejecuta una persona.
-   - Si sólo falla el rendimiento (P8), el código sigue en `10`: se repite P8 en local y se decide.
-   - Si da BIEN, el código sigue en `10` hasta el registro.
-3. **Hasta el registro:** la versión sigue cargando en producción. Las pruebas BIEN dan evidencia de que respeta la privacidad, pero **no** la validan. La valida una persona al registrarla (§4).
-
-Lo que siempre vale, valide o no la versión:
-- el consentimiento;
-- las rutas y los parámetros excluidos;
-- la configuración del panel (Cookies apagadas, parámetros enmascarados);
-- el bloqueo por código de los 52 parámetros.
-
-La ventana sin verificar es como máximo de 24 h más el tiempo de reacción de una persona. Para achicarla, se puede subir la frecuencia del control (`cron` del workflow). El control sin pruebas tarda menos de un minuto.
-
-**Límite conocido:** Microsoft puede servir versiones distintas a cada proyecto. El control **lee** todos los proyectos del registro, pero las **pruebas** corren sólo sobre el de laboratorio, para no ensuciar las grabaciones reales. Si el proyecto de producción recibe una versión que el laboratorio todavía no tiene, el aviso `10` lo muestra, pero no se puede probar hasta que llegue al laboratorio. En ese caso, decidir si se apaga.
-
-## 2. Apagado de emergencia (sin deploy)
-
-1. Ejecutar `scripts/clarity-e2e/sql/llave-2-apagar.sql` en Supabase. Lo hace el dueño: una persona, nunca un script automático. Pone `clarity: "apagado"` en los settings de las tiendas de la empresa.
-   - **No borrar la clave a mano.** Una pestaña del ERP abierta antes del apagado que guarda después volvería a escribir `"activo"`. Con `"apagado"`, el Guardar del ERP conserva el valor de la base (probado con el `mergeSettings` real de `OnlineCatalog.tsx`).
-2. **Efecto (no es instantáneo):** la llave se lee una sola vez por carga completa de la página. No hay intervalo de comprobación.
-   - Los documentos nuevos dejan de cargar Clarity apenas se guarda el cambio.
-   - Una pestaña ya abierta con Clarity, en primer o segundo plano, sigue grabando mientras navega por la SPA. Deja de grabar en su próxima carga completa: recargar, abrir un enlace en una pestaña nueva o entrar al checkout (que ya es una carga completa).
-   - Una página restaurada con «Atrás» desde la caché del navegador usa la llave que tenía en memoria. Si tenía Clarity, sigue hasta la próxima carga completa.
-   - Sin conexión, Clarity no puede enviar. Al volver la conexión, la pestaña sigue con la llave que tenía.
-   - Si una pestaña recibe la llave cerrada con Clarity presente, avisa la revocación a Clarity, borra `_clck` y `_clsk`, y recarga.
-3. **Verificar:** en la tienda, `window.__pcClarityDiag` tiene que mostrar `llave: 'cerrada'` y `motivo: 'llave_cerrada'`. Además, no tiene que haber pedidos a `clarity.ms`.
-4. **Si hace falta cortar también las pestañas ya abiertas:** borrar el proyecto en el panel de Microsoft. Es irreversible y se pierden las grabaciones. Después de borrarlo, el tag pasa a responder vacío y Clarity no carga en ningún lado. Las pestañas que ya tienen el script lo tienen en memoria, y Microsoft no documenta si dejan de enviar.
-
-Un payload que llega sin el campo, con otro valor o con la RPC caída también apaga Clarity. Un error nunca lo enciende.
+Recuperar sólo tras resolver el incidente y revisar la evidencia. Si hubo apagado global, autorización expresa para reabrir en `solo_aprobadas` con el archivo 5. Verificar nuevamente el archivo 7, el estado solicitado por cada comercio y las exclusiones. Mantener pedidos y pagos disponibles. No modificar settings históricos ni borrar proyectos.
 
 ## 3. Pruebas obligatorias ante un cambio de versión
+
+Evidencia individual con los mismos umbrales para [0.8.78 y 0.8.82-beta](evidencia/2026-12-20/REVISION.md) y [0.8.81-beta](evidencia/2026-12-21/REVISION.md). Ninguna se registra por superar las pruebas. Comprobar de nuevo el contenido que se sirve al decidir.
 
 | Prueba | Dónde | Qué verifica |
 |---|---|---|
@@ -124,6 +85,12 @@ node scripts/clarity-e2e/vigilancia.mjs --registrar=<verificacion.json> --respon
 - Con P1–P6 queda «privacidad sintética validada, faltan P7 y rendimiento».
 - En los tres casos se registra sólo si la verificación dio BIEN. Si no queda «validada», el control sigue avisando.
 
+El registro en Git y la autorización en la base son decisiones diferentes. La persona revisora comprueba los resultados brutos, confirma que no hay señales de incumplimiento y firma con su nombre. El comando rechaza pruebas incompletas que se presenten como completas, contradicciones y configuración insegura. Ningún proceso automático firma ni escribe en la base.
+
+Después del PR, con permiso explícito por versión, volver a cotejar lo servido y aplicar una propuesta individual del ERP con su evidencia, sólo si sigue en revisión y la plantilla sigue reconocida. Si ya está bloqueada, si cambió el hash o apareció otro destino, detener la propuesta. Validar una fila, auditoría y recuperación por lecturas. La aprobación de versión puede reanudar otras conexiones ya solicitadas. No habilita nuevos comercios. Cerrar el aviso tras conciliar el registro con el control del ERP. Para retirar una autorización usar el control administrativo de versión y verificar las conexiones. Mantener independiente la analítica V2.
+
+Ver [revisión y propuestas del 20/12/2026](evidencia/2026-12-20/REVISION.md).
+
 ## 5. Cambios en el código del piloto
 
 Cada PR que toca Clarity, el aviso, la llave o el registro corre `.github/workflows/clarity-pr.yml`: pruebas unitarias, rutas excluidas y tipos. Las E2E con la tienda grabada se corren en el laboratorio local, y su resultado va en el PR:
@@ -132,7 +99,7 @@ Cada PR que toca Clarity, el aviso, la llave o el registro corre `.github/workfl
 - `aviso.mjs`
 - `llave.mjs`
 - `llave-limites.mjs` (pestañas abiertas, segundo plano, «Atrás», sin conexión)
-- `gestor.mjs` (LEG B2: con el gestor de consentimiento prendido, Clarity sólo carga con «Uso de la tienda» y las rutas legales, `token` y el checkout siguen excluidos; necesita `dist-C` construido además con `VITE_LEG_TIENDA=1` y `VITE_LEG_CONSENT=1`, y la tienda grabada, no la sintética)
+- `gestor.mjs` (LEG B2: con el gestor de consentimiento prendido, Clarity sólo carga con «Uso de la tienda» y las rutas legales, `token` y el checkout siguen excluidos; necesita `dist-C` construido además con `VITE_LEG_TIENDA=1` y `VITE_LEG_CONSENT=1`, y la carpeta de datos sintéticos o la grabación local)
 - `real.mjs`
 
-Todas aceptan la carpeta `sintetica` en lugar de una grabación.
+Usar la carpeta `sintetica` para G1–G10. Reservar las grabaciones locales para contrastes puntuales.
