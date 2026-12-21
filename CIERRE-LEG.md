@@ -6,7 +6,13 @@ El candidato excluye las leyendas adicionales de LEG-6, que permanecen en el com
 
 La configuración de esta entrega se comprueba con `node e2e/leg-integ/showroom.mjs --sin-comercial`. Verifica además que no se consulta la RPC comercial ni se muestran las leyendas. Resultado 14/14. El ensayo con leyendas en 69fa651 también pasó 14/14. No habilitar impuestos con este candidato.
 
-El contrato del diseñador pasó 17/17 con PROCURVA2_DIR apuntando al ERP integrado. FIN0 sigue detectando 18 rutas pendientes. C8 contra 2c8c595 registra 101 diferencias apagado y 137 informativas encendido, tanto en main como en esta propuesta. No son builds iguales. Con la configuración C8 la etiqueta de Clarity está compilada. Se mantienen las referencias históricas y la revisión individual.
+El contrato del diseñador pasó 17/17 con PROCURVA2_DIR apuntando al ERP integrado. [FIN0](scripts/template-fin0.test.mjs) conserva la comparación con 6feaeac. Se registraron exactamente 18 huellas revisadas de LEG y Clarity en 348c689. El contrato del diseñador fija el cambio exacto y comprueba que la lógica se conserva. Se rechazaron mutaciones en las 18 rutas, en App y en la guarda. Al restaurar los originales pasaron ambas comprobaciones.
+
+Contra 2c8c595, main y bcee992 daban 101 diferencias con las plantillas apagadas y 137 informativas encendidas. Clarity está compilado en C8. En el [cotejo de las 101 entradas](scripts/vis03a/C8-leg-pares.csv) hay 60 cambios idénticos por ruta y resultado y 41 distintos. Las celdas de huella vacías indican archivo ausente. Por recurso lógico, 23 coinciden, 63 se explican por referencias con hash, 11 por alias de compilación y 4 por cambios en la entrada, AvisoPrivacidadTarjeta y GestorConsentimientoPanel. Sólo se normalizó para el diagnóstico.
+
+Se regeneró exclusivamente classic-bundle.base.json desde el commit revisado bcee9921f17ddea456716500d84051a94e257007, con dos compilaciones por modo. Los 65 archivos apagados y 86 encendidos coinciden con el candidato registrado antes de cambiar la referencia. El comparador y las otras bases siguen intactos. La prueba de mutantes C8 rechazó el cambio del pie y conservó los dos casos sin efecto sobre Classic. Se rechazó además un cambio de título que sólo alteró index.html. Tras restaurar, `node scripts/vis03a/classic-bundle.mjs --prendido-estricto` pasó en ambos modos.
+
+[0.8.81-beta](scripts/clarity-e2e/evidencia/2026-12-21/REVISION.md) completó P1–P8 en el laboratorio sintético. Se conserva el código 10 hasta la decisión humana.
 
 Conservar las llaves cerradas. Publicar LEG sin activar Clarity ni cambiar la versión global del gestor. Usar el consentimiento v3 para Clarity sólo después de validar acuse, textos, proyecto y firmas individuales. Sin autorización de versiones, datos reales ni decisiones jurídicas en esta rama.
 

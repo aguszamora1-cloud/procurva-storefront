@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const raiz = fileURLToPath(new URL('.', import.meta.url));
-const evidencia = v => JSON.parse(readFileSync(join(raiz, 'evidencia', '2026-12-20', v + '.json'), 'utf8'));
+const evidencia = v => JSON.parse(readFileSync(join(raiz, 'evidencia', v === '0.8.81-beta' ? '2026-12-21' : '2026-12-20', v + '.json'), 'utf8'));
 const dir = mkdtempSync(join(tmpdir(), 'pc-ensayo-registro-'));
 const registro = 'versiones-verificadas.json';
 for (const f of [registro,'tienda-sintetica.mjs','vigilancia.mjs']) copyFileSync(join(raiz, f), join(dir, f));
@@ -32,9 +32,15 @@ test('registro aislado · rechaza omisiones, fallos, panel inseguro y falta de r
   assert.equal(ensayar(evidencia('0.8.78'), '<nombre>').status, 2);
   assert.deepEqual(leer(), original);
 });
-test('registro aislado · las dos evidencias completas entran una vez cada una', () => {
-  for (const version of ['0.8.78', '0.8.82-beta']) {
+for (const version of ['0.8.78', '0.8.82-beta', '0.8.81-beta']) {
+  test('registro aislado · una sola entrada para ' + version, () => {
     const v = evidencia(version);
+    assert.equal(v.estado.version, version);
+    if (version === '0.8.81-beta') {
+      assert.equal(v.estado.forzada, true);
+      assert.equal(v.estado.script.sha256, '0a995efc7009ee8828da624da3e3dd238a02b8455d722db5b321bf33f0399c73');
+      assert.equal(v.estado.script.bytes, 73438);
+    }
     for (let i = 0; i < 2; i++) {
       const r = ensayar(v);
       assert.equal(r.status, 0, r.stderr);
@@ -49,5 +55,5 @@ test('registro aislado · las dos evidencias completas entran una vez cada una',
     v.pruebas.pop();
     v.pendientes = ['P8'];
     assert.equal(ensayar(v).status, 40);
-  }
-});
+  });
+}

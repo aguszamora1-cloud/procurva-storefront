@@ -29,6 +29,8 @@ Recuperar sólo tras resolver el incidente y revisar la evidencia. Si hubo apaga
 
 ## 3. Pruebas obligatorias ante un cambio de versión
 
+Evidencia individual con los mismos umbrales para [0.8.78 y 0.8.82-beta](evidencia/2026-12-20/REVISION.md) y [0.8.81-beta](evidencia/2026-12-21/REVISION.md). Ninguna se registra por superar las pruebas. Comprobar de nuevo el contenido que se sirve al decidir.
+
 | Prueba | Dónde | Qué verifica |
 |---|---|---|
 | P1–P5 (`cookies.mjs`, configuración B) | GitHub Actions y laboratorio local | Sin `c.gif`, sin cookies de terceros, sólo `_clck` y `_clsk`, señal `[5,0,1]`, continuidad de sesión |
