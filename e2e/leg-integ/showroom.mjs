@@ -6,12 +6,15 @@ import { mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 const MOCK_URL = 'https://supabase.mock.test';
 const base = 'https://showroom.test', erp = 'https://procurva.app';
+// La entrega progresiva excluye LEG-6. El escenario comercial original
+// conserva sus comprobaciones y se ejecuta en la rama con las leyendas.
+const sinComercial = process.argv.includes('--sin-comercial');
 // No tomar .env de la tienda ni reemplazar el dist de otra sesión.
 for (const k of Object.keys(process.env)) if (k.startsWith('VITE_')) delete process.env[k];
 Object.assign(process.env, {
   VITE_SUPABASE_URL:MOCK_URL, VITE_SUPABASE_ANON_KEY:'mock', VITE_DEV_SLUG:'prueba',
   VITE_LEG_TIENDA:'1', VITE_LEG_CONSENT:'1', VITE_LEG_CONSENT_HOSTS:'showroom.test',
-  VITE_LEG_COMERCIAL:'1', VITE_TEMPLATE_APPS:'1', VITE_CLARITY_ENABLED:'1', VITE_CLARITY_BUSQUEDA_RESUELTA:'1',
+  VITE_LEG_COMERCIAL:sinComercial?'0':'1', VITE_TEMPLATE_APPS:'1', VITE_CLARITY_ENABLED:'1', VITE_CLARITY_BUSQUEDA_RESUELTA:'1',
 });
 const dist = mkdtempSync('node_modules/showroom-');
 await build({ envDir:dist, logLevel:'error', build:{ outDir:dist, emptyOutDir:false } });
@@ -142,7 +145,10 @@ async function comprobar(variante, editor) {
       assert.equal(pedidos.filter(x=>x==='leg_solicitud_crear').length,1);
       assert.equal(pedidos.filter(x=>x==='leg-solicitudes-correo').length,1);
       await page.goto(base+'/combo/remera-short');
-      await page.locator('[data-combo-total]:visible [data-leg="impuestos"]').first().waitFor();
+      if (sinComercial) {
+        await page.locator('[data-combo-total]:visible').first().waitFor();
+        assert.equal(await page.locator('[data-leg="impuestos"]').count(),0);
+      } else await page.locator('[data-combo-total]:visible [data-leg="impuestos"]').first().waitFor();
       const banner=page.locator('[data-pc-gestor-consentimiento]');
       await banner.first().waitFor();
       assert.equal(await page.locator('[data-pc-aviso-privacidad]').count(),1);
@@ -168,14 +174,21 @@ async function comprobar(variante, editor) {
       // ahorro identifica el render en el que se resolvió el combo.
       await page.locator('[data-combo-savings]:visible').first().waitFor();
       const importe=page.locator('[data-leg="impuestos"]:visible').first();
-      await importe.waitFor();
-      const leyenda=await importe.innerText();
-      assert.match(leyenda,/Simulación\s+\$24\.793/i);
+      let leyenda;
+      if (sinComercial) assert.equal(await importe.count(),0);
+      else {
+        await importe.waitFor();
+        leyenda=await importe.innerText();
+        assert.match(leyenda,/Simulación\s+\$24\.793/i);
+      }
       await page.goto(base+'/checkout');
       await completarCheckout(page);
       await page.locator('[data-combo-savings]').first().waitFor({state:'attached'});
-      await importe.waitFor();
-      assert.equal((await importe.innerText()).toLowerCase(),leyenda.toLowerCase(),'mismo importe en carrito y checkout');
+      if (sinComercial) assert.equal(await importe.count(),0);
+      else {
+        await importe.waitFor();
+        assert.equal((await importe.innerText()).toLowerCase(),leyenda.toLowerCase(),'mismo importe en carrito y checkout');
+      }
       await confirmar(page);
       await page.waitForURL(/checkout\/success/);
       const revision=contrato(orden);
@@ -198,6 +211,7 @@ async function comprobar(variante, editor) {
       assert.ok(!(await f.evaluate(()=>window.clarity || window.fbq || window.gtag || localStorage.getItem('pc_attr_last'))));
       assert.deepEqual(pedidos.filter(x=>x.includes('track') || x.startsWith('leg_consent_') || x.startsWith('clarity_')),[]);
     }
+    if (sinComercial) assert.equal(pedidos.includes('leg_comercial_tienda'),false);
     assert.deepEqual(escrituras,[]);
     assert.deepEqual(errores,[]);
     console.log('OK',nombre);

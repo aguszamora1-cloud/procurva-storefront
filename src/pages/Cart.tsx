@@ -1,4 +1,3 @@
-import { LegPrecio } from '@/components/LegComercial';
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
@@ -152,7 +151,6 @@ export function Cart() {
                 <span className="block text-[calc(13px_*_var(--font-scale,1))] text-subtle line-through">{formatPrice(shownPair.strike)}</span>
               )}
               <span className="block text-[calc(20px_*_var(--font-scale,1))] font-extrabold text-accent">{formatPrice(shownPair.big)}</span>
-              <LegPrecio inline precio={shownPair.big} className="block text-xs font-normal leading-snug" />
               {shownPair.small != null && (
                 <span className="mt-0.5 block text-[calc(12px_*_var(--font-scale,1))] text-subtle">
                   <span className="font-semibold">{formatPrice(shownPair.small)}</span> {shownPair.smallLabel}

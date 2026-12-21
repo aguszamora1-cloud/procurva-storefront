@@ -11,7 +11,6 @@
  * «Iniciar compra» lleva al checkout de Classic, sin cambios.
  */
 
-import { LegPrecio } from '@/components/LegComercial';
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { X } from 'lucide-react';
@@ -104,7 +103,6 @@ function Totals() {
           </s>
         )}{' '}
         <b>{formatPrice(subtotal.big)}</b>
-        <LegPrecio inline precio={subtotal.big} className="block text-xs font-normal leading-snug" />
       </dd>
       {subtotal.small != null && (
         <>

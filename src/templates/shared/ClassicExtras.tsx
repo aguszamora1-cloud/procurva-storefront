@@ -29,8 +29,7 @@ import { useCartCoupon } from '@/hooks/useCartCoupon';
 import { FreeShippingProgress } from '@/components/FreeShippingProgress';
 import { CouponCartBox } from '@/components/CouponCartBox';
 import { ComplementaryBlock } from '@/components/ComplementaryBlock';
-import { LegPrecio } from '@/components/LegComercial';
-import { cartSubtotalAmount, freeShippingBase } from '@/lib/cartAmounts';
+import { freeShippingBase } from '@/lib/cartAmounts';
 import { ComboCartSuggestions } from '@/components/combo/ComboCartSuggestions';
 import { ComboProductHint, useComboHints } from '@/components/combo/ComboProductHint';
 import { comboSavingsShown } from '@/lib/comboLines';
@@ -161,16 +160,11 @@ export function TemplateComboSavings({ className }: { className: string }) {
   const coupon = useCartCoupon();
   const config = useStore();
   const shown = comboSavingsShown(coupon.combos, coupon, config);
-  // El renglón común después del subtotal también se monta sin combos.
+  if (!shown) return null;
   return (
-    <>
-      <LegPrecio precio={cartSubtotalAmount(coupon, config).big} className={className} />
-      {shown && (
-        <p className={className} data-combo-savings>
-          Combos{shown.note ? ` (${shown.note})` : ''} −{formatPrice(shown.amount)}
-        </p>
-      )}
-    </>
+    <p className={className} data-combo-savings>
+      Combos{shown.note ? ` (${shown.note})` : ''} −{formatPrice(shown.amount)}
+    </p>
   );
 }
 

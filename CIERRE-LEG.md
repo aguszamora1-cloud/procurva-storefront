@@ -1,4 +1,16 @@
-# Cierre de LEG y Microsoft Clarity · 20/12/2026
+# Cierre de LEG y Microsoft Clarity · 21/12/2026
+
+## Entrega progresiva contra fd7cfe4
+
+El candidato excluye las leyendas adicionales de LEG-6, que permanecen en el commit 69fa651 junto con su ensayo. Mantener VITE_LEG_COMERCIAL apagado. El acceso al arrepentimiento vive en FirstPaintContext, antes del contenido de Classic y las plantillas. App, los selectores de combos, los carritos y los archivos de plantillas coinciden con main.
+
+La configuración de esta entrega se comprueba con `node e2e/leg-integ/showroom.mjs --sin-comercial`. Verifica además que no se consulta la RPC comercial ni se muestran las leyendas. Resultado 14/14. El ensayo con leyendas en 69fa651 también pasó 14/14. No habilitar impuestos con este candidato.
+
+El contrato del diseñador pasó 17/17 con PROCURVA2_DIR apuntando al ERP integrado. FIN0 sigue detectando 18 rutas pendientes. C8 contra 2c8c595 registra 101 diferencias apagado y 137 informativas encendido, tanto en main como en esta propuesta. No son builds iguales. Con la configuración C8 la etiqueta de Clarity está compilada. Se mantienen las referencias históricas y la revisión individual.
+
+Conservar las llaves cerradas. Publicar LEG sin activar Clarity ni cambiar la versión global del gestor. Usar el consentimiento v3 para Clarity sólo después de validar acuse, textos, proyecto y firmas individuales. Sin autorización de versiones, datos reales ni decisiones jurídicas en esta rama.
+
+## Evidencia histórica del 20/12, anterior a la integración
 
 Trabajo local en `fix/cierre-leg-clarity` a partir de `79b5b60` en tienda y `26af6bcf` en ERP. Sin publicación ni cambios de estado en servicios reales. Las órdenes siguientes son para reproducir una comprobación cuando cambie la superficie afectada.
 
@@ -46,7 +58,7 @@ prueba-etapa-a-borrar-2.procurva.app,rosariosportwear.com,rosariosportwear.procu
 - En el build nuevo G1–G10 dieron 14/14 y L9–L15 dieron 7/7. La primera ejecución de límites fue 0/7 porque el laboratorio anterior carecía de leg_consent_config y el piloto se cerró. El laboratorio de límites ahora responde con B2 activo. En la primera ventana de un minuto se observaron 9, 6 y 3 envíos del simulador en navegación, segundo plano y reconexión. Al consultar de nuevo se corta. L14 y L15 confirmaron recarga y cero envíos tras detectar el cierre. La prueba de Atrás recargó el documento. La restauración desde caché se cubrió con el doble unitario. No prometer apagado instantáneo.
 - La conexión de Showroom se verificó por host e identificador. El envío directo de prueba recibió HTTP 401 antes del despacho. Ningún mensaje registrado ni cola procesada. Se requiere resolver el permiso del canal interno antes de acreditar entrega.
 
-## Revisión de Classic
+## Revisión histórica de Classic del 20/12
 
 FIN0 sigue en rojo por 14 archivos (49/50 con el canal de vista previa). No se modificó CLASSIC_APPROVED. Se conserva el cambio anterior de tarjeta por color en main (8798c1e). La solución de a6a67c3 y la prueba de 5a17b81 de la rama del diseñador se comparten sin alterar su lógica. Frente a esa rama sólo se agregan el import y la leyenda en el selector y la página. VIS-03 C8 contra 2c8c595 también falla tanto en main como en el PR, con 84 diferencias de rutas o bytes con catálogo apagado y 120 informativas con catálogo prendido. Antes de integrar revisar las dos guardas por separado. No reemplazar huellas en bloque.
 

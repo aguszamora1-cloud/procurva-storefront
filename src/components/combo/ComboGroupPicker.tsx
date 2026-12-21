@@ -1,4 +1,3 @@
-import { LegPrecio } from '@/components/LegComercial';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { StoreImage } from '@/components/StoreImage';
@@ -389,7 +388,6 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
                   {formatPrice(price.big)}
                   {price.small != null && <span className="text-subtle"> · {formatPrice(price.small)} {price.smallLabel}</span>}
                 </span>
-                <LegPrecio inline precio={price.big} className="block text-xs font-normal leading-snug" />
               </button>
             </li>
           );
