@@ -314,6 +314,7 @@ test('analítica opcional · activo: sin permiso no hay sesión ni eventos, tamp
   navegar();
   assert.equal(dom.funcion('storefront-track').length, 0);
   assert.equal(dom.local.getItem('pc_vid'), null);
+  assert.equal(dom.sesion.getItem('pc_sid'), null);
   elegir(dom, { analitica: true, publicidad: false });
   navegar();
   assert.equal(dom.funcion('storefront-track').length, 4);

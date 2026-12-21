@@ -69,6 +69,11 @@ async function comprobar(variante, editor) {
         const rpc = url.pathname.startsWith('/rest/v1/rpc/');
         if (!rpc && req.method() !== 'GET' && req.method() !== 'HEAD' && !url.pathname.startsWith('/functions/')) escrituras.push(key);
         if (key==='create_catalog_order_dedup') orden=req.postDataJSON().p_order;
+        if (key==='leg_solicitud_crear' && req.postDataJSON()?.p_datos?.tipo==='arrepentimiento') {
+          const valido=req.postDataJSON().p_datos.pedido==='57';
+          return route.fulfill({json:valido?{estado:'ok',codigo:'AB123-CD456',repetida:false}:{estado:'no_verificado'},
+            headers:{'Access-Control-Allow-Origin':'*'}});
+        }
         const respuesta = key==='get_catalog_shipping_methods' ? datos.envios : key.startsWith('get_storefront_by_') ? datos.tienda :
           rpc && Object.hasOwn(datos.rpc, key) ? datos.rpc[key] : datos.tablas[key] || [];
         return route.fulfill({json:respuesta,headers:{'Access-Control-Allow-Origin':'*'}});
@@ -146,6 +151,17 @@ async function comprobar(variante, editor) {
       await page.locator('[data-legal-formulario="arrepentimiento"]').waitFor();
       assert.match(await page.locator('[data-legal-contacto-alternativo]').innerText(),/sin número de pedido/);
       assert.equal(pedidos.filter(x=>x==='leg_solicitud_crear').length,1);
+      const arrep = page.locator('[data-legal-formulario="arrepentimiento"]');
+      await arrep.locator('[name=name]').fill('Prueba local');
+      await arrep.locator('[name=email]').fill('prueba@example.test');
+      await arrep.locator('[name=numero-pedido]').fill('999');
+      await arrep.getByRole('button',{name:/enviar solicitud/i}).click();
+      await page.getByText(/No pudimos verificar ese pedido/).waitFor();
+      assert.ok(await page.locator('[data-legal-contacto-alternativo]').isVisible());
+      await arrep.locator('[name=numero-pedido]').fill('57');
+      await arrep.getByRole('button',{name:/enviar solicitud/i}).click();
+      await page.getByText('AB123-CD456',{exact:true}).first().waitFor();
+      assert.equal(pedidos.filter(x=>x==='leg_solicitud_crear').length,3);
       await page.evaluate(([k,val])=>localStorage.setItem(k,JSON.stringify(val)),[K_CART,[linea.remera(),linea.short()]]);
       await page.goto(base+'/carrito');
       // La leyenda puede pintar primero el precio de lista. La fila del
