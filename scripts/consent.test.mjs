@@ -305,27 +305,25 @@ function elegir(dom, { analitica, publicidad }) {
   dom.local.setItem('pc_consent', JSON.stringify({ v: 2, id: '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11', c: { analitica: it(analitica), publicidad: it(publicidad) } }));
 }
 
-test('analítica propia · activo: sin `analitica` no se crea pc_vid ni viaja visitor_id; con ella, sí; siempre consent_id', async () => {
+test('analítica opcional · activo: sin permiso no hay sesión ni eventos, tampoco al revocar', async () => {
   const { dom, m } = await conModo('activo');
   m.tracking.setTrackingTenant(TENANT);
-  m.tracking.track('page_view');
-  let ev = dom.funcion('storefront-track').at(-1);
-  assert.equal('visitor_id' in ev.body, false);
-  assert.equal(dom.local.getItem('pc_vid'), null);
-  assert.equal(typeof ev.body.session_id, 'string', 'la sesión sigue');
-  assert.equal('consent_id' in ev.body, false, 'todavía no eligió: no hay id');
-
+  const navegar = () => ['page_view','product_view','add_to_cart','checkout_start'].forEach(t => m.tracking.track(t));
+  navegar();
   elegir(dom, { analitica: false, publicidad: true });
-  m.tracking.track('product_view');
-  ev = dom.funcion('storefront-track').at(-1);
-  assert.equal('visitor_id' in ev.body, false);
-  assert.equal(ev.body.consent_id, '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11');
-
+  navegar();
+  assert.equal(dom.funcion('storefront-track').length, 0);
+  assert.equal(dom.local.getItem('pc_vid'), null);
   elegir(dom, { analitica: true, publicidad: false });
-  m.tracking.track('add_to_cart');
-  ev = dom.funcion('storefront-track').at(-1);
+  navegar();
+  assert.equal(dom.funcion('storefront-track').length, 4);
+  const ev = dom.funcion('storefront-track').at(-1);
   assert.equal(ev.body.visitor_id, dom.local.getItem('pc_vid'));
   assert.match(ev.body.visitor_id, /^[0-9a-f-]{36}$/);
+  assert.equal(ev.body.consent_id, '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11');
+  elegir(dom, { analitica: false, publicidad: false });
+  navegar();
+  assert.equal(dom.funcion('storefront-track').length, 4);
 });
 
 test('analítica propia · activo con `analitica_propia: esencial`: el id del visitante sigue como hoy', async () => {

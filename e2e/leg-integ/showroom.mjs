@@ -167,6 +167,7 @@ async function comprobar(variante, editor) {
       assert.equal(pedidos.filter(p=>p==='create_catalog_order_dedup').length,1);
       assert.ok(pedidos.includes('leg_consent_vincular_pedido'));
       assert.equal(pedidos.includes('track-event'),false);
+      assert.equal(pedidos.includes('storefront-track'),false,'sin medición opcional, incluso con compra');
     }
     if (editor && plantilla === 'classic') {
       // Otra página en el mismo marco, sin parámetros de vista previa.

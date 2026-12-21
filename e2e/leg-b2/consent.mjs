@@ -207,7 +207,7 @@ try {
       let a = await almacen(page);
       check(`${tag} antes de elegir: sin id de visitante, sin atribución, sin cookies`, !('pc_vid' in a.local) && !('pc_attr_last' in a.local) && !('pc_attr_first' in a.local) && a.cookies === '', JSON.stringify(Object.keys(a.local)));
       const vistas = de(pedidos, 'fn', 'storefront-track');
-      check(`${tag} la analítica propia sale sólo con la sesión (sin visitor_id ni consent_id)`, vistas.length > 0 && vistas.every((v) => !('visitor_id' in v.cuerpo) && !('consent_id' in v.cuerpo) && typeof v.cuerpo.session_id === 'string'), JSON.stringify(vistas[0]?.cuerpo));
+      check(`${tag} sin elección no viaja ningún evento propio`, vistas.length === 0, String(vistas.length));
       check(`${tag} sin llamadas a la Conversions API`, de(pedidos, 'fn', 'track-event').length === 0);
       check(`${tag} sin registro en el servidor hasta que elige`, de(pedidos, 'rpc', 'leg_consent_registrar').length === 0);
       check(`${tag} sin emojis y sin desborde`, !EMOJI.test(txt) && (await sinDesborde(page)));
@@ -227,7 +227,7 @@ try {
       check(`${tag} rechazado: el gestor no vuelve a aparecer al navegar`, !(await page.locator(GESTOR).isVisible().catch(() => false)));
       check(`${tag} rechazado: ver un producto no llama a la Conversions API ni guarda id ni atribución`, de(pedidos, 'fn', 'track-event').length === 0 && !('pc_vid' in (await almacen(page)).local) && !('pc_attr_last' in (await almacen(page)).local));
       const ult = de(pedidos, 'fn', 'storefront-track').at(-1);
-      check(`${tag} rechazado: la analítica propia lleva consent_id y no visitor_id`, ult?.cuerpo?.consent_id === c?.id && !('visitor_id' in ult.cuerpo), JSON.stringify(ult?.cuerpo));
+      check(`${tag} rechazado: no viaja ningún evento propio`, !ult, String(!!ult));
 
       // Reabrir desde el pie
       check(`${tag} «Preferencias de privacidad» está una sola vez en el pie`, (await enlacePreferencias(page).count()) === 1);
