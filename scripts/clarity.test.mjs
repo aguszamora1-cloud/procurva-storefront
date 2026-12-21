@@ -154,6 +154,27 @@ test('consentimiento: falla cerrado (sin dato, versión, vencido, futuro, roto)'
   assert.equal(m.leerConsentimiento('comportamiento'), 'granted');
 });
 
+test('consentimiento: no revive una elección borrada, ilegible o sustituida al agotar cuota', async () => {
+  const dom = fakeDom();
+  const m = await load(`export * from '@/lib/clarity/consentimiento';`);
+  const leer = () => m.leerConsentimiento('comportamiento');
+  m.guardarConsentimiento('comportamiento','granted');
+  dom.mapa.delete('pc_consent');
+  assert.equal(leer(),null);
+  m.guardarConsentimiento('comportamiento','granted');
+  dom.mapa.set('pc_consent','{roto');
+  assert.equal(leer(),null);
+  m.guardarConsentimiento('comportamiento','granted');
+  dom.window.localStorage.setItem = () => { throw new Error('cuota'); };
+  assert.equal(m.guardarConsentimiento('comportamiento','denied'),false);
+  assert.equal(leer(),'denied');
+  assert.equal(dom.mapa.has('pc_consent'),false);
+  const baja = m.escucharConsentimientoExterno(()=>{});
+  dom.emitir('storage',{key:null});
+  assert.equal(leer(),null);
+  baja();
+});
+
 test('consentimiento: sin almacenamiento vale sólo para este documento', async () => {
   fakeDom('https://www.rosariosportwear.com/', { storageRoto: true });
   const m = await load(`export * from '@/lib/clarity/consentimiento';`);

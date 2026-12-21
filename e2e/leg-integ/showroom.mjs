@@ -79,10 +79,36 @@ async function comprobar(variante, editor) {
     const page=await ctx.newPage();
     page.setDefaultTimeout(6000);
     page.on('pageerror',e=>errores.push(e.message));
+    if (!editor) {
+      for (const width of [1366, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(base+'/');
+        const boton = page.locator('[data-legal-primer-acceso]');
+        await boton.waitFor();
+        // Classic cubre la portada mientras termina el primer pintado.
+        // Comprobar el punto sin scroll ni click forzado.
+        await page.waitForFunction(()=>{
+          const el=document.querySelector('[data-legal-primer-acceso]');
+          if (!el) return false;
+          const r=el.getBoundingClientRect();
+          return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+        });
+        await boton.click();
+        await page.locator('[data-legal-formulario="arrepentimiento"]').waitFor();
+      }
+    }
     await page.goto(editor ? erp+'/editor-local' : base+'/privacidad/solicitud');
     const f=editor ? page.frames().find(x=>x.url().startsWith(base)) : page.mainFrame();
     const form=f.locator('[data-legal-formulario="privacidad"]');
     await form.waitFor();
+    const acceso = f.locator('[data-legal-primer-acceso]');
+    await acceso.waitFor();
+    assert.equal(await acceso.getAttribute('href'),'/arrepentimiento');
+    assert.ok(await acceso.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
+    }),'acceso visible y utilizable sin desplazamiento');
+    assert.match(await f.locator('[data-legal-contacto-alternativo]').innerText(),/showroom@example\.test/);
     await f.locator('[data-pie-legal="'+(respaldo?'classic':plantilla)+'"] [data-legal-vendedor]').first().waitFor({state:'attached'});
     assert.equal(await f.locator('[data-pie-legal]').count(),1);
     await form.locator('input[name="name"]').fill('Prueba Sintética');
@@ -107,6 +133,7 @@ async function comprobar(variante, editor) {
     } else {
       await correo;
       await f.locator('[data-legal-verificar-email]').waitFor();
+      assert.match(await f.locator('[data-legal-contacto-alternativo]').innerText(),/showroom@example\.test/);
       assert.equal(pedidos.filter(x=>x==='leg_solicitud_crear').length,1);
       assert.equal(pedidos.filter(x=>x==='leg-solicitudes-correo').length,1);
       await page.goto(base+'/combo/remera-short');
@@ -115,6 +142,10 @@ async function comprobar(variante, editor) {
       await banner.first().waitFor();
       assert.equal(await page.locator('[data-pc-aviso-privacidad]').count(),1);
       await banner.getByRole('button',{name:/rechazar/i}).click();
+      await acceso.click();
+      await page.locator('[data-legal-formulario="arrepentimiento"]').waitFor();
+      assert.match(await page.locator('[data-legal-contacto-alternativo]').innerText(),/sin número de pedido/);
+      assert.equal(pedidos.filter(x=>x==='leg_solicitud_crear').length,1);
       await page.evaluate(([k,val])=>localStorage.setItem(k,JSON.stringify(val)),[K_CART,[linea.remera(),linea.short()]]);
       await page.goto(base+'/carrito');
       // La leyenda puede pintar primero el precio de lista. La fila del

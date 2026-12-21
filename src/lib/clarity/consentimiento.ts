@@ -34,7 +34,7 @@ export interface Guardado {
   c: Partial<Record<Categoria, { e: 'granted' | 'denied'; ts: number }>>;
 }
 
-type Almacen = Pick<Storage, 'getItem' | 'setItem'>;
+type Almacen = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 let enMemoria: Guardado | null = null;
 
@@ -58,16 +58,18 @@ function parsear(raw: string | null): Guardado | null {
 }
 
 function leerGuardado(): Guardado | null {
+  // Sólo existe si la última escritura no se pudo persistir. En ese caso
+  // una concesión vieja en disco nunca puede prevalecer sobre el rechazo.
+  if (enMemoria) return enMemoria;
   const s = almacen();
   if (s) {
     try {
-      const g = parsear(s.getItem(CLAVE_CONSENTIMIENTO));
-      if (g) return g;
+      return parsear(s.getItem(CLAVE_CONSENTIMIENTO));
     } catch {
-      /* almacenamiento inaccesible: cae a memoria */
+      /* sin acceso no podemos acreditar la elección anterior */
     }
   }
-  return enMemoria;
+  return null;
 }
 
 export function leerConsentimiento(categoria: Categoria, ahora = Date.now()): EstadoConsentimiento {
@@ -109,8 +111,11 @@ export function escribirRegistroConsentimiento(nuevo: Guardado): boolean {
   if (!s) return false;
   try {
     s.setItem(CLAVE_CONSENTIMIENTO, JSON.stringify(nuevo));
+    enMemoria = null;
     return true;
   } catch {
+    // Con cuota agotada suele seguir permitido borrar el permiso obsoleto.
+    try { s.removeItem(CLAVE_CONSENTIMIENTO); } catch { /* sólo memoria */ }
     return false;
   }
 }
@@ -119,7 +124,10 @@ export function escribirRegistroConsentimiento(nuevo: Guardado): boolean {
 export function escucharConsentimientoExterno(alCambiar: () => void): () => void {
   if (typeof window === 'undefined') return () => {};
   const onStorage = (e: StorageEvent) => {
-    if (e.key === CLAVE_CONSENTIMIENTO || e.key === null) alCambiar();
+    if (e.key === CLAVE_CONSENTIMIENTO || e.key === null) {
+      enMemoria = null;
+      alCambiar();
+    }
   };
   window.addEventListener('storage', onStorage);
   return () => window.removeEventListener('storage', onStorage);
