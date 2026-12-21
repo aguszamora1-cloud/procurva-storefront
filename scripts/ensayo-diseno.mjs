@@ -34,7 +34,17 @@ export function verifyDesign() {
   for (const path of ['src/components/combo/ComboGroupPicker.tsx','src/components/combo/ComboSheet.tsx','src/pages/ComboPage.tsx']) {
     assert.equal(git('diff','--exit-code','a6a67c34de8b018955bc8fdc7f99e3d52e223a1e','--',path),'',path);
   }
-  assert.equal(git('diff','--exit-code','9fe37c7638ebdfa3e268d86de8e57b7d771c91c8','--','scripts/template-fin0.test.mjs'),'');
+  // FIN0. Mantener íntegro el contrato del diseñador y fijar el único delta
+  // posterior revisado (15 huellas sustituidas y 3 altas de LEG y Clarity).
+  const fin0 = 'scripts/template-fin0.test.mjs';
+  const original = '9fe37c7638ebdfa3e268d86de8e57b7d771c91c8';
+  const registro = '348c6899a811e67220ea96a806202025eff17923';
+  assert.equal(git('diff','--exit-code',original,registro+'^','--',fin0),'');
+  assert.equal(git('rev-parse',registro+':'+fin0).trim(),'0df1a3686d0f2dab875eaa9f26256ee8b59ea62d');
+  const control = ref => git('show',ref+':'+fin0).split('\nconst contentHash = ')[1];
+  assert.ok(control(original));
+  assert.equal(control(registro),control(original));
+  assert.equal(git('diff','--exit-code',registro,'--',fin0),'');
   for (const path of [
     'src/templates/registry/catalog.ts','scripts/template-catalog.lock.json','src/templates/registry/gate.ts']) {
     assert.equal(git('diff',baseline,'--',path),'',path);
