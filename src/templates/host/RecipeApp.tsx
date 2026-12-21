@@ -1,3 +1,4 @@
+import { useMountedSurface } from '@/design/mounted';
 import { Suspense, lazy, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
 import { WholesalePricingProvider } from '@/context/WholesalePricingContext';
@@ -93,6 +94,7 @@ function HostPrivacyLink() {
 
 function RecipeRoutes({ recipe }: { recipe: Recipe }) {
   useRecipeFonts(recipe.fonts);
+  useMountedSurface(recipe.id);
   const isWholesale = useStoreType() === 'wholesale';
   const { Shell, Home, Catalog, Product, Cart, Notice } = recipe.kit;
   const retained = recipe.paint === 'retenido';

@@ -1,3 +1,5 @@
+import {collectionRows} from '@/design/collection';
+import {usePromotions} from '@/context/PromotionsContext';
 import { useMemo } from 'react';
 import { ProductsSection } from '@/components/home/ProductsSection';
 import { useProducts } from '@/hooks/useProducts';
@@ -35,7 +37,9 @@ function matches(p: Product, source: string, value: string): boolean {
 
 export function CustomProductsSection({ section }: { section: CustomSection }) {
   const c = section.content as CustomSectionProductsContent;
-  const { products, isLoading } = useProducts();
+  const { products: visible, isLoading } = useProducts();
+  const {promoForProduct} = usePromotions();
+  const products = useMemo(() => collectionRows(visible,c,promoForProduct),[visible,c,promoForProduct]);
   const { storeType, productsDisplayMode } = useStore();
 
   const source = c.source || 'all';

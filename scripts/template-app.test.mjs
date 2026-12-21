@@ -16,6 +16,7 @@
 //      sólo enmarcada y detrás del interruptor; caché v24.
 
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -218,9 +219,14 @@ test('TemplateApp: el selector de desarrollo sólo en DEV; la analítica, sólo 
   assert.equal((t.match(/<Analytics \/>/g) ?? []).length, 1, 'una sola vez');
 });
 
-test('vista previa del diseñador: guarda sólo enmarcada, detrás del interruptor, importada antes que App', () => {
-  const g = code('src/lib/templatePreviewGuard.ts');
-  assert.match(g, /if \(TEMPLATE_APPS_ENABLED && typeof window !== 'undefined' && framedKitPreviewRequest\(\)\)/);
+test('vista previa del diseñador: guarda sólo enmarcada, detrás de los interruptores, importada antes que App', async () => {
+  const g = code('src/lib/templatePreviewGuard.ts').replace(/\r\n/g, '\n');
+  const condition = "if ((TEMPLATE_APPS_ENABLED || import.meta.env.VITE_DESIGN_PILOT === '1') && typeof window !== 'undefined' && framedKitPreviewRequest()) {";
+  assert.equal(g.split(condition).length, 2, 'los dos flags tienen que pasar por la detección de marco');
+  assert.equal((g.match(/installWriteGuard\(/g) ?? []).length, 1, 'una sola instalación');
+  assert.ok(g.includes(condition + "\n  installWriteGuard(templatePreviewBlocked, '[vista previa del diseñador]');"));
+  assert.match(g, /if \(!TEMPLATE_APPS_ENABLED\) return false;\s+const req = parseTemplatePreview/);
+
   assert.match(g, /window\.parent === window\) return false/);
   assert.doesNotMatch(g, /localStorage|sessionStorage|supabase/);
   const main = code('src/main.tsx');
@@ -228,6 +234,36 @@ test('vista previa del diseñador: guarda sólo enmarcada, detrás del interrupt
   const j = main.indexOf("import './lib/templatePreviewGuard';");
   const k = main.indexOf("import App from './App';");
   assert.ok(i >= 0 && j > i && k > j, 'orden de imports en main.tsx');
+  // Cargar el módulo de arranque real en contextos aislados. Ningún caso sale a la red.
+  for (const [apps, pilot] of [['0','0'],['0','1'],['1','0'],['1','1'],['true','true']]) {
+    const result = await build({
+      entryPoints: [resolve(repoRoot,'src/lib/templatePreviewGuard.ts')],
+      alias: { '@': resolve(repoRoot,'src') },
+      define: { 'import.meta.env': JSON.stringify({VITE_TEMPLATE_APPS:apps,VITE_DESIGN_PILOT:pilot}) },
+      bundle: true, format: 'iife', platform: 'browser', write: false,
+    });
+    for (const [search, expected] of [
+      ['?pc_preview=1&comparar=1',pilot === '1'],
+      ['?pc_preview=1&pc_template=mostrador@2',apps === '1'],
+      ['?pc_preview=1&comparar=1&pc_template=galeria@1',pilot === '1'],
+      ['?pc_preview=1&pc_template=atelier@1',apps === '1'],
+      ['?pc_preview=1&pc_template=desconocida@1',false],
+      ['?comparar=1',false],['?pc_preview=1',false],['',false],
+    ]) {
+      for (const framed of [true,false]) {
+        const fetch = async () => { throw Error('No debe haber consultas en el arranque'); };
+        const window = {location:{search},fetch};
+        window.parent = framed ? {} : window;
+        const sendBeacon = () => false;
+        const navigator = { sendBeacon };
+        runInNewContext(result.outputFiles[0].text, {window,navigator,URL,URLSearchParams,Request});
+        const label = [apps,pilot,framed,search].join(' ');
+        assert.equal(window.fetch !== fetch, framed && expected, 'fetch: ' + label);
+        assert.equal(navigator.sendBeacon !== sendBeacon, framed && expected, 'beacon: ' + label);
+      }
+    }
+  }
+
 });
 
 // v24 = primeras plantillas publicadas (T6). v25 (feat/contado-online, 14/12/2026)

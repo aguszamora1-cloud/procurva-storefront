@@ -26,6 +26,8 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
   'get_storefront_by_slug',
   'get_storefront_by_custom_domain',
   'get_company_colors',
+  'storefront_design_galeria',
+  'storefront_design_enabled',
   'get_home_section_pins',
   'get_top_selling_products',
   'get_product_reviews',
@@ -52,8 +54,16 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
 export function blockedReason(method: string, url: string): string | null {
   const m = method.toUpperCase();
   if (/\/functions\/v1\//.test(url)) return 'función';
-  const rpc = url.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)/i);
+  // Una coincidencia dentro de un parámetro no identifica la operación.
+  let path: string;
+  try {
+    path = new URL(url, 'https://preview.invalid/').pathname;
+  } catch {
+    return 'URL inválida';
+  }
+  const rpc = path.match(/^\/rest\/v1\/rpc\/([a-z0-9_]+)$/i);
   if (rpc) return m === 'POST' && READ_RPCS.has(rpc[1]) ? null : `rpc ${rpc[1]}`;
+  if (/\/rest\/v1\/rpc\//i.test(path)) return 'rpc inválida';
   if (m !== 'GET' && m !== 'HEAD') return `método ${m}`;
   return null;
 }

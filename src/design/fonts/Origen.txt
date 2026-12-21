@@ -1,0 +1,15 @@
+Newsreader | 100 900 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/newsreader/files/newsreader-latin-wght-normal.woff2 | newsreader-LICENSE.txt
+Work Sans | 100 900 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/work-sans/files/work-sans-latin-wght-normal.woff2 | work-sans-LICENSE.txt
+Jost | 100 900 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/jost/files/jost-latin-wght-normal.woff2 | jost-LICENSE.txt
+Manrope | 200 800 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2 | manrope-LICENSE.txt
+Space Grotesk | 300 700 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/space-grotesk/files/space-grotesk-latin-wght-normal.woff2 | space-grotesk-LICENSE.txt
+DM Sans | 100 1000 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2 | dm-sans-LICENSE.txt
+Anton | 400 normal | https://cdn.jsdelivr.net/npm/@fontsource/anton/files/anton-latin-400-normal.woff2 | anton-LICENSE.txt
+Archivo | 100 900 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/archivo/files/archivo-latin-wght-normal.woff2 | archivo-LICENSE.txt
+Barlow Condensed | 700 normal | https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed/files/barlow-condensed-latin-700-normal.woff2 | barlow-condensed-LICENSE.txt
+Barlow Condensed | 800 italic | https://cdn.jsdelivr.net/npm/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2 | barlow-condensed-LICENSE.txt
+Bodoni Moda | 400 900 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/bodoni-moda/files/bodoni-moda-latin-wght-normal.woff2 | bodoni-moda-LICENSE.txt
+Source Sans 3 | 200 900 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/source-sans-3/files/source-sans-3-latin-wght-normal.woff2 | source-sans-3-LICENSE.txt
+IBM Plex Sans | 100 700 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2 | ibm-plex-sans-LICENSE.txt
+Fraunces | 100 900 normal | https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces/files/fraunces-latin-wght-normal.woff2 | fraunces-LICENSE.txt
+IBM Plex Mono | 500 normal | https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono/files/ibm-plex-mono-latin-500-normal.woff2 | ibm-plex-mono-LICENSE.txt

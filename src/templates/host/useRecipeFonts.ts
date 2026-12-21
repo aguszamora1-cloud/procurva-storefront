@@ -1,3 +1,5 @@
+import { useStore } from '@/context/StoreProvider';
+import { usesLocalFonts } from '@/design/appearance';
 import { useEffect } from 'react';
 import type { RecipeFonts } from '../shared/recipe';
 
@@ -23,9 +25,11 @@ function sameOrigin(a: string, b: string): boolean {
  * respaldo mientras baja, sin bloquear el pintado.
  */
 export function useRecipeFonts(fonts: RecipeFonts): void {
+  const local = usesLocalFonts(useStore());
   const { href } = fonts;
   const origins = fonts.preconnect.join(' ');
   useEffect(() => {
+    if (local) return;
     const added: HTMLLinkElement[] = [];
     for (const origin of origins.split(' ').filter(Boolean)) {
       const already = Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[rel="preconnect"]')).some((l) => sameOrigin(l.href, origin));
@@ -47,5 +51,5 @@ export function useRecipeFonts(fonts: RecipeFonts): void {
     return () => {
       for (const link of added) link.remove();
     };
-  }, [href, origins]);
+  }, [href, origins, local]);
 }

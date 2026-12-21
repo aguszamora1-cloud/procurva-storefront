@@ -6,7 +6,7 @@ import { useCombos } from '@/context/CombosContext';
 import { useFirstPaintGate } from '@/context/FirstPaintContext';
 import { usePromotions } from '@/context/PromotionsContext';
 import { useStore, useStoreStatus } from '@/context/StoreProvider';
-import { ComboGroupPicker, comboMissingText, groupSizesInStock, useComboCandidates, useComboLine, type ComboPickStage } from '@/components/combo/ComboGroupPicker';
+import { assignPick, ComboGroupPicker, comboMissingText, groupSizesInStock, useComboCandidates, useComboLine, type ComboPickStage } from '@/components/combo/ComboGroupPicker';
 import { Seo } from '@/components/Seo';
 import { StoreImage } from '@/components/StoreImage';
 import { FotoMiniatura } from '@/components/FotoMiniatura';
@@ -410,7 +410,7 @@ function SlotSection({
   const { candidates, taken } = useComboCandidates(slot.group, reserved);
   const sizes = useMemo(() => groupSizesInStock(slot.group, candidates, taken), [slot.group, candidates, taken]);
   const [size, setSize] = useState<string | null>(null);
-  const onChange = useCallback((line: CartItem | null) => onPick((prev) => ({ ...prev, [slot.key]: line })), [onPick, slot.key]);
+  const onChange = useCallback((line: CartItem | null, limit: number) => onPick((prev) => assignPick(prev, slot.key, line, limit)), [onPick, slot.key]);
   const onSlotStage = useCallback((stage: ComboPickStage) => onStage(slot.key, stage), [onStage, slot.key]);
 
   return (
@@ -425,7 +425,7 @@ function SlotSection({
           </span>
           {title}
         </h2>
-        {sizes.length > 1 && (
+        {(sizes.length > 1 || size !== null) && (
           <div role="group" aria-label={`Filtrar ${title.toLowerCase()} por talle`} className="flex flex-wrap items-center gap-1.5" data-combo-size-filter>
             <span className="mr-1 text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">Tu talle</span>
             {[null, ...sizes].map((s) => (

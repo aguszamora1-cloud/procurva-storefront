@@ -7,12 +7,12 @@ import { useCombos } from '@/context/CombosContext';
 import { usePromotions } from '@/context/PromotionsContext';
 import { useStore, useStoreType } from '@/context/StoreProvider';
 import { comboGroupLabel, comboHeadline, type ComboRow, type ComboRowGroup } from '@/lib/comboTexts.mjs';
-import { pickKey } from '@/lib/comboPick';
+import { pickKey, stockLeft, takenUnits } from '@/lib/comboPick';
 import { comboPayLabels, comboTotals, extraToPay } from '@/lib/comboPurchase';
 import type { CartSimContext } from '@/lib/purchaseOptions';
 import { formatPrice, sortSizes, type PricePair } from '@/lib/utils';
 import type { CartItem, Product, Variant } from '@/lib/types';
-import { ComboGroupPicker, comboMissingText, useComboLine, type ComboPickStage } from './ComboGroupPicker';
+import { assignPick, ComboGroupPicker, comboMissingText, useComboLine, type ComboPickStage } from './ComboGroupPicker';
 
 /** La prenda de la ficha, ya elegida: entra al combo con su color y talle. */
 export interface ComboSheetOwn {
@@ -97,8 +97,10 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
     return sortSizes(Array.from(new Set(own.variants.filter((v) => v.size && (ownColors.length === 0 || v.color === effColor)).map((v) => v.size as string))));
   }, [own, ownColors.length, effColor]);
   const effSize = ownSizes.length === 1 ? ownSizes[0] : size;
+  const inCart = useMemo(() => takenUnits(cartItems), [cartItems]);
+  const ownLeft = (v: Variant) => (own ? stockLeft(own.product.id, v, inCart) : 0);
   const ownVariant = own
-    ? (own.variants.find((v) => (ownColors.length === 0 || v.color === effColor) && (ownSizes.length === 0 || v.size === effSize) && (v.stock ?? 0) > 0) ?? null)
+    ? (own.variants.find((v) => (ownColors.length === 0 || v.color === effColor) && (ownSizes.length === 0 || v.size === effSize) && ownLeft(v) > 0) ?? null)
     : null;
   const ownLine = own && ownVariant ? buildLine(own.product, ownVariant) : null;
 
@@ -155,7 +157,7 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
     onClose();
   };
 
-  const onPick = useCallback((key: string, line: CartItem | null) => setPicked((prev) => ({ ...prev, [key]: line })), []);
+  const onPick = useCallback((key: string, line: CartItem | null, limit: number) => setPicked((prev) => assignPick(prev, key, line, limit)), []);
   const onStage = useCallback((key: string, stage: ComboPickStage) => setStages((prev) => (prev[key] === stage ? prev : { ...prev, [key]: stage })), []);
   const headline = comboHeadline(combo, formatPrice);
   const nextMissing = own && !ownLine ? `Elegí ${effColor || ownColors.length === 0 ? 'el talle' : 'el color'} de tu ${comboGroupLabel(combo.groups.find((g) => g.id === own.groupId) ?? combo.groups[0], 0).toLowerCase()}` : null;
@@ -213,7 +215,7 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
                 {ownColors.length > 1 && (
                   <div role="group" aria-label="Color de tu prenda" className="flex flex-wrap gap-1.5">
                     {ownColors.map((c) => {
-                      const off = !own.variants.some((v) => v.color === c && (v.stock ?? 0) > 0);
+                      const off = !own.variants.some((v) => v.color === c && ownLeft(v) > 0);
                       return (
                         <button
                           key={c}
@@ -223,7 +225,7 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
                           onClick={() => {
                             setColor(c);
                             own.onColor?.(c);
-                            const keep = own.variants.some((v) => v.color === c && v.size === size && (v.stock ?? 0) > 0);
+                            const keep = own.variants.some((v) => v.color === c && v.size === size && ownLeft(v) > 0);
                             if (!keep) {
                               setSize(null);
                               own.onSize?.(null);
@@ -240,7 +242,7 @@ export default function ComboSheet({ combo, own = null, missing, onClose, estima
                 {ownSizes.length > 1 && (
                   <div role="group" aria-label="Talle de tu prenda" className="flex flex-wrap gap-1.5">
                     {ownSizes.map((s) => {
-                      const off = !own.variants.some((v) => v.size === s && (ownColors.length === 0 || v.color === effColor) && (v.stock ?? 0) > 0);
+                      const off = !own.variants.some((v) => v.size === s && (ownColors.length === 0 || v.color === effColor) && ownLeft(v) > 0);
                       return (
                         <button
                           key={s}
@@ -367,7 +369,7 @@ function SlotPicker({
   slots: Slot[];
   picked: Record<string, CartItem | null>;
   ownKey: string | null;
-  onPick: (key: string, line: CartItem | null) => void;
+  onPick: (key: string, line: CartItem | null, limit: number) => void;
   onStage: (key: string, stage: ComboPickStage) => void;
 }) {
   // Unidades que ya tomaron la prenda de la ficha y los otros casilleros (para no pasarse del stock).
@@ -385,7 +387,10 @@ function SlotPicker({
     for (const k of others ? others.split('\n') : []) r[k] = (r[k] ?? 0) + 1;
     return r;
   }, [others]);
-  const onChange = useCallback((line: CartItem | null) => onPick(slot.key, line), [onPick, slot.key]);
+  const onChange = useCallback((line: CartItem | null, available: number) => {
+    const same = line && ownKey === pickKey(line.product_id, line.color, line.size);
+    onPick(slot.key, line, available - (same ? 1 : 0));
+  }, [onPick, slot.key, ownKey]);
   const onSlotStage = useCallback((stage: ComboPickStage) => onStage(slot.key, stage), [onStage, slot.key]);
   return <ComboGroupPicker group={slot.group} groupIndex={slot.groupIndex} reserved={reserved} onChange={onChange} onStage={onSlotStage} pageSize={6} columns={2} />;
 }

@@ -69,3 +69,34 @@ export function resolveRecipe(
     },
   };
 }
+
+// La receta piloto nunca se agrega al catálogo público.
+export const gallery: TemplateCatalogEntry = {
+    id: 'galeria',
+    version: 1,
+    status: 'piloto',
+    stores: ['retail'],
+    capabilities: ['clarity', 'trust-badges', 'filtro-marca-segmento', 'probador', 'reels'],
+    sections: {
+      exclusive: [],
+      optional: [],
+      shared: ['hero', 'trust_badges', 'categories', 'featured', 'new_arrivals', 'offers', 'reels', 'stories', 'social_proof', 'newsletter', 'custom'],
+    },
+    identity: {
+      name: 'Galería',
+      description: 'Colecciones y compra rápida.',
+      family: 'Editorial',
+      thumb: { paper: '#fcfbf7', ink: '#241e19', accent: '#50242a', line: '#d2c6c2', face: 'sans', dark: false },
+    },
+    recipe: 'galeria',
+};
+
+/** Catálogo cerrado. Nunca se mezcla con la tabla histórica ni resuelve por defecto. */
+export const PILOT_CATALOG: readonly TemplateCatalogEntry[] = [gallery];
+export const PILOT_LOADERS: RecipeLoaders = import.meta.env.VITE_DESIGN_PILOT === '1' ? {
+  galeria: () => import('../galeria/recipe').then((m) => m.galeriaRecipe),
+} : {};
+
+export function resolvePilot(ref: TemplateCatalogRef) {
+  return resolveRecipe(ref, PILOT_CATALOG, PILOT_LOADERS);
+}

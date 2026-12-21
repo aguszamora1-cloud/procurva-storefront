@@ -247,6 +247,7 @@ const fakes = {
     const mods = {
       'react-router-dom': `export const useParams = () => ({}); export const useSearchParams = () => [new URLSearchParams(''), () => {}]; export const useNavigate = () => () => {}; export const useLocation = () => ({ pathname: '/', search: '' }); export const Link = () => null; /* combos (main #62): sólo se importa */`,
       '@/context/StoreProvider': `export const useStore = () => globalThis.__chr.config;
+        export const useDesignDraft = () => undefined;
         export const useStoreStatus = () => globalThis.__chr.status;
         export const useStoreType = () => globalThis.__chr.status.storeType;`,
       '@/context/PromotionsContext': `export const usePromotions = () => ({ promotions: globalThis.__chr.promotions });`,

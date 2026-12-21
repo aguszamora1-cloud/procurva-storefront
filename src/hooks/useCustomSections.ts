@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useStoreStatus } from '@/context/StoreProvider';
+import { useDesignDraft, useStoreStatus } from '@/context/StoreProvider';
 import type { CustomSection } from '@/lib/types';
 
 /**
@@ -36,5 +36,6 @@ export function useCustomSections(): { sections: CustomSection[]; isLoading: boo
     };
   }, [companyId, storeType]);
 
-  return { sections, isLoading };
+  const draft = useDesignDraft();
+  return draft?.sections ? {sections:draft.sections, isLoading:false} : { sections, isLoading };
 }

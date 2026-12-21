@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useStoreStatus } from '@/context/StoreProvider';
+import { useDesignDraft, useStoreStatus } from '@/context/StoreProvider';
 import { productCategories } from '@/lib/utils';
 import { isMissingColumn, storeScopeValues } from '@/lib/storeScope';
 import type { Product } from '@/lib/types';
@@ -29,7 +29,7 @@ export function useCategories(products: Product[]): {
   isLoading: boolean;
 } {
   const { companyId, storeKey } = useStoreStatus();
-  const [order, setOrder] = useState<OrderRow[]>([]);
+  const [published, setOrder] = useState<OrderRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -58,6 +58,7 @@ export function useCategories(products: Product[]): {
     };
   }, [companyId, storeKey]);
 
+  const order = useDesignDraft()?.categories ?? published;
   const categories = useMemo<CategoryInfo[]>(() => {
     // Conteo por categoría a partir de los productos.
     const counts = new Map<string, number>();

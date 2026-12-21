@@ -553,24 +553,47 @@ const CLASSIC_APPROVED = {
   'src/context/FirstPaintContext.tsx': '62704ec8fcf4ede944a55bdb4595a912bcbd546127f2045c69f552743e1c4a82',
   'src/context/StoreProvider.tsx': 'c7116beba5258fee5d52d0240e1f702452930c36a4dded6c1a1886617e1a85af',
   'src/lib/tiendaTemprana.ts': 'd28124dd50be0c9eb137660e8476ce064580795c201d4dea3fb8b5d5badc40e0',
+  // Integración local 20/12/2026. SHA-256 LF individuales revisados contra
+  // 6feaeac, su última aprobación efectiva y main 79b5b60. Ver informe de cierre.
+  // Selector y disponibilidad de la variante, sin cambios de precio (a6a67c3).
+  'src/components/combo/ComboGroupPicker.tsx': 'cedf5d8d1a786c1bc1cfe6b1b0b48e922fa05b7185d23557a9b3a936bf28a6a4',
+  'src/components/combo/ComboSheet.tsx': 'a955f5bd3c7898e01ccf8b50b890939bd0ec0d6497e73c2fec6be7621b0b863c',
+  'src/pages/ComboPage.tsx': '7bdea9448d14d5355872e98f4a8e426cf312aa438a195427bbc2e8b350c70b66',
+  // Montaje autorizado y presentación del diseño.
+  'src/App.tsx': 'd843be7b79e7f254eaf7335c80547c64b63fd1fcb064e2059404b278e2257f78',
+  'src/components/Hero.tsx': 'b7929af48aca012b333a6d79c54848f6a239731987d2fe1defc804216b55c8bb',
+  'src/components/PreviewSection.tsx': 'e418c3c1d04bc165467d01c7d877d2294814692cf365d108b2612d9317cd8b26',
+  'src/components/header/useHeaderNav.ts': 'e2636c1dbe277127b55d35c34c4e6a51bc4ea70d65b456c1d40d5d317be642b3',
+  'src/components/home/CustomProductsSection.tsx': '12d98cdc30b892387b9d2c3e3e577282708dc19ff508ba25a21ea818bd4ef369',
+  'src/context/StoreProvider.tsx': '68b75a912641d8f2c805a42eb8e7f7aedb3b3c68bd91d5a12bdf16290dce533d',
+  'src/hooks/useBanners.ts': 'eba3fb47a566da369ee5cfa5a29fa797fee0b4af0b06e4c70448e50b7fada7d9',
+  'src/hooks/useCategories.ts': 'b18691e74bac50377ae1ec35b45dad16c8ed374328d1cc7eb1cfde180eeab107',
+  'src/hooks/useCustomSections.ts': '5e09061208b81f1a9700b04b0463784d603cfcd5080590178e4c3820b486900b',
+  // Aislamiento de comparación y guardas de lectura.
+  'src/context/CartContext.tsx': '869bed91dbf746000f8dfdef0f3abfef44306ee8a48772671cbd1d7aa27d7f3c',
+  'src/context/CouponContext.tsx': '4be29c06dbfb31ef8a7035d0b255815d92cf3b87dff3588d377f437139fe7f55',
+  'src/lib/datosRecordados.ts': '67fa10ad81ee171bf759551be2faca574f7ea679f2fe2b16efd1396639edafc8',
+  'src/lib/previewChannel.ts': '3f89a68a970044d0f5ee2df4f301ef6fc546b9d48087d75b3004224511bcbea3',
+  'src/lib/templatePreviewGuard.ts': '516efdd768f9ec46de84d0710ca09e52e7b01e00ef1dd2258b5943920c8175d7',
+  'src/lib/writeGuard.ts': '7f6349bff361f644eb2886205e1a3dadaef48a870e80dd89d69424d76b6bbe46',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
 
 test('Classic no cambia: componentes, páginas, lib y contextos intactos', () => {
-  const base = process.env.FIN0_BASE || '6feaeac';
-  let changed;
-  try {
-    changed = execFileSync('git', ['diff', '--name-only', base, '--', 'src/components', 'src/pages', 'src/lib', 'src/context', 'src/hooks', 'src/App.tsx', 'src/main.tsx'], {
-      cwd: repoRoot,
-      encoding: 'utf8',
-    }).trim();
-  } catch {
-    return; // sin git (copia suelta): la guarda no aplica
+  // La referencia opcional es adicional. Nunca sustituye la histórica.
+  const bases = new Set(['6feaeac', process.env.FIN0_BASE].filter(Boolean));
+  const paths = ['src/components', 'src/pages', 'src/lib', 'src/context', 'src/hooks', 'src/App.tsx', 'src/main.tsx'];
+  const git = (...args) => execFileSync('git', args, { cwd: repoRoot, encoding: 'utf8' }).trim();
+  // También detectar una reversión al contenido histórico de un archivo aprobado.
+  const files = new Set(Object.keys(CLASSIC_APPROVED));
+  for (const base of bases) {
+    assert.ok(!base.startsWith('-'), 'referencia Git inválida');
+    const changed = git('diff', '--name-only', base, '--', ...paths);
+    for (const f of changed.split('\n').filter(Boolean)) files.add(f);
   }
-  const notApproved = changed
-    .split('\n')
-    .filter(Boolean)
-    .filter((f) => !(f in CLASSIC_APPROVED && contentHash(f) === CLASSIC_APPROVED[f]));
-  assert.equal(notApproved.join('\n'), '', `archivos de Classic cambiados desde ${base} (fuera de lo aprobado o con otro contenido):\n${notApproved.join('\n')}`);
+  const untracked = git('ls-files', '--others', '--exclude-standard', '--', ...paths);
+  for (const f of untracked.split('\n').filter(Boolean)) files.add(f);
+  const notApproved = [...files].filter((f) => !(Object.hasOwn(CLASSIC_APPROVED, f) && contentHash(f) === CLASSIC_APPROVED[f]));
+  assert.equal(notApproved.join('\n'), '', `archivos de Classic cambiados desde ${[...bases].join(', ')} (fuera de lo aprobado o con otro contenido):\n${notApproved.join('\n')}`);
 });

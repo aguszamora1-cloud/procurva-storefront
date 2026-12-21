@@ -236,6 +236,73 @@ for (const x of EXTRACTIONS) {
   });
 }
 
+// Integración de diseño (20/12). Se exige el conjunto exacto de rutas y el
+// contenido completo contra la referencia de cada etapa, incluidos los imports.
+// Las reglas de compra, selección, carga y recortes anteriores siguen congeladas.
+const CART = 'src/context/CartContext.tsx';
+const CATEGORIES = 'src/hooks/useCategories.ts';
+const HERO = 'src/components/Hero.tsx';
+
+function expectedDesign(base, path) {
+  let src = gitShow(base, path);
+  assert.equal(typeof src, 'string', path);
+  function once(before, after) {
+    assert.equal(src.split(before).length, 2, path + ': ancla histórica única ' + before);
+    src = src.replace(before, after);
+  }
+  switch (path) {
+    case CART:
+      src = "import { comparisonFrame } from '@/design/comparisonFrame';\n" + src;
+      once('function loadFromStorage(): CartItem[] {\n', 'function loadFromStorage(): CartItem[] {\n  if (comparisonFrame) return [];\n');
+      once('    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));',
+           '    if (!comparisonFrame) window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));');
+      once('    const correr = () => {', '    if (comparisonFrame) return;\n    const correr = () => {');
+      break;
+    case CATEGORIES:
+      once("import { useStoreStatus } from '@/context/StoreProvider';",
+           "import { useDesignDraft, useStoreStatus } from '@/context/StoreProvider';");
+      once('const [order, setOrder]', 'const [published, setOrder]');
+      once('  const categories = useMemo<CategoryInfo[]>(() => {',
+           '  const order = useDesignDraft()?.categories ?? published;\n  const categories = useMemo<CategoryInfo[]>(() => {');
+      break;
+    case HERO:
+      src = "import { bannerPosition } from '@/design/focus';\n" + src;
+      once('interface Slide {\n', 'interface Slide {\n  focus?: string;\n');
+      for (const args of ['b.image_url_mobile, b.image_url', 'b.image_url']) {
+        once('.map((b) => ({ image: first(' + args + ')',
+             '.map((b) => ({ focus:bannerPosition(b, config, isMobile), image: first(' + args + ')');
+      }
+      once('              key={s.image}\n', '              key={s.image}\n              style={s.focus ? {objectPosition:s.focus} : undefined}\n');
+      break;
+    default:
+      assert.fail('Cambio no admitido: ' + path);
+  }
+  return src;
+}
+
+function exactDesignDiff(base, paths, changed) {
+  const names = git(['diff','--no-ext-diff','--name-only',base,'--',...paths]).trim();
+  assert.equal(names, changed.join('\n'), 'conjunto exacto de archivos de la etapa');
+  assert.equal(git(['diff','--summary',base,'--',...paths]).trim(), '', 'sin renombres, bajas ni cambios de modo');
+  for (const path of changed) {
+    const expected = expectedDesign(base, path);
+    assert.equal(readFileSync(resolve(repoRoot, path), 'utf8').replace(/\r\n/g, '\n'), expected, path);
+  }
+}
+
+test('C11 · el contrato rechaza variantes que cambian almacenamiento, orden o selección de fotos', () => {
+  const mutations = [
+    [CART, 'if (!comparisonFrame)', 'if (comparisonFrame)'],
+    [CATEGORIES, '?? published', '?? []'],
+    [HERO, 'first(b.image_url_mobile, b.image_url)', 'first(b.image_url)'],
+  ];
+  for (const [path, from, to] of mutations) {
+    const expected = expectedDesign(BASE, path);
+    const changed = readFileSync(resolve(repoRoot, path), 'utf8').replace(/\r\n/g, '\n').replace(from, to);
+    assert.notEqual(changed, expected, path);
+  }
+});
+
 test('C11 · la lib que usan las dos versiones es la de la base (contraste, carrito, montos, promos)', () => {
   // Si lib/ cambia, la comparación de arriba ya no aísla la extracción. Además: en A.3
   // ninguna regla de precio, promo, cupón ni carrito puede cambiar.
@@ -243,7 +310,7 @@ test('C11 · la lib que usan las dos versiones es la de la base (contraste, carr
   // VIS-03 · H9 (aprobado por Agus 14/12): types.ts suma SOLO el campo opcional `templateRef`
   // de StoreConfig (la referencia del catálogo nuevo). Ninguna regla cambia: el resto de la
   // lista sigue idéntico a la base y types.ts, sin ese bloque exacto, también.
-  assert.equal(git(['diff', '--name-only', BASE, '--', ...LIB.filter((f) => f !== 'src/lib/types.ts')]).trim(), '');
+  exactDesignDiff(BASE, LIB.filter((f) => f !== 'src/lib/types.ts'), [CART]);
   const H9_TYPES = '  /**\n   * H9: la referencia guardada {id, version} tal cual, validada sólo en su forma,\n   * para el catálogo nuevo de plantillas (templates/registry). `template` sigue\n   * siendo sólo de las v1 y no cambia. Puede faltar en una entrada de caché\n   * anterior: leer con guarda.\n   */\n  templateRef?: StoreTemplateRef | null;\n';
   const types = readFileSync(resolve(repoRoot, 'src/lib/types.ts'), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(types.split(H9_TYPES).length, 2, 'types.ts: el bloque de templateRef, exactamente una vez');
@@ -387,7 +454,7 @@ test('C11 · A.4 · Atelier 2 compra con useBuy (raíz en .a2-pdp); las v1 y lo 
   // buyAction / tierBuyAction de las v1, el plan de la ficha y la capa comercial: idénticos a la base.
   const SAME = ['src/templates/shared/commerce.ts', 'src/templates/shared/TierPicker.tsx', 'src/lib/productLayoutPlan.ts', 'src/lib/productLayout.ts', 'src/pages/ProductDetail.tsx', 'src/pages/Checkout.tsx', 'src/hooks/useTierPurchase.ts', 'src/lib/tierPurchase.ts', 'src/context/CartContext.tsx'];
   // LEG (15/12/2026): Checkout trae LEG (A1, B1, LEG-6); lo comercial se congela con LEG (BASE_LEG, lib.mjs).
-  assert.equal(git(['diff', '--name-only', BASE_LEG, '--', ...SAME]).trim(), '');
+  exactDesignDiff(BASE_LEG, SAME, [CART]);
 });
 
 // ── A.5a · Catálogo (core/catalog/view.ts + shared/useCatalogView.ts, core/catalog/paged.ts) ─
@@ -603,7 +670,7 @@ test('C11 · A.5a · Atelier 2 usa el núcleo del catálogo; las v1, el precio y
   assert.match(read('src/templates/shared/Price.tsx'), /export function catalogSortPrice\(p: Product\): number \{\r?\n\s*return listPriceInfo\(p\)\.mainPrice;\r?\n\}/);
   const SAME = ['src/templates/shared/commerce.ts', 'src/hooks/useProducts.ts', 'src/hooks/useCategories.ts', 'src/lib/utils.ts', 'src/pages/ProductList.tsx', 'src/pages/Category.tsx', 'src/pages/Checkout.tsx', 'src/context/CartContext.tsx'];
   // LEG (15/12/2026): Checkout trae LEG; se congela con LEG (BASE_LEG, lib.mjs).
-  assert.equal(git(['diff', '--name-only', BASE_LEG, '--', ...SAME]).trim(), '');
+  exactDesignDiff(BASE_LEG, SAME, [CART, CATEGORIES]);
 });
 
 // ── A.6a · Portada (core/home/plan.ts) ────────────────────────────────────────
@@ -715,7 +782,7 @@ test('C11 · A.6a/A.9 · Atelier 2 usa core/home/plan; la lógica ya no está en
   for (const k of ['featured', 'newArrivals', 'offers']) assert.match(code, new RegExp(`homeSectionCards\\(sections\\.${k}, max\\)\\.cards`), k);
   assert.match(code, /homeFresh\(newArrivals, feat, freshUsable\)/);
   const SAME = ['src/lib/homeOrder.ts', 'src/lib/homeSections.ts', 'src/pages/Home.tsx', 'src/hooks/useHomeSections.ts', 'src/hooks/useTopSelling.ts', 'src/components/Hero.tsx'];
-  assert.equal(git(['diff', '--name-only', BASE, '--', ...SAME]).trim(), '');
+  exactDesignDiff(BASE, SAME, [HERO]);
 });
 
 /**

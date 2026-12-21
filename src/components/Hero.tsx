@@ -1,3 +1,4 @@
+import { bannerPosition } from '@/design/focus';
 import { ChristmasSnow } from '@/components/home/ChristmasSnow';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -51,6 +52,7 @@ function ctaClass(cta: { shape: string; size: string; variant: string }): string
 }
 
 interface Slide {
+  focus?: string;
   /** Imagen ya resuelta para el dispositivo actual. */
   image: string;
   link: string | null;
@@ -115,7 +117,7 @@ export function Hero() {
   // lo que hace que un comercio con seis apaisadas y una sola vertical siga
   // viendo los seis slides en el teléfono en vez de uno.
   const mobileSlides: Slide[] = banners
-    .map((b) => ({ image: first(b.image_url_mobile, b.image_url), link: b.link_url }))
+    .map((b) => ({ focus:bannerPosition(b, config, isMobile), image: first(b.image_url_mobile, b.image_url), link: b.link_url }))
     .filter((s) => s.image);
 
   // En ESCRITORIO el respaldo es de LISTA, no por banner: mientras haya al menos
@@ -128,7 +130,7 @@ export function Hero() {
   // que cargó imágenes nunca se queda sin banner por haberlas puesto en el slot
   // "equivocado".
   const desktopOwn: Slide[] = banners
-    .map((b) => ({ image: first(b.image_url), link: b.link_url }))
+    .map((b) => ({ focus:bannerPosition(b, config, isMobile), image: first(b.image_url), link: b.link_url }))
     .filter((s) => s.image);
   const desktopSlides = desktopOwn.length > 0 ? desktopOwn : mobileSlides;
 
@@ -267,6 +269,7 @@ export function Hero() {
               que evita que se contradigan. */}
           <img
               key={s.image}
+              style={s.focus ? {objectPosition:s.focus} : undefined}
               src={srcFor(s.image, isMobile ? 768 : 1600)}
               alt={config.name}
               loading={i === 0 ? 'eager' : 'lazy'}

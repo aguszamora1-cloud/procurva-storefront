@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { useStore, useStoreStatus } from '@/context/StoreProvider';
+import { useEffect, useMemo, useState } from 'react';
+import { useDesignDraft, useStore, useStoreStatus } from '@/context/StoreProvider';
 import { applyListablePrice, applyProductFilter, productFilterKey } from '@/lib/productFilter';
 import { storeScopeValues } from '@/lib/storeScope';
 import { usePromotions } from '@/context/PromotionsContext';
@@ -28,7 +28,8 @@ export function useHeaderNav() {
   // página (/promo/:slug); se van solas del menú cuando vencen.
   const { promotions } = usePromotions();
   const menuPromos = promotions.filter((p) => promoVisibleIn(p, storeType ?? 'retail'));
-  const [categories, setCategories] = useState<string[]>([]);
+  const [menu, setMenu] = useState<{rows:CategoryOrderRow[]; counts: Map<string,number>}>();
+  const override = useDesignDraft()?.categories;
   // La sección Outfits vive en el home (no tiene página). Mostramos su link en el
   // menú sólo si está habilitada para esta tienda y hay al menos un outfit activo.
   const [hasOutfits, setHasOutfits] = useState(false);
@@ -116,6 +117,14 @@ export function useHeaderNav() {
       }
 
       const rows = (orderRes.data as CategoryOrderRow[] | null) ?? [];
+      setMenu({rows, counts});
+    })();
+    return () => {cancelled = true};
+  }, [config.companyId, storeType, storeKey, productFilterKeyStr, hideOutOfStock]);
+
+  const categories=useMemo(()=>{
+      if(!menu)return [];
+      const rows = override ?? menu.rows, counts=menu.counts;
       const known = new Set(rows.map((r) => r.category_name));
       // Ordenadas: visibles y con productos (o imagen propia → vacía intencional).
       const ordered = rows
@@ -128,12 +137,8 @@ export function useHeaderNav() {
         .map(([name]) => name)
         .sort((a, b) => a.localeCompare(b, 'es'));
 
-      setCategories([...ordered, ...extra]);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [config.companyId, storeType, storeKey, productFilterKeyStr, hideOutOfStock]);
+      return [...ordered,...extra];
+  },[menu,override]);
 
   // ¿La tienda tiene outfits activos? Query liviana (solo count) gateada por los
   // mismos flags que el home usa para renderizar la sección.

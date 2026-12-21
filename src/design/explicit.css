@@ -1,0 +1,33 @@
+/* Classic y las recetas conservan su CSS original si no existe elección explícita. */
+html[data-pc-explicit] :where(.ms,.tpl-store,.tpl-classic-surface) {
+ --font-heading:inherit !important;
+ --font-body:inherit !important;
+}
+html[data-pc-explicit] :is(body,.ms,.tpl-store,.tpl-classic-surface) {
+ font-family:var(--font-body) !important;
+ font-weight:var(--pc-b-weight);
+ letter-spacing:var(--pc-b-track);
+ line-height:var(--pc-b-line);
+ text-transform:var(--pc-b-case);
+ --font-scale:var(--pc-b-scale);
+}
+html[data-pc-explicit] :is(h1,h2,h3,h4,.font-heading,.ms-section__title,.ms-hero__title):not(.ms-logo *,[data-logo] *) {
+ font-family:var(--font-heading) !important;
+ font-weight:var(--pc-h-weight) !important;
+ letter-spacing:var(--pc-h-track) !important;
+ line-height:var(--pc-h-line) !important;
+ text-transform:var(--pc-h-case) !important;
+ font-size:calc(var(--pc-h-scale) * var(--pc-size,clamp(21px,2.15vw,38px)));
+ overflow-wrap:anywhere;
+}
+html[data-pc-explicit] h1 {--pc-size:clamp(26px,3.2vw,54px)}
+html[data-pc-explicit] :is(h3,h4){--pc-size:18px}
+html[data-pc-explicit] :is(main,.ms) :is(p,button,label,input,select,li):not(.ms-logo *) {
+ font-family:var(--font-body);
+ font-weight:var(--pc-b-weight);
+ line-height:var(--pc-b-line);
+ letter-spacing:var(--pc-b-track);
+ text-transform:var(--pc-b-case);
+}
+html[data-pc-explicit] .ms :is(p,label,button):not(.ms-logo *){font-size:calc(14px * var(--pc-b-scale))}
+html[data-pc-explicit] .ms-logo {font:600 20px/1.1 system-ui,sans-serif; text-transform:none;letter-spacing:normal}

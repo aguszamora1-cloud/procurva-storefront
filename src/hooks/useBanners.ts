@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useStoreStatus } from '@/context/StoreProvider';
+import { useDesignDraft, useStoreStatus } from '@/context/StoreProvider';
 import { isMissingColumn, storeScopeValues } from '@/lib/storeScope';
 import type { Banner } from '@/lib/types';
 
@@ -40,5 +40,6 @@ export function useBanners(): { banners: Banner[]; isLoading: boolean } {
     };
   }, [companyId, storeKey]);
 
-  return { banners, isLoading };
+  const draft = useDesignDraft();
+  return draft?.banners ? {banners:draft.banners, isLoading:false} : { banners, isLoading };
 }

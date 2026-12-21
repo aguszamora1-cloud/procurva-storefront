@@ -1,0 +1,381 @@
+diff --git a/src/App.tsx b/src/App.tsx
+index 8c88a29..5ebf774 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,3 +1,4 @@
++import { useMountedSurface } from '@/design/mounted';
+ import { Suspense, lazy } from 'react';
+ import { BrowserRouter, Route, Routes } from 'react-router-dom';
+ import { StoreProvider, useStore, useStoreStatus, useStoreType } from '@/context/StoreProvider';
+@@ -136,6 +137,7 @@ function PageFallback() {
+ }
+ 
+ function StoreRoutes() {
++  useMountedSurface(null);
+   return (
+     <CartProvider>
+       <CouponProvider>
+diff --git a/src/lib/previewChannel.ts b/src/lib/previewChannel.ts
+index 7b44e5f..281382b 100644
+--- a/src/lib/previewChannel.ts
++++ b/src/lib/previewChannel.ts
+@@ -344,6 +344,12 @@ export function createPreviewChannel(deps: ChannelDeps) {
+     get state() {
+       return state;
+     },
++    acceptsDesign(event: MessageEvent): boolean {
++      return state === 'preview' && acked && !!channel && !!identity && !!parentOrigin &&
++        event.source === win.parent && event.origin === parentOrigin &&
++        event.data?.channel === channel && event.data?.doc === doc &&
++        event.data?.companyId === identity.companyId && event.data?.storeKey === identity.storeKey;
++    },
+     get acked() {
+       return acked;
+     },
+diff --git a/src/lib/writeGuard.ts b/src/lib/writeGuard.ts
+index ca4a0c2..4442078 100644
+--- a/src/lib/writeGuard.ts
++++ b/src/lib/writeGuard.ts
+@@ -26,6 +26,8 @@ export const READ_RPCS: ReadonlySet<string> = new Set([
+   'get_storefront_by_slug',
+   'get_storefront_by_custom_domain',
+   'get_company_colors',
++  'storefront_design_galeria',
++  'storefront_design_enabled',
+   'get_home_section_pins',
+   'get_top_selling_products',
+   'get_product_reviews',
+diff --git a/src/lib/templatePreviewGuard.ts b/src/lib/templatePreviewGuard.ts
+index d3411ef..9278fd1 100644
+--- a/src/lib/templatePreviewGuard.ts
++++ b/src/lib/templatePreviewGuard.ts
+@@ -28,6 +28,10 @@ export const templatePreviewBlocked: string[] = [];
+ function framedKitPreviewRequest(): boolean {
+   try {
+     if (window.parent === window) return false;
++    if (import.meta.env.VITE_DESIGN_PILOT === '1') {
++      const query = new URLSearchParams(window.location.search);
++      if (query.get('pc_preview') === '1' && query.get('comparar') === '1') return true;
++    }
+     const req = parseTemplatePreview(window.location.search);
+     return templateAppKit(findTemplate(req)) !== null || (!!req && TEMPLATE_CATALOG.some((e) => e.id === req.id));
+   } catch {
+diff --git a/src/context/StoreProvider.tsx b/src/context/StoreProvider.tsx
+index 2f9dc41..4ba8e74 100644
+--- a/src/context/StoreProvider.tsx
++++ b/src/context/StoreProvider.tsx
+@@ -1,3 +1,5 @@
++import { useDesign } from '@/design/runtime';
++import type { Draft } from '@/design/visual';
+ import {
+   createContext,
+   useContext,
+@@ -44,6 +46,7 @@ interface PendingStore {
+ }
+ 
+ interface StoreContextValue {
++  design?: Draft;
+   config: StoreConfig | null;
+   companyId: string | null;
+   status: StoreStatus;
+@@ -433,10 +436,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
+     if (VARIANTES_DE_FOTOS) asegurarIndice(import.meta.env.VITE_SUPABASE_URL, previewCompanyId);
+   }, [previewCompanyId]);
+ 
++  const { presented, design } = useDesign(config, resolvedRef.current);
+   return (
+     <StoreContext.Provider
+       value={{
+-        config,
++        config: presented,
++        design,
+         companyId: config?.companyId ?? null,
+         status,
+         storeType,
+@@ -528,3 +533,7 @@ export function StoreConfigOverride({ patch, children }: { patch: Partial<StoreC
+   const value = ctx.config ? { ...ctx, config: { ...ctx.config, ...patch } } : ctx;
+   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+ }
++
++export function useDesignDraft(): Draft | undefined {
++  return useContext(StoreContext)?.design;
++}
+diff --git a/src/hooks/useCustomSections.ts b/src/hooks/useCustomSections.ts
+index b77f970..86027e0 100644
+--- a/src/hooks/useCustomSections.ts
++++ b/src/hooks/useCustomSections.ts
+@@ -1,6 +1,6 @@
+ import { useEffect, useState } from 'react';
+ import { supabase } from '@/lib/supabase';
+-import { useStoreStatus } from '@/context/StoreProvider';
++import { useDesignDraft, useStoreStatus } from '@/context/StoreProvider';
+ import type { CustomSection } from '@/lib/types';
+ 
+ /**
+@@ -36,5 +36,6 @@ export function useCustomSections(): { sections: CustomSection[]; isLoading: boo
+     };
+   }, [companyId, storeType]);
+ 
+-  return { sections, isLoading };
++  const draft = useDesignDraft();
++  return draft?.sections ? {sections:draft.sections, isLoading:false} : { sections, isLoading };
+ }
+diff --git a/src/hooks/useBanners.ts b/src/hooks/useBanners.ts
+index 3944356..60b3af1 100644
+--- a/src/hooks/useBanners.ts
++++ b/src/hooks/useBanners.ts
+@@ -1,6 +1,6 @@
+ import { useEffect, useState } from 'react';
+ import { supabase } from '@/lib/supabase';
+-import { useStoreStatus } from '@/context/StoreProvider';
++import { useDesignDraft, useStoreStatus } from '@/context/StoreProvider';
+ import { isMissingColumn, storeScopeValues } from '@/lib/storeScope';
+ import type { Banner } from '@/lib/types';
+ 
+@@ -40,5 +40,6 @@ export function useBanners(): { banners: Banner[]; isLoading: boolean } {
+     };
+   }, [companyId, storeKey]);
+ 
+-  return { banners, isLoading };
++  const draft = useDesignDraft();
++  return draft?.banners ? {banners:draft.banners, isLoading:false} : { banners, isLoading };
+ }
+diff --git a/src/hooks/useCategories.ts b/src/hooks/useCategories.ts
+index 7a944fc..3a131f2 100644
+--- a/src/hooks/useCategories.ts
++++ b/src/hooks/useCategories.ts
+@@ -1,6 +1,6 @@
+ import { useEffect, useMemo, useState } from 'react';
+ import { supabase } from '@/lib/supabase';
+-import { useStoreStatus } from '@/context/StoreProvider';
++import { useDesignDraft, useStoreStatus } from '@/context/StoreProvider';
+ import { productCategories } from '@/lib/utils';
+ import { isMissingColumn, storeScopeValues } from '@/lib/storeScope';
+ import type { Product } from '@/lib/types';
+@@ -29,7 +29,7 @@ export function useCategories(products: Product[]): {
+   isLoading: boolean;
+ } {
+   const { companyId, storeKey } = useStoreStatus();
+-  const [order, setOrder] = useState<OrderRow[]>([]);
++  const [published, setOrder] = useState<OrderRow[]>([]);
+   const [isLoading, setIsLoading] = useState(true);
+ 
+   useEffect(() => {
+@@ -58,6 +58,7 @@ export function useCategories(products: Product[]): {
+     };
+   }, [companyId, storeKey]);
+ 
++  const order = useDesignDraft()?.categories ?? published;
+   const categories = useMemo<CategoryInfo[]>(() => {
+     // Conteo por categoría a partir de los productos.
+     const counts = new Map<string, number>();
+diff --git a/src/components/PreviewSection.tsx b/src/components/PreviewSection.tsx
+index f0f625c..62adf77 100644
+--- a/src/components/PreviewSection.tsx
++++ b/src/components/PreviewSection.tsx
+@@ -1,3 +1,4 @@
++import { isSectionKey } from '@/lib/previewChannel';
+ import type { ReactNode } from 'react';
+ import { isDesignerFrame } from '@/lib/designerFrame';
+ import { isSelectableSection, SECTION_ATTR } from '@/lib/previewInspect';
+@@ -14,6 +15,8 @@ import { isSelectableSection, SECTION_ATTR } from '@/lib/previewInspect';
+  * remonta nada.
+  */
+ export function PreviewSection({ id, children }: { id: string; children: ReactNode }) {
++  if (isDesignerFrame() && id.startsWith('custom:') && isSectionKey(id))
++    return <div data-pc-instance={id} style={{display:'contents'}}>{children}</div>;
+   if (!isDesignerFrame() || !isSelectableSection(id)) return <>{children}</>;
+   return (
+     <div {...{ [SECTION_ATTR]: id }} style={{ display: 'contents' }}>
+diff --git a/src/components/home/CustomProductsSection.tsx b/src/components/home/CustomProductsSection.tsx
+index b2093b2..776d925 100644
+--- a/src/components/home/CustomProductsSection.tsx
++++ b/src/components/home/CustomProductsSection.tsx
+@@ -1,3 +1,5 @@
++import {collectionRows} from '@/design/collection';
++import {usePromotions} from '@/context/PromotionsContext';
+ import { useMemo } from 'react';
+ import { ProductsSection } from '@/components/home/ProductsSection';
+ import { useProducts } from '@/hooks/useProducts';
+@@ -35,7 +37,9 @@ function matches(p: Product, source: string, value: string): boolean {
+ 
+ export function CustomProductsSection({ section }: { section: CustomSection }) {
+   const c = section.content as CustomSectionProductsContent;
+-  const { products, isLoading } = useProducts();
++  const { products: visible, isLoading } = useProducts();
++  const {promoForProduct} = usePromotions();
++  const products = useMemo(() => collectionRows(visible,c,promoForProduct),[visible,c,promoForProduct]);
+   const { storeType, productsDisplayMode } = useStore();
+ 
+   const source = c.source || 'all';
+diff --git a/src/components/Hero.tsx b/src/components/Hero.tsx
+index 0911848..2009a72 100644
+--- a/src/components/Hero.tsx
++++ b/src/components/Hero.tsx
+@@ -1,3 +1,4 @@
++import { bannerPosition } from '@/design/focus';
+ import { ChristmasSnow } from '@/components/home/ChristmasSnow';
+ import { useEffect, useRef, useState } from 'react';
+ import { Link } from 'react-router-dom';
+@@ -51,6 +52,7 @@ function ctaClass(cta: { shape: string; size: string; variant: string }): string
+ }
+ 
+ interface Slide {
++  focus?: string;
+   /** Imagen ya resuelta para el dispositivo actual. */
+   image: string;
+   link: string | null;
+@@ -115,7 +117,7 @@ export function Hero() {
+   // lo que hace que un comercio con seis apaisadas y una sola vertical siga
+   // viendo los seis slides en el teléfono en vez de uno.
+   const mobileSlides: Slide[] = banners
+-    .map((b) => ({ image: first(b.image_url_mobile, b.image_url), link: b.link_url }))
++    .map((b) => ({ focus:bannerPosition(b, config, isMobile), image: first(b.image_url_mobile, b.image_url), link: b.link_url }))
+     .filter((s) => s.image);
+ 
+   // En ESCRITORIO el respaldo es de LISTA, no por banner: mientras haya al menos
+@@ -128,7 +130,7 @@ export function Hero() {
+   // que cargó imágenes nunca se queda sin banner por haberlas puesto en el slot
+   // "equivocado".
+   const desktopOwn: Slide[] = banners
+-    .map((b) => ({ image: first(b.image_url), link: b.link_url }))
++    .map((b) => ({ focus:bannerPosition(b, config, isMobile), image: first(b.image_url), link: b.link_url }))
+     .filter((s) => s.image);
+   const desktopSlides = desktopOwn.length > 0 ? desktopOwn : mobileSlides;
+ 
+@@ -267,6 +269,7 @@ export function Hero() {
+               que evita que se contradigan. */}
+           <img
+               key={s.image}
++              style={s.focus ? {objectPosition:s.focus} : undefined}
+               src={srcFor(s.image, isMobile ? 768 : 1600)}
+               alt={config.name}
+               loading={i === 0 ? 'eager' : 'lazy'}
+diff --git a/src/components/header/useHeaderNav.ts b/src/components/header/useHeaderNav.ts
+index 333c270..47e5e0f 100644
+--- a/src/components/header/useHeaderNav.ts
++++ b/src/components/header/useHeaderNav.ts
+@@ -1,5 +1,5 @@
+-import { useEffect, useState } from 'react';
+-import { useStore, useStoreStatus } from '@/context/StoreProvider';
++import { useEffect, useMemo, useState } from 'react';
++import { useDesignDraft, useStore, useStoreStatus } from '@/context/StoreProvider';
+ import { applyListablePrice, applyProductFilter, productFilterKey } from '@/lib/productFilter';
+ import { storeScopeValues } from '@/lib/storeScope';
+ import { usePromotions } from '@/context/PromotionsContext';
+@@ -28,7 +28,8 @@ export function useHeaderNav() {
+   // página (/promo/:slug); se van solas del menú cuando vencen.
+   const { promotions } = usePromotions();
+   const menuPromos = promotions.filter((p) => promoVisibleIn(p, storeType ?? 'retail'));
+-  const [categories, setCategories] = useState<string[]>([]);
++  const [menu, setMenu] = useState<{rows:CategoryOrderRow[]; counts: Map<string,number>}>();
++  const override = useDesignDraft()?.categories;
+   // La sección Outfits vive en el home (no tiene página). Mostramos su link en el
+   // menú sólo si está habilitada para esta tienda y hay al menos un outfit activo.
+   const [hasOutfits, setHasOutfits] = useState(false);
+@@ -116,6 +117,14 @@ export function useHeaderNav() {
+       }
+ 
+       const rows = (orderRes.data as CategoryOrderRow[] | null) ?? [];
++      setMenu({rows, counts});
++    })();
++    return () => {cancelled = true};
++  }, [config.companyId, storeType, storeKey, productFilterKeyStr, hideOutOfStock]);
++
++  const categories=useMemo(()=>{
++      if(!menu)return [];
++      const rows = override ?? menu.rows, counts=menu.counts;
+       const known = new Set(rows.map((r) => r.category_name));
+       // Ordenadas: visibles y con productos (o imagen propia → vacía intencional).
+       const ordered = rows
+@@ -128,12 +137,8 @@ export function useHeaderNav() {
+         .map(([name]) => name)
+         .sort((a, b) => a.localeCompare(b, 'es'));
+ 
+-      setCategories([...ordered, ...extra]);
+-    })();
+-    return () => {
+-      cancelled = true;
+-    };
+-  }, [config.companyId, storeType, storeKey, productFilterKeyStr, hideOutOfStock]);
++      return [...ordered,...extra];
++  },[menu,override]);
+ 
+   // ¿La tienda tiene outfits activos? Query liviana (solo count) gateada por los
+   // mismos flags que el home usa para renderizar la sección.
+diff --git a/src/context/CartContext.tsx b/src/context/CartContext.tsx
+index 92d56f2..cb7ca19 100644
+--- a/src/context/CartContext.tsx
++++ b/src/context/CartContext.tsx
+@@ -1,3 +1,4 @@
++import { comparisonFrame } from '@/design/comparisonFrame';
+ import {
+   createContext,
+   useCallback,
+@@ -38,6 +39,7 @@ interface CartContextValue {
+ const CartContext = createContext<CartContextValue | null>(null);
+ 
+ function loadFromStorage(): CartItem[] {
++  if (comparisonFrame) return [];
+   try {
+     const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+     if (!raw) return [];
+@@ -53,7 +55,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
+   const [isOpen, setIsOpen] = useState(false);
+ 
+   useEffect(() => {
+-    window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
++    if (!comparisonFrame) window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+   }, [items]);
+ 
+   // LEG A1: datos del comprador del formato anterior fuera de localStorage (a la
+@@ -62,6 +64,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
+   // si hay alguna clave que mirar (el módulo se descarga recién ahí: no pesa en la
+   // carga inicial). No toca el carrito ni otras claves (ver lib/datosRecordados).
+   useEffect(() => {
++    if (comparisonFrame) return;
+     const correr = () => {
+       try {
+         let hay = false;
+diff --git a/src/context/CouponContext.tsx b/src/context/CouponContext.tsx
+index 5f810a4..f5ce7c3 100644
+--- a/src/context/CouponContext.tsx
++++ b/src/context/CouponContext.tsx
+@@ -1,3 +1,4 @@
++import { comparisonFrame } from '@/design/comparisonFrame';
+ import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+ import { useStore, useStoreType } from '@/context/StoreProvider';
+ import { lookupCoupon, isPermanentLookupFailure, type CouponRecord } from '@/lib/coupons';
+@@ -38,6 +39,7 @@ const storageKey = (companyId: string) => `procurva_saved_coupon:${companyId}`;
+ 
+ function loadSaved(companyId: string): SavedCoupon | null {
+   try {
++    if (comparisonFrame) return null;
+     const raw = localStorage.getItem(storageKey(companyId));
+     if (!raw) return null;
+     const p = JSON.parse(raw);
+@@ -50,6 +52,7 @@ function loadSaved(companyId: string): SavedCoupon | null {
+ 
+ function persistSaved(companyId: string, v: SavedCoupon | null): void {
+   try {
++    if (comparisonFrame) return;
+     if (v) localStorage.setItem(storageKey(companyId), JSON.stringify(v));
+     else localStorage.removeItem(storageKey(companyId));
+   } catch {
+diff --git a/src/lib/datosRecordados.ts b/src/lib/datosRecordados.ts
+index 566961d..c762fcc 100644
+--- a/src/lib/datosRecordados.ts
++++ b/src/lib/datosRecordados.ts
+@@ -1,3 +1,4 @@
++import { comparisonFrame } from '@/design/comparisonFrame';
+ /**
+  * LEG A1 · Datos del comprador guardados en el navegador.
+  *
+@@ -71,6 +72,7 @@ export interface Entorno {
+ 
+ function almacen(tipo: 'localStorage' | 'sessionStorage'): Almacen | null {
+   try {
++    if (comparisonFrame) return null;
+     return typeof window !== 'undefined' ? window[tipo] : null;
+   } catch {
+     return null; // Navegadores con almacenamiento bloqueado.

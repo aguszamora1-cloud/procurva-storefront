@@ -49,7 +49,7 @@ import { build } from 'esbuild';
 import { BASE, BASE_LEG, exists, files, gitShow, importsOf, read, repoRoot, report, stripComments, table } from './lib.mjs';
 
 const CACHE_DIR = resolve(repoRoot, 'node_modules/.cache/vis03a-c16');
-async function load(name, contents) {
+async function load(name, contents, pilot = false) {
   mkdirSync(CACHE_DIR, { recursive: true });
   const outfile = resolve(CACHE_DIR, `${name}-${process.pid}.mjs`);
   await build({
@@ -62,7 +62,7 @@ async function load(name, contents) {
     external: ['@/templates/atelier2/recipe'],
     packages: 'external',
     alias: { '@': resolve(repoRoot, 'src') },
-    define: { 'import.meta.env': '{}' },
+    define: { 'import.meta.env': pilot ? JSON.stringify({VITE_DESIGN_PILOT:'1'}) : '{}' },
     logLevel: 'silent',
   });
   return import(pathToFileURL(outfile).href);
@@ -259,7 +259,27 @@ test('C16 · RG-3: el catálogo, la tabla de recetas y el lock tienen sólo most
   // el host de BASE_LEG (lib.mjs), que ya trae las dos cosas. Las líneas de combos siguen exigidas arriba.
   let hostLeg = gitShow(BASE_LEG, 'src/templates/host/RecipeApp.tsx');
   for (const line of COMBOS_HOST) hostLeg = hostLeg.replace(line, '');
-  assert.equal(host, hostLeg, `RecipeApp cambió respecto de ${BASE_LEG}, además de las líneas de combos`);
+  // El único cambio de montaje, antes de comparar todo el host con LEG,
+  // es la confirmación de la receta efectivamente montada, junto a su hook de fuentes.
+  const anchor = '  useRecipeFonts(recipe.fonts);\n';
+  assert.equal(hostLeg.split(anchor).length, 2);
+  const approvedHost = "import { useMountedSurface } from '@/design/mounted';\n" +
+    hostLeg.replace(anchor, anchor + '  useMountedSurface(recipe.id);\n');
+  assert.equal(host, approvedHost, 'host completo, incluido el id real del montaje');
+  assert.notEqual(host.replace('useMountedSurface(recipe.id)', 'useMountedSurface(null)'), approvedHost);
+  const ref = { id: 'galeria', version: 1 };
+  assert.equal(C.findCatalogEntry(ref), null, 'no está en el catálogo público');
+  assert.equal(R.resolveRecipe(ref), null);
+  assert.equal(R.resolvePilot(ref), null, 'el build habitual no trae el cargador de Galería');
+  assert.deepEqual(Object.keys(R.PILOT_LOADERS), []);
+  assert.deepEqual(R.PILOT_CATALOG, [R.gallery]);
+  assert.deepEqual(C.catalogErrors([...C.TEMPLATE_CATALOG,...R.PILOT_CATALOG]), []);
+  assert.equal(C.catalogVisibility(R.gallery,{esPiloto:false,actual:null}),'oculta');
+  assert.equal(C.catalogVisibility(R.gallery,{esPiloto:true,actual:null}),'elegible');
+  assert.equal(C.isOfferedToEveryone(R.gallery),false);
+  assert.deepEqual([R.gallery.id,R.gallery.version,R.gallery.recipe,R.gallery.status,R.gallery.stores],
+    ['galeria',1,'galeria','piloto',['retail']]);
+  assert.deepEqual(R.gallery.capabilities, ['clarity','trust-badges','filtro-marca-segmento','probador','reels']);
   assert.doesNotMatch(read('src/lib/storeTemplates.ts'), /components\.recipe|registry\/catalog|TEMPLATE_CATALOG|atelier2|atelier-2/, 'storeTemplates.ts no nombra el catálogo nuevo');
 });
 
@@ -388,12 +408,22 @@ test('C16 · RG-7: nada de la tienda importa el registro; el registro sólo lleg
   assert.deepEqual(importers.sort(), [MOUNT_FILE, DEV_CATALOG_FILE, 'src/RecipeStoreApp.tsx', ...PREVIEW].sort());
   // Qué importa cada archivo del registro.
   assert.deepEqual(importsOf(read(CATALOG_FILE)), [], 'el catálogo no importa nada');
-  // H9: más el import() diferido de Mostrador (el único; los estáticos se revisan abajo y en RG-13).
-  assert.deepEqual(importsOf(read(RECIPES_FILE)).sort(), ['../mostrador/recipe', '../shared/recipe', './catalog']);
+  // Dos importaciones diferidas exactas. Ningún tercero puede usar el flag
+  // del piloto, e import.meta sigue prohibido fuera de esta única expresión.
+  const pilotTable = "export const PILOT_LOADERS: RecipeLoaders = import.meta.env.VITE_DESIGN_PILOT === '1' ? { galeria: () => import('../galeria/recipe').then((m) => m.galeriaRecipe), } : {};";
+  assert.equal(norm(read(RECIPES_FILE)).split(pilotTable).length, 2);
+  assert.deepEqual(importsOf(read(RECIPES_FILE)).sort(),
+    ['../galeria/recipe','../mostrador/recipe','../shared/recipe','./catalog']);
+  assert.ok(exists('src/templates/galeria/recipe.ts'));
+  assert.match(norm(read('src/templates/galeria/recipe.ts')), /export const galeriaRecipe: Recipe = \{ id: 'galeria', kit: galeriaKit,/);
+  assert.match(norm(read(RECIPES_FILE)), /return resolveRecipe\(ref, PILOT_CATALOG, PILOT_LOADERS\);/);
   assert.match(norm(read(RECIPES_FILE)), /import type \{ Recipe \} from '\.\.\/shared\/recipe';/, 'de la receta, sólo el tipo');
   assert.deepEqual(importsOf(read(GATE_FILE)).sort(), ['./catalog', '@/lib/outfitsGate']);
   for (const f of [CATALOG_FILE, RECIPES_FILE, GATE_FILE]) {
-    const src = stripComments(read(f));
+    const source = stripComments(read(f));
+    const src = f === RECIPES_FILE
+      ? source.replace("import.meta.env.VITE_DESIGN_PILOT === '1'", "PILOT_FLAG")
+      : source;
     assert.doesNotMatch(src, /from 'react|\.css'|@\/context\/|@\/components\/|@\/hooks\/|@\/pages\/|\bwindow\b|\bdocument\b|import\.meta/, `${f}: sin React, estilos, contextos, componentes ni navegador`);
   }
   // Las recetas, sólo con import() diferido: ningún import estático de una plantilla en el registro ni en el catálogo de prueba.
@@ -546,7 +576,7 @@ test('C16 · RG-12: nada del registro ni de la entrada de desarrollo escribe la 
 });
 
 // ── RG-13 ─────────────────────────────────────────────────────────────────────
-test('C16 · RG-13: los borradores quedan fuera de `src/`; la entrada de prueba de Atelier 2 sólo existe en `dev/`', () => {
+test('C16 · RG-13: los borradores quedan fuera de `src/`; la entrada de prueba de Atelier 2 sólo existe en `dev/`', async () => {
   // El id y el catálogo de prueba no aparecen en nada que entre a un build publicado.
   const produccion = [...files('src', /\.(tsx?|css|json)$/), 'index.html', 'vite.config.ts', 'vercel.json', ...files('api', /\.(ts|js|mjs)$/)];
   for (const f of produccion) {
@@ -558,9 +588,48 @@ test('C16 · RG-13: los borradores quedan fuera de `src/`; la entrada de prueba 
   assert.ok(!C.TEMPLATE_CATALOG.some((e) => e.recipe === 'atelier2' || /atelier-?2/.test(e.id)));
   assert.ok(!Object.keys(R.RECIPE_LOADERS).includes('atelier2'));
   assert.doesNotMatch(read('src/lib/storeTemplates.ts'), /atelier2/);
-  // H9 (14/12/2026, con OK de Agus): la tabla de la tienda baja UNA receta, Mostrador, en diferido.
-  assert.deepEqual([...stripComments(read(RECIPES_FILE)).matchAll(/import\s*\(\s*'([^']+)'\s*\)/g)].map((m) => m[1]), ['../mostrador/recipe'], 'la tabla de la tienda baja sólo Mostrador');
-  assert.equal([...stripComments(read(RECIPES_FILE)).matchAll(/import\s*\(/g)].length, 1, 'ningún otro import() en la tabla');
+  // Registro cerrado: no basta con añadir otra receta al lado de Mostrador.
+  // La variante apagada ha de desaparecer del JS empaquetado, no sólo del menú.
+  const registrySource = stripComments(read(RECIPES_FILE));
+  assert.deepEqual([...registrySource.matchAll(/import\s*\(\s*'([^']+)'\s*\)/g)].map((m) => m[1]),
+    ['../mostrador/recipe','../galeria/recipe']);
+  assert.equal([...registrySource.matchAll(/import\s*\(/g)].length, 2, 'ningún otro import() en la tabla');
+  const active = await load('recipes-pilot', "export * from './src/templates/registry/recipes.ts';", true);
+  assert.deepEqual(Object.keys(active.RECIPE_LOADERS), ['mostrador']);
+  assert.deepEqual(Object.keys(active.PILOT_LOADERS), ['galeria']);
+  const ref = { id:'galeria', version:1 };
+  assert.equal(active.resolvePilot(ref).entry, active.gallery);
+  assert.equal(active.resolveRecipe(ref), null);
+  for (const invalid of [null, {...ref,version:2}, {...ref,version:'1'}, {...ref,id:'desconocida'},
+    {...ref,id:'mostrador'}, {...ref,id:'atelier-2'}, {...ref,id:'constructor'}]) {
+    assert.equal(active.resolvePilot(invalid), null, JSON.stringify(invalid));
+  }
+  for (const [storeType,outfits,allowed] of [
+    ['retail','no-usa',true], ['retail','usa',false], ['retail','leyendo',false],
+    ['retail','sin-verificar',false], ['wholesale','no-usa',false], [null,'no-usa',false],
+  ]) {
+    assert.equal(G.recipeGate(active.gallery, {storeType,uses:{mayorista:G.mayoristaUse(storeType),outfits}}).mount, allowed);
+  }
+  for (const value of ['0','true','1']) {
+    const {outputFiles} = await build({
+      entryPoints:[resolve(repoRoot,RECIPES_FILE)], bundle:true, write:false, format:'esm',
+      external:['../mostrador/recipe','../galeria/recipe'], minify:true,
+      define:{'import.meta.env.VITE_DESIGN_PILOT':JSON.stringify(value)},
+    });
+    const js = outputFiles[0].text;
+    assert.ok(js.includes('../mostrador/recipe'));
+    assert.equal(js.includes('../galeria/recipe'), value === '1');
+    assert.ok(!js.includes('../atelier2/recipe'));
+  }
+  const prod = norm(read('src/RecipeStoreApp.tsx'));
+  assert.ok(prod.includes("const pilot = import.meta.env.VITE_DESIGN_PILOT === '1' ? resolvePilot(templateRef) : null;"));
+  assert.ok(prod.includes('return pilot ? <PilotCheck registered={pilot} fallback={fallback} /> : <>{fallback}</>;'));
+  assert.ok(prod.includes("if (!companyId || !storeKey || storeType !== 'retail') return <>{fallback}</>;"));
+  assert.ok(prod.includes('const key = JSON.stringify([companyId, storeKey, storeType]);'));
+  assert.ok(prod.includes('if (allowed?.key !== key) return <LoadingScreen />;'));
+  assert.ok(prod.includes('return allowed.value ? <GatedRecipe registered={registered} fallback={fallback} /> : <>{fallback}</>;'));
+  assert.ok(prod.includes("supabase.rpc('storefront_design_galeria', { p_company_id:companyId, p_store_key:storeKey, p_preview:channel?.handshakeComplete === true, })"));
+  assert.ok(prod.includes('result(!error && data === true), () => result(false)'));
   // El catálogo de prueba vive en dev/ y sólo lo usa el montaje de desarrollo.
   // H7: Mostrador V2 se suma al catálogo de prueba (sólo desarrollo); el montaje sigue con Atelier 2 por defecto.
   assert.deepEqual(D.DEV_CATALOG.map((e) => `${e.id}@${e.version}`), ['atelier-2@1', 'mostrador@1']);

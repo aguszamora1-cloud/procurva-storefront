@@ -1,3 +1,4 @@
+import { useMountedSurface } from '@/design/mounted';
 import { Suspense, lazy } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { StoreProvider, useStore, useStoreStatus, useStoreType } from '@/context/StoreProvider';
@@ -136,6 +137,7 @@ function PageFallback() {
 }
 
 function StoreRoutes() {
+  useMountedSurface(null);
   return (
     <CartProvider>
       <CouponProvider>
