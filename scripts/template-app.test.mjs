@@ -220,7 +220,7 @@ test('TemplateApp: el selector de desarrollo sólo en DEV; la analítica, sólo 
 });
 
 test('vista previa del diseñador: guarda sólo enmarcada, detrás de los interruptores, importada antes que App', async () => {
-  const g = code('src/lib/templatePreviewGuard.ts');
+  const g = code('src/lib/templatePreviewGuard.ts').replace(/\r\n/g, '\n');
   const condition = "if ((TEMPLATE_APPS_ENABLED || import.meta.env.VITE_DESIGN_PILOT === '1') && typeof window !== 'undefined' && framedKitPreviewRequest()) {";
   assert.equal(g.split(condition).length, 2, 'los dos flags tienen que pasar por la detección de marco');
   assert.equal((g.match(/installWriteGuard\(/g) ?? []).length, 1, 'una sola instalación');
