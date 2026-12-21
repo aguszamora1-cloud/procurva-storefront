@@ -302,9 +302,9 @@ const CLASSIC_APPROVED = {
   'src/lib/clarity/consentimiento.ts': 'dd2a8da242f89ad47af89b2e88098076d4081204644ee7114389eaa26b9918f9',
   'src/lib/clarity/elegibilidad.ts': 'a21f7146b4c7bc9d259b741143457140808452edb3c9a3a8ab05f03937a812d1', // 05/12: 3e79d53 + a4fa5f5 (#38)
   'src/lib/clarity/etiquetas.ts': '1b11f6fa039c1a4c0fdf2ee36cd96ccc3881137e5d5d86877f7556a21eab9a41',
-  'src/lib/clarity/index.ts': '651e73c2a1ab0c2dffbc23d200cdcaa6d49b4f6ed03959f0f6ca64ca9dfb0863', // 05/12: d8de86a + a4fa5f5 (#38)
+  'src/lib/clarity/index.ts': 'bcd553fb4a8b706c32759eeb347290ef7226b6b38d5772d5509ab2a103c89fc1', // bcee992, vigencia y acuse LEG
   'src/lib/clarity/llave.ts': 'cbebc0303c22a2d5a61f122d01665797f1af78c4c11f335dd401bbdc4e167ca6', // 05/12: d8de86a + a4fa5f5 (#38)
-  'src/lib/clarity/navegacionSegura.ts': '0019c6da8631088c911692f9a5df5556f293089370a21c7618e08fdf1e85ff67', // 05/12: c2772ed + a4fa5f5 + 7fc1a58 (#38)
+  'src/lib/clarity/navegacionSegura.ts': 'f3a67ad0362e34a78e8a28e6373e786d70eaf16c0b7122c9e679b0bd10f4bb45', // bcee992, protección de fragmentos
   'src/lib/clarity/rutas.ts': 'db14fdfb1e17a0c189fac84a6650ad0a45580eeb8ef8b86b254a0f1023a7f891',
   'src/pages/ProductList.tsx': 'fe1823a7b4dc645d2be4bc7bd735faaf0a8115ca46e0d39016bfbeda13d7a496', // main 9d480f9, #59 (list-filters)
   // Categorías editoriales (30/11/2026).
@@ -413,18 +413,18 @@ const CLASSIC_APPROVED = {
   'src/components/legal/PieLegal.tsx': '6df3e9ea93cd3d6a47be9eff8014ae2208a3e7fcd16296daf45af61a7e535106',
   'src/components/legal/PieLegalContenido.tsx': 'f1de20978cd1b6a17c66d4f20b84c72ac08efe667849e936379da22b95ebc9f4',
   'src/components/legal/rutasLegales.tsx': '92f53c25409039181971f84f19c6cf7b0642b413812a041ec0122865b7f6eb62',
-  'src/lib/legal/bajas.ts': '63a09511d5e139a43b3a298cc36fa05eee26959758465b1b7f188840536790f4',
+  'src/lib/legal/bajas.ts': 'c4284887d51e75fec78881eb3551c87db101ecbcc7fe6655b0fd6dfaf1c55bfb',
   'src/lib/legal/bandera.ts': '2241f1881f445ec83fbef6d4211157d3dd00322f36762f2f29b7cde895999496',
   'src/lib/legal/consulta.ts': 'ae2058e3a7b83e7714fe13b0319b4733f4664210acc923d0362b42aca09e9982',
   'src/lib/legal/datos.ts': '8a0a93d6deb8dbcfaaa54b36f1f74cde3be33d9cc3e3a7712b08d89150d84436',
   'src/lib/legal/fuente.ts': 'bd529ad478f1cc66059ab4b50f75cbb241a7913664ecbebbf9115fa1c5468a99',
   'src/lib/legal/registroPie.ts': '8c9e343b8f726b26c6f079adcaed9a407864426eb109c6068ace569312c4d43b',
-  'src/lib/legal/solicitudes.ts': 'b847e894d66833bc804e1478458cedbfd0dd8085b41da3a6891aa27340a4dd4b',
+  'src/lib/legal/solicitudes.ts': 'e9bfcce4f5c3967d2d8a1e8b18aadea4aa71374a23c21df439f6dc9635b3230d',
   'src/lib/legal/tokenVerificacion.ts': '633e19350bde1a63d4ed8849d48548cd83fc6b1765fde2cc4a1d3673a6783f39',
   'src/pages/legal/Baja.tsx': '3e30956600b7939fe19baf20d06fe4612a9884dd11c27d45d54110a83e0df2b8',
   'src/pages/legal/comun.tsx': '2879323595be6d7236c99aeaf1b755323eee83ee9df084980b2ed1cd24110773',
   'src/pages/legal/DocumentoLegal.tsx': 'e2019cea419f834f35eab1fb16c1ab1a5fce307c2d5da05b04eb0acecf9c120a',
-  'src/pages/legal/Solicitudes.tsx': 'a146a13773a76bb1e8a18231f6cd8c2cf9455fb481d8253821cb0b83f2ebf021',
+  'src/pages/legal/Solicitudes.tsx': '1f71d96a0d1eb571f8685d9e3acee82bc7a7cb0c0f8eab653fe6c119060cc844',
   // LEG B2 · gestor universal de consentimiento (trabajo autorizado por Agus, directiva del 08/12/2026;
   // la revisión de cada diferencia queda para el PR). Todo detrás de VITE_LEG_CONSENT (apagado): con la
   // llave apagada la tienda se comporta igual que B0 + B1 (e2e/leg-b2, paridad P9). Reemplaza los hashes
@@ -438,17 +438,17 @@ const CLASSIC_APPROVED = {
   //    la reintenta. main: inicia el consentimiento antes de la atribución. tokenVerificacion: acepta token y t.
   // Pruebas: test:consent (72/72), e2e/leg-b2 (454/454), test:clarity (52/52), test:legal (30/30).
   'src/components/Analytics.tsx': '694f49794099b03541f94e513780d665ec235531cc3a1d913b3f28601e3d2e36',
-  'src/components/AvisoPrivacidadTarjeta.tsx': '8e5abf91c2f902c9bc537f36c57873d15829ca184ae70180bf4a650e79b4e1a5',
+  'src/components/AvisoPrivacidadTarjeta.tsx': '4a93af7d531cea9fc7d0d58590ae8776f2e9f69dae5ae5169c0fbe00f8722451',
   'src/components/Footer.tsx': '2e922cc7bad690f1b9f939ae3df36d850a87ba5fe9cf65c79c45707b0f6f6ac6',
   'src/components/consent/GestorConsentimiento.tsx': '9d4063282ba954e359abf7b218d9f61b9b3fd5a11d78764006b248f0a0f4650b',
   'src/components/consent/GestorConsentimientoPanel.tsx': 'd816a25a59828052171e94c17a3aff9f0d7944bd404f4e48891fb73c49eb4401',
-  'src/components/consent/textos.ts': '28562507da02fc3efed922f88f2794759261f3ca9189a7ae832bf63406a9237c',
+  'src/components/consent/textos.ts': '4cf9fecd9a6b439fb18d0761b5a7d222cd44739716022c1d6aad1ac23e2ec2e6',
   'src/components/legal/CapaPrivacidad.tsx': '88a6ea911fffb9972e97c46b439df84582d5fb037fc30d90c39ce49bc9258594',
   'src/components/legal/PieLegal.tsx': '7cf450f3b6662b9a57d2c5b5cbce3744d9ac4ad59ccd9b8abb4a0010f3eecb4a',
-  'src/lib/attribution.ts': 'ac785fef25dccdd59f109c512fda77cfb3bb083b1f22b94c9fb47e4c140c30e4',
-  'src/lib/clarity/consentimiento.ts': '99a006451112a9217ee1b5921216b20eae4c82116ae615ddb5df647af2669036',
+  'src/lib/attribution.ts': '0505e9e15f3b162db2b3eea23e024b73f3e2a98db1aad12726dcd395deb5b334',
+  'src/lib/clarity/consentimiento.ts': 'cee446447043b03cf38abe308ef00e5f22473ac5de2841a578824079ce3c1bf0',
   'src/lib/clarity/rutas.ts': '12f4321147e01db2a9af7e4568dc0a46c6e93b438b38541f3f0453abd23b47f1',
-  'src/lib/consent/bandera.ts': 'c0d6b8b8eafafc34eaaecee173a94748b0867cdd44bf64ae29ca57b036308fea',
+  'src/lib/consent/bandera.ts': '024b5ee70994d44f95f67a9f3ed6550eed75b10a0bba2e05ce6077e2a7d0b614',
   'src/lib/consent/estado.ts': '952109005a925ab73eecb66c18035b4ce5e76a0a4ae6b4ef7c50b10adb7baa03',
   'src/lib/consent/limpieza.ts': 'cc250c16d04a3c8c782f38119fe85526a8fa3e019d77e79dfee8e598ee33dc35',
   'src/lib/googleTag.ts': 'fbc5b62561362c7261239a0df9b53ace38ea113f7b2b20f78a11558ecaab7749',
@@ -456,8 +456,8 @@ const CLASSIC_APPROVED = {
   'src/lib/metaPixel.ts': '24f062d8e656a338874c6c87fd739d4ddddaddadc068ef267c26ad31f2999c51',
   'src/lib/orders.ts': '4448e2779eb99f7457e24873d569c359634a07a22bc971a26c9dc3646fbbc313', // B2 + combos de main (14e63d2); revisado 14/12: el diff main → integrada es sólo la llamada de B2. Antes 85a6b6b1…. APROBADA por Agus el 14/12/2026 (huella exacta de b189602)
   'src/lib/serverEvents.ts': '2d783167e2a946c125c06e845785cfd0a733f959bfd2089068462301bfa2efd4',
-  'src/lib/tracking.ts': '4521aa3b8219a3da55ec279817bed7e879666bffa879d4da8fdb7235af17c8ca',
-  'src/main.tsx': '8855db5b77137a10ddb641d93146f4fd1ced4965639e3356d2e54ae1567c2394',
+  'src/lib/tracking.ts': '1fefe61b459ab5073f4cafa6378c4ba14acdae40c2fe70e753b93139e4c4026e',
+  'src/main.tsx': 'c165ac69be9316518fdce3a4c94ec94de72611b8c0b85d4d4a917b388ba589e2',
   'src/pages/CheckoutResult.tsx': '10ba7164bcb759c7fad4e4222debb8a43ed9ffa213b0e90924b6b860ca7792dd',
   // fin LEG B2
   // LEG-6 (07/12/2026), aprobado por Agus el 08/12/2026: leyenda del precio sin impuestos,
@@ -485,10 +485,10 @@ const CLASSIC_APPROVED = {
   // Pruebas: test:leg-contratos (4/4 con LEG_ERP_DIR), test:legal, test:consent, test:leg-comercial, e2e/leg-integ.
   'src/lib/hostTienda.ts': '3768962dd8fbee3eef848d4863d2fecb21a23e8d98151a661cd004f9d9311f76',
   'src/lib/legal/fuente.ts': '3bf970214f225a151d245d747c665d671f8f541f099362453638132507966a50',
-  'src/lib/consent/estado.ts': 'f2e6f441a9f89ffcf92ee5249deafa74788c4a061bec15bd9033bcb1806bf927',
+  'src/lib/consent/estado.ts': '2fcc983148d73d09fde6c0a908e6266a539780564a9cb20fa0d1821a7bbec2fb',
   'src/lib/legComercial.ts': '83e328896302020af5985a8d361686fa601b8097852d9fc1eec70850e6e540e9',
   'src/lib/writeGuard.ts': 'bb06bc243cc19a925294c0cb5b5215f2a0da8fcf54f432e26af00ef3cacdb4ae',
-  'src/components/consent/GestorConsentimientoPanel.tsx': '87097ea890d0c064d8606b2930019c0390764c225fb54635a6e9fd16c9d6dccb',
+  'src/components/consent/GestorConsentimientoPanel.tsx': '84a8bfcff89b8a1181fa24f7c6eedf9a961a04fcbfce171d72e1aff2a0301e50',
   // fin integración LEG
   'src/hooks/useProducts.ts': '0c7e24677d2de0e77aaf38507560a2022bab3f8599aff5588e8dcd4009c68579', // main 9d480f9, #53 (controles-grupo-b #53) · da8cbb4: #65 (catalog-store)
   // VIS-03 · fin0 grupo A (aprobado por Agus 14/12): archivos que main 9d480f9 cambió por PR con
@@ -550,7 +550,7 @@ const CLASSIC_APPROVED = {
   // b1d38698… y StoreProvider de 065c998f…, las dos aprobadas arriba; estas entradas las reemplazan.
   // APROBADO por Agus el 16/12/2026, sólo estos 4 archivos (ComboGroupPicker.tsx sigue en su frente).
   'src/App.tsx': '381ca5788146d7feca56c6f69d54931b526d3a08999ded3e12e432dfd6e284c9',
-  'src/context/FirstPaintContext.tsx': '62704ec8fcf4ede944a55bdb4595a912bcbd546127f2045c69f552743e1c4a82',
+  'src/context/FirstPaintContext.tsx': 'f9f8cd76c61f96500a4df82bee1b2bb56ec0a59343938d6945e5b67af04d77e2',
   'src/context/StoreProvider.tsx': 'c7116beba5258fee5d52d0240e1f702452930c36a4dded6c1a1886617e1a85af',
   'src/lib/tiendaTemprana.ts': 'd28124dd50be0c9eb137660e8476ce064580795c201d4dea3fb8b5d5badc40e0',
   // Integración local 20/12/2026. SHA-256 LF individuales revisados contra
@@ -576,6 +576,10 @@ const CLASSIC_APPROVED = {
   'src/lib/previewChannel.ts': '3f89a68a970044d0f5ee2df4f301ef6fc546b9d48087d75b3004224511bcbea3',
   'src/lib/templatePreviewGuard.ts': '516efdd768f9ec46de84d0710ca09e52e7b01e00ef1dd2258b5943920c8175d7',
   'src/lib/writeGuard.ts': '7f6349bff361f644eb2886205e1a3dadaef48a870e80dd89d69424d76b6bbe46',
+  // LEG y Clarity, bcee992. Se incorporan al control el aviso y las protecciones de vista previa.
+  'src/components/consent/AvisoClarity.tsx': '2b698879c94f3aeb786434f9052dbd50466282ecbbb5c392f6721596f0cc3ad3',
+  'src/lib/legPreviewGuard.ts': 'e6ba6a507fe98d81d5a709433b7834bdf1698d0e0d3fd67990afd3f15faead4c',
+  'src/lib/previewMode.ts': '03e676cef2937e98310808f2585950188065cdfed3e9f92f7e683842f9e05f20',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
