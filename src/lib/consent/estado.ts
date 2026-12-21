@@ -350,8 +350,8 @@ function nuevoId(): string {
 /**
  * Guarda la elección de `analitica` y `publicidad` en `pc_consent` (formato 2,
  * creando el `id` la primera vez y conservando `comportamiento` con su fecha
- * original) y la registra en el servidor. `comportamiento` se pasa sólo para el
- * registro: en el navegador la guarda lib/clarity (aceptarClarity/rechazarClarity).
+ * original si sigue vigente la decisión) y la registra en el servidor.
+ * Sólo lib/clarity puede conceder o fechar una elección de comportamiento.
  *
  * La elección local vale de inmediato; el registro va en segundo plano.
  */
@@ -372,6 +372,12 @@ export function guardarEleccion(
       publicidad: { e: eleccion.publicidad ? 'granted' : 'denied', ts: ahora },
     },
   };
+  // Si Clarity no está disponible, el panel no invoca rechazarClarity.
+  // No revivir un permiso anterior al volver a estar disponible. Dejar la
+  // categoría sin elegir hasta que pueda mostrarse, sin simular una elección.
+  if (!eleccion.comportamiento && nuevo.c.comportamiento?.e === 'granted') {
+    delete nuevo.c.comportamiento;
+  }
   escribirRegistroConsentimiento(nuevo);
   void pedir(
     'leg_consent_registrar',

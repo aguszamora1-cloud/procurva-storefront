@@ -509,6 +509,16 @@ test('pc_consent: migra de 1 a 2 conservando la elección y la fecha de Clarity;
   assert.equal(JSON.parse(dom.local.getItem('pc_consent')).id, g.id, 'mismo id');
 });
 
+test('pc_consent: guardar sin Clarity disponible retira la concesión previa sin inventar otra elección', async () => {
+  const { dom, m } = await conModo('activo');
+  m.almacen.guardarConsentimiento('comportamiento', 'granted');
+  assert.equal(m.almacen.leerConsentimiento('comportamiento'), 'granted');
+  m.estado.guardarEleccion({ analitica: false, publicidad: false, comportamiento: false }, 'revocacion');
+  assert.equal(m.almacen.leerConsentimiento('comportamiento'), null);
+  assert.equal(JSON.parse(dom.local.getItem('pc_consent')).c.comportamiento, undefined);
+  assert.equal(m.almacen.leerConsentimiento('analitica'), 'denied');
+});
+
 test('pc_consent: Clarity lee el formato 2 y, al guardar, no lo degrada ni pierde el id', async () => {
   const { dom, m } = await conModo('sombra');
   m.estado.guardarEleccion({ analitica: true, publicidad: true, comportamiento: false }, 'aviso');
