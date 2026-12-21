@@ -15,10 +15,10 @@
 // Sin el techo de build (VITE_CLARITY_ENABLED) no se instala nada: ni listeners, ni
 // envolturas del historial, ni consultas.
 
-import { alResolverConsentimiento, consentimientoActivo, consentimientoResuelto, eleccionVigente, gestorDisponible, vigenciaGestorMs } from '@/lib/consent/estado';
+import { alResolverConsentimiento, avisoClarityCompatible, consentimientoActivo, consentimientoResuelto, eleccionVigente, gestorDisponible, vigenciaGestorMs } from '@/lib/consent/estado';
 import { isPreviewMode } from '@/lib/previewMode';
 import { leerConfigClarity, type ConfigClarity } from './config';
-import { escucharConsentimientoExterno, guardarConsentimiento, leerConsentimiento, leerEleccion, VIGENCIA_MS } from './consentimiento';
+import { escucharConsentimientoExterno, guardarConsentimiento, leerConsentimiento, leerEleccion, leerRegistroConsentimiento, VIGENCIA_MS } from './consentimiento';
 import { defensasActivas, evaluarElegibilidad, type ContextoClarity, type MotivoNoElegible } from './elegibilidad';
 import { clarityPresente, cortarClarityYRecargar, estadoCarga, programarCarga } from './cargador';
 import { contadoresNavegacion, documentoContaminado, instalarNavegacionSegura, revisarUrlActual } from './navegacionSegura';
@@ -92,7 +92,7 @@ function enmarcada(): boolean {
 // Un permiso anterior nunca debe adelantar la carga a la respuesta de B2.
 // Si el gestor está activo rigen ambas vigencias, incluso tras recargar.
 function consentimientoComportamiento() {
-  if (!consentimientoResuelto()) return null;
+  if (!consentimientoResuelto() || !avisoClarityCompatible()) return null;
   if (consentimientoActivo() && (!gestorDisponible() || !eleccionVigente('comportamiento'))) return null;
   return leerConsentimiento('comportamiento');
 }
@@ -172,7 +172,8 @@ function revalidar(): void {
     cortarClarityYRecargar();
     return;
   }
-  const hasta = eleccion.ts + Math.min(VIGENCIA_MS, vigenciaGestorMs() ?? VIGENCIA_MS);
+  const hasta = Math.min(eleccion.ts + Math.min(VIGENCIA_MS, vigenciaGestorMs() ?? VIGENCIA_MS),
+    leerRegistroConsentimiento()?.c.comportamiento?.vence ?? Infinity);
   vence = window.setTimeout(revalidar, Math.min(hasta + 1 - Date.now(), 2_147_483_647));
 }
 
@@ -259,8 +260,10 @@ export function intentarCargaClarity(companyId: string | null, etiquetas?: Datos
 }
 
 /** Para el aviso de privacidad: acepta y, si corresponde, carga. */
-export function aceptarClarity(): void {
-  guardarConsentimiento('comportamiento', 'granted');
+export function aceptarClarity(venceLeg?: number): void {
+  if (!avisoClarityCompatible()) return;
+  if (consentimientoActivo() && (!venceLeg || !Number.isFinite(venceLeg) || venceLeg <= Date.now())) return;
+  guardarConsentimiento('comportamiento', 'granted', Date.now(), venceLeg);
   intentarCargaClarity(ultimaEmpresa);
 }
 
@@ -286,7 +289,7 @@ export function defensasActivasAhora(): boolean {
 export function clarityDisponibleEnEsteHost(): boolean {
   try {
     return techo() && cfg().busquedaResuelta && llaveClarityAbierta() &&
-      consentimientoResuelto() && (!consentimientoActivo() || gestorDisponible());
+      consentimientoResuelto() && avisoClarityCompatible() && (!consentimientoActivo() || gestorDisponible());
   } catch {
     return false;
   }

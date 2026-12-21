@@ -110,7 +110,7 @@ export async function contexto(browser, opts = {}) {
   if (opts.consentimiento) {
     await ctx.addInitScript((e) => {
       try {
-        if (!localStorage.getItem('pc_consent')) localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts: Date.now() } } }));
+        if (!localStorage.getItem('pc_consent')) localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, aviso: 3, ts: Date.now() } } }));
       } catch {}
     }, opts.consentimiento);
   }
@@ -120,6 +120,7 @@ export async function contexto(browser, opts = {}) {
     const u = r.request().url();
     const h = new URL(u).hostname;
     if (!HOSTS.includes(h) && !/supabase\.co$/.test(h)) registro.externos.push(h);
+    if (opts.origenLocal && new URL(u).origin !== opts.origenLocal) return r.abort();
     return r.continue();
   });
   await ctx.route(/supabase\.co\/(rest|functions)\//, async (r) => {

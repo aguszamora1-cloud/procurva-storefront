@@ -20,6 +20,8 @@ import {
   escucharConsentimientoExterno,
   escribirRegistroConsentimiento,
   leerRegistroConsentimiento,
+  leerConsentimiento,
+  VERSION_AVISO_CLARITY,
   VERSION_CONSENTIMIENTO_B2,
   type Guardado,
 } from '@/lib/clarity/consentimiento';
@@ -41,7 +43,7 @@ export interface ConfigConsentimiento {
 }
 
 /** Versión del gestor compilada en este bundle (contrato LEG-B2 §2, regla 5). */
-export const VERSION_GESTOR = VERSION_CONSENTIMIENTO_B2;
+export const VERSION_GESTOR = VERSION_AVISO_CLARITY;
 const VIGENCIA_POR_DEFECTO_MS = 182 * 86_400_000;
 const ESPERA_CONFIG_MS = 4000;
 /** Último modo activo conocido: si el servidor no responde, se sigue fallando cerrado. */
@@ -249,7 +251,14 @@ function actualizarPermisos(): void {
 
 /** El servidor pide una versión que este bundle no conoce: no se puede registrar nada válido. */
 function versionCompatible(): boolean {
-  return !!config && config.version === VERSION_GESTOR;
+  // Las categorías ajenas a Clarity conservan el texto de LEG 2.
+  return !!config && (config.version === VERSION_GESTOR || config.version === VERSION_CONSENTIMIENTO_B2);
+}
+
+export function avisoClarityCompatible(): boolean {
+  // Sin gestor compilado se usa el aviso propio. Con LEG nunca se retrocede
+  // al aviso anterior por un timeout, una versión distinta o modo sombra.
+  return !CONSENT_ENABLED || (config?.modo === 'activo' && config.version === VERSION_AVISO_CLARITY);
 }
 
 /** ¿Se muestra el gestor (aviso y preferencias)? Sombra o activo, con versión compatible. */
@@ -263,7 +272,10 @@ export function analiticaPropiaRequiereConsentimiento(): boolean {
 
 /** Elección vigente de una categoría, con la vigencia que publica el servidor. `null` = sin elegir. */
 export function eleccionVigente(categoria: CategoriaElegible, ahora = Date.now()): { estado: 'granted' | 'denied'; ts: number } | null {
+  if (categoria === 'comportamiento' && (!avisoClarityCompatible() || !leerConsentimiento(categoria, ahora))) return null;
   const item = leerRegistroConsentimiento()?.c?.[categoria];
+  if (categoria === 'comportamiento' && consentimientoActivo() && item?.e === 'granted'
+      && (!Number.isFinite(item.vence) || !idConsentimiento())) return null;
   if (!item || (item.e !== 'granted' && item.e !== 'denied')) return null;
   if (typeof item.ts !== 'number' || !Number.isFinite(item.ts)) return null;
   if (item.ts > ahora + 60_000) return null;
@@ -347,20 +359,22 @@ function nuevoId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+let ultimaDecision = 0;
 /**
  * Guarda la elección de `analitica` y `publicidad` en `pc_consent` (formato 2,
  * creando el `id` la primera vez y conservando `comportamiento` con su fecha
  * original si sigue vigente la decisión) y la registra en el servidor.
  * Sólo lib/clarity puede conceder o fechar una elección de comportamiento.
  *
- * La elección local vale de inmediato; el registro va en segundo plano.
+ * El rechazo es inmediato. Sólo una nueva concesión de Clarity espera acuse de LEG.
  */
 export function guardarEleccion(
   eleccion: { analitica: boolean; publicidad: boolean; comportamiento: boolean },
   origen: OrigenEleccion,
   ahora = Date.now(),
-): void {
-  if (!gestorDisponible()) return;
+): Promise<number | null> {
+  if (!gestorDisponible()) return Promise.resolve(null);
+  const decision = ++ultimaDecision;
   const previo = leerRegistroConsentimiento();
   const id = previo?.id && UUID.test(previo.id) ? previo.id : nuevoId();
   const nuevo: Guardado = {
@@ -375,26 +389,34 @@ export function guardarEleccion(
   // Si Clarity no está disponible, el panel no invoca rechazarClarity.
   // No revivir un permiso anterior al volver a estar disponible. Dejar la
   // categoría sin elegir hasta que pueda mostrarse, sin simular una elección.
-  if (!eleccion.comportamiento && nuevo.c.comportamiento?.e === 'granted') {
+  const comportamiento = avisoClarityCompatible() && eleccion.comportamiento;
+  if (!comportamiento && nuevo.c.comportamiento?.e === 'granted') {
     delete nuevo.c.comportamiento;
   }
   escribirRegistroConsentimiento(nuevo);
-  void pedir(
+  const guardado = JSON.stringify(nuevo);
+  const acuse = pedir(
     'leg_consent_registrar',
     {
       p_host: host(),
       p_sujeto: id,
-      p_version: VERSION_GESTOR,
-      p_categorias: { analitica: eleccion.analitica, comportamiento: eleccion.comportamiento, publicidad: eleccion.publicidad },
+      p_version: config!.version,
+      p_categorias: { analitica: eleccion.analitica, comportamiento, publicidad: eleccion.publicidad },
       p_origen: origen,
     },
     true,
-  ).catch(() => {
-    /* el registro no bloquea la elección del navegador */
-  });
+  ).then(res => {
+    const r = res as { ok?: unknown; vence_en?: unknown } | null;
+    if (!comportamiento || r?.ok !== true || typeof r.vence_en !== 'string' ||
+        decision !== ultimaDecision || !avisoClarityCompatible() ||
+        JSON.stringify(leerRegistroConsentimiento()) !== guardado) return null;
+    const vence = Date.parse(r.vence_en);
+    return Number.isFinite(vence) && vence > Date.now() ? vence : null;
+  }).catch(() => null);
   // La decisión local ya notifica a las herramientas desde el panel.
   anteriores = { analitica: eleccion.analitica, publicidad: eleccion.publicidad };
   actualizarPermisos();
+  return acuse;
 }
 
 const CLAVE_VINCULO = 'pc_consent_pedido_';

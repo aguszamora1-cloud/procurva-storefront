@@ -41,7 +41,7 @@ async function comprobar(variante, editor) {
         leg_documentos_tienda:[],leg_solicitudes_tienda:{habilitado:true,sin_pedido:true},
         leg_solicitud_crear:{estado:'verificar_email'},leg_comercial_tienda:{ impuestos:{ alicuota_pct:21, leyenda:'Simulación {importe}' } },
         leg_consent_registrar:{ok:true},leg_consent_vincular_pedido:{ok:true},catalog_cart_stock_shortfalls:[],
-        leg_consent_config:{modo:'activo',gestor:true,version:2,vigencia_dias:182,analitica_propia:'requiere_consentimiento'},
+        leg_consent_config:{modo:'activo',gestor:true,version:3,vigencia_dias:182,analitica_propia:'requiere_consentimiento'},
         clarity_config_tienda:{p:'abcdefgh12'},
       },
     });

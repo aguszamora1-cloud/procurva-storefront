@@ -62,7 +62,7 @@ async function contexto({ consent = null, device = null } = {}) {
   await ctx.addInitScript((rsw) => {
     try { localStorage.setItem(`procurva_checkout_customer:${rsw}`, JSON.stringify({ name: 'ZQXNOMBRECANARIO', phone: '1199990000', email: 'canario.zqx@example.com', address: 'Calle Canario 1234', city: 'Rosario', province: 'Santa Fe', zip: '2000ZQ', floor: '' })); } catch {}
   }, '71ee0d15-57c6-4f9d-9f3e-0585e2479d71');
-  if (consent) await ctx.addInitScript((e) => { try { if (!localStorage.getItem('pc_consent')) localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts: Date.now() } } })); } catch {} }, consent);
+  if (consent) await ctx.addInitScript((e) => { try { if (!localStorage.getItem('pc_consent')) localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, aviso: 3, ts: Date.now() } } })); } catch {} }, consent);
   const envios = [];
   ctx.on('request', (r) => {
     try {
@@ -283,7 +283,7 @@ await caso('R12 analítica comercial: mismos eventos con consentimiento y con re
 await caso('R13 caída del script: clarity.ms inaccesible, la tienda y el carrito funcionan', async () => {
   const b2 = await chromium.launch({ args: [`--host-resolver-rules=${reglasHosts()}, MAP *.clarity.ms ~NOTFOUND, MAP www.clarity.ms ~NOTFOUND`, `--ignore-certificate-errors-spki-list=${huellaCertificado(CERTDIR)}`] });
   const ctx = await b2.newContext({ serviceWorkers: 'block', locale: 'es-AR' });
-  await ctx.addInitScript(() => { try { localStorage.setItem('procurva_nl_popup:71ee0d15-57c6-4f9d-9f3e-0585e2479d71', 'subscribed'); localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'granted', ts: Date.now() } } })); } catch {} });
+  await ctx.addInitScript(() => { try { localStorage.setItem('procurva_nl_popup:71ee0d15-57c6-4f9d-9f3e-0585e2479d71', 'subscribed'); localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'granted', aviso: 3, ts: Date.now() } } })); } catch {} });
   const errores = [];
   const p = await ctx.newPage();
   p.on('pageerror', (e) => errores.push(String(e.message)));

@@ -427,7 +427,7 @@ for (const ruta of ['/checkout', '/resena/abc123', '/?coupon=HOLA', '/productos?
     const { ctx, page, red } = await contexto(browser, { activada: true });
     await caso(`8 · vista previa del ${nombre}: sin Clarity, sin analítica, sin escrituras`, async () => {
       // Aunque el visitante ya hubiera aceptado en esta tienda.
-      await ctx.addInitScript(() => { try { localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'granted', ts: Date.now() } } })); } catch { /* sin almacenamiento */ } });
+      await ctx.addInitScript(() => { try { localStorage.setItem('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'granted', aviso: 3, ts: Date.now() } } })); } catch { /* sin almacenamiento */ } });
       await abrir(page, ruta);
       await oportunidad(page);
       igual(await consentimiento(page), 'granted', 'la prueba necesita el consentimiento aceptado');

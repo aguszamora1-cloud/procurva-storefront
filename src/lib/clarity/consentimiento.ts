@@ -13,9 +13,10 @@ export type Categoria = 'comportamiento' | 'analitica' | 'publicidad' | 'almacen
 export type EstadoConsentimiento = 'granted' | 'denied' | null;
 
 export const CLAVE_CONSENTIMIENTO = 'pc_consent';
-/** Sube cuando cambia el texto del aviso: obliga a preguntar de nuevo. */
+/** Versión del formato local, independiente del texto de cada categoría. */
 export const VERSION_CONSENTIMIENTO = 1;
-/** 6 meses (Clarity admite hasta 9). */
+/** C04. No reutilizar permisos anteriores a la información de transferencia y fines propios. */
+export const VERSION_AVISO_CLARITY = 3;
 export const VIGENCIA_MS = 182 * 24 * 60 * 60 * 1000;
 
 /**
@@ -31,7 +32,7 @@ export interface Guardado {
   v: number;
   /** Sólo en el formato 2. */
   id?: string;
-  c: Partial<Record<Categoria, { e: 'granted' | 'denied'; ts: number }>>;
+  c: Partial<Record<Categoria, { e: 'granted' | 'denied'; ts: number; aviso?: number; vence?: number }>>;
 }
 
 type Almacen = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -74,6 +75,8 @@ function leerGuardado(): Guardado | null {
 
 export function leerConsentimiento(categoria: Categoria, ahora = Date.now()): EstadoConsentimiento {
   const item = leerGuardado()?.c?.[categoria];
+  if (categoria === 'comportamiento' && item?.e === 'granted' && item.aviso !== VERSION_AVISO_CLARITY) return null;
+  if (item?.vence !== undefined && (!Number.isFinite(item.vence) || ahora >= item.vence)) return null;
   if (!item || (item.e !== 'granted' && item.e !== 'denied')) return null;
   if (typeof item.ts !== 'number' || !Number.isFinite(item.ts)) return null;
   if (item.ts > ahora + 60_000) return null; // fecha futura: no confiable
@@ -93,10 +96,12 @@ export function guardarConsentimiento(
   categoria: Categoria,
   estado: 'granted' | 'denied',
   ahora = Date.now(),
+  vence?: number,
 ): boolean {
   const base = leerGuardado() ?? { v: VERSION_CONSENTIMIENTO, c: {} };
   // LEG B2: `...base` conserva el formato (1 o 2) y el `id` del registro existente.
-  return escribirRegistroConsentimiento({ ...base, c: { ...base.c, [categoria]: { e: estado, ts: ahora } } });
+  const aviso = categoria === 'comportamiento' && estado === 'granted' ? VERSION_AVISO_CLARITY : undefined;
+  return escribirRegistroConsentimiento({ ...base, c: { ...base.c, [categoria]: { e: estado, ts: ahora, aviso, vence } } });
 }
 
 /** LEG B2: el registro completo, tal como está guardado (o en memoria). Sin validar vigencias. */

@@ -96,7 +96,7 @@ const tic = () => new Promise((r) => setImmediate(r));
 const HOSTS_RSW = new Set(['www.rosariosportwear.com', 'rosariosportwear.procurva.app']);
 const servidor = (llamadas = [], resp = (h) => (HOSTS_RSW.has(h) ? { p: PROY } : null)) => async (host) => { llamadas.push(host); return { data: resp(host), error: null }; };
 const consentir = (dom, e = 'granted', ts = Date.now()) =>
-  dom.mapa.set('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts } } }));
+  dom.mapa.set('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e, ts, aviso: 3 } } }));
 
 // ── config ───────────────────────────────────────────────────────────────────
 test('config: apagado por defecto; el build sólo es el techo (sin ID ni lista de hosts)', async () => {
@@ -150,6 +150,10 @@ test('consentimiento: falla cerrado (sin dato, versión, vencido, futuro, roto)'
   assert.equal(m.leerConsentimiento('comportamiento'), null, 'JSON roto');
   dom.mapa.set('pc_consent', JSON.stringify({ v: 1, c: { comportamiento: { e: 'yes', ts: Date.now() } } }));
   assert.equal(m.leerConsentimiento('comportamiento'), null, 'valor inválido');
+  for (const v of [1, 2]) for (const aviso of [undefined, 2, 4]) {
+    dom.mapa.set('pc_consent', JSON.stringify({ v, c: { comportamiento: { e: 'granted', ts: Date.now(), aviso } } }));
+    assert.equal(m.leerConsentimiento('comportamiento'), null, 'permiso anterior o desconocido');
+  }
   assert.equal(m.guardarConsentimiento('comportamiento', 'granted'), true);
   assert.equal(m.leerConsentimiento('comportamiento'), 'granted');
 });
@@ -377,9 +381,14 @@ const INDEX_SIN_LLAVE = `export * from '@/lib/clarity'; export * from '@/lib/cla
 const INDEX = `import { fijarRespuestaClarity } from '@/lib/clarity/llave'; fijarRespuestaClarity({ p: '${PROY}' }); ${INDEX_SIN_LLAVE}`;
 
 test('B2 · Clarity espera el modo y respeta la vigencia aunque haya permiso anterior', async () => {
-  for (const caso of ['vigente', 'vencido', 'incompatible', 'sin respuesta']) {
+  for (const caso of ['vigente', 'vencido', 'anterior', 'incompatible', 'sin respuesta']) {
     const dom = fakeDom();
     consentir(dom, 'granted', Date.now() - 2 * 86400000);
+    const registro = JSON.parse(dom.mapa.get('pc_consent'));
+    registro.v = 2;
+    registro.id = '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11';
+    registro.c.comportamiento.vence = Date.now() + 86400000;
+    dom.mapa.set('pc_consent', JSON.stringify(registro));
     const m = await load(INDEX + " export * as b2 from '@/lib/consent/estado';", {
       ...ENV_OK, VITE_LEG_CONSENT:'1', VITE_LEG_CONSENT_HOSTS:'rosariosportwear.com',
     });
@@ -392,7 +401,7 @@ test('B2 · Clarity espera el modo y respeta la vigencia aunque haya permiso ant
     m.iniciarClarity();
     m.intentarCargaClarity('empresa');
     assert.equal(m.clarityPresente(), false);
-    responder(caso === 'sin respuesta' ? null : { modo:'activo', gestor:true, version:caso==='incompatible'?3:2,
+    responder(caso === 'sin respuesta' ? null : { modo:'activo', gestor:true, version:caso==='incompatible'?4:caso==='anterior'?2:3,
       vigencia_dias:caso==='vencido'?1:182 });
     await tic();
     assert.equal(m.clarityPresente(), caso === 'vigente', caso);
@@ -531,9 +540,16 @@ test('vence en una pestaña quieta aunque la llave siga abierta y el proyecto se
     const dom = fakeDom();
     const hoy = Date.now();
     consentir(dom, 'granted', hoy - (dias - 1) * 86400000);
+    if (dias === 30) {
+      const registro = JSON.parse(dom.mapa.get('pc_consent'));
+      registro.v = 2;
+      registro.id = '3f0e2c0a-8a51-4a43-9d0e-1b8c1f0f7a11';
+      registro.c.comportamiento.vence = hoy + 2 * 86400000;
+      dom.mapa.set('pc_consent', JSON.stringify(registro));
+    }
     const m = await load(INDEX + " export * as b2 from '@/lib/consent/estado';", ENV_OK);
     if (dias === 30) m.b2._fijarConfigConsentimiento(m.b2.leerConfigConsentimiento({
-      modo:'activo', gestor:true, version:2, vigencia_dias:dias,
+      modo:'activo', gestor:true, version:3, vigencia_dias:dias,
     }));
     m.iniciarClarity();
     m.intentarCargaClarity(RSW);
