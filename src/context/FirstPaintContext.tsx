@@ -10,6 +10,22 @@ import {
 } from 'react';
 import { useLocation } from 'react-router-dom';
 import { LoadingScreen } from '@/components/LoadingScreen';
+import { LEGAL_TIENDA_ENABLED } from '@/lib/legal/bandera';
+import { useInfoLegal } from '@/lib/legal/fuente';
+import { RUTA_ARREPENTIMIENTO } from '@/lib/legal/datos';
+
+// Punto de entrada común a Classic y plantillas, después de resolver la tienda.
+// Comparte la lectura del pie y se revela junto con el resto de la página.
+function AccesoArrepentimiento() {
+  const { solicitudes } = useInfoLegal();
+  if (!solicitudes.habilitado) return null;
+  return (
+    <a href={RUTA_ARREPENTIMIENTO} data-legal-primer-acceso
+       className="block w-full bg-white px-3 py-3 text-center text-sm font-semibold text-black underline">
+      BOTÓN DE ARREPENTIMIENTO
+    </a>
+  );
+}
 
 /**
  * Gate de pintado: cada pantalla de la tienda aparece DE UNA SOLA VEZ.
@@ -171,6 +187,7 @@ export function FirstPaintProvider({ children }: { children: ReactNode }) {
           coverAll ? 'invisible opacity-[0.01]' : 'opacity-100 transition-opacity duration-300 ease-out'
         }
       >
+        {LEGAL_TIENDA_ENABLED && <AccesoArrepentimiento />}
         {children}
       </div>
     </FirstPaintContext.Provider>

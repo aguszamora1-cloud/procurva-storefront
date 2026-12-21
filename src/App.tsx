@@ -20,9 +20,6 @@ import { Analytics } from '@/components/Analytics';
 import { MetaPixelPageView } from '@/components/MetaPixelPageView';
 import { StorefrontAnalytics } from '@/components/StorefrontAnalytics';
 import { CapaPrivacidad } from '@/components/legal/CapaPrivacidad';
-import { LEGAL_TIENDA_ENABLED } from '@/lib/legal/bandera';
-import { useInfoLegal } from '@/lib/legal/fuente';
-import { RUTA_ARREPENTIMIENTO } from '@/lib/legal/datos';
 import { rutasLegales } from '@/components/legal/rutasLegales';
 import { CatalogoFrescoEnCarrito } from '@/components/CatalogoFrescoEnCarrito';
 import { StoreNotFound } from '@/pages/StoreNotFound';
@@ -204,18 +201,6 @@ function StoreRoutes() {
   );
 }
 
-// Primer acceso en todas las superficies. Se comparte la lectura del pie.
-function AccesoArrepentimiento() {
-  const { solicitudes } = useInfoLegal();
-  if (!solicitudes.habilitado) return null;
-  return (
-    <a href={RUTA_ARREPENTIMIENTO} data-legal-primer-acceso
-       className="block w-full bg-white px-3 py-3 text-center text-sm font-semibold text-black underline">
-      BOTÓN DE ARREPENTIMIENTO
-    </a>
-  );
-}
-
 function Gate() {
   const { status, pendingStore } = useStoreStatus();
   if (status === 'loading') return <LoadingScreen />;
@@ -235,10 +220,8 @@ function Gate() {
         <TemplateApp id={devTemplate} devPreview />
       </Suspense>
     );
-  return <>
-    {LEGAL_TIENDA_ENABLED && <AccesoArrepentimiento />}
-    {TEMPLATE_APPS_ENABLED ? <StoreSurface /> : <StoreRoutes />}
-  </>;
+  if (TEMPLATE_APPS_ENABLED) return <StoreSurface />;
+  return <StoreRoutes />;
 }
 
 export default function App() {
