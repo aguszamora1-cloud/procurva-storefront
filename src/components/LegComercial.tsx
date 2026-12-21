@@ -11,17 +11,18 @@ import { leyendaImpuestos, tasasFinanciacion } from '@/lib/legComercial';
  * la TEA de las cuotas. `className` es la clase del renglón: cada pantalla y cada plantilla
  * pasa la suya (la misma de su renglón de cuotas), así queda con su tipografía.
  */
-export function LegPrecio({ precio, tasas = false, className }: { precio: number | null | undefined; tasas?: boolean; className: string }) {
+export function LegPrecio({ precio, tasas = false, className, inline = false }: { precio: number | null | undefined; tasas?: boolean; className: string; inline?: boolean }) {
   const leg = useLegComercial();
   if (!leg) return null;
   const leyenda = leyendaImpuestos(leg, precio);
   const t = tasas ? tasasFinanciacion(leg) : '';
   if (!leyenda && !t) return null;
+  const Linea = inline ? 'span' : 'p';
   return (
     <>
       {/* Las tasas van primero: quedan pegadas al renglón de cuotas que explican. */}
-      {t && <p className={`${className} tabular-nums`} data-leg="tasas">{t}</p>}
-      {leyenda && <p className={className} data-leg="impuestos">{leyenda}</p>}
+      {t && <Linea className={`${className} tabular-nums`} data-leg="tasas">{t}</Linea>}
+      {leyenda && <Linea className={className} data-leg="impuestos">{leyenda}</Linea>}
     </>
   );
 }

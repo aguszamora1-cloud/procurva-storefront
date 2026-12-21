@@ -29,6 +29,7 @@ let activas: () => boolean = () => false;
 // ahora es la URL sensible. Mientras dura esa recarga, los eventos de salida no llegan a
 // Clarity (estos oyentes se instalan antes que Clarity y corren primero, en captura).
 let silenciarSalida = false;
+let reemplazarSinMedicion: History['replaceState'] | undefined;
 const EVENTOS_SALIDA_VENTANA = ['pagehide', 'beforeunload', 'unload'] as const;
 function frenarSalida(e: Event): void {
   if (silenciarSalida) e.stopImmediatePropagation();
@@ -67,6 +68,19 @@ export function revisarUrlActual(): void {
     if (clarityPresente()) {
       contadores.l5 += 1;
       silenciarSalida = true;
+      // Silenciar pagehide no alcanza. Durante la descarga del nuevo HTML
+      // un envío periódico todavía puede leer location.href (#token, Atrás).
+      // Usar el método capturado ANTES de cargar Clarity. Una ruta distinta
+      // fuerza cambio de documento incluso cuando sólo cambió el fragmento.
+      try {
+        if (reemplazarSinMedicion) {
+          reemplazarSinMedicion(null, '', u.pathname === '/' ? '/productos' : '/');
+          window.location.replace(u.href);
+          return;
+        }
+      } catch {
+        // Si el navegador prohíbe reemplazar la entrada, conservar la recarga.
+      }
       window.location.reload();
     }
   } catch {
@@ -162,17 +176,25 @@ export function instalarNavegacionSegura(estanActivas: () => boolean): void {
     contaminado = true;
   }
   window.addEventListener('click', alClic, true);
+  reemplazarSinMedicion = window.history.replaceState.bind(window.history);
   envolver('pushState');
   envolver('replaceState');
   // Captura: corre antes que cualquier otro oyente de popstate (Clarity, el router). Si
   // «Atrás»/«Adelante» deja una URL sensible en un documento con Clarity, el evento no
   // sigue (Clarity no llega a registrar esa URL) y se recarga.
   window.addEventListener('popstate', alVolver, true);
+  window.addEventListener('hashchange', alVolver, true);
   for (const t of EVENTOS_SALIDA_VENTANA) window.addEventListener(t, frenarSalida, true);
   document.addEventListener('visibilitychange', frenarSalida, true);
 }
 
-function alVolver(e: PopStateEvent): void {
+function alVolver(e: PopStateEvent | HashChangeEvent): void {
+  // Un cambio de fragmento puede disparar ambos eventos. El segundo todavía
+  // contiene el valor original en newURL aunque ya esté limpia la dirección.
+  if (silenciarSalida) {
+    e.stopImmediatePropagation();
+    return;
+  }
   try {
     if (clarityPresente() && urlSensible(new URL(window.location.href))) e.stopImmediatePropagation();
   } catch {
@@ -186,6 +208,7 @@ export function _reiniciarNavegacionSegura(): void {
   instalada = false;
   contaminado = false;
   silenciarSalida = false;
+  reemplazarSinMedicion = undefined;
   activas = () => false;
   contadores.l1 = contadores.l2 = contadores.l3 = contadores.l5 = 0;
 }

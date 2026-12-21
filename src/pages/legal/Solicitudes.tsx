@@ -32,7 +32,7 @@ const TIPOS_PRIVACIDAD: { tipo: Exclude<TipoSolicitud, 'arrepentimiento'>; rotul
   { tipo: 'acceso', rotulo: 'Saber qué datos míos tienen', detalle: 'Pedí una copia de los datos personales tuyos que guarda esta tienda.' },
   { tipo: 'rectificacion', rotulo: 'Corregir mis datos', detalle: 'Contanos qué dato está mal y cuál es el correcto.' },
   { tipo: 'supresion', rotulo: 'Eliminar mis datos', detalle: 'La tienda te va a responder qué datos elimina y cuáles tiene que conservar.' },
-  { tipo: 'baja_comunicaciones', rotulo: 'No recibir más comunicaciones', detalle: 'Dejás de recibir promociones y novedades de la tienda.' },
+  { tipo: 'baja_comunicaciones', rotulo: 'No recibir más comunicaciones', detalle: 'Pedile a la tienda que te dé de baja de promociones y novedades.' },
 ];
 
 const ERROR_CAMPO: Record<CampoSolicitud, string> = {
@@ -72,6 +72,15 @@ function Formulario({ modo }: { modo: Modo }) {
   const arrepentimiento = modo === 'arrepentimiento';
   // Sin verificación por correo, toda solicitud se valida con un pedido.
   const pedidoObligatorio = arrepentimiento || !info.solicitudes.sinPedido;
+  const contacto = [info.vendedor?.email, info.vendedor?.telefono].filter(Boolean).join(' o ');
+  const alternativa = contacto && (
+    <p className="mt-4 break-words text-sm text-text" data-legal-contacto-alternativo>
+      {arrepentimiento
+        ? 'También podés comunicar tu arrepentimiento sin número de pedido por este medio.'
+        : 'Si no podés usar el formulario o no recibís el correo, contactá directamente a la tienda.'}
+      {' '}<strong>{contacto}</strong>
+    </p>
+  );
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => {
     setF((v) => ({ ...v, [k]: e.target.value }));
     if (campo) setCampo(null);
@@ -131,11 +140,12 @@ function Formulario({ modo }: { modo: Modo }) {
       <PaginaLegal titulo={titulo} dato={modo}>
         {seo}
         <div className="mt-8 space-y-3" data-legal-verificar-email>
-          <Nota>Te mandamos un correo a esa dirección. Abrí el enlace para confirmar la solicitud.</Nota>
+          <Nota>Revisá tu correo. Si recibís un enlace, abrilo para confirmar tu dirección. Si ya tenías una solicitud, puede llegarte su código.</Nota>
           <p className={ayudaCls}>
-            El enlace vence a las 24 horas. Hasta que lo abras, la solicitud no le llega a {config.name}. Si no lo ves, revisá el correo no deseado.
+            El enlace vence a las 24 horas. Si no recibís el correo, revisá el correo no deseado o contactá a {config.name}.
           </p>
         </div>
+        {alternativa}
       </PaginaLegal>
     );
   }
@@ -151,6 +161,7 @@ function Formulario({ modo }: { modo: Modo }) {
           : `Usá este formulario para pedirle a ${config.name} algo sobre tus datos personales. Te responden al contacto que dejes.`}
       </p>
 
+      {alternativa}
       <form onSubmit={enviar} className="mt-8 space-y-5" noValidate data-legal-formulario={modo}>
         {!arrepentimiento && (
           <fieldset className="space-y-2">
@@ -180,7 +191,7 @@ function Formulario({ modo }: { modo: Modo }) {
           ayuda={
             pedidoObligatorio
               ? 'Lo encontrás en la confirmación de tu compra.'
-              : 'Si compraste en la tienda, con el número de pedido verificamos tu identidad al instante. Sin pedido, te mandamos un correo para confirmar.'
+              : 'Con pedido, usá el email o el teléfono de la compra. Sin pedido, necesitás confirmar tu dirección por correo.'
           }
         >
           <input className={inputCls} value={f.pedido} onChange={set('pedido')} name="numero-pedido" autoComplete="off" inputMode="numeric" maxLength={12} />

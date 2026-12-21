@@ -1,3 +1,4 @@
+import { LegPrecio } from '@/components/LegComercial';
 import { useCallback, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Check, Plus } from 'lucide-react';
@@ -178,6 +179,7 @@ function ComboBuilder({ combo, storeType }: { combo: ComboRow; storeType: 'retai
           {summary.from && <span className="mr-1 align-middle text-[calc(12px_*_var(--font-scale,1))] font-semibold text-subtle">desde</span>}
           {formatPrice(summary.pair.big)}
         </p>
+        <LegPrecio inline precio={summary.pair.big} className="block text-xs font-normal leading-snug" />
         {/* Con qué medios de pago se paga ese precio (configuración real de la tienda). */}
         <p className={`text-subtle ${big ? 'text-[calc(13px_*_var(--font-scale,1))]' : 'text-[calc(11px_*_var(--font-scale,1))] leading-tight'}`} data-combo-pay={mark ? '' : undefined}>
           {pay?.big}

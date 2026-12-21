@@ -19,6 +19,8 @@
  * (PreviewBanner), porque compartirla lo hacía aparecer en el diseñador.
  */
 
+import { isDesignerFrame } from './designerFrame';
+
 const KEY = 'pc_preview';
 /** Parámetros de URL que marcan una vista previa nuestra. */
 const URL_PARAMS = ['pc_preview', 'preview'];
@@ -27,6 +29,7 @@ let cached: boolean | null = null;
 
 /** true si esta pestaña es una vista previa nuestra (no cuenta para analytics). */
 export function isPreviewMode(): boolean {
+  if (isDesignerFrame()) return true;
   if (cached !== null) return cached;
   if (typeof window === 'undefined') {
     cached = false;

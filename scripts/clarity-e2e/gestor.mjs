@@ -32,7 +32,7 @@ const servidor = await servir(path.join(DISTS, 'dist-C'), PUERTO, cert);
 const hars = cargarHars(HARDIR);
 const PRODUCTO = fs.readFileSync(path.join(HARDIR, 'rsw-producto.txt'), 'utf8').trim();
 const MAP = ['www.rosariosportwear.com', 'rosariosportwear.procurva.app'].map((h) => `MAP ${h} 127.0.0.1`).join(', ');
-const browser = await chromium.launch({ args: [`--host-resolver-rules=${MAP}`] });
+const browser = await chromium.launch({ args: [`--host-resolver-rules=${MAP}, MAP * ~NOTFOUND`] });
 const url = (ruta = '/') => `https://www.rosariosportwear.com:${PUERTO}${ruta}`;
 
 // Respuestas de LEG (todas inventadas). El gestor queda «activo» con las tres categorías.
@@ -48,7 +48,8 @@ async function abrirContexto({ gestor = true } = {}) {
     const rpc = /rpc\/(leg_[a-z_]+)/.exec(r.request().url())[1];
     registro.leg.push({ rpc, cuerpo: r.request().postData() || '' });
     const respuestas = {
-      leg_consent_config: gestor ? CONSENT : null,
+      // RPC real para un host activo con gestor apagado. NULL es host inválido.
+      leg_consent_config: gestor ? CONSENT : { ...CONSENT, gestor:false, modo:'apagado' },
       leg_consent_registrar: { ok: true, vence_en: '2027-06-07T12:00:00Z' },
       leg_consent_vincular_pedido: { ok: true },
       leg_datos_tienda: VENDEDOR,
@@ -61,8 +62,10 @@ async function abrirContexto({ gestor = true } = {}) {
   return { ctx, registro, page };
 }
 
+const soloG7 = process.argv.includes('--solo-g7');
 const resultados = [];
 async function caso(nombre, fn) {
+  if (soloG7 && !nombre.startsWith('G7 ')) return;
   const t0 = Date.now();
   try {
     const detalle = await fn();
@@ -202,13 +205,22 @@ for (const [nombre, sufijo] of [['?token=', '/?token=TRAMPATOKENINICIO'], ['#tok
   await caso(`G7 con «Uso de la tienda» concedido, un documento con ${nombre} no carga Clarity y el valor no sale`, async () => {
     const { ctx, registro, page } = await conComportamiento();
     const antes = { tag: registro.tag.length, envios: registro.collect.length };
+    // Un tick del doble ocurre a los 1500 ms. Forzarlo mientras llega el
+    // siguiente HTML para detectar la exposición transitoria del fragmento.
+    if (nombre === '#token=') {
+      await page.route(url(), async r => {
+        if (r.request().isNavigationRequest()) await new Promise(resolve => setTimeout(resolve, 1900));
+        await r.continue();
+      });
+    }
     await abrir(page, url(sufijo));
     await esperarCarga(page);
     cierto(!(await tieneTag(page)), 'el documento con token tiene el tag de Clarity');
     const nuevos = enviosDesde(registro, antes.envios, 'token=');
-    cierto(registro.tag.length === antes.tag && nuevos.length === 0, `tag +${registro.tag.length - antes.tag}, envíos desde el documento con token: ${nuevos.length}`);
+    cierto(registro.tag.length === antes.tag && nuevos.length === 0, `tag +${registro.tag.length - antes.tag}, envíos desde el documento con token: ${nuevos.length} (${nuevos.map(b=>JSON.parse(b).k).join(',')})`);
     cierto(!/TRAMPATOKEN/.test(registro.collect.join('\n') + registro.tag.join('\n')), 'el token aparece en un envío a Clarity');
     const d = await diag(page);
+    cierto(d?.contaminado === true, 'el destino no quedó protegido');
     await ctx.close();
     return d;
   });
@@ -259,6 +271,6 @@ await caso('G10 el servidor apaga el gestor: vuelve el aviso de Clarity de siemp
 await browser.close();
 servidor.close?.();
 const bien = resultados.filter((r) => r.ok).length;
-fs.writeFileSync(path.join(OUT, 'gestor.json'), JSON.stringify(resultados, null, 2));
+fs.writeFileSync(path.join(OUT, soloG7 ? 'gestor-g7.json' : 'gestor.json'), JSON.stringify(resultados, null, 2));
 console.log(`\n${bien}/${resultados.length} · GESTOR + CLARITY E2E`);
-process.exit(bien === resultados.length ? 0 : 1);
+process.exit(bien === resultados.length && (!soloG7 || bien === 2) ? 0 : 1);
