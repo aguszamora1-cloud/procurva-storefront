@@ -25,12 +25,25 @@ test('C9 · hay git y el commit base existe', () => {
 
 for (const kit of V1_KITS) {
   // LEG (15/12/2026): el pie de cada v1 monta la pieza legal; se congela la v1 con LEG (BASE_LEG, lib.mjs).
-  test(`C9 · ${kit} v1 idéntica a ${BASE_LEG}`, () => {
+  test(`C9 · ${kit} v1 idéntica a ${BASE_LEG} con el filtro exacto de LEG en el pie`, () => {
     const before = git(['ls-tree', '-r', '--name-only', BASE_LEG, `src/templates/${kit}/`]).split('\n').filter(Boolean).sort();
     const now = files(`src/templates/${kit}`, /./);
     assert.deepEqual(now, before, `${kit}: cambió la lista de archivos`);
     for (const f of before) {
-      assert.equal(read(f).replace(/\r\n/g, '\n'), gitShow(BASE_LEG, f), `${f} cambió`);
+      let esperado = gitShow(BASE_LEG, f);
+      // #80. El filtro del pie es obligatorio. No se admite en la ficha de producto.
+      const nombre = kit[0].toUpperCase() + kit.slice(1);
+      if (f === `src/templates/${kit}/${nombre}.tsx`) {
+        const inicio = `function ${nombre}Footer() {`;
+        const politica = '  const policies = usePolicies();';
+        const pos = esperado.indexOf(inicio);
+        assert.ok(pos > 0 && esperado.indexOf(politica, pos) < esperado.indexOf('\n}', pos));
+        assert.ok(esperado.indexOf(politica, pos) > pos);
+        esperado = (esperado.slice(0, pos) + esperado.slice(pos).replace(politica,
+          '  const policies = usePoliticasDelPie(usePolicies());'))
+          .replace('import { useCallback,', "import { usePoliticasDelPie } from '@/lib/legal/fuente';\nimport { useCallback,");
+      }
+      assert.equal(read(f).replace(/\r\n/g, '\n'), esperado, `${f} cambió`);
     }
   });
 }
