@@ -349,8 +349,9 @@ export function ComboGroupPicker({ group, groupIndex, reserved, cta, onAdd, onCh
                 aria-pressed={on}
                 data-combo-card={c.key}
                 onClick={() => {
-                  setCardKey(c.key);
-                  setColor(c.color);
+                  // Tocar de nuevo la prenda elegida cierra su color y talle.
+                  setCardKey(on ? null : c.key);
+                  setColor(on ? null : c.color);
                   setSize(sizeFilter);
                 }}
                 className={`group block w-full text-left transition-opacity ${product && !on ? 'opacity-60 hover:opacity-100' : ''}`}
