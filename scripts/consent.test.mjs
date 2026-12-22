@@ -476,9 +476,50 @@ test('Purchase del navegador · activo y todo rechazado: el pendiente se descart
   const { dom, m } = await conModo('activo');
   elegir(dom, { analitica: false, publicidad: false });
   m.meta.stashPendingPurchase({ orderId: 'o1', value: 10, contentIds: ['p1'], numItems: 1 });
+  assert.equal(dom.sesion.getItem('procurva_meta_pending_purchase'), null, 'sin almacenamiento al salir a la pasarela');
   assert.equal(m.meta.flushPendingPurchase(), true);
   assert.equal(dom.sesion.getItem('procurva_meta_pending_purchase'), null);
   assert.equal(dom.local.getItem('procurva_meta_tracked_purchases'), null, 'no se marca como informado');
+});
+
+test('Purchase del navegador · elegir después no recupera una compra sin permiso', async () => {
+  const { dom, m } = await conModo('activo');
+  const llamadas = [];
+  dom.window.fbq = (...args) => llamadas.push(args);
+  dom.window.gtag = (...args) => llamadas.push(args);
+  m.meta.stashPendingPurchase({ orderId: 'o2', value: 10, contentIds: ['p1'], numItems: 1 });
+  assert.equal(m.meta.peekPendingPurchaseOrderId(), null);
+  elegir(dom, { analitica: true, publicidad: true });
+  assert.equal(m.meta.flushPendingPurchase(), true);
+  assert.deepEqual(llamadas, []);
+  m.meta.stashPendingPurchase({ orderId: 'o3', value: 10, contentIds: ['p1'], numItems: 1 });
+  assert.equal(m.meta.peekPendingPurchaseOrderId(), 'o3');
+  assert.equal(m.meta.flushPendingPurchase(), true);
+  assert.ok(llamadas.length > 0);
+});
+
+test('Purchase del navegador · activo respeta cada categoría al guardar y al volver del pago', async () => {
+  for (const [analitica, publicidad] of [[true, false], [false, true], [true, true], [false, false]]) {
+    const { dom, m } = await conModo('activo');
+    const meta = [], ga = [];
+    dom.window.fbq = (...args) => meta.push(args);
+    dom.window.gtag = (...args) => ga.push(args);
+    m.google.registrarEtiquetaGoogle('G-ABCD1234');
+    elegir(dom, { analitica, publicidad });
+    const pedido = { orderId: 'o4', value: 10, contentIds: ['p1'], numItems: 1 };
+    m.meta.stashPendingPurchase(pedido);
+    assert.equal(m.meta.peekPendingPurchaseOrderId(), analitica || publicidad ? 'o4' : null);
+    assert.equal(m.meta.flushPendingPurchase(), true);
+    assert.equal(meta.length, Number(publicidad));
+    assert.equal(ga.length, Number(analitica));
+    assert.equal(m.meta.peekPendingPurchaseOrderId(), null);
+    m.meta.stashPendingPurchase({ ...pedido, orderId: 'o5' });
+    elegir(dom, { analitica: false, publicidad: false });
+    assert.equal(m.meta.flushPendingPurchase(), true);
+    assert.equal(m.meta.peekPendingPurchaseOrderId(), null);
+    assert.equal(meta.length, Number(publicidad));
+    assert.equal(ga.length, Number(analitica));
+  }
 });
 
 test('Purchase del navegador · apagado: espera al píxel como hoy', async () => {
