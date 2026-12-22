@@ -8,6 +8,7 @@
  * ingreso, ranking de lo más vendido. En celular: tira de categorías fija bajo el
  * encabezado, galería con barra de progreso y barra de compra con precio.
  */
+import { usePoliticasDelPie } from '@/lib/legal/fuente';
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { transformedSrc } from '@/lib/images';
@@ -208,7 +209,7 @@ function DistritoFooter() {
   const config = useStore();
   const links = useMenuLinks();
   const { social, direct } = splitContact(useContact());
-  const policies = usePolicies();
+  const policies = usePoliticasDelPie(usePolicies());
   return (
     <footer className="di-footer">
       <FitName text={config.name} />

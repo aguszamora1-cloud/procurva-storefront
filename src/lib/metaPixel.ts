@@ -153,6 +153,11 @@ export interface PendingPurchase {
  * un stash nuevo pisa al anterior. No-op si sessionStorage no está disponible.
  */
 export function stashPendingPurchase(p: PendingPurchase): void {
+  // LEG B2. No conservar una conversión sin permiso mientras se vuelve del pago.
+  if (!permitido('publicidad') && !permitido('analitica')) {
+    clearStash();
+    return;
+  }
   try {
     sessionStorage.setItem(PENDING_KEY, JSON.stringify(p));
   } catch {

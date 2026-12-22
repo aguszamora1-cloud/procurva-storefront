@@ -10,6 +10,7 @@ interface ImportMetaEnv {
   readonly VITE_TEMPLATE_APPS?: string;
   /** LEG B1: "1" habilita la información legal de la tienda (pie, /legal/*, solicitudes). */
   readonly VITE_LEG_TIENDA?: string;
+  readonly VITE_LEG_TIENDA_HOSTS?: string;
   /** LEG B2: '1' prende el gestor universal de consentimiento (igual manda el servidor). */
   readonly VITE_LEG_CONSENT?: string;
   /** Piloto B2: todos los hosts exactos separados por coma, sin esquema ni puerto. */

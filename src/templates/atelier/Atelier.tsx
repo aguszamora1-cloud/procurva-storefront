@@ -7,6 +7,7 @@
  * En celular la portada es una foto a sangre con el título debajo y la ficha es
  * una galería que se desliza, con la bolsa fija abajo.
  */
+import { usePoliticasDelPie } from '@/lib/legal/fuente';
 import { useCallback, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, useParams } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
@@ -190,7 +191,7 @@ function AtelierFooter() {
   const config = useStore();
   const links = useMenuLinks();
   const contact = useContact();
-  const policies = usePolicies();
+  const policies = usePoliticasDelPie(usePolicies());
   const year = new Date().getFullYear();
   return (
     <footer className="at-footer">

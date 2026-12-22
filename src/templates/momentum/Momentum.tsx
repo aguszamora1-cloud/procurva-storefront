@@ -9,6 +9,7 @@
  * sólo si el comercio los tiene configurados. En celular: barra inferior de
  * navegación, filtros en hoja inferior y barra de compra fija.
  */
+import { usePoliticasDelPie } from '@/lib/legal/fuente';
 import { useCallback, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, Home, LayoutGrid, Search, ShoppingBag, SlidersHorizontal, Tag, Truck, CreditCard, X } from 'lucide-react';
@@ -271,7 +272,7 @@ function MomentumFooter() {
   const config = useStore();
   const links = useMenuLinks();
   const contact = useContact();
-  const policies = usePolicies();
+  const policies = usePoliticasDelPie(usePolicies());
   const { products } = useProducts();
   const { categories } = useCategories(products);
   // Sólo los medios que el checkout realmente ofrece (CLASSIC-FIX-01); las

@@ -83,6 +83,16 @@ export function useInfoLegal(ahora = false): InfoLegal {
   return useSyncExternalStore(suscribir, () => estado, () => VACIA);
 }
 
+/**
+ * El pie conserva la entrada comercial mientras no haya un documento publicado.
+ * La ficha de producto no se filtra. Se comparte la lectura del pie, sin otra RPC.
+ */
+export function usePoliticasDelPie<T extends { key: string }>(politicas: T[]): T[] {
+  const { documentos } = useInfoLegal();
+  if (!documentos.length) return politicas;
+  return politicas.filter(p => !documentos.some(d => d.tipo === p.key));
+}
+
 /** Sólo para pruebas. */
 export function _reiniciarInfoLegal(): void {
   estado = VACIA;

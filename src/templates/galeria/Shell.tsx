@@ -1,4 +1,5 @@
 import { useLayoutEffect as useTypeEffect } from 'react';
+import { usePoliticasDelPie } from '@/lib/legal/fuente';
 import { mountType } from '@/design/typeRuntime';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -52,7 +53,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const privacy = usePrivacyPreferences();
   const contact = useContact();
   const payments = useStorePayments();
-  const policies = usePolicies();
+  const policies = usePoliticasDelPie(usePolicies());
   const cart = useCartView();
   const loc = useLocation();
   const [panel, show] = useState<Panel | null>(null);

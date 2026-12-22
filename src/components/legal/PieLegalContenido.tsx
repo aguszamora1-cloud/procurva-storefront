@@ -1,5 +1,4 @@
 import { Link } from 'react-router-dom';
-import { QrCode } from 'lucide-react';
 import { abrirPreferenciasPrivacidad } from '@/lib/clarity/avisoPrivacidad';
 import type { InfoLegal } from '@/lib/legal/fuente';
 import {
@@ -7,6 +6,11 @@ import {
 } from '@/lib/legal/datos';
 import type { PlantillaPie } from './PieLegal';
 import './legal.css';
+
+function esFormulario960(url: string) {
+  const u = new URL(url); // ya validada por urlDataFiscal
+  return !u.port && /^\/clavefiscal\/qr\/response\.aspx$/i.test(u.pathname) && !!u.searchParams.get('qr')?.trim();
+}
 
 /**
  * Lo que se ve de la pieza legal. Baja en su propio chunk (con su CSS) sólo
@@ -36,8 +40,9 @@ export default function PieLegalContenido({ plantilla, info, conPreferencias }: 
               {vendedor.dataFiscalUrl && (
                 <li>
                   <a href={vendedor.dataFiscalUrl} target="_blank" rel="noopener noreferrer" className="pc-legal__fiscal" data-legal-data-fiscal>
-                    <QrCode aria-hidden="true" width={14} height={14} strokeWidth={1.6} />
-                    Data Fiscal
+                    {/* Archivo oficial de ARCA sin modificaciones. La URL individual la confirma el vendedor. */}
+                    {esFormulario960(vendedor.dataFiscalUrl) ? <img src="/legal/DATAWEB.jpg" width={80} height={110} loading="lazy" decoding="async"
+                      className="block h-auto w-20" alt="Data Fiscal · Formulario 960/D de ARCA" /> : 'Data Fiscal'}
                   </a>
                 </li>
               )}
@@ -48,7 +53,7 @@ export default function PieLegalContenido({ plantilla, info, conPreferencias }: 
       {hayEnlaces && (
         <nav className="pc-legal__enlaces" aria-label="Información legal">
           <ul>
-            {solicitudes.habilitado && (
+            {solicitudes.habilitado && solicitudes.arrepentimiento !== false && (
               <li>
                 <Link to={RUTA_ARREPENTIMIENTO} className="pc-legal__boton" data-legal-arrepentimiento>
                   Botón de arrepentimiento

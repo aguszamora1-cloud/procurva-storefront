@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePoliticasDelPie } from '@/lib/legal/fuente';
 import { Link } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
 import { instagramHref } from '@/lib/storeConfig';
@@ -57,7 +58,7 @@ export function Footer() {
   const logoSilhouette = useLogoSilhouette(config.logoUrl, config.colorPrimary);
   // Políticas cargadas en el editor («Pie de página»). Mismos textos que los
   // acordeones de la ficha; cada enlace sólo si tiene contenido.
-  const policies = footerPolicyLinks(config);
+  const policies = usePoliticasDelPie(footerPolicyLinks(config));
   const [openPolicy, setOpenPolicy] = useState<FooterPolicyKey | null>(null);
   const activePolicy = policies.find((p) => p.key === openPolicy) ?? null;
   // Clarity: sólo en los hosts habilitados por el servidor aparece el enlace para cambiar la elección.

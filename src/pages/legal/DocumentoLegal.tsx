@@ -37,9 +37,15 @@ export function DocumentoLegal() {
   if (doc === null) return <RouteNotFound />;
 
   const bloques = bloquesDeTexto(doc.contenido);
+  // Texto del canal actual. No pasa a integrar el documento versionado ni se copia a otro canal.
+  const politica = (doc.tipo === 'envios' ? config.policyShipping :
+    doc.tipo === 'cambios' ? config.policyReturns : '')?.trim();
+  const compactar = (texto: string) => texto.replace(/\s+/g, ' ').trim();
+  const mostrarPolitica = politica && !compactar(doc.contenido).includes(compactar(politica));
   const primerParrafo = bloques.find((b) => b.tipo === 'parrafo');
 
   return (
+    <>
     <article className="mx-auto max-w-3xl px-5 py-10 md:py-14" data-pagina-legal="documento" data-legal-tipo={doc.tipo}>
       <Seo
         title={`${doc.titulo} · ${config.name}`}
@@ -87,5 +93,15 @@ export function DocumentoLegal() {
         </details>
       )}
     </article>
+    {mostrarPolitica && (
+      <aside className="mx-auto max-w-3xl border-t border-line px-5 py-8 text-text" data-legal-politica-comercial>
+        <h2 className="font-heading text-lg font-semibold">
+          {doc.tipo === 'cambios' ? 'Cambios comerciales voluntarios' : 'Opciones de entrega de esta tienda'}
+        </h2>
+        <p className="mt-3 whitespace-pre-line break-words">{politica}</p>
+        <p className="mt-2 text-sm text-muted">La información comercial del vendedor no limita tus derechos como consumidor.</p>
+      </aside>
+    )}
+    </>
   );
 }

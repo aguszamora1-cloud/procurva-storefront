@@ -290,7 +290,14 @@ test('C15 · EN-1: entrada sólo de desarrollo; App (salvo la conexión H9), mai
   // STOREFRONT-PERF-01 (16/12/2026, con OK de Agus): index.html, vite.config.ts y App.tsx, iguales
   // a la base salvo los bloques exactos de PERF01 (main.tsx y TemplateApp no tienen ninguno).
   for (const f of ['src/main.tsx', 'index.html', 'vite.config.ts', 'src/templates/TemplateApp.tsx']) {
-    assert.equal(sinPerf01(f, read(f)), gitShow(BASE_LEG, f), `${f} cambió respecto de ${BASE_LEG} (fuera de los bloques de STOREFRONT-PERF-01)`);
+    let esperado = gitShow(BASE_LEG, f);
+    if (f === 'src/main.tsx') {
+      // LEG e5f3acf, ya integrado y protegido por FIN0. Exigir el import en su posición exacta.
+      const previo = "import './lib/templatePreviewGuard';\n";
+      assert.equal(esperado.split(previo).length, 2);
+      esperado = esperado.replace(previo, previo + "import './lib/legPreviewGuard';\n");
+    }
+    assert.equal(sinPerf01(f, read(f)), esperado, `${f} cambió respecto de ${BASE_LEG} y los bloques aprobados`);
   }
   let app = sinPerf01('src/App.tsx', read('src/App.tsx'));
   for (const block of APP_H9) {
