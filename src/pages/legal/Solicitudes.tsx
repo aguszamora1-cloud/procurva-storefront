@@ -16,7 +16,7 @@ import { Campo, CodigoSeguimiento, ConsultaEstado, Nota, PaginaLegal, ayudaCls, 
 /**
  * LEG B1 · Formularios del consumidor (contrato A3).
  *
- *   /arrepentimiento        arrepentimiento de una compra (pide el pedido)
+ *   /arrepentimiento        arrepentimiento de una compra (según la configuración del canal)
  *   /privacidad/solicitud   acceso, corrección, eliminación de datos y baja de
  *                           comunicaciones (con pedido, o con verificación por correo)
  *   /solicitudes/verificar  llegada desde el enlace del correo
@@ -67,11 +67,11 @@ function Formulario({ modo }: { modo: Modo }) {
   const seo = <Seo title={`${titulo} · ${config.name}`} slug={config.slug} siteName={config.name} noindex />;
 
   if (!info.lista) return <Espera seo={seo} />;
-  if (!info.solicitudes.habilitado || resultado?.estado === 'no_disponible') return <RouteNotFound />;
+  if (!info.solicitudes.habilitado || (modo === 'arrepentimiento' && info.solicitudes.arrepentimiento === false) || resultado?.estado === 'no_disponible') return <RouteNotFound />;
 
   const arrepentimiento = modo === 'arrepentimiento';
   // Sin verificación por correo, toda solicitud se valida con un pedido.
-  const pedidoObligatorio = arrepentimiento || !info.solicitudes.sinPedido;
+  const pedidoObligatorio = !info.solicitudes.sinPedido || (arrepentimiento && !info.solicitudes.arrepentimientoSinPedido);
   const contacto = [info.vendedor?.email, info.vendedor?.telefono].filter(Boolean).join(' o ');
   const alternativa = contacto && (
     <p className="mt-4 break-words text-sm text-text" data-legal-contacto-alternativo>

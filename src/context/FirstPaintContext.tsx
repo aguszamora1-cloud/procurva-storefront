@@ -18,7 +18,7 @@ import { RUTA_ARREPENTIMIENTO } from '@/lib/legal/datos';
 // Comparte la lectura del pie y se revela junto con el resto de la página.
 function AccesoArrepentimiento() {
   const { solicitudes } = useInfoLegal();
-  if (!solicitudes.habilitado) return null;
+  if (!solicitudes.habilitado || solicitudes.arrepentimiento === false) return null;
   return (
     <a href={RUTA_ARREPENTIMIENTO} data-legal-primer-acceso
        className="block w-full bg-white px-3 py-3 text-center text-sm font-semibold text-black underline">

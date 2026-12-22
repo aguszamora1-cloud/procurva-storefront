@@ -151,6 +151,11 @@ function leerErp() {
   const norm = (t) => t.replace(/\s+/g, ' ').trim().toLowerCase().replace(/\binteger\b/g, 'int').replace(/\bint4\b/g, 'int');
   for (const n of migraciones) {
     const sql = readFileSync(join(dirMigraciones, n), 'utf8').replace(/\r\n/g, '\n');
+    // RI conserva la función profesional bajo otro nombre. Guardar su definición efectiva antes de reemplazarla.
+    for (const [,original,alias] of sql.matchAll(/ALTER FUNCTION public\.(leg_documentos?_tienda)\([^)]+\) RENAME TO (leg_documentos?_tienda_c2);/gi)) {
+      assert.ok(funciones.has(original));
+      funciones.set(alias,funciones.get(original));
+    }
     for (const m of sql.matchAll(/CREATE\s+(?:OR\s+REPLACE\s+)?FUNCTION\s+public\.(leg_[a-z0-9_]+)\s*\(([^)]*)\)([\s\S]*?)\$\$([\s\S]*?)\$\$\s*;/gi)) {
       const params = m[2].split(',').map((p) => p.trim()).filter(Boolean).map((p) => {
         const [, nombre, resto] = /^(\w+)\s+(.*)$/s.exec(p) ?? [];
@@ -183,8 +188,18 @@ test('cada función del contrato existe en el ERP con esos parámetros, respuest
     }
     const firma = `${fn}(${f.params.map((p) => p.tipo).join(',')})`;
     assert.equal(anon.get(firma), true, `${fn}: anon no tiene EXECUTE sobre ${firma} (${f.archivo})`);
+    let cuerpo = f.cuerpo;
+    if (['leg_documento_tienda','leg_documentos_tienda'].includes(fn) && funciones.has(fn+'_c2')) {
+      assert.ok(cuerpo.includes('public.'+fn+'_c2('));
+      assert.ok(cuerpo.includes('public.leg_ri_visible('));
+      const ri=funciones.get('leg_ri_visible');
+      for(const k of c.lee.filter(k=>k!=='hasta')) assert.ok(ri.cuerpo.includes("'"+k+"'"),'RI sin '+k);
+      if(fn==='leg_documento_tienda') assert.ok(ri.cuerpo.includes("'anteriores','[]'::jsonb"));
+      else assert.ok(cuerpo.includes("x-'contenido'-'anteriores'"));
+      cuerpo=funciones.get(fn+'_c2').cuerpo;
+    }
     for (const k of c.lee) {
-      assert.ok(f.cuerpo.includes(`'${k}'`), `${fn}: la tienda lee «${k}» y el cuerpo de la función (${f.archivo}) no lo nombra`);
+      assert.ok(cuerpo.includes(`'${k}'`), `${fn}: la tienda lee «${k}» y el cuerpo de la función (${f.archivo}) no lo nombra`);
     }
   }
 });

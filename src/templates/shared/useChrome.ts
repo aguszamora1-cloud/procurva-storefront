@@ -13,6 +13,7 @@
  * menú. `useMenuLinks`, `useContact` y `usePolicies` de commerce.ts siguen
  * iguales para las plantillas que ya los usan.
  */
+import { usePoliticasDelPie } from '@/lib/legal/fuente';
 import { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useStore } from '@/context/StoreProvider';
@@ -35,7 +36,9 @@ export function useFooter(): FooterData {
   const payments = useStorePayments();
   const contact = useContact();
   const privacy = usePrivacyPreferences();
-  return footerData(config, payments, contact, privacy);
+  const pie = footerData(config, payments, contact, privacy);
+  const policies = usePoliticasDelPie(pie.policies);
+  return policies === pie.policies ? pie : { ...pie, policies };
 }
 
 /**

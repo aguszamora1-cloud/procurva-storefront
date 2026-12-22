@@ -70,6 +70,16 @@ const VENDEDOR = {
 };
 
 // ── 1. Techo de build ─────────────────────────────────────────────────────────
+test('alcance exacto por dominio y retiro del botón sin afectar derechos de datos', () => {
+  const incluye=prendido.incluyeTiendaLegal;
+  assert.equal(incluye('a.test, b.test','A.TEST'),true);
+  for(const lista of ['', 'sub.a.test','a.test,', 'a.test,*','*.test','https://a.test']) assert.equal(incluye(lista,'a.test'),false);
+  const activo={habilitado:true,sin_pedido:true};
+  assert.equal(d.leerSolicitudesTienda({...activo,arrepentimiento_sin_pedido:true}).arrepentimientoSinPedido,true);
+  assert.equal(d.leerSolicitudesTienda({...activo,arrepentimiento_sin_pedido:'true'}).arrepentimientoSinPedido,undefined);
+  assert.deepEqual(d.leerSolicitudesTienda({...activo,arrepentimiento:false}),{habilitado:true,sinPedido:true,arrepentimiento:false});
+});
+
 test('bandera: apagada por defecto; sólo "1" la prende', () => {
   assert.equal(apagado.LEGAL_TIENDA_ENABLED, false);
   assert.equal(prendido.LEGAL_TIENDA_ENABLED, true);

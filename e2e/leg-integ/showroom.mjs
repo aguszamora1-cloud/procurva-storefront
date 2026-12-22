@@ -8,13 +8,14 @@ const MOCK_URL = 'https://supabase.mock.test';
 const base = 'https://showroom.test', erp = 'https://procurva.app';
 // La entrega progresiva excluye LEG-6. El escenario comercial original
 // conserva sus comprobaciones y se ejecuta en la rama con las leyendas.
+const cierre = process.argv.includes('--cierre');
 const sinComercial = process.argv.includes('--sin-comercial');
 // No tomar .env de la tienda ni reemplazar el dist de otra sesión.
 for (const k of Object.keys(process.env)) if (k.startsWith('VITE_')) delete process.env[k];
 Object.assign(process.env, {
   VITE_SUPABASE_URL:MOCK_URL, VITE_SUPABASE_ANON_KEY:'mock', VITE_DEV_SLUG:'prueba',
   VITE_LEG_TIENDA:'1', VITE_LEG_CONSENT:'1', VITE_LEG_CONSENT_HOSTS:'showroom.test',
-  VITE_LEG_COMERCIAL:sinComercial?'0':'1', VITE_TEMPLATE_APPS:'1', VITE_CLARITY_ENABLED:'1', VITE_CLARITY_BUSQUEDA_RESUELTA:'1',
+  VITE_LEG_COMERCIAL:sinComercial?'0':'1', VITE_TEMPLATE_APPS:'1', VITE_CLARITY_ENABLED:cierre?'0':'1', ...(cierre?{VITE_DESIGN_PILOT:'1',VITE_LEG_TIENDA_HOSTS:'showroom.test'}:{}), VITE_CLARITY_BUSQUEDA_RESUELTA:'1',
 });
 const dist = mkdtempSync('node_modules/showroom-');
 await build({ envDir:dist, logLevel:'error', build:{ outDir:dist, emptyOutDir:false } });
@@ -31,17 +32,19 @@ async function comprobar(variante, editor) {
   const ctx = await browser.newContext({ serviceWorkers:'block', viewport: { width: 390, height: 844 } });
   const pedidos = [], errores = [];
   try {
-    const settings = { color_primary:'#111111', color_accent:'#111111', newsletter_popup_enabled:false,
+    const doc={tipo:'envios',titulo:'Envíos',version:1,vigente_desde:'2026-12-20T00:00:00Z'};
+    const settings = { ...(cierre?{envio_politica:'Retiro local de prueba',cambios_politica:'Política previa de prueba'}:{}), color_primary:'#111111', color_accent:'#111111', newsletter_popup_enabled:false,
       meta_pixel_id:'123456789012345', ga_id:'G-TEST00000', section_outfits:false,
       section_trust_badges: version !== '1' || respaldo,
       ...(plantilla === 'classic' ? {} : { template: {id:plantilla, version:Number(version ?? (plantilla === 'mostrador' ? 2 : 1))} }) };
     const datos = catalogo({ s: settings,
-      tienda: { company_id:'00000000-0000-4000-8000-00000000b1b1', name:'Showroom', plan:'PROFESIONAL',
+      tienda: { company_id:'00000000-0000-4000-8000-00000000b1b1', name:cierre?'Rosario Sportwear · Simulación':'Showroom', plan:'PROFESIONAL',
         store_type:'retail',mode:'retail',store_key:'retail',slug:'showroom',requires_password:false,active:true },
       rpc:{
         leg_datos_tienda:{razon_social:'SHOWROOM DEMOSTRACIÓN', cuit:'27333444556', condicion_iva:'Monotributo',
           domicilio:'Prueba 123, Rosario',email:'showroom@example.test',telefono:null,data_fiscal_url:null,confirmado_en:'2026-12-20T00:00:00Z'},
-        leg_documentos_tienda:[],leg_solicitudes_tienda:{habilitado:true,sin_pedido:true},
+        storefront_design_galeria:plantilla==='galeria',leg_documentos_tienda:cierre?[doc]:[],leg_documento_tienda:{...doc,contenido:'Documento de demostración, sin validez comercial.'},
+        leg_solicitudes_tienda:{habilitado:true,sin_pedido:true,...(cierre?{arrepentimiento_sin_pedido:true}:{})},
         leg_solicitud_crear:{estado:'verificar_email'},leg_comercial_tienda:{ impuestos:{ alicuota_pct:21, leyenda:'Simulación {importe}' } },
         leg_consent_registrar:{ok:true},leg_consent_vincular_pedido:{ok:true},catalog_cart_stock_shortfalls:[],
         leg_consent_config:{modo:'activo',gestor:true,version:3,vigencia_dias:182,analitica_propia:'requiere_consentimiento'},
@@ -90,6 +93,7 @@ async function comprobar(variante, editor) {
     if (!editor) {
       for (const width of [1366, 390]) {
         await page.setViewportSize({ width, height: 844 });
+        const desde = pedidos.length;
         await page.goto(base+'/');
         const boton = page.locator('[data-legal-primer-acceso]');
         await boton.waitFor();
@@ -101,8 +105,20 @@ async function comprobar(variante, editor) {
           const r=el.getBoundingClientRect();
           return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
         });
+        if (cierre) {
+          for(const key of ['leg_solicitudes_tienda','leg_datos_tienda','leg_documentos_tienda'])
+            assert.equal(pedidos.slice(desde).filter(x=>x===key).length,1,key);
+          assert.equal(await page.locator('[data-legal-doc="envios"]').count(),1);
+          console.log('PORTADA',variante,width,await page.evaluate(()=>JSON.stringify({
+            ms:Math.round(performance.now()),desborde:document.documentElement.scrollWidth-innerWidth
+          })));
+        }
         await boton.click();
         await page.locator('[data-legal-formulario="arrepentimiento"]').waitFor();
+        if(cierre){
+          await page.getByText('Número de pedido (opcional)').first().waitFor();
+          if (process.env.CAPTURAS && plantilla==='classic') await page.screenshot({path:join(process.env.CAPTURAS,'tienda-'+width+'.png')});
+        }
       }
     }
     await page.goto(editor ? erp+'/editor-local' : base+'/privacidad/solicitud');
@@ -117,8 +133,9 @@ async function comprobar(variante, editor) {
       return r.top>=0 && r.bottom<=innerHeight && el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));
     }),'acceso visible y utilizable sin desplazamiento');
     assert.match(await f.locator('[data-legal-contacto-alternativo]').innerText(),/showroom@example\.test/);
-    await f.locator('[data-pie-legal="'+(respaldo?'classic':plantilla)+'"] [data-legal-vendedor]').first().waitFor({state:'attached'});
+    await f.locator('[data-pie-legal="'+(respaldo || plantilla==='galeria' || variante==='atelier@2'?'classic':plantilla)+'"] [data-legal-vendedor]').first().waitFor({state:'attached'});
     assert.equal(await f.locator('[data-pie-legal]').count(),1);
+    if(plantilla==='galeria') await f.locator('.ga-foot').waitFor({state:'attached'});
     await form.locator('input[name="name"]').fill('Prueba Sintética');
     await form.locator('input[name="email"]').fill('prueba@example.test');
     const correo = editor ? null : page.waitForResponse(r=>r.url().endsWith('/functions/v1/leg-solicitudes-correo') && r.request().method()==='POST');
@@ -135,7 +152,7 @@ async function comprobar(variante, editor) {
       },MOCK_URL);
       assert.deepEqual(resultado,[true,false,false,false,false]);
       await f.waitForTimeout(200);
-      assert.deepEqual(pedidos.filter(x=>!['get_storefront_by_custom_domain','get_storefront_by_slug','get_catalog_shipping_methods',
+      assert.deepEqual(pedidos.filter(x=>!(plantilla==='galeria' && x==='storefront_design_galeria') && !['get_storefront_by_custom_domain','get_storefront_by_slug','get_catalog_shipping_methods',
         'leg_datos_tienda','leg_documentos_tienda','leg_solicitudes_tienda','leg_comercial_tienda',
         'get_company_colors','get_home_section_pins','get_top_selling_products','tryon_available'].includes(x)),[]);
     } else {
@@ -195,6 +212,11 @@ async function comprobar(variante, editor) {
       assert.ok(revision.ok && revision.deCombo.length===2,revision.detalle);
       assert.equal(pedidos.filter(p=>p==='create_catalog_order_dedup').length,1);
       assert.ok(pedidos.includes('leg_consent_vincular_pedido'));
+      if(cierre){
+        await page.goto(base+'/legal/envios');
+        await page.locator('[data-legal-politica-comercial]').getByText('Retiro local de prueba').waitFor();
+        if (process.env.CAPTURAS && plantilla==='classic') await page.screenshot({path:join(process.env.CAPTURAS,'politica.png')});
+      }
       assert.equal(pedidos.includes('track-event'),false);
       assert.equal(pedidos.includes('storefront-track'),false,'sin medición opcional, incluso con compra');
     }
@@ -221,7 +243,10 @@ async function comprobar(variante, editor) {
   } finally { await ctx.close(); }
 }
 try {
-  for(const id of (process.env.PLANTILLAS || 'classic,mostrador@1,mostrador@1+insignias,mostrador,atelier,distrito,momentum').split(',')) {
+  // Atelier 2 no está en el catálogo. Se prueba el respaldo Classic. Galería usa PieLegal con piel Classic.
+  const casos = cierre ? 'classic,mostrador,atelier,atelier@2,distrito,momentum,galeria' :
+    'classic,mostrador@1,mostrador@1+insignias,mostrador,atelier,distrito,momentum';
+  for(const id of (process.env.PLANTILLAS || casos).split(',')) {
     await comprobar(id,true);
     await comprobar(id,false);
   }

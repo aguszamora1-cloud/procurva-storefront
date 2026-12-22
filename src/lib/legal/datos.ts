@@ -50,6 +50,8 @@ export interface SolicitudesTienda {
   habilitado: boolean;
   /** Además puede verificar por correo: acepta solicitudes de quien no tiene un pedido. */
   sinPedido: boolean;
+  arrepentimiento?: boolean;
+  arrepentimientoSinPedido?: boolean;
 }
 
 export const SIN_SOLICITUDES: SolicitudesTienda = { habilitado: false, sinPedido: false };
@@ -153,7 +155,11 @@ export function leerDocumento(raw: unknown, tipo: TipoDocumento): DocumentoLegal
 
 export function leerSolicitudesTienda(raw: unknown): SolicitudesTienda {
   if (!esObjeto(raw) || raw.habilitado !== true) return SIN_SOLICITUDES;
-  return { habilitado: true, sinPedido: raw.sin_pedido === true };
+  return {
+    habilitado: true, sinPedido: raw.sin_pedido === true,
+    ...('arrepentimiento' in raw && raw.arrepentimiento !== true ? { arrepentimiento: false } : {}),
+    ...(raw.sin_pedido === true && raw.arrepentimiento_sin_pedido === true ? { arrepentimientoSinPedido: true } : {}),
+  };
 }
 
 // ── Texto del documento ────────────────────────────────────────────────────
