@@ -60,13 +60,21 @@ function useVerifiedDesign(config: StoreConfig | null, resolved: ResolvedStorefr
     const off = ch.onHandshake((active) => {
       if (!active) setDraft(undefined);
     });
+    // Los mensajes pueden llegar mientras se resuelven permisos y chunks.
+    // Una orden más nueva del mismo canal reemplaza la intención pendiente.
+    let lastPath = 0, lastDesign = 0;
     const receive = async (e: MessageEvent) => {
       if (e.data?.type !== 'pc:compare/1' || !ch.acceptsDesign(e)) return;
       const storeKey = resolved.store_key ?? resolved.store_type;
       if (e.data.companyId !== resolved.company_id || e.data.storeKey !== storeKey) return;
+      const pathTicket=e.data.action==='path'?++lastPath:0;
+      const designTicket=e.data.action==='design'?++lastDesign:0;
       if (!(await checkApproval(resolved, enabled)) || !live || !ch.acceptsDesign(e)) return;
       if (e.data.action === 'design') {
+        // Sólo en el iframe autorizado. Adelantar la descarga sin instalar listeners.
+        void import('./inspection').catch(()=>undefined);
         const { visualDraft } = await import('./visual');
+        if(designTicket!==lastDesign)return;
         if (!live || !ch.acceptsDesign(e)) return;
         const value = visualDraft(e.data.body, resolved.company_id, resolved.store_type, storeKey);
         if (value) {
@@ -76,7 +84,7 @@ function useVerifiedDesign(config: StoreConfig | null, resolved: ResolvedStorefr
       }
       inspection ??= import('./inspection').then((m) => m.installComparison(params));
       const handle = await inspection;
-      if (live && ch.acceptsDesign(e)) handle(e);
+      if (live && (!pathTicket || pathTicket===lastPath) && ch.acceptsDesign(e)) handle(e);
     };
     window.addEventListener('message', receive);
     return () => {

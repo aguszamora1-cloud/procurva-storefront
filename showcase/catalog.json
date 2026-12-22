@@ -1,0 +1,1360 @@
+{
+  "store": {
+    "company_id": "aaaa0000-0000-4000-a000-000000000009",
+    "slug": "ejemplo",
+    "store_type": "retail",
+    "store_key": "retail",
+    "requires_password": false,
+    "active": true,
+    "name": "Ribera",
+    "plan": "PROFESIONAL",
+    "product_filter": {
+      "mode": "all"
+    },
+    "settings": {
+      "storefront_announcement": "3 cuotas sin interés   ·   Envío gratis desde $180.000",
+      "color_primary": "#50242a",
+      "color_background": "#fcfbf7",
+      "color_text": "#241e19",
+      "color_accent": "#50242a",
+      "font_heading": "Jost",
+      "font_body": "Manrope",
+      "hero_enabled": true,
+      "hero_mode": "image_with_text",
+      "hero_title": "Entreluz",
+      "hero_subtitle": "Colección verano 27",
+      "hero_cta_text": "Ver colección",
+      "hero_cta_link": "/productos",
+      "section_max_items": 4,
+      "sections_order": [
+        "hero",
+        "new_arrivals",
+        "categories",
+        "featured"
+      ],
+      "section_trust_badges": false,
+      "menu_items": [],
+      "section_offers": true,
+      "section_upsell": true,
+      "section_probador": false,
+      "section_categories": true,
+      "section_titles": {
+        "new_arrivals": {
+          "title": "Recién llegados"
+        },
+        "featured": {
+          "title": "Más de la colección"
+        }
+      },
+      "products_display_mode": "grid",
+      "categories_section": {
+        "columns": 3
+      },
+      "mercadopago_enabled": false,
+      "card_installments": 3,
+      "price_emphasis": "card",
+      "cash_label": "transfer",
+      "price_display": "all",
+      "section_outfits": false,
+      "envio_politica": "Envíos a todo el país en 3 a 7 días hábiles. Sin cargo desde $180.000.",
+      "cambios_politica": "Podés cambiar tu prenda dentro de los 30 días con la etiqueta puesta.",
+      "footer_text": "Argentina  /  ARS",
+      "transfer_enabled": true,
+      "transfer_account": {
+        "name": "Prueba local",
+        "details": "No transferir. Laboratorio privado."
+      },
+      "free_shipping_from": 180000,
+      "require_delivery_time": false
+    }
+  },
+  "products": [
+    {
+      "id": "99000000-1000-4000-9000-000000000001",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Camisa Duna",
+      "description": "Lino lavado, cuello clásico y hombros bajos. El ruedo curvo permite usarla por fuera.",
+      "retail_price": 78000,
+      "retail_price_card": 78000,
+      "retail_price_transfer": 70200,
+      "compare_at_price": null,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/camisa-lino.png",
+        "/fotos/camisa-lino-detalle.png"
+      ],
+      "image_url": "/fotos/camisa-lino.png",
+      "categories": [
+        "Mujer"
+      ],
+      "catalog_visible": true,
+      "status": "Activo",
+      "brand": "Ribera",
+      "segment": "Mujer",
+      "created_at": "2026-11-20T00:00:00.000Z",
+      "is_new_arrival": true,
+      "is_featured": false,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001000",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Blanco",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001001",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Blanco",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001002",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Blanco",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001003",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Blanco",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001004",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Blanco",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001005",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Arena",
+          "size": "XS",
+          "stock": 2,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001006",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Arena",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001007",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Arena",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001008",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Arena",
+          "size": "L",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001009",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000001",
+          "color": "Arena",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000002",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Pollera Delta",
+      "description": "Satén al bies de largo midi. Cintura alta y caída fluida.",
+      "retail_price": 69000,
+      "retail_price_card": 69000,
+      "retail_price_transfer": 62100,
+      "compare_at_price": null,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/pollera-saten.png"
+      ],
+      "image_url": "/fotos/pollera-saten.png",
+      "categories": [
+        "Mujer"
+      ],
+      "catalog_visible": true,
+      "status": "Activo",
+      "brand": "Ribera",
+      "segment": "Mujer",
+      "created_at": "2026-11-19T00:00:00.000Z",
+      "is_new_arrival": true,
+      "is_featured": false,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001020",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Oliva",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001021",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Oliva",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001022",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Oliva",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001023",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Oliva",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001024",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Oliva",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001025",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Negro",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001026",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Negro",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001027",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Negro",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001028",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Negro",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001029",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000002",
+          "color": "Negro",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000003",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Blazer Orilla",
+      "description": "Lino con solapa de muesca, bolsillos aplicados y calce holgado.",
+      "retail_price": 126000,
+      "retail_price_card": 126000,
+      "retail_price_transfer": null,
+      "compare_at_price": 150000,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/blazer-lino.png"
+      ],
+      "image_url": "/fotos/blazer-lino.png",
+      "categories": [
+        "Mujer"
+      ],
+      "catalog_visible": true,
+      "status": "Activo",
+      "brand": "Ribera",
+      "segment": "Mujer",
+      "created_at": "2026-11-18T00:00:00.000Z",
+      "is_new_arrival": true,
+      "is_featured": false,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001040",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000003",
+          "color": "Arena",
+          "size": "XS",
+          "stock": 2,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001041",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000003",
+          "color": "Arena",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001042",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000003",
+          "color": "Arena",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001043",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000003",
+          "color": "Arena",
+          "size": "L",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001044",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000003",
+          "color": "Arena",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000004",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Vestido Noche",
+      "description": "Vestido al bies con breteles finos. Largo a media pantorrilla.",
+      "retail_price": 96000,
+      "retail_price_card": 96000,
+      "retail_price_transfer": 86400,
+      "compare_at_price": null,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/vestido-midi.png"
+      ],
+      "image_url": "/fotos/vestido-midi.png",
+      "categories": [
+        "Mujer"
+      ],
+      "catalog_visible": true,
+      "status": "Activo",
+      "brand": "Ribera",
+      "segment": "Mujer",
+      "created_at": "2026-11-17T00:00:00.000Z",
+      "is_new_arrival": true,
+      "is_featured": false,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001060",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000004",
+          "color": "Negro",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001061",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000004",
+          "color": "Negro",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001062",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000004",
+          "color": "Negro",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001063",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000004",
+          "color": "Negro",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001064",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000004",
+          "color": "Negro",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000005",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Pulóver Trenza",
+      "description": "Punto trenzado con terminaciones acanaladas. Calce amplio.",
+      "retail_price": 99000,
+      "retail_price_card": 99000,
+      "retail_price_transfer": 89100,
+      "compare_at_price": null,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/sweater-trenzado.png",
+        "/fotos/sweater-detalle.png"
+      ],
+      "image_url": "/fotos/sweater-trenzado.png",
+      "categories": [
+        "Tejidos"
+      ],
+      "catalog_visible": true,
+      "status": "Activo",
+      "brand": "Ribera",
+      "segment": "Mujer",
+      "created_at": "2026-11-16T00:00:00.000Z",
+      "is_new_arrival": false,
+      "is_featured": true,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001080",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Crudo",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001081",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Crudo",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001082",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Crudo",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001083",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Crudo",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001084",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Crudo",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001085",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Camel",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001086",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Camel",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001087",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Camel",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001088",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Camel",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001089",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000005",
+          "color": "Camel",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000006",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Cárdigan Muelle",
+      "description": "Tejido suave abierto, de manga larga y hombro caído.",
+      "retail_price": 90000,
+      "retail_price_card": 90000,
+      "retail_price_transfer": null,
+      "compare_at_price": null,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/cardigan.png"
+      ],
+      "image_url": "/fotos/cardigan.png",
+      "categories": [
+        "Tejidos"
+      ],
+      "catalog_visible": true,
+      "status": "Agotado",
+      "brand": "Ribera",
+      "segment": "Mujer",
+      "created_at": "2026-11-15T00:00:00.000Z",
+      "is_new_arrival": false,
+      "is_featured": true,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001100",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000006",
+          "color": "Tabaco",
+          "size": "XS",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001101",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000006",
+          "color": "Tabaco",
+          "size": "S",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001102",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000006",
+          "color": "Tabaco",
+          "size": "M",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001103",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000006",
+          "color": "Tabaco",
+          "size": "L",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001104",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000006",
+          "color": "Tabaco",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000007",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Remera Isla",
+      "description": "Jersey de algodón de peso medio. Cuello redondo y manga corta.",
+      "retail_price": 33000,
+      "retail_price_card": 33000,
+      "retail_price_transfer": 29700,
+      "compare_at_price": null,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/remera-algodon.png"
+      ],
+      "image_url": "/fotos/remera-algodon.png",
+      "categories": [
+        "Mujer"
+      ],
+      "catalog_visible": true,
+      "status": "Activo",
+      "brand": "Ribera",
+      "segment": "Mujer",
+      "created_at": "2026-11-14T00:00:00.000Z",
+      "is_new_arrival": false,
+      "is_featured": true,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001120",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Blanco",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001121",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Blanco",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001122",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Blanco",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001123",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Blanco",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001124",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Blanco",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001125",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Negro",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001126",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Negro",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001127",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Negro",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001128",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Negro",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001129",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000007",
+          "color": "Negro",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000008",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Camisa Puerto",
+      "description": "Rayas verticales finas y puño abotonado. Corte recto.",
+      "retail_price": 81000,
+      "retail_price_card": 81000,
+      "retail_price_transfer": 72900,
+      "compare_at_price": null,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/camisa-rayas.png"
+      ],
+      "image_url": "/fotos/camisa-rayas.png",
+      "categories": [
+        "Hombre"
+      ],
+      "catalog_visible": true,
+      "status": "Activo",
+      "brand": "Ribera",
+      "segment": "Hombre",
+      "created_at": "2026-11-13T00:00:00.000Z",
+      "is_new_arrival": false,
+      "is_featured": true,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001140",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000008",
+          "color": "Celeste",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001141",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000008",
+          "color": "Celeste",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001142",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000008",
+          "color": "Celeste",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001143",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000008",
+          "color": "Celeste",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001144",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000008",
+          "color": "Celeste",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000009",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Pantalón Sur",
+      "description": "Gabardina de algodón, pinzas delanteras y pierna recta.",
+      "retail_price": 87000,
+      "retail_price_card": 87000,
+      "retail_price_transfer": null,
+      "compare_at_price": null,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/pantalon-sastrero.png"
+      ],
+      "image_url": "/fotos/pantalon-sastrero.png",
+      "categories": [
+        "Hombre"
+      ],
+      "catalog_visible": true,
+      "status": "Activo",
+      "brand": "Ribera",
+      "segment": "Hombre",
+      "created_at": "2026-11-12T00:00:00.000Z",
+      "is_new_arrival": false,
+      "is_featured": false,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001160",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000009",
+          "color": "Camel",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001161",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000009",
+          "color": "Camel",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001162",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000009",
+          "color": "Camel",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001163",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000009",
+          "color": "Camel",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001164",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000009",
+          "color": "Camel",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000010",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Camisa Costa",
+      "description": "Camisa de lino de manga larga, con cuello abierto y calce relajado.",
+      "retail_price": 84000,
+      "retail_price_card": 84000,
+      "retail_price_transfer": 75600,
+      "compare_at_price": null,
+      "wholesale_price": null,
+      "images": [
+        "/fotos/cat-hombre.png"
+      ],
+      "image_url": "/fotos/cat-hombre.png",
+      "categories": [
+        "Hombre"
+      ],
+      "catalog_visible": true,
+      "status": "Activo",
+      "brand": "Ribera",
+      "segment": "Hombre",
+      "created_at": "2026-11-11T00:00:00.000Z",
+      "is_new_arrival": false,
+      "is_featured": false,
+      "track_stock": true,
+      "product_variants": [
+        {
+          "id": "99000000-1000-4000-9000-000000001180",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000010",
+          "color": "Blanco",
+          "size": "XS",
+          "stock": 4,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001181",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000010",
+          "color": "Blanco",
+          "size": "S",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001182",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000010",
+          "color": "Blanco",
+          "size": "M",
+          "stock": 1,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001183",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000010",
+          "color": "Blanco",
+          "size": "L",
+          "stock": 3,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000001184",
+          "company_id": "aaaa0000-0000-4000-a000-000000000009",
+          "product_id": "99000000-1000-4000-9000-000000000010",
+          "color": "Blanco",
+          "size": "XL",
+          "stock": 0,
+          "price": null,
+          "sku": null,
+          "image_url": null
+        }
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "category_name": "Mujer",
+      "image_url": "/fotos/campana-vertical.png",
+      "sort_order": 0,
+      "visible": true
+    },
+    {
+      "category_name": "Hombre",
+      "image_url": "/fotos/cat-hombre.png",
+      "sort_order": 1,
+      "visible": true
+    },
+    {
+      "category_name": "Tejidos",
+      "image_url": "/fotos/cat-tejidos.png",
+      "sort_order": 2,
+      "visible": true
+    }
+  ],
+  "banners": [
+    {
+      "id": "99000000-1000-4000-9000-000000000600",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "image_url": "/fotos/campana.png",
+      "image_url_mobile": "/fotos/campana-vertical.png",
+      "sort_order": 0,
+      "active": true,
+      "link_url": "/producto/99000000-1000-4000-9000-000000000001"
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000601",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "image_url": "/fotos/sweater-detalle.png",
+      "image_url_mobile": "/fotos/cat-tejidos.png",
+      "sort_order": 1,
+      "active": true,
+      "link_url": "/producto/99000000-1000-4000-9000-000000000005"
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000602",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "image_url": "/fotos/cat-hombre.png",
+      "image_url_mobile": "/fotos/cat-hombre.png",
+      "sort_order": 2,
+      "active": true,
+      "link_url": "/producto/99000000-1000-4000-9000-000000000010"
+    }
+  ],
+  "combos": [
+    {
+      "id": "99000000-1000-4000-9000-000000000500",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "slug": "duna-delta",
+      "name": "Duna & Delta",
+      "benefit_type": "price",
+      "benefit_value": 119000,
+      "benefit_target": "all",
+      "is_active": true,
+      "apply_in_store": true,
+      "channel": "retail",
+      "stackable_with_promotions": false,
+      "stackable_with_coupons": true,
+      "starts_at": null,
+      "ends_at": null,
+      "payment_methods": null,
+      "groups": [
+        {
+          "id": "99000000-1000-4000-9000-000000000510",
+          "qty": 1,
+          "label": "camisa",
+          "article": "una",
+          "items": [
+            {
+              "type": "product",
+              "id": "99000000-1000-4000-9000-000000000001"
+            }
+          ]
+        },
+        {
+          "id": "99000000-1000-4000-9000-000000000511",
+          "qty": 1,
+          "label": "pollera",
+          "article": "una",
+          "items": [
+            {
+              "type": "product",
+              "id": "99000000-1000-4000-9000-000000000002"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "promotions": [
+    {
+      "id": "99000000-1000-4000-9000-000000000403",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Tejidos de estación",
+      "scope": "categories",
+      "channel": "retail",
+      "is_active": true,
+      "starts_at": null,
+      "ends_at": null,
+      "discount_type": "percentage",
+      "discount_value_minorista": 10,
+      "discount_value_mayorista": 0,
+      "stackable_with_coupons": true,
+      "promo_type": "automatic",
+      "min_quantity": null,
+      "ecommerce_promotion_items": [
+        {
+          "item_type": "category",
+          "item_id": "Tejidos"
+        }
+      ]
+    },
+    {
+      "id": "99000000-1000-4000-9000-000000000404",
+      "company_id": "aaaa0000-0000-4000-a000-000000000009",
+      "name": "Selección",
+      "scope": "products",
+      "channel": "retail",
+      "is_active": true,
+      "starts_at": null,
+      "ends_at": null,
+      "discount_type": "percentage",
+      "discount_value_minorista": 15,
+      "discount_value_mayorista": 0,
+      "stackable_with_coupons": true,
+      "promo_type": "automatic",
+      "min_quantity": null,
+      "ecommerce_promotion_items": [
+        {
+          "item_type": "product",
+          "item_id": "99000000-1000-4000-9000-000000000007"
+        }
+      ]
+    }
+  ],
+  "tiers": [],
+  "methods": [
+    {
+      "id": "prueba",
+      "name": "Envío local",
+      "isActive": true,
+      "cost": 3900,
+      "coversAllPostalCodes": true,
+      "excludeFromFreeShipping": false
+    },
+    {
+      "id": "retiro",
+      "name": "Retiro en local",
+      "type": "retiro",
+      "isPickup": true,
+      "isActive": true,
+      "cost": 0
+    }
+  ],
+  "get_home_section_pins": [
+    {
+      "section": "new_arrivals",
+      "product_id": "99000000-1000-4000-9000-000000000001",
+      "pin_position": 0
+    },
+    {
+      "section": "new_arrivals",
+      "product_id": "99000000-1000-4000-9000-000000000002",
+      "pin_position": 1
+    },
+    {
+      "section": "new_arrivals",
+      "product_id": "99000000-1000-4000-9000-000000000003",
+      "pin_position": 2
+    },
+    {
+      "section": "new_arrivals",
+      "product_id": "99000000-1000-4000-9000-000000000004",
+      "pin_position": 3
+    },
+    {
+      "section": "featured",
+      "product_id": "99000000-1000-4000-9000-000000000005",
+      "pin_position": 0
+    },
+    {
+      "section": "featured",
+      "product_id": "99000000-1000-4000-9000-000000000006",
+      "pin_position": 1
+    },
+    {
+      "section": "featured",
+      "product_id": "99000000-1000-4000-9000-000000000007",
+      "pin_position": 2
+    },
+    {
+      "section": "featured",
+      "product_id": "99000000-1000-4000-9000-000000000008",
+      "pin_position": 3
+    }
+  ],
+  "get_company_colors": [
+    {
+      "name": "Arena",
+      "hex": "#d1b99c"
+    },
+    {
+      "name": "Oliva",
+      "hex": "#6c694e"
+    },
+    {
+      "name": "Crudo",
+      "hex": "#f1e8db"
+    },
+    {
+      "name": "Tabaco",
+      "hex": "#82533f"
+    },
+    {
+      "name": "Camel",
+      "hex": "#b08e6b"
+    },
+    {
+      "name": "Celeste",
+      "hex": "#92adbf"
+    },
+    {
+      "name": "Blanco",
+      "hex": "#fff"
+    },
+    {
+      "name": "Negro",
+      "hex": "#1a1817"
+    }
+  ]
+}
