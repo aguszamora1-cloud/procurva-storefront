@@ -1,0 +1,95 @@
+{
+  "source": "COMERCIO FICTICIO de prueba. Bruma no existe. Fotos generadas para demostraciones de ProCurva (Magnific). Precios y textos inventados: SOLO para este fixture.",
+  "files": {
+    "blazer-lino.png": {
+      "sourceSHA256": "a6d0368ce9949c32cd7bf72bccb2f47521070795eabc66c4bbc4970c554b0e70",
+      "webpSHA256": "d619aad54b1c072a9dbe213cda474b5bb0a79cae770c765aafef061a7bfb74bf",
+      "width": 864,
+      "height": 1152
+    },
+    "camisa-lino-detalle.png": {
+      "sourceSHA256": "216b033bdb3e9cfac6adcaa32843e0405b0124f74e1c9d646ae9382e3f54f886",
+      "webpSHA256": "8c1102a6be7dd688990965231bb81fd1ce338df31fb9a6a078b3f4bccd56d3e5",
+      "width": 864,
+      "height": 1152
+    },
+    "camisa-lino.png": {
+      "sourceSHA256": "72b3ac0879428551ef75b10da3d3969f8d83592613427a48195b5febae032478",
+      "webpSHA256": "3abbe52225eaff22981279af2c95e3d225c9b4cceb07c28e7a1f6404fea14d32",
+      "width": 864,
+      "height": 1152
+    },
+    "camisa-rayas.png": {
+      "sourceSHA256": "6c0343f6166078c564c1292143948217e62a88ddce899c19e2ccb7b4d8bb83dc",
+      "webpSHA256": "b402db70997b070599adbf0a61b90fefbdc5d778c7f7ec5c88ce7f1d24ed0bf4",
+      "width": 864,
+      "height": 1152
+    },
+    "campana-vertical.png": {
+      "sourceSHA256": "a7433339576b7abdf5eee26d574c450478b13a99c7966ff2dd200a43406cafff",
+      "webpSHA256": "63f4b7b1e66fc4a139127158c0ed34b3ba2c7177adf30108edaf5d357cc4f2c4",
+      "width": 896,
+      "height": 1120
+    },
+    "campana.png": {
+      "sourceSHA256": "42461c6e19964583a1f9be097b4f1de8ced4eb162cbefffbae08af47180cc750",
+      "webpSHA256": "932ff2664c7d2ef0a22a446699206dd5884432414f8a6d529f96a6c52d822eaa",
+      "width": 1280,
+      "height": 720
+    },
+    "cardigan.png": {
+      "sourceSHA256": "335bdd95db8718a4645c1195bb19bb853eb5d488c13d80820b70e849f196496d",
+      "webpSHA256": "d8bc63f8a3c6444824e5d7132f08fd6b061bb35592232b3e5ec46c00fc952b60",
+      "width": 864,
+      "height": 1152
+    },
+    "cat-hombre.png": {
+      "sourceSHA256": "648dab1e6f00d1278e41a9e1d46bbecc1dcac8c17b2e594d1d884535f87797fa",
+      "webpSHA256": "0162eaa206f3e2e8a0247ab35e7a92827258599f487d0e838b90a9f17aa71421",
+      "width": 896,
+      "height": 1120
+    },
+    "cat-tejidos.png": {
+      "sourceSHA256": "479c05c574e2bcab1b635a208d6c6230b67211f6e29ff4ecdc0fecb5fc802b1e",
+      "webpSHA256": "f04efe8b10c8f1598670e27e325378db0383c05828eaf4c1c9f8e370728f7e81",
+      "width": 896,
+      "height": 1120
+    },
+    "pantalon-sastrero.png": {
+      "sourceSHA256": "8c6d191f1b42eca2321ab5179260a07657a18bcaafe44646e17be8d400a34d08",
+      "webpSHA256": "be6680b6044aad2854efd4efd464d44c5c10b9c9b99b1468803e3d585faaf874",
+      "width": 864,
+      "height": 1152
+    },
+    "pollera-saten.png": {
+      "sourceSHA256": "5ae8fd08a33dc9cf195fdb2391712dbaa8ff5c1b016a2fbf5f75c362a14e261a",
+      "webpSHA256": "3b30e4de3b9785ea0b89050c170d3b376245b854e5a4c5d42688f0e59818fe2b",
+      "width": 864,
+      "height": 1152
+    },
+    "remera-algodon.png": {
+      "sourceSHA256": "0e64b5ab6446fd45bcaf7cd000830bfa684c8607d40c36b7b3ce0478f8ad2d4b",
+      "webpSHA256": "7dd2a4c77d3356f460a32d4f02ec4784767a62f345e92e77295d5ec8527fcfc1",
+      "width": 864,
+      "height": 1152
+    },
+    "sweater-detalle.png": {
+      "sourceSHA256": "378dece66cac30b588d85cdde5f216a87c414e425c1961a5ae8544fb90b7193d",
+      "webpSHA256": "be1f2b2737102a2b11cdab6f3735b95b51a4317546f29133a034a542745d10b2",
+      "width": 864,
+      "height": 1152
+    },
+    "sweater-trenzado.png": {
+      "sourceSHA256": "72235717cb2b8949c808b935d59a60ef818f655e17bc6b270fdb8ec82e5b1286",
+      "webpSHA256": "eaaa62fed4c7947f872e956554847a913900f2d6bfe6d009ac79782efa800c43",
+      "width": 864,
+      "height": 1152
+    },
+    "vestido-midi.png": {
+      "sourceSHA256": "f214a1a72608307139ce6eeb548d4da6d9459e40d935512118a5ac7c131202d9",
+      "webpSHA256": "6097807f42a80fe05c6dcba13dd92e772e0e83346380800bac9ce518d531b63d",
+      "width": 864,
+      "height": 1152
+    }
+  }
+}

@@ -65,6 +65,7 @@
     "check:clarity": "node scripts/check-clarity-rutas.mjs",
     "check": "npm run check:mirrors && npm run check:opacity && npm run check:radius && npm run check:clarity",
     "prebuild": "npm run check",
+    "postbuild": "node showcase/build.mjs",
     "build": "tsc -b && vite build && node scripts/spa-shell.mjs && node scripts/check-assets-cache.mjs",
     "test:cache": "node scripts/cache-e2e/cache.e2e.mjs",
     "e2e:pedido-unico": "node e2e/pedido-unico/medir.mjs",

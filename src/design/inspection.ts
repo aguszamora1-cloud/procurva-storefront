@@ -1,5 +1,5 @@
 import { sectionElementOf, SECTION_LABELS } from '@/lib/previewInspect';
-import { getPreviewChannel } from '@/lib/previewChannel';
+import { getPreviewChannel, isSectionKey } from '@/lib/previewChannel';
 
 export function installComparison(params: URLSearchParams) {
   const host = location.origin;
@@ -130,7 +130,7 @@ export function installComparison(params: URLSearchParams) {
   addEventListener(
     'scroll',
     () => {
-      if (queued || performance.now() < ignore) return;
+      if (params.has('personalizar') || queued || performance.now() < ignore) return;
       queued = true;
       requestAnimationFrame(() => {
         queued = false;
@@ -153,7 +153,7 @@ export function installComparison(params: URLSearchParams) {
     const { doc, channel, action, body } = e.data;
     session = { doc, channel, companyId: e.data.companyId, storeKey: e.data.storeKey };
     if (action === 'designer' && params.has('personalizar')) {
-      pick(body === true, e.data.marked, e.data.labels);
+      pick(body === true, e.data.marked, e.data.labels, e.data.focus);
     }
     if (action === 'path' && typeof body === 'string') navigate(body);
     if (action === 'scroll' && Number.isFinite(body?.ratio) && Number.isFinite(body.fraction)) {
@@ -194,6 +194,13 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
     if (name) return { element, id: key, name: key === 'trust_badges' ? 'Beneficios de compra' : name };
   }
   const rules = [
+    ['#outfits', 'outfits', 'Conjuntos'],
+    ['section:has(input[aria-label="Tu email"])', 'newsletter', 'Suscripción'],
+    ['section:has(> div > button[title] > span.bg-gradient-to-tr)', 'stories', 'Historias'],
+    ['section:has(> div > button > div[class*="aspect-[9/16]"])', 'reels', 'Videos'],
+    ['section:has(> div > div.gap-4 > [class*="basis-[80vw]"])', 'social_proof', 'Testimonios'],
+    ['div.border-t.pt-6:has(> div > div.flex > div.ml-3)', 'purchase_flow', 'Proceso de compra'],
+    ['p:has(> .lucide-truck.flex-none)', 'shipping_promise', 'Promesa de envío'],
     ['footer,.ga-foot', 'footer', 'Pie de página'],
     ['.ga-head nav,header nav,header a[href^="/categoria/"]', 'menu', 'Menú de navegación'],
     ['header,.ga-head,.ms-head', 'head', 'Encabezado'],
@@ -202,6 +209,36 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
     ['a[href^="/categoria/"]', 'categories', 'Categorías'],
     ['h1,h2,h3,.ga-heading', 'type', 'Estilo del título'],
   ];
+  let pinned: Target | undefined;
+  function locate(id: string): Target | undefined {
+    if (pinned?.id === id && pinned.element.isConnected && pinned.element.getClientRects().length) return pinned;
+    if (!isSectionKey(id)) return;
+    const escaped = CSS.escape(id);
+    const wrapper = document.querySelector(
+      '[data-pc-section="' + escaped + '"],[data-pc-instance="' + escaped + '"]',
+    );
+    if (wrapper) return block(wrapper, id);
+    for (const [selector, key, name] of rules) {
+      if (key !== id || id === 'type' || id === 'buttons' || id === 'categories') continue;
+      const element = Array.from(document.querySelectorAll(selector)).find(el => el.getClientRects().length);
+      if (element) return {element, id, name};
+    }
+    const detail = location.pathname.startsWith('/producto/');
+    if (detail || location.pathname === '/checkout') {
+      const alternatives: Record<string, [string, string]> = {
+        product_layout: ['h1', 'Ficha de producto'],
+        checkout: ['main h1, main h2', 'Pagos y entrega'],
+        product_reviews: ['section:has(.lucide-star)', 'Reseñas'],
+        upsell: ['section:has(button[aria-label="Agregar"])', 'Complementarios'],
+      };
+      const entry = alternatives[id];
+      if (entry) {
+        const element = document.querySelector(entry[0]);
+        if (element) return {element, id, name: entry[1]};
+      }
+    }
+    if (id === 'menu') return locate('head');
+  }
   function resolve(el: EventTarget | null): Target | undefined {
     if (!(el instanceof Element)) return;
     const custom = el.closest<HTMLElement>('[data-pc-instance]');
@@ -229,12 +266,7 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
     if (!enabled) return;
     let target = hovered;
     if (!target?.element.isConnected) {
-      const root =
-        marked &&
-        document.querySelector(
-          '[data-pc-section="' + CSS.escape(marked) + '"],[data-pc-instance="' + CSS.escape(marked) + '"]',
-        );
-      target = root ? block(root, marked) : undefined;
+      target = pinned = marked ? locate(marked) : undefined;
     }
     if (!target) return;
     const r = target.element.getBoundingClientRect();
@@ -282,7 +314,55 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
       select(target.id);
     }
   }
+  let frame = 0;
+  let retry = 0;
+  let flash: Animation | undefined;
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  function stop() {
+    cancelAnimationFrame(frame);
+    clearTimeout(retry);
+    flash?.cancel();
+  }
+  function reveal(id: string, attempt = 0) {
+    stop();
+    const target = locate(id);
+    if (!target || !target.element.getBoundingClientRect().height) {
+      // Page transitions can commit after the authenticated message.
+      if (attempt < 5) retry = window.setTimeout(() => reveal(id, attempt + 1), 60 * (attempt + 1));
+      return;
+    }
+    const el = target.element;
+    const start = scrollY;
+    const atTop = id === 'head' || id === 'menu';
+    const begin = performance.now();
+    const header = document.querySelector('header,.ms-hd,.ga-head');
+    const inset = () => Math.min(innerHeight / 3, Math.max(0, header?.getBoundingClientRect().bottom ?? 0)) + 30;
+    const initial = el.getBoundingClientRect();
+    const visible = !atTop && initial.top >= inset() - 1 &&
+      initial.top + Math.min(initial.height, 180) <= innerHeight;
+    const tick = (now: number) => {
+      if (!el.isConnected) return;
+      const t = motion.matches || visible ? 1 : Math.min(1, Math.max(0, (now - begin) / 270));
+      const rect = el.getBoundingClientRect();
+      if (!visible) {
+        const dest = atTop ? 0 : Math.min(Math.max(0, rect.top + scrollY - inset()),
+          Math.max(0, document.documentElement.scrollHeight - innerHeight));
+        scrollTo({top: start + (dest - start) * (1 - (1 - t) ** 3), behavior: 'instant'});
+      }
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else {
+        schedule();
+        if (!motion.matches) flash = el.animate([
+          {outline: '2px solid rgba(7,87,255,.45)', outlineOffset: '-2px'},
+          {outline: '2px solid transparent', outlineOffset: '-2px'},
+        ], {duration: 480, easing: 'ease-out'});
+      }
+    };
+    tick(begin);
+  }
   if (params.has('personalizar')) {
+    for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown', 'popstate'])
+      window.addEventListener(type, stop, {capture: true, passive: true});
     window.addEventListener(
       'pointermove',
       (e) => {
@@ -302,12 +382,17 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
     for (const name of ['click', 'mousedown', 'pointerdown', 'submit', 'auxclick'])
       window.addEventListener(name, capture, true);
   }
-  return (v: boolean, key: string, names: Record<string, string>) => {
-    if (!v || key !== marked) hovered = undefined;
+  return (v: boolean, key: string, names: Record<string, string>, focus?: string) => {
+    if (!v || key !== marked || focus) {
+      stop();
+      if (key !== marked) pinned = undefined;
+      if (focus || !v || hovered?.id !== key) hovered = undefined;
+    }
     enabled = v;
     labels = names || {};
     marked = typeof key === 'string' ? key : '';
     if (!enabled) outline.remove();
+    if (isSectionKey(focus)) reveal(focus);
     schedule();
   };
 }
