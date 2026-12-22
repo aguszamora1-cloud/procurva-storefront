@@ -31,8 +31,14 @@ export function verifyDesign() {
   const host = 'src/templates/host/RecipeApp.tsx';
   const hostDiff = git('show','71ce704:docs/piloto/registro-galeria.patch').split(/(?=^diff --git )/m)[0];
   assert.equal(git('diff', '--no-ext-diff', '--no-color', '--abbrev=7', baseline, '--', host), hostDiff);
-  for (const path of ['src/components/combo/ComboGroupPicker.tsx','src/components/combo/ComboSheet.tsx','src/pages/ComboPage.tsx']) {
-    assert.equal(git('diff','--exit-code','a6a67c34de8b018955bc8fdc7f99e3d52e223a1e','--',path),'',path);
+  const combos = 'a6a67c34de8b018955bc8fdc7f99e3d52e223a1e';
+  const picker = 'src/components/combo/ComboGroupPicker.tsx';
+  const toque = '748d0314a4baa7def3329cc7c01df7a55e33e03a';
+  // #79 sólo cambió el segundo toque. Exigir tanto el origen como el resultado exacto.
+  assert.equal(git('diff','--exit-code',combos,toque+'^','--',picker),'');
+  assert.equal(git('rev-parse',toque+':'+picker).trim(),'8c6e4379d63eadbdb909369b85b3fc983677eeb2');
+  for (const path of [picker,'src/components/combo/ComboSheet.tsx','src/pages/ComboPage.tsx']) {
+    assert.equal(git('diff','--exit-code',path===picker ? toque : combos,'--',path),'',path);
   }
   // FIN0. Mantener íntegro el contrato del diseñador y fijar el único delta
   // posterior revisado (15 huellas sustituidas y 3 altas de LEG y Clarity).
@@ -44,7 +50,19 @@ export function verifyDesign() {
   const control = ref => git('show',ref+':'+fin0).split('\nconst contentHash = ')[1];
   assert.ok(control(original));
   assert.equal(control(registro),control(original));
-  assert.equal(git('diff','--exit-code',registro,'--',fin0),'');
+  // #80 fijó dos registros posteriores. Conservar todas las referencias previas y
+  // comprobar que el algoritmo a partir de contentHash nunca cambió.
+  let anterior = registro;
+  for (const [ref, blob] of [
+    ['56d8e0d7a65cc34980b931a0ddcc63a8e5c1b6e2','8279a392691ad66b0856bcb1c6d7d60ff3f63397'],
+    ['d6d6b598f9ff1f4a8b0b86ebebf839b06550ac7b','023ad6b3e257c02e751e4c9c36269525b329d51b'],
+  ]) {
+    assert.equal(git('diff','--exit-code',anterior,ref+'^','--',fin0),'');
+    assert.equal(git('rev-parse',ref+':'+fin0).trim(),blob);
+    assert.equal(control(ref),control(original));
+    anterior = ref;
+  }
+  assert.equal(git('diff','--exit-code',anterior,'--',fin0),'');
   for (const path of [
     'src/templates/registry/catalog.ts','scripts/template-catalog.lock.json','src/templates/registry/gate.ts']) {
     assert.equal(git('diff',baseline,'--',path),'',path);
