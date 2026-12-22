@@ -580,6 +580,16 @@ const CLASSIC_APPROVED = {
   'src/components/consent/AvisoClarity.tsx': '2b698879c94f3aeb786434f9052dbd50466282ecbbb5c392f6721596f0cc3ad3',
   'src/lib/legPreviewGuard.ts': 'e6ba6a507fe98d81d5a709433b7834bdf1698d0e0d3fd67990afd3f15faead4c',
   'src/lib/previewMode.ts': '03e676cef2937e98310808f2585950188065cdfed3e9f92f7e683842f9e05f20',
+  // LEG · 21/12/2026. Autorización individual del titular sobre 5be3033 frente a 520faf4.
+  // Sólo estas ocho rutas. No incluye las diferencias de combos y precios de main.
+  'src/components/Footer.tsx': 'b9540f37c0b1b404408d1657ad3aa9589ee4eb7254280a4a532aef956e1ec0df',
+  'src/components/legal/PieLegalContenido.tsx': '2fbc5e6c01df5ea6ab664071aec4382eab739b09720ef4478b63e7cbeef4ef4d',
+  'src/context/FirstPaintContext.tsx': '4e3a20c97edc6a33e22e2ead8dccfa87e4f390a4a3dcccd57677e5fd052fa020',
+  'src/lib/legal/bandera.ts': '30b2e09bd1d2c59833edc14d53ce2b6c370dfe4803987f1ac8e13b399255f347',
+  'src/lib/legal/datos.ts': '5d6077fa00b42dddce16e7de7a9ed4ded36683b593d4cbc235eb582445b9417e',
+  'src/lib/legal/fuente.ts': '8e312fff48f369d1d2914b2eb2c7c9aca553116451ff3717fea404443a0ac9ce',
+  'src/pages/legal/DocumentoLegal.tsx': '5e49b151d095ca80d5ef38d8bc92a2a687835baa5436080bbc72cafe7d96a007',
+  'src/pages/legal/Solicitudes.tsx': '0928823537bc0acbbbb49b394d3024d751c680d1d5896a6d2af43af08bfa35fc',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');
