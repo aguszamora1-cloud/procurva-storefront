@@ -131,6 +131,11 @@ export function PriceHierarchy({
     );
   }
 
+  // El tachado compara contra el precio de tarjeta: si hay renglón de tarjeta
+  // va ahí; si se ve un solo precio, al lado de ese.
+  const hasStrike = strike != null && strike > 0;
+  const strikeOnPrimary = hasStrike && cardLine == null;
+
   return (
     <div>
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -142,8 +147,8 @@ export function PriceHierarchy({
             -{discountPct}%
           </span>
         )}
-        {strike != null && strike > 0 && (
-          <span className={`font-medium text-subtle line-through ${strikeCls}`}>{formatPrice(strike)}</span>
+        {strikeOnPrimary && (
+          <span className={`font-medium text-subtle line-through ${strikeCls}`}>{formatPrice(strike as number)}</span>
         )}
       </div>
 
@@ -151,6 +156,13 @@ export function PriceHierarchy({
 
       {cardLine != null && (
         <p className={`mt-1 text-subtle ${labelCls}`}>
+          {/* El tachado es el precio de tarjeta anterior: va pegado al de tarjeta,
+              no debajo del de contado (parecía que el contado bajaba de ese número). */}
+          {hasStrike && !strikeOnPrimary && (
+            <>
+              <span className="font-medium line-through tabular-nums">{formatPrice(strike as number)}</span>{' '}
+            </>
+          )}
           <span className="font-semibold">{formatPrice(cardLine)}</span> <span className="font-medium">{cardLabel}</span>
         </p>
       )}
