@@ -513,7 +513,10 @@ const CLASSIC_APPROVED = {
   // scripts/vis03a/piloto/huellas/controles-grupo-b.test.mjs (10/10). Sin cambios injustificados.
   'src/components/header/useHeaderNav.ts': '753877aa223b5ab21e27cde10d404ca9fe06e1ebf76f5515deae4203b693568d', // main 9d480f9, #53 (controles-grupo-b #53)
   'src/components/home/ChristmasSnow.tsx': '620568ab0b92c929922cf257cb2d42d77e04f129efd544132909fc18f3ddfdd9', // main 9d480f9, #56 #58 (controles-grupo-b #56; controles-grupo-b #56-58)
-  'src/components/home/CustomFeaturedProductSection.tsx': 'fb271be84aca876b6f9a8fafcb514acc2d7174032dde61dbe2abab449c80d0c1', // main 9d480f9, #52 #55 (controles-grupo-b #52/#55)
+  // Pedido de Agus 25/12/2026: el destacado minorista se compra en el inicio (color, talle y carrito),
+  // con las piezas de la ficha. Prueba: e2e/destacado/compra.mjs. Antes fb271be8….
+  'src/components/home/FeaturedRetailPanel.tsx': 'b74e7f062de8df1b3a645082c90ee589bb3a53fe0e9ae912550b30960d41c04e', // nuevo
+  'src/components/home/CustomFeaturedProductSection.tsx': 'fa4ecc8d4ce70d361a06bb1facc49225e3f254c633bd7ebb8f7a204f54df7565', // main 9d480f9, #52 #55 (controles-grupo-b #52/#55)
   'src/components/home/christmasSnow.css': '67d2a02dd34062e25827d72c3d7989cf93bede37133ce2ff1325f19386a4e5ae', // main 9d480f9, #56 #57 #58 (controles-grupo-b #56; controles-grupo-b #56-58)
   'src/context/WholesalePricingContext.tsx': '4358d1eebf4be99714502fcef99c59d391aff51c6d7a824c52c5cb7fa9a4961a', // main 9d480f9, #51 (controles-grupo-b #51)
   'src/lib/christmasSnow.ts': 'e60da9419ad01a836c8b1e0c1a5b60ca33fb647492c9eb9ae61999ca5f033155', // main 9d480f9, #56 (controles-grupo-b #56)

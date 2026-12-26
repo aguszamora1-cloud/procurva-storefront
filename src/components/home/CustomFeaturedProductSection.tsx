@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState, type TouchEvent } from 'react';
+import { lazy, Suspense, useMemo, useRef, useState, type CSSProperties, type TouchEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useProduct } from '@/hooks/useProduct';
@@ -11,6 +11,10 @@ import { PriceStack } from '@/components/PriceStack';
 // Solo se baja cuando hay un producto destacado en una tienda mayorista.
 const WholesalePurchasePanel = lazy(() =>
   import('@/components/WholesalePurchasePanel').then((m) => ({ default: m.WholesalePurchasePanel })),
+);
+// Igual en minorista: selectores, escalones y combos se bajan recién acá.
+const FeaturedRetailPanel = lazy(() =>
+  import('@/components/home/FeaturedRetailPanel').then((m) => ({ default: m.FeaturedRetailPanel })),
 );
 import { productImages } from '@/lib/utils';
 import type { CustomSection, CustomSectionFeaturedProductContent, FeaturedProductItem } from '@/lib/types';
@@ -38,7 +42,7 @@ export function featuredProductItems(c: CustomSectionFeaturedProductContent | nu
  *
  * - Mayorista: el MISMO panel de compra de la ficha (packs, curvas, talles
  *   sueltos), así que el pack de modelos surtidos se compra desde el inicio.
- * - Minorista: precio y botón "Comprar" a la ficha (ahí se eligen talle y color).
+ * - Minorista: color, talle, agregar al carrito y comprar ahora, como en la ficha.
  *
  * Solo entran los productos que también aparecen en el catálogo de esta tienda
  * (visibles, de esta tienda y con precio del canal): la lista de useProducts, que
@@ -159,7 +163,9 @@ function FeaturedSlide({
   const { product, isLoading } = useProduct(item.product_id);
   const { promoForProduct } = usePromotions();
   const { ty } = useTypography();
+  const ink = useInk();
   const [color, setColor] = useState<string | null>(null);
+  const [size, setSize] = useState<string | null>(null);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const imageRight = c.image_side === 'right';
 
@@ -185,6 +191,20 @@ function FeaturedSlide({
   const label = (item.label || '').trim();
   const body = (item.body || '').trim();
   const href = `/producto/${product.id}`;
+
+  // Con fondo o texto propios de la sección, los selectores y el precio toman esos
+  // mismos colores (si no, quedarían chips claros con texto claro o al revés).
+  const own = ink.section(c.background_color, c.text_color);
+  const panelColors = own
+    ? ({
+        ...(own.backgroundColor ? { '--color-background': own.backgroundColor } : {}),
+        ...(own.color ? { '--color-text': own.color } : {}),
+        '--color-muted': 'color-mix(in srgb, var(--color-text) 80%, transparent)',
+        '--color-subtle': 'color-mix(in srgb, var(--color-text) 70%, transparent)',
+        '--color-border': 'color-mix(in srgb, var(--color-text) 25%, transparent)',
+        '--color-secondary': 'color-mix(in srgb, var(--color-text) 8%, transparent)',
+      } as CSSProperties)
+    : undefined;
 
   // Deslizar SOLO sobre la foto: en el panel de compra hay filas que se deslizan
   // y tocar cantidades no tiene que pasar de producto.
@@ -243,13 +263,13 @@ function FeaturedSlide({
               <WholesalePurchasePanel product={product} images={images} promo={promoForProduct(product, color)} onColorChange={setColor} />
             </Suspense>
           ) : (
-            <div className="flex flex-col gap-4">
-              <PriceStack product={product} variant="detail" color={null} size={null} />
-              <Link
-                to={href}
-                className="w-full rounded-button bg-primary px-6 py-[14px] text-center text-[calc(14px_*_var(--font-scale,1))] font-semibold text-on-primary transition-opacity hover:opacity-90 md:w-fit md:min-w-[260px]"
-              >
-                Comprar
+            <div className="flex flex-col gap-4" style={panelColors}>
+              <PriceStack product={product} variant="detail" color={color} size={size} />
+              <Suspense fallback={<div className="h-[220px] w-full animate-pulse bg-secondary" aria-busy="true" />}>
+                <FeaturedRetailPanel product={product} images={images} color={color} size={size} onColor={setColor} onSize={setSize} />
+              </Suspense>
+              <Link to={href} className="w-fit py-1 text-[calc(13px_*_var(--font-scale,1))] font-semibold text-text underline underline-offset-4 hover:opacity-80">
+                Ver más detalles
               </Link>
             </div>
           )}

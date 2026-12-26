@@ -19,8 +19,8 @@
  *   1. La sección aparece en los dos lados, una sola vez.
  *   2. Mismo texto (volanta, nombre, texto, precio, botón), mismos enlaces y misma foto que en Classic.
  *   3. Carrusel: flechas (escritorio) y puntos pasan al segundo producto; mismo nombre y precio que en Classic.
- *   4. «Comprar» lleva a la ficha de ESE producto, con la plantilla todavía montada.
- *   5. No agrega nada al carrito ni dispara eventos de compra desde el inicio (minorista: se compra en la ficha).
+ *   4. «Ver más detalles» lleva a la ficha de ESE producto, con la plantilla todavía montada.
+ *   5. No agrega nada al carrito ni dispara eventos de compra desde el inicio por mirar la sección (la compra ahí mismo: e2e/destacado/compra.mjs).
  *   6. Sin desborde horizontal.
  *   7. Contraste de cada texto de la sección contra su fondo (4,5:1; 3:1 en texto grande), con la opacidad aplicada.
  *   8. Tamaño de los controles táctiles (44 px) en celular: se informa como AVISO (el componente es de Classic).
@@ -233,8 +233,8 @@ try {
         second = await page.evaluate(snapshot);
         if (OUT) await page.locator(SEL).screenshot({ path: resolve(OUT, `${lado}-${vp.id}-2.png`) }).catch(() => {});
       }
-      // 4. «Comprar» lleva a la ficha de ese producto.
-      const buy = page.locator(`${SEL} a:has-text("Comprar")`).locator('visible=true').first();
+      // 4. «Ver más detalles» lleva a la ficha de ese producto.
+      const buy = page.locator(`${SEL} a:has-text("Ver más detalles")`).locator('visible=true').first();
       const expected = second ? second.hrefs.at(-1) : first.hrefs.at(-1);
       let nav = { ok: false, url: '' };
       if (await buy.count()) {
@@ -306,7 +306,7 @@ try {
     if (c.second && p.second) {
       add(donde, '3 carrusel: segundo producto igual que Classic', p.second.text === c.second.text && p.second.name !== p.first.name ? 'OK' : 'FALLA', `«${p.first.name}» → «${p.second.name}»${p.second.text === c.second.text ? '' : ` (Classic «${c.second.text.slice(0, 80)}»)`}`);
     } else add(donde, '3 carrusel: segundo producto', 'FALLA', 'no se pudo pasar al segundo producto');
-    add(donde, '4 «Comprar» lleva a la ficha del producto, con la plantilla montada', p.nav.ok && p.nav.url === c.nav.url && p.nav.h1 && p.nav.h1 === c.nav.h1 && p.nav.tpl ? 'OK' : 'FALLA', `${p.nav.url} · título «${p.nav.h1}» (Classic «${c.nav.h1}») · plantilla «${p.nav.tpl}» · visible a los ${p.nav.ms} ms (Classic ${c.nav.ms} ms)${p.nav.visto ? ` · en pantalla: ${p.nav.visto}` : ''}`);
+    add(donde, '4 «Ver más detalles» lleva a la ficha del producto, con la plantilla montada', p.nav.ok && p.nav.url === c.nav.url && p.nav.h1 && p.nav.h1 === c.nav.h1 && p.nav.tpl ? 'OK' : 'FALLA', `${p.nav.url} · título «${p.nav.h1}» (Classic «${c.nav.h1}») · plantilla «${p.nav.tpl}» · visible a los ${p.nav.ms} ms (Classic ${c.nav.ms} ms)${p.nav.visto ? ` · en pantalla: ${p.nav.visto}` : ''}`);
     // La compuerta de pintado retiene la ficha hasta 1,5 s en una navegación interna: más que eso, sobre lo que tarda Classic, se avisa.
     add(donde, '4 la ficha se ve sin demora de más', p.nav.ms <= c.nav.ms + 2000 ? 'OK' : 'AVISO', `${p.nav.ms} ms contra ${c.nav.ms} ms de Classic`);
     const last = p.second || p.first;
