@@ -119,6 +119,11 @@ test('#52/#55 · producto destacado: solo con la sección configurada y solo pro
   assert.match(sec, /featuredProductItems\(c\)\.filter\(\(it\) => listed\.has\(it\.product_id\)\)/, 'filtra por la lista de useProducts');
   assert.match(sec, /if \(listLoading \|\| items\.length === 0\) return null;/);
   assert.match(sec, /lazy\(\(\) =>\s*import\('@\/components\/WholesalePurchasePanel'\)/, 'el panel mayorista no pesa en minorista');
+  // 25/12/2026: en minorista se compra ahí mismo, con las mismas piezas que la ficha.
+  assert.match(sec, /lazy\(\(\) =>\s*import\('@\/components\/home\/FeaturedRetailPanel'\)/, 'el panel minorista tampoco pesa si no hay destacado');
+  const panel = read('src/components/home/FeaturedRetailPanel.tsx');
+  for (const pieza of ['buildSingleCartItem(', 'useTierPurchase(', 'usePurchaseOptions(', '<ColorSelector', '<SizeSelector']) assert.ok(panel.includes(pieza), `usa ${pieza}`);
+  assert.doesNotMatch(panel, /trackViewContent|product_view/, 'verlo en el inicio no cuenta como visita a la ficha');
 });
 
 test('#54 · «pack» en vez de «bulto» solo cambia el texto de cantidad libre', () => {
