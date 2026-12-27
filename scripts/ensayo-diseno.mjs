@@ -40,8 +40,7 @@ export function verifyDesign() {
   for (const path of [picker,'src/components/combo/ComboSheet.tsx','src/pages/ComboPage.tsx']) {
     assert.equal(git('diff','--exit-code',path===picker ? toque : combos,'--',path),'',path);
   }
-  // FIN0. Mantener íntegro el contrato del diseñador y fijar el único delta
-  // posterior revisado (15 huellas sustituidas y 3 altas de LEG y Clarity).
+  // FIN0. Conservar el contrato histórico y verificar cada registro revisado.
   const fin0 = 'scripts/template-fin0.test.mjs';
   const original = '9fe37c7638ebdfa3e268d86de8e57b7d771c91c8';
   const registro = '348c6899a811e67220ea96a806202025eff17923';
@@ -56,12 +55,18 @@ export function verifyDesign() {
   for (const [ref, blob] of [
     ['56d8e0d7a65cc34980b931a0ddcc63a8e5c1b6e2','8279a392691ad66b0856bcb1c6d7d60ff3f63397'],
     ['d6d6b598f9ff1f4a8b0b86ebebf839b06550ac7b','023ad6b3e257c02e751e4c9c36269525b329d51b'],
+    // #83 actualizó CustomFeaturedProductSection e incorporó FeaturedRetailPanel.
+    // Fijar el archivo completo del commit integrado, sin aceptar cambios posteriores.
+    ['e890fa77a4a0c9e4230ccfe4417c11b868e7d7ce','c9fcf34d9afd0eb2c1e2c525107e76ffbc2785de'],
   ]) {
+    git('merge-base','--is-ancestor',anterior,ref);
     assert.equal(git('diff','--exit-code',anterior,ref+'^','--',fin0),'');
     assert.equal(git('rev-parse',ref+':'+fin0).trim(),blob);
     assert.equal(control(ref),control(original));
     anterior = ref;
   }
+  git('merge-base','--is-ancestor',anterior,'HEAD');
+  assert.equal(git('diff','--exit-code',anterior,'HEAD','--',fin0),'');
   assert.equal(git('diff','--exit-code',anterior,'--',fin0),'');
   for (const path of [
     'src/templates/registry/catalog.ts','scripts/template-catalog.lock.json','src/templates/registry/gate.ts']) {
