@@ -1,6 +1,8 @@
 # Tienda de ejemplo de ProCurva
 
-El selector del ERP abre Ribera en un iframe con sandbox. Usa productos simulados, fotografías de demostración, enrutamiento en memoria y revisión de compra simulada. El ejemplo funciona con Classic y Mostrador V2. El navegador descarga el documento al elegir la muestra. El catálogo de la muestra nunca se incorpora al diseño de un comercio.
+El selector del ERP abre Ribera en un iframe con sandbox. Usa productos simulados, fotografías de demostración, enrutamiento en memoria y revisión de compra simulada. El ejemplo funciona con Classic, Mostrador V2 y Galería V2. El navegador descarga el documento al elegir la muestra. El catálogo de la muestra nunca se incorpora al diseño de un comercio.
+
+Para Galería deben coincidir la receta solicitada y el mensaje de inicio del ERP. La respuesta simulada de permisos se limita a la empresa ficticia de ejemplo y su canal minorista. El ejemplo no otorga acceso al piloto de ningún comercio. Para revisar versiones coordinadas, actualizar primero el HTML de storefront y luego el selector del ERP.
 
 ## Construcción y revisión
 

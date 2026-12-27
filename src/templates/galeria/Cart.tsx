@@ -136,7 +136,17 @@ export function Cart({ drawer = false }: { drawer?: boolean }) {
               </p>
             ))}
             {quantitySavings > 0 && <p>Por cantidad −{formatPrice(quantitySavings)}</p>}
-            <ComboSavingsRow />
+            {coupon.combos.savingsCard > 0 &&
+            coupon.combos.savingsCash > 0 &&
+            coupon.combos.savingsCard !== coupon.combos.savingsCash ? (
+              <div data-combo-savings>
+                <strong>Ahorro por combos incluido en el subtotal</strong>
+                <div>{formatPrice(coupon.combos.savingsCard)} si pagás con tarjeta</div>
+                <div>{formatPrice(coupon.combos.savingsCash)} si pagás con {config.cashLabel}</div>
+              </div>
+            ) : (
+              <ComboSavingsRow />
+            )}
             <FreeShippingProgress subtotal={freeShippingBase(coupon)} />
             <CouponCartBox
               items={coupon.pricedItems}
