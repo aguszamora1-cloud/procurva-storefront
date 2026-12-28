@@ -49,6 +49,16 @@ window.fetch=async(input,init)=>{
   }
   return Response.json(out,{headers:{'content-range':'0-'+Math.max(0,total-1)+'/'+total}})
 }
+// The example runs without allow-forms. Only forward Galería's search
+// to its existing React handler. Never trigger a native submission.
+document.addEventListener('click', event => {
+  const button = event.target instanceof Element && event.target.closest('button')
+  if (!(button instanceof HTMLButtonElement) || button.type !== 'submit') return
+  const form = button.form
+  if (!form?.matches('form.ga-search') || !form.querySelector('input[type="search"][name="q"]')) return
+  event.preventDefault()
+  form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+}, true)
 document.addEventListener('submit',e=>e.preventDefault(),true)
 document.addEventListener('click',e=>{
  const a=e.target instanceof Element && e.target.closest('a')
