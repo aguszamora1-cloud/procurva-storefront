@@ -155,6 +155,8 @@
   font: 22px var(--font-heading);
 }
 .ga-rail .ga-grid {
+  /* Contener el precio accesible absoluto dentro del área desplazable. */
+  position: relative;
   display: flex;
   overflow-x: auto;
   scroll-snap-type: x mandatory;

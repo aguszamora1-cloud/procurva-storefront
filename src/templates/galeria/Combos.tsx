@@ -96,6 +96,7 @@ function Pair({ combo }: { combo: ComboRow }) {
         {totals.applies && totals.savings > 0 ? (
           <p className="ga-deal">
             <strong>{formatPrice(totals.pair.big)}</strong> · Ahorrás {formatPrice(totals.savings)}
+            <small>Por separado {formatPrice(totals.full)}</small>
             <small>
               {[left.line, right.line]
                 .map((it) => [it.color, it.size].filter(Boolean).join(' '))

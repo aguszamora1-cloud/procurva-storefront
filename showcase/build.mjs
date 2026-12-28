@@ -24,7 +24,7 @@ for(const path of new Set(data.match(/\/fotos\/[a-z-]+\.png/g))){
 }
 const bundle=await build({
  root,configFile:false,envFile:false,envPrefix:'SHOWCASE_OFFLINE_',publicDir:false,mode:'showcase',
- define:{'process.env.NODE_ENV':'"production"','import.meta.env.VITE_TEMPLATE_APPS':'"1"','import.meta.env.VITE_DESIGN_PILOT':'"0"',
+ define:{'process.env.NODE_ENV':'"production"','import.meta.env.VITE_TEMPLATE_APPS':'"1"','import.meta.env.VITE_DESIGN_PILOT':'"1"',
  'import.meta.env.VITE_SUPABASE_URL':'"https://offline.invalid"','import.meta.env.VITE_SUPABASE_ANON_KEY':'"demo"'},
  resolve:{alias:{'@/pages/Checkout':resolve(root,'showcase/Checkout.tsx'),'@':resolve(root,'src')}},
  plugins:[{
