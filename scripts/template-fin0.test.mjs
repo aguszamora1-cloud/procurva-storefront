@@ -272,7 +272,9 @@ const CLASSIC_APPROVED = {
   // Antes 50812144…9355bc (05/12: a110134 + c9e7c8c (#40)).
   'src/pages/ProductDetail.tsx': 'badd49d4b6d7837b07d05f1f7fe16fb45c31a33fd15fb8c7d050aedf4836861a', // main 9d480f9, #62 (purchase-options, cart-combos, classic-fix-01-c/d)
   'src/components/TrustBadges.tsx': '0bba8e56b7e46a565830feb59ca727e9382d3396a4a85f373fc5cda2f8e5bc6c',
-  'src/components/PriceStack.tsx': 'aa9d4234f3e3ef7172776ef31143853e49088f9900547476b24b2475be14baf1', // 05/12: bd6af7e + c9e7c8c (#40) // + LEG-6 (pendiente de aprobación)
+  // 05/12: bd6af7e + c9e7c8c (#40) // + LEG-6 (pendiente de aprobación)
+  // F (28/12): sólo la base promocional de cuotas de a8306f0. SHA-256 LF anterior: aa9d4234f3e3ef7172776ef31143853e49088f9900547476b24b2475be14baf1
+  'src/components/PriceStack.tsx': '36f9023fd41b99f6d3a0292d51aec1284dbe7e55a36bf1490579c38d0e4a713c',
   'src/lib/productLayoutPlan.ts': '73978dd8a5bfc76a4ccc60d32bec893d4bed1d514b1271f1d5628a93ecd87617',
   // De main (PR #33 Clarity y #34), idénticos a origin/main 617354b.
   // combos (11/12/2026, sujeto a revisión de Agus): +6, CombosProvider alrededor de la tienda y la ruta /combo/:slug (página en diferido).
