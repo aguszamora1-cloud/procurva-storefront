@@ -58,6 +58,8 @@ export function verifyDesign() {
     // #83 actualizó CustomFeaturedProductSection e incorporó FeaturedRetailPanel.
     // Fijar el archivo completo del commit integrado, sin aceptar cambios posteriores.
     ['e890fa77a4a0c9e4230ccfe4417c11b868e7d7ce','c9fcf34d9afd0eb2c1e2c525107e76ffbc2785de'],
+    // F: sólo PriceStack, cuotas sobre tarjeta promocional (a8306f0).
+    ['751731dd4f7df6b3b4d30ca093f98fee6ea388d9','ede7f478d278fc15d1114910dbed68d8ca9e1877'],
   ]) {
     git('merge-base','--is-ancestor',anterior,ref);
     assert.equal(git('diff','--exit-code',anterior,ref+'^','--',fin0),'');

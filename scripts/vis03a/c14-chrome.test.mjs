@@ -21,6 +21,7 @@
  * ESTRICTA.
  */
 import { test } from 'node:test';
+import { COMMERCE, approvedCommerce } from './cuotas-aprobadas.mjs';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -415,9 +416,9 @@ test('C14 · los adaptadores leen de las fuentes de Classic, sin copias', () => 
   }
 });
 
-test('C14 · shared/commerce.ts sigue igual a la base (useMenuLinks, useContact y usePolicies son de las v1)', () => {
+test('C14 · shared/commerce.ts conserva la base salvo la línea aprobada de cuotas F (useMenuLinks, useContact y usePolicies son de las v1)', () => {
   assert.ok(hasGit(), 'esta prueba necesita git');
-  assert.equal(read('src/templates/shared/commerce.ts').replace(/\r\n/g, '\n'), gitShow(BASE, 'src/templates/shared/commerce.ts'), `commerce.ts cambió respecto de ${BASE}`);
+  assert.equal(read('src/templates/shared/commerce.ts').replace(/\r\n/g, '\n'), approvedCommerce(gitShow(BASE, COMMERCE)), `commerce.ts cambió fuera de F respecto de ${BASE}`);
 });
 
 test('C14 · A.9 · sólo las plantillas nuevas (Atelier 2 y, desde H7, Mostrador) usan los datos nuevos: ni las v1, ni Classic, ni el montaje', () => {
