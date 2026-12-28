@@ -726,3 +726,16 @@ input[type='radio'] {
     max-height: calc(100svh - var(--hero-offset, 0px));
   }
 }
+
+/* Checkout compartido. El mínimo intrínseco del resumen incluye el nombre
+   completo de la prenda, incluso cuando la línea usa truncate. Permitir
+   que ambas columnas cedan espacio sin recortar la página ni los importes. */
+.grid:has(> aside):has(> div input[autocomplete="tel"]) > :is(div, aside) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* El campo de cupón comparte fila con el botón de aplicación. */
+.grid:has(> div input[autocomplete="tel"]) > aside input {
+  min-width: 0;
+}
