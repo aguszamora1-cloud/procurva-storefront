@@ -157,7 +157,11 @@ test('3b. un número de cuotas no vuelve «sin interés» nada por sí solo', ()
   assert.deepEqual(usos, ['src/lib/payMethods.ts', 'src/lib/storeConfig.ts', 'src/lib/types.ts', 'src/templates/core/facts/facts.ts']);
   // Atelier 2 sigue usando exactamente esa regla (reexportación, sin copia propia).
   assert.match(code('src/templates/atelier2/facts.ts'), /export \{[^}]*\binstallmentsBacked\b[^}]*\} from '\.\.\/core\/facts\/facts';/);
-  assert.match(code('src/templates/shared/commerce.ts'), /installments: info\.hasCard \? installmentsLabel\(config, info\.cardPrice\) : ''/);
+  // La misma habilitación. Sólo una promoción aplicada puede cambiar la base de tarjeta.
+  const commerce = code('src/templates/shared/commerce.ts');
+  assert.match(commerce, /const onPromo = Boolean\(promo\.promo\);/);
+  assert.match(commerce, /const card = onPromo \? promo\.finalPrice : info\.mainPrice;/);
+  assert.match(commerce, /installments: info\.hasCard \? installmentsLabel\(config, onPromo \? card : info\.cardPrice\) : ''/);
   assert.match(code('src/lib/utils.ts'), /installmentsOffer\(/);
 });
 

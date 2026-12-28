@@ -73,7 +73,7 @@ export function useTplPrice(product: PriceInput, opts: { color?: string | null; 
     strike,
     offPct: strike ? Math.round(((strike - pair.big) / strike) * 100) : 0,
     from: info.fromPrice,
-    installments: info.hasCard ? installmentsLabel(config, info.cardPrice) : '',
+    installments: info.hasCard ? installmentsLabel(config, onPromo ? card : info.cardPrice) : '',
   };
 }
 

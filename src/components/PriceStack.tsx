@@ -63,7 +63,7 @@ export function PriceStack({ product, variant = 'card', color, size }: Props) {
 
   // 'compact' (filas chicas) nunca muestra cuotas, no entran.
   // LEG-6: «sin interés» sólo si el comercio no declaró que sus cuotas tienen costo (sin esa declaración queda igual).
-  const installments = variant !== 'compact' && hasCard ? cuotasDeclaradas(installmentsLabel(config, cardPrice), leg) : '';
+  const installments = variant !== 'compact' && hasCard ? cuotasDeclaradas(installmentsLabel(config, onPromo ? shownCard : cardPrice), leg) : '';
 
   const precios = (
     <PriceHierarchy
