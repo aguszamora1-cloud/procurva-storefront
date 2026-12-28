@@ -10,6 +10,7 @@
  * ESTRICTA. Sin git (copia suelta) falla: no hay contra qué comparar.
  */
 import { test } from 'node:test';
+import { COMMERCE, approvedCommerce } from './cuotas-aprobadas.mjs';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -265,6 +266,8 @@ function expectedDesign(base, path) {
       once('  const categories = useMemo<CategoryInfo[]>(() => {',
            '  const order = useDesignDraft()?.categories ?? published;\n  const categories = useMemo<CategoryInfo[]>(() => {');
       break;
+    case COMMERCE:
+      return approvedCommerce(src);
     case HERO:
       src = "import { bannerPosition } from '@/design/focus';\n" + src;
       once('interface Slide {\n', 'interface Slide {\n  focus?: string;\n');
@@ -442,7 +445,7 @@ test('C11 · A.4 · el destino se busca sólo dentro de la ficha propia (no otra
   assert.deepEqual(click('now', 'tier', mods, spec, { tierValid: false, tierIssue: { kind: 'unit', unit: 0 } }, 5), []);
 });
 
-test('C11 · A.4 · Atelier 2 compra con useBuy (raíz en .a2-pdp); las v1 y lo comercial quedan como en la base', async () => {
+test('C11 · A.4 · Atelier 2 compra con useBuy (raíz en .a2-pdp); las v1 y lo comercial conservan la base con el delta exacto de cuotas F', async () => {
   const { read } = await import('./lib.mjs');
   const product = read('src/templates/atelier2/Product.tsx');
   // H6: la ficha común (shared/usePdpView.tsx) arma la compra con useBuy; Atelier 2 la usa.
@@ -451,10 +454,10 @@ test('C11 · A.4 · Atelier 2 compra con useBuy (raíz en .a2-pdp); las v1 y lo 
   assert.doesNotMatch(product, /\b(buyAction|tierBuyAction)\b/, 'Atelier 2 ya no usa los selectores globales');
   assert.match(product, /<div ref=\{rootRef\} className="a2-wrap a2-pdp">/, 'la raíz de la búsqueda es la ficha');
   assert.match(read('src/templates/shared/useBuy.ts'), /from '\.\.\/core\/pdp\/buy'/, 'la decisión es la del núcleo');
-  // buyAction / tierBuyAction de las v1, el plan de la ficha y la capa comercial: idénticos a la base.
+  // buyAction / tierBuyAction de las v1, el plan de la ficha y la capa comercial conservan la base, salvo la única línea de cuotas de F.
   const SAME = ['src/templates/shared/commerce.ts', 'src/templates/shared/TierPicker.tsx', 'src/lib/productLayoutPlan.ts', 'src/lib/productLayout.ts', 'src/pages/ProductDetail.tsx', 'src/pages/Checkout.tsx', 'src/hooks/useTierPurchase.ts', 'src/lib/tierPurchase.ts', 'src/context/CartContext.tsx'];
   // LEG (15/12/2026): Checkout trae LEG (A1, B1, LEG-6); lo comercial se congela con LEG (BASE_LEG, lib.mjs).
-  exactDesignDiff(BASE_LEG, SAME, [CART]);
+  exactDesignDiff(BASE_LEG, SAME, [CART, COMMERCE]);
 });
 
 // ── A.5a · Catálogo (core/catalog/view.ts + shared/useCatalogView.ts, core/catalog/paged.ts) ─
@@ -656,7 +659,7 @@ test('C11 · A.5a · tandas y lo guardado para volver: el núcleo hace lo mismo 
   }
 });
 
-test('C11 · A.5a · Atelier 2 usa el núcleo del catálogo; las v1, el precio y Classic quedan como en la base', async () => {
+test('C11 · A.5a · Atelier 2 usa el núcleo del catálogo; las v1, el precio y Classic conservan la base con el delta exacto de cuotas F', async () => {
   const { read } = await import('./lib.mjs');
   const cat = read('src/templates/atelier2/Catalog.tsx');
   assert.match(cat, /import \{ useCatalogView \} from '\.\.\/shared\/useCatalogView';/);
@@ -670,7 +673,7 @@ test('C11 · A.5a · Atelier 2 usa el núcleo del catálogo; las v1, el precio y
   assert.match(read('src/templates/shared/Price.tsx'), /export function catalogSortPrice\(p: Product\): number \{\r?\n\s*return listPriceInfo\(p\)\.mainPrice;\r?\n\}/);
   const SAME = ['src/templates/shared/commerce.ts', 'src/hooks/useProducts.ts', 'src/hooks/useCategories.ts', 'src/lib/utils.ts', 'src/pages/ProductList.tsx', 'src/pages/Category.tsx', 'src/pages/Checkout.tsx', 'src/context/CartContext.tsx'];
   // LEG (15/12/2026): Checkout trae LEG; se congela con LEG (BASE_LEG, lib.mjs).
-  exactDesignDiff(BASE_LEG, SAME, [CART, CATEGORIES]);
+  exactDesignDiff(BASE_LEG, SAME, [CART, CATEGORIES, COMMERCE]);
 });
 
 // ── A.6a · Portada (core/home/plan.ts) ────────────────────────────────────────

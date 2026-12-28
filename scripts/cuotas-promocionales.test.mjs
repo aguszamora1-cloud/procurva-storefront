@@ -210,6 +210,20 @@ for (const component of [api.PriceStack, api.PriceView]) {
       cuota(show(component, { product: { ...pulover, compare_at_price: 120000 }, promos }), '33.000');
     }
   });
+  test(tag + ' · no anticipa descuentos de carrito ni traslada beneficios de contado a tarjeta', () => {
+    const product = { ...pulover, retail_price_transfer: 60000 };
+    const quantity = { ...promo, promo_type: 'quantity', min_quantity: 2, discount_value_minorista: 40 };
+    for (const discount_base of ['card', 'method', null]) {
+      const onlyCart = { ...quantity, discount_base };
+      cuota(show(component, { product, promos: [onlyCart] }), '33.000');
+      cuota(show(component, { product, promos: [onlyCart, promo] }), '29.700');
+    }
+    const wholesaleOnly = { ...promo, discount_value_minorista: 0, discount_value_mayorista: 50 };
+    cuota(show(component, { product, promos: [wholesaleOnly] }), '33.000');
+    const cash = show(component, { product, promos: [], settings: { priceEmphasis: 'cash' } });
+    assert.match(cash, /\$60\.000/);
+    cuota(cash, '33.000');
+  });
   test(tag + ' · no inventar financiación ni reconstruir el texto del comercio', () => {
     for (const settings of [
       { mercadopagoEnabled: false, gocuotasEnabled: true },
