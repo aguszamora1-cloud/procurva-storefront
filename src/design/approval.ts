@@ -4,6 +4,8 @@ import type { ResolvedStorefront } from '@/lib/types';
 // Caché acotada al objeto recibido, nunca se valida un documento con el permiso de otro.
 const checks = new WeakMap<ResolvedStorefront, Promise<boolean>>();
 export function hasVisualSettings(store: ResolvedStorefront) {
+  const footer=Reflect.get(store.settings??{},'footer_v2');
+  if(footer?.version===2&&footer.active===true)return true;
   return [
     'typography_preference',
     'galeria_palette',

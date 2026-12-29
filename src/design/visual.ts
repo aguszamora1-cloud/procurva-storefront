@@ -14,7 +14,7 @@ export type Draft = {
 
 const visualFields = new Set(
   (
-    'template typography_preference galeria_palette galeria_category_focus design_banner_focus ' +
+    'template typography_preference galeria_palette galeria_category_focus footer_v2 design_banner_focus ' +
     'color_background color_primary color_secondary color_accent accent_color color_text font_heading font_body font_scale ' +
     'typography_title_case typography_version header_background button_corners corners logo_url logo_height ' +
     'favicon_url tagline badges categories_display_mode categories_section category_title_align ' +
