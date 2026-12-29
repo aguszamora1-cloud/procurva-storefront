@@ -241,6 +241,11 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
   }
   function resolve(el: EventTarget | null): Target | undefined {
     if (!(el instanceof Element)) return;
+    const legacy = el.closest('footer[data-enhanced] .pc-legal,footer[data-enhanced] a[href="https://procurva.app"]');
+    if(legacy)return {element:legacy,id:legacy.matches('a')?'footer:12':'footer:10',name:'Pie de página'};
+    const zone = el.closest<HTMLElement>('[data-footer-zone]');
+    if (zone && zone.closest('footer') && /^(?:[0-9]|1[0-2])$/.test(zone.dataset.footerZone ?? ''))
+      return {element:zone, id:'footer:'+zone.dataset.footerZone,name:'Pie de página'};
     const custom = el.closest<HTMLElement>('[data-pc-instance]');
     if (custom?.dataset.pcInstance) return block(custom, custom.dataset.pcInstance);
     const core = sectionElementOf(el),

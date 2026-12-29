@@ -4,6 +4,7 @@ import type { readPreference, TypePreference } from './profiles';
 
 export type Palette = { paper: string; ink: string; accent: string };
 type Appearance = FocusSettings & {
+  footerV2?: unknown;
   typePreference?: TypePreference;
   galleryPalette?: Palette;
   categoryFocus?: Record<string, number>;
@@ -22,6 +23,7 @@ export function readAppearance(raw: unknown, parsePreference?: typeof readPrefer
   });
   const bannerFocus = object(s.design_banner_focus);
   return {
+    ...(s.footer_v2 ? {footerV2:s.footer_v2}:{}),
     ...(Object.keys(bannerFocus).length ? { bannerFocus: bannerFocus as FocusSettings['bannerFocus'] } : {}),
     ...(focus.length ? { categoryFocus: Object.fromEntries(focus) } : {}),
     ...(pref ? { typePreference: pref } : {}),
