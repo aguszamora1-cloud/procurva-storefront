@@ -15,8 +15,19 @@ export const zones = [
   'Colores y apariencia',
   'Marca ProCurva',
 ];
-export const icons = ['Envío', 'Tarjeta', 'Cambio', 'Local', 'Atención', 'Beneficio'];
-export const inks = ['paper', 'ink', 'titles', 'links', 'icons', 'lines', 'band', 'cream', 'letter'] as const;
+export const icons = ['Envío', 'Tarjeta', 'Cambio', 'Local', 'Atención', 'Beneficio', 'Cuotas', 'Pago'];
+export const inks = [
+  'paper',
+  'ink',
+  'titles',
+  'links',
+  'icons',
+  'lines',
+  'band',
+  'cream',
+  'letter',
+  'brand',
+] as const;
 export const blockNames = [
   'identity',
   'benefits',
@@ -34,6 +45,9 @@ export type Column = { title: string; links: Item[]; hidden?: boolean };
 export const screens = ['Ambos', 'Escritorio', 'Celular'] as const;
 export type ZoneKey = (typeof blockNames)[number];
 export const bounds = {
+  opacity: [10, 100, 100],
+  bottom: [0, 90, 0],
+  bottomPhone: [0, 72, 0],
   inset: [0, 12, 4],
   columns: [1, 3, 2],
   x: [0, 100, 50],
@@ -54,6 +68,8 @@ export const bounds = {
   socialSize: [18, 34, 23],
 } as const;
 export const choices = {
+  benefitPhone: ['Grilla', 'Carrusel', 'Lista compacta'],
+  style: ['Sólida', 'Contorno'],
   arrangement: ['Columnas', 'Centrados', 'Acordeones'],
   mobilePhoto: ['Arriba', 'Abajo', 'Oculta'],
   benefits: ['Personalizados', 'Automáticos'],
@@ -72,11 +88,22 @@ export function controls() {
     hours: string;
     map: string;
     separate: boolean;
+    opened: string[];
+    region: boolean;
   };
   for (const k of Object.keys(bounds) as (keyof typeof bounds)[]) out[k] = bounds[k][2];
   for (const k of Object.keys(choices) as (keyof typeof choices)[])
     Object.assign(out, { [k]: choices[k][0] });
-  Object.assign(out, { screens: {}, alt: '', hours: '', map: '', separate: false });return out;
+  Object.assign(out, {
+    screens: {},
+    opened: [],
+    region: false,
+    alt: '',
+    hours: '',
+    map: '',
+    separate: false,
+  });
+  return out;
 }
 export type FooterDesign = {
   ui: ReturnType<typeof controls>;
@@ -120,6 +147,7 @@ export type FooterDesign = {
   action: string;
   success: string;
   link: string;
+  campaignTarget: string;
   photo: string;
   mobile: string;
   focus: number;
@@ -133,7 +161,7 @@ export function defaults(layout: Layout): FooterDesign {
     business = layout === 'Comercial';
   return {
     version: 2,
-    ui: controls(),
+    ui: { ...controls(), benefitPhone: 'Carrusel' },
     layout,
     active: true,
     blocks: {
@@ -150,7 +178,9 @@ export function defaults(layout: Layout): FooterDesign {
     colors: {},
     brand: '',
     description: '',
-    logo: '', logoDark: '', address: '',
+    logo: '',
+    logoDark: '',
+    address: '',
     logoMode: 'Texto',
     font: premium || layout === 'Editorial' ? 'Serif' : 'Heredar',
     align: mini || premium ? 'center' : 'left',
@@ -165,6 +195,8 @@ export function defaults(layout: Layout): FooterDesign {
         title: 'Tienda',
         links: [
           { label: 'Todos los productos', target: 'catalog' },
+          { label: 'Categorías', target: 'categories' },
+          { label: 'Conjuntos', target: 'outfits' },
           { label: 'Inicio', target: 'home' },
         ],
       },
@@ -199,6 +231,7 @@ export function defaults(layout: Layout): FooterDesign {
     action: '',
     success: '',
     link: '/productos',
+    campaignTarget: '',
     photo: '',
     mobile: '',
     focus: 50,
@@ -246,6 +279,7 @@ export function readFooter(raw: unknown): FooterDesign | undefined {
           .slice(0, n)
           .map((x) => ({ label: clean(x.label), target: clean(x.target, 1800), hidden: x.hidden === true }))
       : [];
+  if (!object(raw.ui) || !raw.ui.benefitPhone) out.ui.benefitPhone = 'Grilla';
   for (const k of ['active', 'newsletter', 'light'] as const) out[k] = flag(raw[k], out[k]);
   for (const k of blockNames) out.blocks[k] = flag(raw.blocks[k], out.blocks[k]);
   if (object(raw.colors))
@@ -256,7 +290,9 @@ export function readFooter(raw: unknown): FooterDesign | undefined {
   for (const k of [
     'brand',
     'description',
-    'logo', 'logoDark', 'address',
+    'logo',
+    'logoDark',
+    'address',
     'phone',
     'email',
     'whats',
@@ -272,6 +308,8 @@ export function readFooter(raw: unknown): FooterDesign | undefined {
   ] as const)
     if (typeof raw[k] === 'string')
       out[k] = clean(raw[k], ['logo', 'logoDark', 'photo', 'mobile', 'link'].includes(k) ? 1800 : 500);
+  if (typeof raw.campaignTarget === 'string' && /^(category|menu|product|page):.+/.test(raw.campaignTarget))
+    out.campaignTarget = clean(raw.campaignTarget, 1800);
   for (const [k, lo, hi] of [
     ['size', 18, 200],
     ['tracking', -5, 40],
@@ -298,6 +336,8 @@ export function readFooter(raw: unknown): FooterDesign | undefined {
     for (const k of blockNames)
       if (object(v.screens) && v.screens[k] !== undefined)
         out.ui.screens[k] = pick(v.screens[k], screens, 'Ambos');
+    out.ui.region = v.region === true;
+    out.ui.opened = strings(v.opened, 7).filter((k) => /^(col[0-4]|contact|shops)$/.test(k));
     out.ui.alt = clean(v.alt, 240);
     out.ui.hours = clean(v.hours, 240);
     out.ui.map = clean(v.map, 1800);
@@ -310,7 +350,8 @@ export function readFooter(raw: unknown): FooterDesign | undefined {
   out.mode = pick(raw.mode, ['Texto', 'Iconos'], out.mode);
   out.delivery = pick(raw.delivery, ['Texto', 'Iconos'], out.delivery);
   out.branchIds = strings(raw.branchIds, 24);
-  for(const k of ['payExcluded','shipExcluded','payOnly','shipOnly'] as const) if(Array.isArray(raw[k])) out[k]=raw[k].slice(0,32).map(v=>clean(v));
+  for (const k of ['payExcluded', 'shipExcluded', 'payOnly', 'shipOnly'] as const)
+    if (Array.isArray(raw[k])) out[k] = raw[k].slice(0, 32).map((v) => clean(v));
   out.excluded = strings(raw.excluded, 32);
   if (Array.isArray(raw.socials)) out.socials = items(raw.socials, 10);
   if (Array.isArray(raw.columns))
@@ -321,7 +362,7 @@ export function readFooter(raw: unknown): FooterDesign | undefined {
   if (Array.isArray(raw.benefits))
     out.benefits = raw.benefits
       .filter(object)
-      .slice(0, 5)
+      .slice(0, 8)
       .map((b) => ({
         hidden: b.hidden === true,
         label: clean(b.label),
@@ -333,9 +374,12 @@ export function readFooter(raw: unknown): FooterDesign | undefined {
 }
 
 /** Intersección con los nombres vigentes del checkout, nunca crea proveedores. */
-export function permitsMethod(d: FooterDesign, kind: 'pay'|'ship', name: string) {
-  const only=d[kind==='pay'?'payOnly':'shipOnly'];
-  const exclude=d[kind==='pay'?'payExcluded':'shipExcluded']??d.excluded;
-  const norm=(s:string)=>s.trim().toLowerCase();
-  return !!name.trim() && (only ? only.some(v=>norm(v)===norm(name)) : !exclude.some(v=>norm(v)===norm(name)));
+export function permitsMethod(d: FooterDesign, kind: 'pay' | 'ship', name: string) {
+  const only = d[kind === 'pay' ? 'payOnly' : 'shipOnly'];
+  const exclude = d[kind === 'pay' ? 'payExcluded' : 'shipExcluded'] ?? d.excluded;
+  const norm = (s: string) => s.trim().toLowerCase();
+  return (
+    !!name.trim() &&
+    (only ? only.some((v) => norm(v) === norm(name)) : !exclude.some((v) => norm(v) === norm(name)))
+  );
 }

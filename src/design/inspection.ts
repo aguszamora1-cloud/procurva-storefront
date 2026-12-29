@@ -241,11 +241,11 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
   }
   function resolve(el: EventTarget | null): Target | undefined {
     if (!(el instanceof Element)) return;
-    const legacy = el.closest('footer[data-enhanced] .pc-legal,footer[data-enhanced] a[href="https://procurva.app"]');
-    if(legacy)return {element:legacy,id:legacy.matches('a')?'footer:12':'footer:10',name:'Pie de página'};
+    const legacy = el.closest('footer[data-enhanced] .pc-legal,footer[data-enhanced] .fv-sign,footer[data-enhanced] .ms-ft__priv,footer[data-enhanced]>.border-t button,footer[data-enhanced].ga-foot>div:not(.fv-mount) >button');
+    if(legacy)return {element:el.closest('a,button')??legacy,id:legacy.matches('.fv-sign')?'footer:12':'footer:10',name:legacy.matches('.fv-sign')?'Marca ProCurva':'Información legal'};
     const zone = el.closest<HTMLElement>('[data-footer-zone]');
     if (zone && zone.closest('footer') && /^(?:[0-9]|1[0-2])$/.test(zone.dataset.footerZone ?? ''))
-      return {element:zone, id:'footer:'+zone.dataset.footerZone,name:'Pie de página'};
+      return {element:el.closest('a,button,img,.fv-title,.fv-copy p,.fv-copy small,.fv-shop,.fv-methods span,.fv-band>div')??zone, id:'footer:'+zone.dataset.footerZone,name:['Diseño','Identidad de marca','Beneficios','Imagen y contenido','Columnas y enlaces','Datos de contacto','Redes sociales','Locales','Medios de pago','Medios de envío','Información legal','Apariencia','Marca ProCurva'][Number(zone.dataset.footerZone)]};
     const custom = el.closest<HTMLElement>('[data-pc-instance]');
     if (custom?.dataset.pcInstance) return block(custom, custom.dataset.pcInstance);
     const core = sectionElementOf(el),
@@ -264,12 +264,13 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
       return { element: el, id: 'product_layout', name: 'Ficha de producto' };
     if (location.pathname === '/checkout') return { element: el, id: 'checkout', name: 'Pagos y entrega' };
   }
+  let selectedFooter:Target|undefined;
   let pending = 0;
   function paint() {
     pending = 0;
     outline.style.display = 'none';
     if (!enabled) return;
-    let target = hovered;
+    let target = hovered ?? (marked==='footer' && selectedFooter?.element.isConnected ? selectedFooter : undefined);
     if (!target?.element.isConnected) {
       target = pinned = marked ? locate(marked) : undefined;
     }
@@ -310,10 +311,12 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
   }
   function capture(e: Event) {
     if (!enabled) return;
+    if(['contextmenu','dragstart'].includes(e.type) && !(e.target instanceof Element && e.target.closest('footer[data-enhanced]')))return;
     const target = resolve(e.target);
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.type === 'click' && target) {
+      selectedFooter=target.id.startsWith('footer:')?target:undefined;
       hovered = target;
       schedule();
       select(target.id);
@@ -384,7 +387,7 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
     document.addEventListener('load', schedule, true);
     const root = document.getElementById('root');
     if (root) new MutationObserver(schedule).observe(root, { childList: true, subtree: true });
-    for (const name of ['click', 'mousedown', 'pointerdown', 'submit', 'auxclick'])
+    for (const name of ['click', 'mousedown', 'pointerdown', 'submit', 'auxclick','contextmenu','dragstart'])
       window.addEventListener(name, capture, true);
   }
   return (v: boolean, key: string, names: Record<string, string>, focus?: string) => {
@@ -393,6 +396,7 @@ function installPicker(select: (value: string) => void, params: URLSearchParams)
       if (key !== marked) pinned = undefined;
       if (focus || !v || hovered?.id !== key) hovered = undefined;
     }
+    if(!v||key!=='footer'||focus)selectedFooter=undefined;
     enabled = v;
     labels = names || {};
     marked = typeof key === 'string' ? key : '';

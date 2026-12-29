@@ -17,7 +17,7 @@ test('Footer V2 requiere versión, elección explícita y estructura completa',(
 test('Footer V2 limita el contrato y las URL configurables',()=>{
  const d=readFooter({...defaults('Premium'),colors:{paper:'url(https://example.invalid/)',ink:'#abC456'},width:1,benefits:Array(9).fill({label:'texto'}),columns:[{links:[null,3]}]});
  assert.deepEqual(d.colors,{ink:'#abC456'});
- assert.equal(d.width,720);assert.equal(d.benefits.length,5);assert.equal(d.columns[0].links.length,0);
+ assert.equal(d.width,720);assert.equal(d.benefits.length,8);assert.equal(d.columns[0].links.length,0);
  for(const v of ['javascript:alert(1)','data:text/html,','//example.org','https://user@demo.org','https://demo.org\\p','http://demo.org','https://localhost'])assert.equal(safeLink(v),'');
  assert.equal(safeLink('https://example.org/tienda'),'https://example.org/tienda');
 });
@@ -44,3 +44,30 @@ test('las listas manuales no agregan proveedores ni se mezclan con los envíos',
  d.payOnly=[]; assert.deepEqual(visible('pay',['Tarjeta']),[]);
  delete d.payOnly; assert.deepEqual(visible('pay',['Efectivo']),['Efectivo']);
 });
+
+test('el carrusel se ofrece al elegir Comercial y el documento anterior mantiene grilla',()=>{
+ const d=defaults('Comercial');
+ assert.equal(readFooter(d).ui.benefitPhone,'Carrusel');
+ delete d.ui.benefitPhone;
+ assert.equal(readFooter(d).ui.benefitPhone,'Grilla');
+ Object.assign(d.ui,{opacity:1000,bottomPhone:-1,opened:['shops','ajeno','col1','col7'],style:'otro'});
+ const ui=readFooter(d).ui;
+ assert.equal(ui.opacity,100);assert.equal(ui.bottomPhone,0);assert.deepEqual(ui.opened,['shops','col1']);assert.equal(ui.style,'Sólida');
+ for(const count of [1,2,3,4,5,6,7,8,9,10]){
+ const benefits=Array.from({length:count},(_,i)=>({label:String(i),detail:'Condición '+i}));
+ assert.deepEqual(readFooter({...d,benefits}).benefits.map(x=>x.detail),benefits.slice(0,8).map(x=>x.detail))
+ }
+})
+
+test('la campaña conserva sus referencias internas separadas del enlace web',()=>{
+ const d=defaults('Editorial')
+ for(const campaignTarget of ['category:Mujer','menu:guia','page:faq','product:item']){
+   const parsed=readFooter({...d,campaignTarget})
+   assert.equal(parsed.campaignTarget,campaignTarget)
+   assert.equal(parsed.link,'/productos')
+ }
+ for(const campaignTarget of ['javascript:bad','https://otro.invalid','menu:',false]){
+   assert.equal(readFooter({...d,campaignTarget}).campaignTarget,'')
+ }
+ assert.equal(readFooter({...d,link:'https://example.org/talles'}).link,'https://example.org/talles')
+})

@@ -6,7 +6,6 @@ import {
   useRef,
   useSyncExternalStore,
   type CSSProperties,
-  type ReactNode,
 } from 'react';
 import {
   ArrowRight,
@@ -16,6 +15,8 @@ import {
   Truck,
   Store,
   CreditCard,
+  Wallet,
+  CalendarDays,
   RotateCcw,
   Headphones,
   Tag,
@@ -28,13 +29,30 @@ import { catalogoTienda } from '@/lib/catalogoTienda';
 import { usePoliticasDelPie } from '@/lib/legal/fuente';
 import { footerPolicyLinks } from '@/lib/footerPolicies';
 import { supabase } from '@/lib/supabase';
-import { effectiveShippingCost, evalFreeShipping, fetchCheckoutShippingOptions, type ShippingOption } from '@/lib/shipping';
+import {
+  effectiveShippingCost,
+  evalFreeShipping,
+  fetchCheckoutShippingOptions,
+  type ShippingOption,
+} from '@/lib/shipping';
 import { storeScopeValues } from '@/lib/storeScope';
-import { DEFAULT_SHIPPING_PROMISE_TITLE, trustBadgeBacked, installmentsOffer, transferViaMercadoPago, storePayMethods, cashScope, footerPayments } from '@/lib/payMethods';
+import {
+  DEFAULT_SHIPPING_PROMISE_TITLE,
+  trustBadgeBacked,
+  installmentsOffer,
+  transferViaMercadoPago,
+  storePayMethods,
+  cashScope,
+  footerPayments,
+} from '@/lib/payMethods';
 import { permitsMethod, safeLink, icons, blockNames, type FooterDesign, type Item } from './contract';
 import mercadoPago from './mercado-pago.svg';
 import './styles.css';
-
+import { Group, Band } from './Blocks';
+import mark from './isotipo.png';
+import { instagramHref } from '@/lib/storeConfig';
+import { getStoreCountry, currencyCode } from '@/lib/regional';
+import { TrackingForm } from '@/components/header/TrackingForm';
 
 function photo(value: string, company: string) {
   try {
@@ -82,19 +100,6 @@ function wa(raw: string) {
   const digits = raw.replace(/\D/g, '');
   return /^\d{7,16}$/.test(digits) ? 'https://wa.me/' + digits : '';
 }
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  const [open, toggle] = useState(false);
-  return (
-    <div className="fv-group" data-expanded={open}>
-      <strong>{title}</strong>
-      <button type="button" aria-expanded={open} onClick={() => toggle(!open)}>
-        {title}
-        <span aria-hidden>{open ? '−' : '+'}</span>
-      </button>
-      <div>{children}</div>
-    </div>
-  );
-}
 function Campaign({
   d,
   c,
@@ -115,7 +120,13 @@ function Campaign({
 
   const hidden = phone && d.ui.mobilePhoto === 'Oculta';
   if (d.newsletter) return null;
-  if (!d.title && !d.copy && (!d.action || !href) && (hidden || !image || d.side === 'Sin imagen'))
+  if (
+    !d.caption &&
+    !d.title &&
+    !d.copy &&
+    (!d.action || !href) &&
+    (hidden || !image || broken === image + mobile || d.side === 'Sin imagen')
+  )
     return null;
   return (
     <div data-footer-zone="3" className={'fv-campaign' + (inline ? ' fv-inline' : '')} data-side={d.side}>
@@ -132,30 +143,33 @@ function Campaign({
           />
         </picture>
       )}
-      <div className="fv-copy">
-        {d.caption && <small>{d.caption}</small>}
-        <div className="fv-title">{d.title}</div>
-        {d.copy && <p>{d.copy}</p>}
-        {(
-          href &&
-          d.action && (
+      {(d.title || d.copy || d.caption || (d.action && href)) && (
+        <div className="fv-copy">
+          {d.caption && <small>{d.caption}</small>}
+          <div className="fv-title">{d.title}</div>
+          {d.copy && <p>{d.copy}</p>}
+          {href && d.action && (
             <a href={href} rel="noopener noreferrer">
               {d.action} <ArrowRight />
             </a>
-          )
-        )}
-      </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
 export function Footer({
   config: c,
   d,
-  catalogKey, categories, storeKey,
+  catalogKey,
+  categories,
+  storeKey,
 }: {
   config: StoreConfig;
   d: FooterDesign;
-  catalogKey: string; storeKey: string; categories?: import('../visual').CategoryDraft[];
+  catalogKey: string;
+  storeKey: string;
+  categories?: import('../visual').CategoryDraft[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [broken, fail] = useState('');
@@ -188,10 +202,35 @@ export function Footer({
   const band = p.band || '#58202b',
     cream = p.cream || '#ede4d6';
   const name = d.brand.trim() || c.name;
-  const src = photo(d.logoMode === 'Original' ? c.logoUrl : (dark && d.logoDark) || d.logo || c.logoUrl, c.companyId);
+  const src = photo(
+    d.logoMode === 'Original' ? c.logoUrl : (dark && d.logoDark) || d.logo || c.logoUrl,
+    c.companyId,
+  );
   const hasLogo = d.logoMode !== 'Texto' && src && broken !== src;
   const policies = usePoliticasDelPie(footerPolicyLinks(c));
   const [notice, setNotice] = useState<{ label: string; text: string }>();
+  const [carrier, track] = useState('');
+  const tracking = c.menuItems.find((x) => x.id === carrier && x.kind === 'tracking');
+  const [outfits, enableOutfits] = useState(false);
+  const [promos, updatePromos] = useState<Item[]>([]);
+  useEffect(() => {
+    const el = ref.current?.closest('footer');
+    if (!el || !b.columns) return;
+    const nav = el.querySelector('.ms-ft__g');
+    const sync = () => {
+      enableOutfits(c.sections.outfits && !!document.getElementById('outfits'));
+      const next = Array.from(nav?.querySelectorAll<HTMLAnchorElement>('a[href^="/promo/"]') ?? []).map(
+        (a) => ({ label: a.textContent || '', target: a.pathname }),
+      );
+      updatePromos((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    sync();
+    const ob = new MutationObserver(sync);
+    if (nav) ob.observe(nav, { childList: true, subtree: true });
+    if (c.sections.outfits)
+      ob.observe(document.querySelector('main') ?? document.body, { childList: true, subtree: true });
+    return () => ob.disconnect();
+  }, [c.companyId, c.sections.outfits, b.columns]);
   const [policy, show] = useState('');
   const dialog = useRef<HTMLDialogElement>(null);
   const current = policies.find((x) => x.key === policy);
@@ -206,21 +245,45 @@ export function Footer({
     }),
     [data],
   );
-  const needsCategories=(b.columns && d.columns.some(col=>col.links.some(x=>!x.hidden && x.target.startsWith('category:')))) || (b.campaign && d.link.startsWith('category:'));
-  const [order, setOrder]=useState<{visible:boolean;category_name:string}[]>();
-  useEffect(()=>{
-    if(categories || !needsCategories) return;
-    let live=true;
-    void supabase.from('catalog_category_order').select('category_name,visible')
-      .eq('company_id',c.companyId).in('store_key',storeScopeValues(storeKey,''))
-      .then(({data,error})=>{if(live)setOrder(error?undefined:data??[])});
-    return ()=>{live=false};
-  },[c.companyId,storeKey,!!categories,needsCategories]);
-  const rows=categories ?? order;
-  const visibleCategory=(name:string)=>!!rows && available.categories.has(name) && !rows.some(row=>row.category_name===name && row.visible===false);
+  const destination = d.campaignTarget || d.link;
+  const needsCategories =
+    (b.columns &&
+      d.columns.some((col) => col.links.some((x) => !x.hidden && x.target.startsWith('category:')))) ||
+    (b.campaign && destination.startsWith('category:'));
+  const [order, setOrder] = useState<{ visible: boolean; category_name: string }[]>();
+  useEffect(() => {
+    if (categories || !needsCategories) return;
+    let live = true;
+    void supabase
+      .from('catalog_category_order')
+      .select('category_name,visible')
+      .eq('company_id', c.companyId)
+      .in('store_key', storeScopeValues(storeKey, ''))
+      .then(({ data, error }) => {
+        if (live) setOrder(error ? undefined : (data ?? []));
+      });
+    return () => {
+      live = false;
+    };
+  }, [c.companyId, storeKey, !!categories, needsCategories]);
+  const rows = categories ?? order;
+  const visibleCategory = (name: string) =>
+    !!rows &&
+    available.categories.has(name) &&
+    !rows.some((row) => row.category_name === name && row.visible === false);
   const channel = c.storeType === 'wholesale' ? 'mayorista' : 'minorista';
   const methods = storePayMethods(c);
-  const needShipping = b.benefits || auto || b.shipping || (b.payments && methods.includes('efectivo'));
+  const needShipping =
+    auto ||
+    b.shipping ||
+    (b.payments && methods.includes('efectivo')) ||
+    (b.benefits &&
+      u.benefits === 'Personalizados' &&
+      d.benefits.some(
+        (item) =>
+          !item.hidden &&
+          /env[ií]o|retiro|efectivo|contra entrega|pago/i.test(item.label + ' ' + item.detail),
+      ));
   useEffect(() => {
     let live = true;
     if (needShipping)
@@ -258,24 +321,27 @@ export function Footer({
     (x) => d.branchIds.includes(x.id) && ['showroom', 'local', 'pickup'].includes(x.location_type),
   );
   const payments = b.payments
-    ? footerPayments(methods, cashScope(options), c.paymentMethods).filter(
-        (x) => permitsMethod(d,'pay',x),
-      )
+    ? footerPayments(methods, cashScope(options), c.paymentMethods).filter((x) => permitsMethod(d, 'pay', x))
     : [];
-  const shipping = b.shipping ? options.filter((x) => permitsMethod(d,'ship',x.name)) : [];
+  const shipping = b.shipping ? options.filter((x) => permitsMethod(d, 'ship', x.name)) : [];
   const contact = [d.phone, d.email || c.contactEmail, wa(d.whats || c.whatsapp)].filter(
     (x) => x && linksFor(x),
   );
   const social: Record<string, string> = {
-    instagram: c.instagramUrl,
+    instagram: instagramHref(c.instagramUrl),
     tiktok: c.tiktokUrl,
     facebook: c.facebookUrl,
     whatsapp: wa(d.whats || c.whatsapp),
   };
   const plain: Record<string, string> = {
+    outfits: outfits ? '#outfits' : '',
     home: '/',
     catalog: '/productos',
-    categories: available.categories.size ? '/categorias' : '',
+    categories: [...available.categories].some(
+      (name) => !rows?.some((row) => row.category_name === name && row.visible === false),
+    )
+      ? '/categorias'
+      : '',
     cart: '/carrito',
     whatsapp: social.whatsapp,
     email: linksFor(d.email || c.contactEmail),
@@ -283,12 +349,17 @@ export function Footer({
     contact: b.contact && (contact.length || d.address || u.hours || safeLink(u.map)) ? '#fv-contact' : '',
   };
   function resolve(t: string) {
+    if (promos.some((p) => p.target === t)) return t;
     if (t === 'shops' && shops.length && b.shops) return '#fv-shops';
     if (Object.hasOwn(plain, t)) return plain[t];
     if (t.startsWith('menu:')) {
       const x = c.menuItems.find((x) => x.id === t.slice(5));
       if (x?.kind === 'link')
-        return ['/', '/productos', '/carrito'].includes(x.url) ? x.url : safeLink(x.url);
+        return /^\/(?:productos|categorias|carrito|(?:pagina|producto|categoria|promo|combo)\/[\w%~-]+)?$/.test(
+          x.url,
+        )
+          ? x.url
+          : safeLink(x.url);
     }
     if (t.startsWith('product:') && available.products.has(t.slice(8)))
       return '/producto/' + encodeURIComponent(t.slice(8));
@@ -300,6 +371,21 @@ export function Footer({
   }
   function link(x: Item, i: number) {
     if (x.hidden || !x.label.trim()) return null;
+    const tracker = c.menuItems.find((y) => 'menu:' + y.id === x.target);
+    if (tracker?.kind === 'tracking' && tracker.carriers.some((a) => safeLink(a.url)))
+      return (
+        <button
+          key={i}
+          type="button"
+          aria-haspopup="dialog"
+          onClick={() => {
+            track(tracker.id);
+            dialog.current?.showModal();
+          }}
+        >
+          {x.label}
+        </button>
+      );
     const pol = policies.find(
       (y) =>
         (({ ship: 'envios', returns: 'cambios', pay: 'pagos' }) as Record<string, string>)[x.target] ===
@@ -308,6 +394,7 @@ export function Footer({
     if (pol)
       return (
         <button
+          data-footer-zone="10"
           key={i}
           type="button"
           aria-haspopup="dialog"
@@ -351,7 +438,14 @@ export function Footer({
                     ? Music2
                     : Globe;
           return (
-            <a key={i} rel="noopener noreferrer" href={href} aria-label={label} title={label}>
+            <a
+              key={i}
+              rel="noopener noreferrer"
+              href={href}
+              data-footer-zone={target === 'whatsapp' ? 5 : 6}
+              aria-label={label}
+              title={label}
+            >
               <Icon />
             </a>
           );
@@ -364,7 +458,11 @@ export function Footer({
     </div>
   ) : null;
   const brand = b.identity && (
-    <div className="fv-brand" data-footer-zone="1">
+    <div
+      className="fv-brand"
+      data-stroke={premium && !hasLogo && u.style === 'Contorno'}
+      data-footer-zone="1"
+    >
       <a href="/" aria-label={name}>
         {hasLogo ? (
           <img
@@ -385,30 +483,45 @@ export function Footer({
   );
   const automatic: FooterDesign['benefits'] = [];
   if (auto) {
-    const list = footerPayments(methods, cashScope(options), c.paymentMethods).filter(
-      (x) => permitsMethod(d,'pay',x),
+    const list = footerPayments(methods, cashScope(options), c.paymentMethods).filter((x) =>
+      permitsMethod(d, 'pay', x),
     );
-    const offer=installmentsOffer(c);
-    if(offer && list.length && methods.includes('tarjeta') && !d.payOnly && !(d.payExcluded??d.excluded).some(v=>v.trim()))automatic.push({label:'Cuotas',detail:offer.text || offer.count+' cuotas',icon:'Tarjeta'});
-    if (list.length) automatic.push({ label: 'Medios de pago', detail: list.join(' · '), icon: 'Tarjeta' });
-    const pickup = options.find((x) => !x.requiresAddress && permitsMethod(d,'ship',x.name));
+    const offer = installmentsOffer(c);
+    if (
+      offer &&
+      list.length &&
+      methods.includes('tarjeta') &&
+      !d.payOnly &&
+      !(d.payExcluded ?? d.excluded).some((v) => v.trim())
+    )
+      automatic.push({
+        label: offer.text ? 'Cuotas' : offer.count + ' cuotas',
+        detail: offer.text || 'Con tarjeta',
+        icon: 'Cuotas',
+      });
+    if (list.length) automatic.push({ label: 'Medios de pago', detail: list.join(' · '), icon: 'Pago' });
+    const pickup = options.find((x) => !x.requiresAddress && permitsMethod(d, 'ship', x.name));
     if (pickup)
       automatic.push({
         label: pickup.cost === 0 ? 'Retiro sin cargo' : 'Retiro',
         detail: [pickup.name, pickup.readyTime].filter(Boolean).join(' · '),
         icon: 'Local',
       });
-    const free = evalFreeShipping(c.freeShippingFrom,c.freeShippingFrom);
-    const eligible=options.filter(x=>x.cost!==0 && effectiveShippingCost(x,free)===0 && permitsMethod(d,'ship',x.name));
-    if(free.active && eligible.length)automatic.push({
-      label:'Envío gratis desde '+formatPrice(free.threshold),
-      detail:eligible.map(x=>x.name).join(' · ')+' · Según destino y forma de pago',icon:'Envío',
-    });
-    else if (options.some((x) => x.requiresAddress && permitsMethod(d,'ship',x.name)))
+    const free = evalFreeShipping(c.freeShippingFrom, c.freeShippingFrom);
+    const eligible = options.filter(
+      (x) => x.cost !== 0 && effectiveShippingCost(x, free) === 0 && permitsMethod(d, 'ship', x.name),
+    );
+    if (free.active && eligible.length)
+      automatic.push({
+        label: 'Envío gratis desde ' + formatPrice(free.threshold),
+        detail: eligible.map((x) => x.name).join(' · ') + ' · Según destino y forma de pago',
+        icon: 'Envío',
+      });
+    else if (options.some((x) => x.requiresAddress && permitsMethod(d, 'ship', x.name)))
       automatic.push({
         label: 'Envíos según destino',
         detail: options
-          .filter((x) => x.requiresAddress && permitsMethod(d,'ship',x.name))
+          .filter((x) => x.requiresAddress && permitsMethod(d, 'ship', x.name))
           .map((x) => x.name)
           .join(' · '),
         icon: 'Envío',
@@ -423,31 +536,62 @@ export function Footer({
         destination: '#fv-shops',
       });
   }
-  const facts = {methods,cash:cashScope(options),transferViaMp:transferViaMercadoPago(c),
-    installments:!!installmentsOffer(c),shippingPromiseExplicit:c.shippingPromiseTitleExplicit===true,
-    defaultShippingTitle:DEFAULT_SHIPPING_PROMISE_TITLE};
-  function backed(item:FooterDesign['benefits'][number]){
-    if(!item.label.trim() || item.hidden) return false;
-    if(u.benefits==='Automáticos')return true;
-    const text=item.label+' '+item.detail;
-    if(/gratis|gratuit|sin (?:cargo|inter[eé]s)|%|\$|descuento|promoci[oó]n|oferta|\d+\s*(?:cuotas?|horas?|d[ií]as?)/i.test(text))return false;
-    if(/env[ií]os?/i.test(text) && !options.some(x=>x.requiresAddress&&permitsMethod(d,'ship',x.name)))return false;
-    if(/retiro/i.test(text) && !options.some(x=>!x.requiresAddress&&permitsMethod(d,'ship',x.name)))return false;
-    if(/cambios?|devoluci/i.test(text) && !policies.some(x=>x.key==='cambios'))return false;
-    if(/pagos?/i.test(text) && !footerPayments(methods,facts.cash,c.paymentMethods).length)return false;
-    if(/\b(visa|amex|mastercard|naranja|gocuotas)\b/i.test(text) && !footerPayments(methods,facts.cash,c.paymentMethods).some(v=>text.toLowerCase().includes(v.toLowerCase())))return false;
-    return trustBadgeBacked(text,facts)===true;
+  const facts = {
+    methods,
+    cash: cashScope(options),
+    transferViaMp: transferViaMercadoPago(c),
+    installments: !!installmentsOffer(c),
+    shippingPromiseExplicit: c.shippingPromiseTitleExplicit === true,
+    defaultShippingTitle: DEFAULT_SHIPPING_PROMISE_TITLE,
+  };
+  function backed(item: FooterDesign['benefits'][number]) {
+    if (!item.label.trim() || item.hidden) return false;
+    if (u.benefits === 'Automáticos') return true;
+    const text = item.label + ' ' + item.detail;
+    if (
+      /gratis|gratuit|sin (?:cargo|inter[eé]s)|%|\$|descuento|promoci[oó]n|oferta|\d+\s*(?:cuotas?|horas?|d[ií]as?)/i.test(
+        text,
+      )
+    )
+      return false;
+    if (
+      /env[ií]os?/i.test(text) &&
+      !options.some((x) => x.requiresAddress && permitsMethod(d, 'ship', x.name))
+    )
+      return false;
+    if (/retiro/i.test(text) && !options.some((x) => !x.requiresAddress && permitsMethod(d, 'ship', x.name)))
+      return false;
+    if (/cambios?|devoluci/i.test(text) && !policies.some((x) => x.key === 'cambios')) return false;
+    if (/pagos?/i.test(text) && !footerPayments(methods, facts.cash, c.paymentMethods).length) return false;
+    if (
+      /\b(visa|amex|mastercard|naranja|gocuotas)\b/i.test(text) &&
+      !footerPayments(methods, facts.cash, c.paymentMethods).some((v) =>
+        text.toLowerCase().includes(v.toLowerCase()),
+      )
+    )
+      return false;
+    return trustBadgeBacked(text, facts) === true;
   }
   const benefits =
     b.benefits &&
     (u.benefits === 'Automáticos' ? automatic : d.benefits)
       .filter(backed)
       .map(({ label, detail, icon, destination }, i) => {
-        const Icon = [Truck, CreditCard, RotateCcw, Store, Headphones, Tag][icons.indexOf(icon)] ?? Tag;
+        const Icon =
+          [Truck, CreditCard, RotateCcw, Store, Headphones, Tag, CalendarDays, Wallet][icons.indexOf(icon)] ??
+          Tag;
         const info = policies.find(
           (x) =>
             x.key ===
-            ({ Envío: 'envios', Tarjeta: 'pagos', Cambio: 'cambios' } as Record<string, string>)[icon],
+            (
+              {
+                Envío: 'envios',
+                Tarjeta: 'pagos',
+                Pago: 'pagos',
+                Cuotas: 'pagos',
+                Cambio: 'cambios',
+              } as Record<string, string>
+            )[icon],
         );
         return (
           <div key={i}>
@@ -476,9 +620,20 @@ export function Footer({
           </div>
         );
       });
+  const cols = d.columns.map((col, i) =>
+    i !== 0
+      ? col
+      : {
+          ...col,
+          links: [
+            ...col.links,
+            ...promos.filter((p) => !d.columns.some((x) => x.links.some((l) => l.target === p.target))),
+          ],
+        },
+  );
   const flat =
     compact && phone
-      ? d.columns
+      ? cols
           .filter((x) => !x.hidden)
           .flatMap((col) => col.links)
           .map(link)
@@ -486,21 +641,27 @@ export function Footer({
       : [];
   const columns =
     b.columns &&
-    (compact && phone ? (flat.length > 0 &&
-      <div className="fv-links" data-footer-zone="4">
-        {flat}
-      </div>
-    ) : (
-      d.columns.map((col, i) => {
-        const links = col.links.map(link).filter(Boolean);
-        if (col.hidden || !links.length) return null;
-        return (
-          <div key={i} data-footer-zone="4">
-            {compact ? links : <Group title={col.title || 'Enlaces'}>{links}</Group>}
+    (compact && phone
+      ? flat.length > 0 && (
+          <div className="fv-links" data-footer-zone="4">
+            {flat}
           </div>
-        );
-      })
-    ));
+        )
+      : cols.map((col, i) => {
+          const links = col.links.map(link).filter(Boolean);
+          if (col.hidden || !links.length) return null;
+          return (
+            <div key={i} data-footer-zone="4">
+              {compact ? (
+                links
+              ) : (
+                <Group start={u.opened.includes('col' + i)} title={col.title || 'Enlaces'}>
+                  {links}
+                </Group>
+              )}
+            </div>
+          );
+        }));
   const visual: CSSProperties = {
     '--paper': paper,
     '--ink': ink,
@@ -518,7 +679,7 @@ export function Footer({
         : d.font === 'Sans'
           ? 'Arial, sans-serif'
           : 'var(--font-heading,inherit)',
-    '--inset': u.inset+'%',
+    '--inset': u.inset + '%',
     '--cols': u.columns,
     '--soc': u.socialSize + 'px',
     '--cover': u.fit === 'Cubrir' ? 'cover' : 'contain',
@@ -534,6 +695,9 @@ export function Footer({
           ? 'Georgia,serif'
           : 'Arial,sans-serif',
     '--copy-align': u.textAlign,
+    '--mark-color': premium && p.brand ? contrast(paper, p.brand) : contrast(paper, p.titles || ink),
+    '--mark-opacity': premium ? u.opacity / 100 : 1,
+    '--mark-bottom': (small ? u.bottomPhone : u.bottom) + 'px',
     '--brand-width': (small ? u.brandWidthPhone : u.brandWidth) + '%',
     '--brand-gap': (small ? u.brandGapPhone : u.brandGap) + 'px',
     '--logo-h': (small ? u.logoHeightPhone : u.logoHeight) + 'px',
@@ -567,15 +731,17 @@ export function Footer({
       el.style.fontSize = base + 'px';
       if (el.clientWidth && el.scrollWidth > el.clientWidth)
         el.style.fontSize = Math.max(18, ((base * el.clientWidth) / el.scrollWidth) * 0.984) + 'px';
-      if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = 'normal';
+      if (premium && !phone) el.style.fontSize = Math.max(18, parseFloat(el.style.fontSize) * 0.8) + 'px';
+      // Nunca conservar nowrap entre dos anchos mientras llega el próximo cuadro.
+      el.style.whiteSpace = 'normal';
     };
-    let raf=0;
-    let last=-1;
-    const ob = new ResizeObserver(([entry])=>{
-      if (!entry || entry.contentRect.width===last)return;
-      last=entry.contentRect.width;
+    let raf = 0;
+    let last = -1;
+    const ob = new ResizeObserver(([entry]) => {
+      if (!entry || entry.contentRect.width === last) return;
+      last = entry.contentRect.width;
       cancelAnimationFrame(raf);
-      raf=requestAnimationFrame(fit);
+      raf = requestAnimationFrame(fit);
     });
     ob.observe(el);
     fit();
@@ -585,14 +751,28 @@ export function Footer({
       cancelAnimationFrame(raf);
       document.fonts.removeEventListener('loadingdone', fit);
     };
-  }, [small, u.sizePhone, name, hasLogo, d.size, d.font, d.weight, d.tracking, b.identity, premium]);
+  }, [
+    small,
+    u.sizePhone,
+    name,
+    hasLogo,
+    d.size,
+    d.font,
+    d.weight,
+    d.tracking,
+    b.identity,
+    premium,
+    phone,
+    u.trackPhone,
+    u.weightPhone,
+  ]);
   const letter = b.campaign ? (
     <Campaign
       d={d}
       c={c}
       inline={premium && !atTop && !below}
       phone={phone}
-      href={d.link === '/productos' ? d.link : resolve(d.link)}
+      href={destination === '/productos' ? destination : resolve(destination)}
     />
   ) : null;
   return (
@@ -607,11 +787,7 @@ export function Footer({
       data-align={small ? u.alignPhone : d.align}
       data-footer-zone="0"
     >
-      {benefits && benefits.length > 0 && (
-        <div className="fv-band" data-footer-zone="2">
-          {benefits}
-        </div>
-      )}
+      {benefits && benefits.length > 0 && <Band phone={phone} mode={u.benefitPhone} items={benefits} />}
       {(!premium || atTop) && letter}
       <div className="fv-body">
         <div className="fv-grid">
@@ -624,7 +800,7 @@ export function Footer({
           {columns}
           {b.contact && !!(contact.length || d.address || u.hours || safeLink(u.map)) && (
             <div data-footer-zone="5" id="fv-contact">
-              <Group title="Contacto">
+              <Group start={u.opened.includes('contact')} title="Contacto">
                 {d.address && <p>{d.address}</p>}
                 {u.hours && <p>{u.hours}</p>}
                 {safeLink(u.map) && (
@@ -642,9 +818,9 @@ export function Footer({
           )}
           {b.shops && shops.length > 0 && (
             <div data-footer-zone="7" id="fv-shops">
-              <Group title="Locales">
+              <Group start={u.opened.includes('shops')} title="Locales">
                 {shops.map((x) => (
-                  <div key={x.id}>
+                  <div className="fv-shop" key={x.id}>
                     <b>{x.name}</b>
                     <p>{[x.address_line, x.city, x.province].filter(Boolean).join(', ')}</p>
                     {x.hours?.ranges?.map((r, i) => (
@@ -674,9 +850,21 @@ export function Footer({
               <div data-footer-zone="8">
                 {payments.map((x) => (
                   <span key={x}>
-                    {d.mode==='Iconos' && x==='Mercado Pago'
-                      ? <img className="fv-mp" src={mercadoPago} width="84" height="34" alt={x} loading="lazy" />
-                      : <>{d.mode === 'Iconos' && <CreditCard />}{x}</>}
+                    {d.mode === 'Iconos' && x === 'Mercado Pago' ? (
+                      <img
+                        className="fv-mp"
+                        src={mercadoPago}
+                        width="84"
+                        height="34"
+                        alt={x}
+                        loading="lazy"
+                      />
+                    ) : (
+                      <>
+                        {d.mode === 'Iconos' && <CreditCard />}
+                        {x}
+                      </>
+                    )}
                   </span>
                 ))}
               </div>
@@ -698,7 +886,25 @@ export function Footer({
       <div className="fv-return">
         <span className="fv-rights">
           © {new Date().getFullYear()} {c.name}
+          {u.region && (
+            <small>
+              {' '}
+              · {getStoreCountry() === 'PY' ? 'Paraguay' : 'Argentina'} · {currencyCode()}
+            </small>
+          )}
         </span>
+        {c.showPoweredBy && (
+          <a
+            className="fv-sign"
+            data-footer-zone="12"
+            href="https://procurva.app"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <img alt="" width="18" height="18" src={mark} />
+            Creado con <b>ProCurva</b>
+          </a>
+        )}
         <button
           type="button"
           onClick={() => {
@@ -715,7 +921,7 @@ export function Footer({
       </div>
       <dialog
         ref={dialog}
-        aria-label={notice?.label || current?.label || 'Información'}
+        aria-label={tracking?.label || notice?.label || current?.label || 'Información'}
         onClose={() => {
           show('');
           setNotice(undefined);
@@ -724,6 +930,12 @@ export function Footer({
         <button type="button" onClick={() => dialog.current?.close()}>
           Cerrar
         </button>
+        {tracking?.kind === 'tracking' && (
+          <TrackingForm
+            key={tracking.id}
+            item={{ ...tracking, carriers: tracking.carriers.filter((a) => safeLink(a.url)) }}
+          />
+        )}
         <strong>{notice?.label || current?.label}</strong>
         <p style={{ whiteSpace: 'pre-line' }}>{notice?.text || current?.text}</p>
       </dialog>
