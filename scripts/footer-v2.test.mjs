@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {defaults,layouts,readFooter,safeLink} from '../src/design/footer/contract.ts';
+import {defaults,layouts,permitsMethod,readFooter,safeLink} from '../src/design/footer/contract.ts';
 import {hasVisualSettings} from '../src/design/approval.ts';
 
 test('Footer V2 requiere versión, elección explícita y estructura completa',()=>{
@@ -34,4 +34,13 @@ test('Ajustes por pantalla válidos, sin alterar fuentes ni contactos al normali
  assert.equal(d.ui.fit,'Cubrir');assert.equal(d.tracking,0);
  assert.equal(readFooter({...original,ui:null}).ui.columns,2);
  assert.deepEqual(original.ui.screens,{});
+});
+
+test('las listas manuales no agregan proveedores ni se mezclan con los envíos',()=>{
+ const d=readFooter({...defaults('Comercial'),payOnly:['Tarjeta','Ausente'],shipExcluded:['Tarjeta']});
+ const visible=(kind,names)=>names.filter(x=>permitsMethod(d,kind,x));
+ assert.deepEqual(visible('pay',['Tarjeta','Efectivo']),['Tarjeta']);
+ assert.deepEqual(visible('ship',['Tarjeta','Entrega']),['Entrega']);
+ d.payOnly=[]; assert.deepEqual(visible('pay',['Tarjeta']),[]);
+ delete d.payOnly; assert.deepEqual(visible('pay',['Efectivo']),['Efectivo']);
 });

@@ -23,17 +23,19 @@ import {
   Globe,
 } from 'lucide-react';
 import type { StoreConfig, StorefrontLocation } from '@/lib/types';
-import { productCategories } from '@/lib/utils';
+import { productCategories, formatPrice } from '@/lib/utils';
 import { catalogoTienda } from '@/lib/catalogoTienda';
 import { usePoliticasDelPie } from '@/lib/legal/fuente';
 import { footerPolicyLinks } from '@/lib/footerPolicies';
 import { supabase } from '@/lib/supabase';
-import { fetchCheckoutShippingOptions, type ShippingOption } from '@/lib/shipping';
-import { storePayMethods, cashScope, footerPayments } from '@/lib/payMethods';
-import { safeLink, icons, blockNames, type FooterDesign, type Item } from './contract';
+import { effectiveShippingCost, evalFreeShipping, fetchCheckoutShippingOptions, type ShippingOption } from '@/lib/shipping';
+import { storeScopeValues } from '@/lib/storeScope';
+import { DEFAULT_SHIPPING_PROMISE_TITLE, trustBadgeBacked, installmentsOffer, transferViaMercadoPago, storePayMethods, cashScope, footerPayments } from '@/lib/payMethods';
+import { permitsMethod, safeLink, icons, blockNames, type FooterDesign, type Item } from './contract';
+import mercadoPago from './mercado-pago.svg';
 import './styles.css';
 
-const simulation = import.meta.env.MODE === 'e2e' && location.hostname === '127.0.0.1';
+
 function photo(value: string, company: string) {
   try {
     const url = new URL(value, location.origin);
@@ -107,13 +109,13 @@ function Campaign({
   inline: boolean;
 }) {
   const [broken, fail] = useState('');
-  const [sent, done] = useState(false);
+
   const image = photo(d.photo, c.companyId) || photo(d.mobile, c.companyId),
     mobile = photo(d.mobile, c.companyId);
-  const form = d.newsletter && simulation && c.isPro && !c.sections.newsletter && !c.newsletterPopup.enabled;
+
   const hidden = phone && d.ui.mobilePhoto === 'Oculta';
-  if (d.newsletter && !form) return null;
-  if (!form && !d.title && !d.copy && (!d.action || !href) && (hidden || !image || d.side === 'Sin imagen'))
+  if (d.newsletter) return null;
+  if (!d.title && !d.copy && (!d.action || !href) && (hidden || !image || d.side === 'Sin imagen'))
     return null;
   return (
     <div data-footer-zone="3" className={'fv-campaign' + (inline ? ' fv-inline' : '')} data-side={d.side}>
@@ -132,51 +134,9 @@ function Campaign({
       )}
       <div className="fv-copy">
         {d.caption && <small>{d.caption}</small>}
-        <div className="fv-title">{d.title || (form ? 'Novedades de ' + c.name : '')}</div>
+        <div className="fv-title">{d.title}</div>
         {d.copy && <p>{d.copy}</p>}
-        {form ? (
-          <form
-            onKeyDown={(event) => {
-              if (
-                event.key === 'Enter' &&
-                event.target instanceof HTMLInputElement &&
-                event.target.type === 'email'
-              ) {
-                event.preventDefault();
-                if (event.currentTarget.reportValidity()) done(true);
-              }
-            }}
-            onSubmit={(e) => {
-              e.preventDefault();
-              done(true);
-            }}
-          >
-            <div>
-              <input
-                aria-label="Correo electrónico de prueba"
-                type="email"
-                required
-                maxLength={254}
-                placeholder={d.placeholder}
-                autoComplete="off"
-              />
-              <button
-                type="button"
-                aria-label={d.action || 'Probar suscripción'}
-                onClick={(e) => {
-                  if (e.currentTarget.form?.reportValidity()) done(true);
-                }}
-              >
-                {d.action}
-                <ArrowRight />
-              </button>
-            </div>
-            <label>
-              <input required type="checkbox" /> Acepto recibir novedades · Simulación local
-            </label>
-            <p role="status">{sent ? 'Simulación sin alta ni envío. ' + d.success : ''}</p>
-          </form>
-        ) : (
+        {(
           href &&
           d.action && (
             <a href={href} rel="noopener noreferrer">
@@ -191,11 +151,11 @@ function Campaign({
 export function Footer({
   config: c,
   d,
-  catalogKey,
+  catalogKey, categories, storeKey,
 }: {
   config: StoreConfig;
   d: FooterDesign;
-  catalogKey: string;
+  catalogKey: string; storeKey: string; categories?: import('../visual').CategoryDraft[];
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [broken, fail] = useState('');
@@ -228,7 +188,7 @@ export function Footer({
   const band = p.band || '#58202b',
     cream = p.cream || '#ede4d6';
   const name = d.brand.trim() || c.name;
-  const src = photo(d.logoMode === 'Original' ? c.logoUrl : d.logo || c.logoUrl, c.companyId);
+  const src = photo(d.logoMode === 'Original' ? c.logoUrl : (dark && d.logoDark) || d.logo || c.logoUrl, c.companyId);
   const hasLogo = d.logoMode !== 'Texto' && src && broken !== src;
   const policies = usePoliticasDelPie(footerPolicyLinks(c));
   const [notice, setNotice] = useState<{ label: string; text: string }>();
@@ -246,9 +206,21 @@ export function Footer({
     }),
     [data],
   );
+  const needsCategories=(b.columns && d.columns.some(col=>col.links.some(x=>!x.hidden && x.target.startsWith('category:')))) || (b.campaign && d.link.startsWith('category:'));
+  const [order, setOrder]=useState<{visible:boolean;category_name:string}[]>();
+  useEffect(()=>{
+    if(categories || !needsCategories) return;
+    let live=true;
+    void supabase.from('catalog_category_order').select('category_name,visible')
+      .eq('company_id',c.companyId).in('store_key',storeScopeValues(storeKey,''))
+      .then(({data,error})=>{if(live)setOrder(error?undefined:data??[])});
+    return ()=>{live=false};
+  },[c.companyId,storeKey,!!categories,needsCategories]);
+  const rows=categories ?? order;
+  const visibleCategory=(name:string)=>!!rows && available.categories.has(name) && !rows.some(row=>row.category_name===name && row.visible===false);
   const channel = c.storeType === 'wholesale' ? 'mayorista' : 'minorista';
   const methods = storePayMethods(c);
-  const needShipping = auto || b.shipping || (b.payments && methods.includes('efectivo'));
+  const needShipping = b.benefits || auto || b.shipping || (b.payments && methods.includes('efectivo'));
   useEffect(() => {
     let live = true;
     if (needShipping)
@@ -287,10 +259,10 @@ export function Footer({
   );
   const payments = b.payments
     ? footerPayments(methods, cashScope(options), c.paymentMethods).filter(
-        (x) => !d.excluded.some((s) => s.trim() === x),
+        (x) => permitsMethod(d,'pay',x),
       )
     : [];
-  const shipping = b.shipping ? options.filter((x) => !d.excluded.some((s) => s.trim() === x.name)) : [];
+  const shipping = b.shipping ? options.filter((x) => permitsMethod(d,'ship',x.name)) : [];
   const contact = [d.phone, d.email || c.contactEmail, wa(d.whats || c.whatsapp)].filter(
     (x) => x && linksFor(x),
   );
@@ -303,11 +275,12 @@ export function Footer({
   const plain: Record<string, string> = {
     home: '/',
     catalog: '/productos',
+    categories: available.categories.size ? '/categorias' : '',
     cart: '/carrito',
     whatsapp: social.whatsapp,
     email: linksFor(d.email || c.contactEmail),
     shops: b.shops && shops.length ? '#fv-shops' : '',
-    contact: b.contact && (contact.length || u.hours || safeLink(u.map)) ? '#fv-contact' : '',
+    contact: b.contact && (contact.length || d.address || u.hours || safeLink(u.map)) ? '#fv-contact' : '',
   };
   function resolve(t: string) {
     if (t === 'shops' && shops.length && b.shops) return '#fv-shops';
@@ -319,7 +292,7 @@ export function Footer({
     }
     if (t.startsWith('product:') && available.products.has(t.slice(8)))
       return '/producto/' + encodeURIComponent(t.slice(8));
-    if (t.startsWith('category:') && available.categories.has(t.slice(9)))
+    if (t.startsWith('category:') && visibleCategory(t.slice(9)))
       return '/categoria/' + encodeURIComponent(t.slice(9));
     const page = c.menuItems.find((x) => 'page:' + x.id === t);
     if (page?.kind === 'page' && /^[\w-]+$/.test(page.slug)) return '/pagina/' + page.slug;
@@ -413,21 +386,29 @@ export function Footer({
   const automatic: FooterDesign['benefits'] = [];
   if (auto) {
     const list = footerPayments(methods, cashScope(options), c.paymentMethods).filter(
-      (x) => !d.excluded.includes(x),
+      (x) => permitsMethod(d,'pay',x),
     );
+    const offer=installmentsOffer(c);
+    if(offer && list.length && methods.includes('tarjeta') && !d.payOnly && !(d.payExcluded??d.excluded).some(v=>v.trim()))automatic.push({label:'Cuotas',detail:offer.text || offer.count+' cuotas',icon:'Tarjeta'});
     if (list.length) automatic.push({ label: 'Medios de pago', detail: list.join(' · '), icon: 'Tarjeta' });
-    const pickup = options.find((x) => !x.requiresAddress && !d.excluded.includes(x.name));
+    const pickup = options.find((x) => !x.requiresAddress && permitsMethod(d,'ship',x.name));
     if (pickup)
       automatic.push({
         label: pickup.cost === 0 ? 'Retiro sin cargo' : 'Retiro',
         detail: [pickup.name, pickup.readyTime].filter(Boolean).join(' · '),
         icon: 'Local',
       });
-    if (options.some((x) => x.requiresAddress && !d.excluded.includes(x.name)))
+    const free = evalFreeShipping(c.freeShippingFrom,c.freeShippingFrom);
+    const eligible=options.filter(x=>x.cost!==0 && effectiveShippingCost(x,free)===0 && permitsMethod(d,'ship',x.name));
+    if(free.active && eligible.length)automatic.push({
+      label:'Envío gratis desde '+formatPrice(free.threshold),
+      detail:eligible.map(x=>x.name).join(' · ')+' · Según destino y forma de pago',icon:'Envío',
+    });
+    else if (options.some((x) => x.requiresAddress && permitsMethod(d,'ship',x.name)))
       automatic.push({
         label: 'Envíos según destino',
         detail: options
-          .filter((x) => x.requiresAddress && !d.excluded.includes(x.name))
+          .filter((x) => x.requiresAddress && permitsMethod(d,'ship',x.name))
           .map((x) => x.name)
           .join(' · '),
         icon: 'Envío',
@@ -442,10 +423,25 @@ export function Footer({
         destination: '#fv-shops',
       });
   }
+  const facts = {methods,cash:cashScope(options),transferViaMp:transferViaMercadoPago(c),
+    installments:!!installmentsOffer(c),shippingPromiseExplicit:c.shippingPromiseTitleExplicit===true,
+    defaultShippingTitle:DEFAULT_SHIPPING_PROMISE_TITLE};
+  function backed(item:FooterDesign['benefits'][number]){
+    if(!item.label.trim() || item.hidden) return false;
+    if(u.benefits==='Automáticos')return true;
+    const text=item.label+' '+item.detail;
+    if(/gratis|gratuit|sin (?:cargo|inter[eé]s)|%|\$|descuento|promoci[oó]n|oferta|\d+\s*(?:cuotas?|horas?|d[ií]as?)/i.test(text))return false;
+    if(/env[ií]os?/i.test(text) && !options.some(x=>x.requiresAddress&&permitsMethod(d,'ship',x.name)))return false;
+    if(/retiro/i.test(text) && !options.some(x=>!x.requiresAddress&&permitsMethod(d,'ship',x.name)))return false;
+    if(/cambios?|devoluci/i.test(text) && !policies.some(x=>x.key==='cambios'))return false;
+    if(/pagos?/i.test(text) && !footerPayments(methods,facts.cash,c.paymentMethods).length)return false;
+    if(/\b(visa|amex|mastercard|naranja|gocuotas)\b/i.test(text) && !footerPayments(methods,facts.cash,c.paymentMethods).some(v=>text.toLowerCase().includes(v.toLowerCase())))return false;
+    return trustBadgeBacked(text,facts)===true;
+  }
   const benefits =
     b.benefits &&
     (u.benefits === 'Automáticos' ? automatic : d.benefits)
-      .filter((x) => x.label.trim())
+      .filter(backed)
       .map(({ label, detail, icon, destination }, i) => {
         const Icon = [Truck, CreditCard, RotateCcw, Store, Headphones, Tag][icons.indexOf(icon)] ?? Tag;
         const info = policies.find(
@@ -490,7 +486,7 @@ export function Footer({
       : [];
   const columns =
     b.columns &&
-    (compact && phone ? (
+    (compact && phone ? (flat.length > 0 &&
       <div className="fv-links" data-footer-zone="4">
         {flat}
       </div>
@@ -522,6 +518,7 @@ export function Footer({
         : d.font === 'Sans'
           ? 'Arial, sans-serif'
           : 'var(--font-heading,inherit)',
+    '--inset': u.inset+'%',
     '--cols': u.columns,
     '--soc': u.socialSize + 'px',
     '--cover': u.fit === 'Cubrir' ? 'cover' : 'contain',
@@ -572,12 +569,20 @@ export function Footer({
         el.style.fontSize = Math.max(18, ((base * el.clientWidth) / el.scrollWidth) * 0.984) + 'px';
       if (el.scrollWidth > el.clientWidth + 1) el.style.whiteSpace = 'normal';
     };
-    const ob = new ResizeObserver(fit);
+    let raf=0;
+    let last=-1;
+    const ob = new ResizeObserver(([entry])=>{
+      if (!entry || entry.contentRect.width===last)return;
+      last=entry.contentRect.width;
+      cancelAnimationFrame(raf);
+      raf=requestAnimationFrame(fit);
+    });
     ob.observe(el);
     fit();
     document.fonts.addEventListener('loadingdone', fit);
     return () => {
       ob.disconnect();
+      cancelAnimationFrame(raf);
       document.fonts.removeEventListener('loadingdone', fit);
     };
   }, [small, u.sizePhone, name, hasLogo, d.size, d.font, d.weight, d.tracking, b.identity, premium]);
@@ -617,9 +622,10 @@ export function Footer({
             </div>
           )}
           {columns}
-          {b.contact && !!(contact.length || u.hours || safeLink(u.map)) && (
+          {b.contact && !!(contact.length || d.address || u.hours || safeLink(u.map)) && (
             <div data-footer-zone="5" id="fv-contact">
               <Group title="Contacto">
+                {d.address && <p>{d.address}</p>}
                 {u.hours && <p>{u.hours}</p>}
                 {safeLink(u.map) && (
                   <a href={safeLink(u.map)} rel="noopener noreferrer">
@@ -668,8 +674,9 @@ export function Footer({
               <div data-footer-zone="8">
                 {payments.map((x) => (
                   <span key={x}>
-                    {d.mode === 'Iconos' && <CreditCard />}
-                    {x}
+                    {d.mode==='Iconos' && x==='Mercado Pago'
+                      ? <img className="fv-mp" src={mercadoPago} width="84" height="34" alt={x} loading="lazy" />
+                      : <>{d.mode === 'Iconos' && <CreditCard />}{x}</>}
                   </span>
                 ))}
               </div>

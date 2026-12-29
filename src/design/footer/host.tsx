@@ -35,7 +35,7 @@ export function attach() {
   });
   observer.observe(document.body, { childList: true, subtree: true });
   return {
-    update(config: StyledStore, filter: Parameters<typeof productFilterKey>[0]) {
+    update(config: StyledStore, filter: Parameters<typeof productFilterKey>[0], storeKey: string, categories?: import('../visual').CategoryDraft[]) {
       const design = readFooter(config.footerV2);
       if (!design?.active) {
         render = undefined;
@@ -50,7 +50,7 @@ export function attach() {
         ':' +
         productFilterKey(filter) +
         (config.hideOutOfStock ? '|hide0' : '');
-      render = () => root?.render(<Footer config={config} d={design} catalogKey={key} />);
+      render = () => root?.render(<Footer config={config} d={design} catalogKey={key} storeKey={storeKey} categories={categories} />);
       if (footer?.isConnected) render();
       else scan();
     },

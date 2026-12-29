@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useStoreStatus } from '@/context/StoreProvider';
+import { useStoreStatus, useDesignDraft } from '@/context/StoreProvider';
 import type { StyledStore } from './appearance';
 import { useLayoutEffect } from 'react';
 import { useStore } from '@/context/StoreProvider';
@@ -14,6 +14,7 @@ export const useMountedSurface =
 function useVerifiedSurface(mounted: string | null) {
   const config: StyledStore = useStore();
   const status = useStoreStatus();
+  const categories=useDesignDraft()?.categories;
   const host = useRef<ReturnType<typeof import('./footer/host').attach> | undefined>(undefined);
   const key = [config.companyId, status.storeKey, config.storeType, mounted].join(':');
   useLayoutEffect(
@@ -35,13 +36,13 @@ function useVerifiedSurface(mounted: string | null) {
       .then((m) => {
         if (stopped) return;
         host.current ??= m.attach();
-        host.current.update(config, status.productFilter);
+        host.current.update(config, status.productFilter, status.storeKey ?? config.storeType, categories);
       })
       .catch(() => console.warn('[footer] Se conserva el pie original'));
     return () => {
       stopped = true;
     };
-  }, [config, key, status.productFilter, mounted]);
+  }, [config, key, status.productFilter, mounted, categories]);
   useLayoutEffect(() => {
     const event = pendingScreens.get(config);
     if (!event) return;
