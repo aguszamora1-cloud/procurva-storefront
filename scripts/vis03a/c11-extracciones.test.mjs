@@ -243,6 +243,7 @@ for (const x of EXTRACTIONS) {
 const CART = 'src/context/CartContext.tsx';
 const CATEGORIES = 'src/hooks/useCategories.ts';
 const HERO = 'src/components/Hero.tsx';
+const PROMOS = 'src/context/PromotionsContext.tsx';
 
 function expectedDesign(base, path) {
   let src = gitShow(base, path);
@@ -276,6 +277,18 @@ function expectedDesign(base, path) {
              '.map((b) => ({ focus:bannerPosition(b, config, isMobile), image: first(' + args + ')');
       }
       once('              key={s.image}\n', '              key={s.image}\n              style={s.focus ? {objectPosition:s.focus} : undefined}\n');
+      break;
+    case PROMOS:
+      // Pedido de Agus 30/12/2026 (HUELLA APROBADA por Agus): sólo se calla el ANUNCIO de la
+      // promo por cantidad en el producto. `promotions`, que es lo que cobra el carrito, no cambia.
+      once("import { useStoreStatus } from '@/context/StoreProvider';", "import { useStore, useStoreStatus } from '@/context/StoreProvider';");
+      once('  const { companyId, storeType } = useStoreStatus();\n',
+           '  const { companyId, storeType } = useStoreStatus();\n  // Sólo lo que se ANUNCIA en el producto: el carrito calcula con `promotions`.\n  const { showQuantityOnProduct } = useStore();\n');
+      once('      quantityPromoForProduct(product, promotions, effectiveStoreType, color),\n    [promotions, effectiveStoreType],',
+           '      showQuantityOnProduct ? quantityPromoForProduct(product, promotions, effectiveStoreType, color) : null,\n    [promotions, effectiveStoreType, showQuantityOnProduct],');
+      once('const promo = quantityPromoForProduct(product, promotions, effectiveStoreType, color);', 'const promo = quantityPromoFor(product, color);');
+      once('quantityPromoMessage(promo, effectiveStoreType) : null;\n    },\n    [promotions, effectiveStoreType],',
+           'quantityPromoMessage(promo, effectiveStoreType) : null;\n    },\n    [quantityPromoFor, effectiveStoreType],');
       break;
     default:
       assert.fail('Cambio no admitido: ' + path);
@@ -313,7 +326,7 @@ test('C11 · la lib que usan las dos versiones es la de la base (contraste, carr
   // VIS-03 · H9 (aprobado por Agus 14/12): types.ts suma SOLO el campo opcional `templateRef`
   // de StoreConfig (la referencia del catálogo nuevo). Ninguna regla cambia: el resto de la
   // lista sigue idéntico a la base y types.ts, sin ese bloque exacto, también.
-  exactDesignDiff(BASE, LIB.filter((f) => f !== 'src/lib/types.ts'), [CART]);
+  exactDesignDiff(BASE, LIB.filter((f) => f !== 'src/lib/types.ts'), [CART, PROMOS]);
   const H9_TYPES = '  /**\n   * H9: la referencia guardada {id, version} tal cual, validada sólo en su forma,\n   * para el catálogo nuevo de plantillas (templates/registry). `template` sigue\n   * siendo sólo de las v1 y no cambia. Puede faltar en una entrada de caché\n   * anterior: leer con guarda.\n   */\n  templateRef?: StoreTemplateRef | null;\n';
   const types = readFileSync(resolve(repoRoot, 'src/lib/types.ts'), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(types.split(H9_TYPES).length, 2, 'types.ts: el bloque de templateRef, exactamente una vez');
@@ -323,7 +336,11 @@ test('C11 · la lib que usan las dos versiones es la de la base (contraste, carr
   const ARRIBA = " | 'above-name';";
   assert.equal(types.split(VOLANTA).length, 2, 'types.ts: el bloque de la volanta, exactamente una vez');
   assert.equal(types.split(ARRIBA).length, 3, 'types.ts: la posición nueva, exactamente dos veces');
-  const sinAgregados = types.replace(H9_TYPES, '').replace(VOLANTA, '').replaceAll(ARRIBA, ';');
+  // Pedido de Agus 30/12/2026 (HUELLA APROBADA por Agus): ocultar cantidades y combos en el producto.
+  const FICHA_RAW = '  // «Elegí cómo comprar» en el producto. En false no se muestran; el carrito descuenta igual.\n  show_quantity_on_product?: boolean;       // default true: 2 remeras, 3 remeras…\n  show_combos_on_product?: boolean;         // default true\n';
+  const FICHA_CFG = '  /** Mostrar en el producto las promos por cantidad / los combos. El carrito los aplica igual. */\n  showQuantityOnProduct: boolean;\n  showCombosOnProduct: boolean;\n';
+  for (const b of [FICHA_RAW, FICHA_CFG]) assert.equal(types.split(b).length, 2, 'types.ts: cada bloque de la ficha, exactamente una vez');
+  const sinAgregados = types.replace(H9_TYPES, '').replace(VOLANTA, '').replaceAll(ARRIBA, ';').replace(FICHA_RAW, '').replace(FICHA_CFG, '');
   assert.equal(sinAgregados, gitShow(BASE, 'src/lib/types.ts'), 'types.ts cambió además de lo declarado');
 });
 

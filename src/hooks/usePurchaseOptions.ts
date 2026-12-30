@@ -105,7 +105,7 @@ export function usePurchaseOptions(args: {
   }, [product, variants, selectedColor, selectedSize, priceFor, promoForProduct]);
 
   const quantity = useMemo(() => {
-    if (!product || !line || tier.hasTiers || storeType === 'wholesale') return [] as UnitsOption[];
+    if (!product || !line || tier.hasTiers || storeType === 'wholesale' || !config.showQuantityOnProduct) return [] as UnitsOption[];
     const mins = quantityThresholds(product, selectedColor, promotions, storeType);
     return unitsOptionsFromQuantity(line, mins, noun, { promotions, storeType }, config);
   }, [product, line, tier.hasTiers, selectedColor, promotions, storeType, noun, config]);

@@ -578,6 +578,9 @@ export function normalizeStoreConfig(resolved: ResolvedStorefront): StoreConfig 
       };
     })(),
 
+    showQuantityOnProduct: bool(s.show_quantity_on_product, true),
+    showCombosOnProduct: bool(s.show_combos_on_product, true),
+
     shippingPromiseEnabled: bool(s.shipping_promise_enabled, true),
     shippingPromiseTitle: shippingTitle,
     // ¿Título guardado por el comercio o «Envío rápido» por defecto? No cambia
