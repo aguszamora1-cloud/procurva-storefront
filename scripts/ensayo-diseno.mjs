@@ -62,6 +62,8 @@ export function verifyDesign() {
     ['751731dd4f7df6b3b4d30ca093f98fee6ea388d9','ede7f478d278fc15d1114910dbed68d8ca9e1877'],
     // Volanta del destacado y etiquetas arriba del nombre; huellas aprobadas por Agus el 30/12/2026.
     ['b914a829db9fc8f28da9b80ce1026b29bcf575aa','9456da4cc925287a196e68468aa9941288223319'],
+    // Ocultar cantidades y combos en el producto; huellas aprobadas por Agus el 30/12/2026.
+    ['81bd3a568931e41e5634b7d312b1e2a88946f6dc','82fd182599b3ff2ae67dc4480597b7f7b77dc42f'],
   ]) {
     git('merge-base','--is-ancestor',anterior,ref);
     assert.equal(git('diff','--exit-code',anterior,ref+'^','--',fin0),'');
