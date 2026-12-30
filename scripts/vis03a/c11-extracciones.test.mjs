@@ -317,7 +317,14 @@ test('C11 · la lib que usan las dos versiones es la de la base (contraste, carr
   const H9_TYPES = '  /**\n   * H9: la referencia guardada {id, version} tal cual, validada sólo en su forma,\n   * para el catálogo nuevo de plantillas (templates/registry). `template` sigue\n   * siendo sólo de las v1 y no cambia. Puede faltar en una entrada de caché\n   * anterior: leer con guarda.\n   */\n  templateRef?: StoreTemplateRef | null;\n';
   const types = readFileSync(resolve(repoRoot, 'src/lib/types.ts'), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(types.split(H9_TYPES).length, 2, 'types.ts: el bloque de templateRef, exactamente una vez');
-  assert.equal(types.replace(H9_TYPES, ''), gitShow(BASE, 'src/lib/types.ts'), 'types.ts cambió además de templateRef');
+  // Pedido y aprobado por Agus el 30/12/2026: sólo tipos, ninguna regla de precio ni carrito.
+  // Estilo de la volanta del destacado y etiquetas de tarjeta arriba del nombre.
+  const VOLANTA = "  /** Aspecto de la volanta: texto de color o bloque con movimiento. Sin esto, el texto chico de siempre. */\n  label_effect?: 'texto' | 'cinta' | 'letras' | 'barrido';\n  /** Color de la volanta con aspecto propio; vacío = acento de la tienda. */\n  label_color?: string;\n";
+  const ARRIBA = " | 'above-name';";
+  assert.equal(types.split(VOLANTA).length, 2, 'types.ts: el bloque de la volanta, exactamente una vez');
+  assert.equal(types.split(ARRIBA).length, 3, 'types.ts: la posición nueva, exactamente dos veces');
+  const sinAgregados = types.replace(H9_TYPES, '').replace(VOLANTA, '').replaceAll(ARRIBA, ';');
+  assert.equal(sinAgregados, gitShow(BASE, 'src/lib/types.ts'), 'types.ts cambió además de lo declarado');
 });
 
 // ── A.4 · Compra desde la ficha (core/pdp/buy.ts + shared/useBuy.ts) ─────────────

@@ -7,7 +7,8 @@ import { listPriceInfo, totalStock } from '@/lib/utils';
 import type { Product } from '@/lib/types';
 
 export type BadgeStyle = 'solid' | 'glass' | 'outline';
-export type BadgePosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+/** `above-name`: fuera de la foto, como texto de color arriba del nombre. */
+export type BadgePosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'above-name';
 
 export interface BadgeView {
   key: string;
@@ -161,5 +162,8 @@ export function useProductBadges(
   // UN SOLO badge por producto: gana el de mayor prioridad (ver el orden arriba).
   // Antes se mostraban hasta 2 y quedaban combinaciones ruidosas del tipo
   // "Últimas unidades" + "Nuevo"; ahora el más relevante manda.
-  return { outOfStock, badges: deduped.slice(0, 1), style, position, showIcons };
+  // Arriba del nombre, el descuento ya se lee en el precio que está justo abajo:
+  // ahí manda la etiqueta que escribió el comercio ("Más vendido").
+  const winner = (position === 'above-name' && deduped.find((b) => b.key === 'custom')) || deduped[0];
+  return { outOfStock, badges: winner ? [winner] : [], style, position, showIcons };
 }

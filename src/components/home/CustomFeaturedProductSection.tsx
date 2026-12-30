@@ -6,6 +6,7 @@ import { useProducts } from '@/hooks/useProducts';
 import { useStoreType } from '@/context/StoreProvider';
 import { usePromotions } from '@/context/PromotionsContext';
 import { PriceStack } from '@/components/PriceStack';
+import { FeaturedLabel } from '@/components/home/FeaturedLabel';
 
 // Diferido: el panel mayorista pesa ~78 kB y el inicio es de TODAS las tiendas.
 // Solo se baja cuando hay un producto destacado en una tienda mayorista.
@@ -239,9 +240,7 @@ function FeaturedSlide({
           </Link>
         )}
         <div className={`flex flex-col gap-4 ${imageRight ? 'md:order-1' : 'md:order-2'}`}>
-          {label && (
-            <p className="text-[calc(12px_*_var(--font-scale,1))] font-semibold uppercase tracking-[2px] opacity-70">{label}</p>
-          )}
+          {label && <FeaturedLabel text={label} effect={c.label_effect} color={c.label_color} background={c.background_color} />}
           <h2
             className={ty(
               'font-heading text-[calc(26px_*_var(--font-scale,1))] font-bold leading-[1.1] tracking-[-0.01em] md:text-[calc(36px_*_var(--font-scale,1))]',

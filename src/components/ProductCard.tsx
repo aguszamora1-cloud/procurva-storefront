@@ -3,7 +3,8 @@ import { useStore, useStoreType } from '@/context/StoreProvider';
 import { useWholesalePricing } from '@/context/WholesalePricingContext';
 import { usePromotions } from '@/context/PromotionsContext';
 import { applyPromoToPrice } from '@/lib/promotions';
-import { useProductBadges } from '@/hooks/useProductBadges';
+import { useProductBadges, type BadgePosition } from '@/hooks/useProductBadges';
+import { accentInk } from '@/lib/contrast';
 import type { Product } from '@/lib/types';
 import { PriceStack } from './PriceStack';
 import { WholesalePriceTable } from './WholesalePriceTable';
@@ -18,11 +19,13 @@ import { tamanoDeTarjeta } from '@/lib/fotoTamanos';
 // Clases del contenedor de badges según la esquina elegida. En las esquinas
 // inferiores se apila hacia arriba (flex-col-reverse) para no desbordar la card.
 // Strings completos para que Tailwind los detecte en build.
-const BADGE_POSITION_CLASSES: Record<'top-left' | 'top-right' | 'bottom-left' | 'bottom-right', string> = {
+const BADGE_POSITION_CLASSES: Record<BadgePosition, string> = {
   'top-left': 'left-2 top-2 md:left-3 md:top-3 items-start flex-col',
   'top-right': 'right-2 top-2 md:right-3 md:top-3 items-end flex-col',
   'bottom-left': 'left-2 bottom-2 md:left-3 md:bottom-3 items-start flex-col-reverse',
   'bottom-right': 'right-2 bottom-2 md:right-3 md:bottom-3 items-end flex-col-reverse',
+  // La etiqueta va fuera de la foto; acá sólo queda "Sin stock".
+  'above-name': 'left-2 top-2 md:left-3 md:top-3 items-start flex-col',
 };
 
 export function ProductCard({
@@ -45,7 +48,7 @@ export function ProductCard({
   // Los círculos de color se pueden apagar por tienda: una tienda cuyas variantes
   // no son colores reales (talles, medidas, "Único") termina con una fila de
   // grises sin sentido debajo del precio.
-  const { showVariantColors } = useStore();
+  const { showVariantColors, colorAccent, colorBackground } = useStore();
   const siblingColors = showVariantColors && product.variant_color ? product.sibling_colors ?? [] : [];
   const isWholesale = useStoreType() === 'wholesale';
   const { curveTiers, curvaSurtidaTiers, productPacks } = useWholesalePricing();
@@ -58,6 +61,8 @@ export function ProductCard({
   // La promo por cantidad ("LLEVANDO 2 = 10% OFF") solo se muestra en la ficha de
   // producto, no en las cards del listado → includeQuantityPromo: false.
   const { outOfStock, badges: visibleBadges, style: badgeStyle, position: badgePosition, showIcons } = useProductBadges(product, { includeQuantityPromo: false });
+  const aboveName = badgePosition === 'above-name';
+  const textBadge = aboveName && !outOfStock ? visibleBadges[0] : undefined;
 
   // Minorista: catálogo limpio (foto + nombre + precio, sin recuadro ni acciones
   // de compra). Mayorista conserva su tarjeta y el flujo suelto/curva del detalle.
@@ -94,7 +99,7 @@ export function ProductCard({
           {outOfStock ? (
             <CardBadge bg="#525252" variant={badgeStyle}>Sin stock</CardBadge>
           ) : (
-            visibleBadges.map((b) => (
+            !aboveName && visibleBadges.map((b) => (
               <CardBadge key={b.key} bg={b.bg} color={b.color} variant={badgeStyle}>
                 {showIcons && b.icon}
                 {b.label}
@@ -107,6 +112,17 @@ export function ProductCard({
       {/* Contenido */}
       <div className="flex flex-1 flex-col p-2.5 md:p-4">
         <Link to={detailHref} className="block">
+          {/* El renglón se reserva en todas las tarjetas: los nombres quedan a la misma
+              altura y nada se corre cuando llegan las promociones. */}
+          {aboveName && (
+            <p
+              data-etiqueta-nombre
+              className="mb-1 h-[1.35em] truncate text-[calc(13px_*_var(--font-scale,1))] font-semibold leading-[1.35]"
+              style={textBadge && { color: accentInk(textBadge.bg.startsWith('#') ? textBadge.bg : colorAccent, colorBackground) }}
+            >
+              {textBadge?.label}
+            </p>
+          )}
           <h3
             // v2: el nombre se recorta en celular a 3 renglones (4 en tiendas
             // mayoristas, cuyos nombres llevan la variante y son más largos) con el
