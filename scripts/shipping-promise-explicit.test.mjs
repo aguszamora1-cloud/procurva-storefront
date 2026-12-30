@@ -90,7 +90,7 @@ test('Classic no cambia: misma configuración normalizada que 6feaeac, salvo los
         // hideTransferOnline: lo agrega feat/ocultar-transferencia (14/12/2026); sin la clave vale false.
         assert.equal(hideTransferOnline, false);
         assert.equal(christmasSnowUntil, undefined, 'sin nieve');
-        assert.deepEqual(b, sinVolantaDeFabrica(a, b), `título ${tn}, subtítulo ${sn}, ${JSON.stringify(extra)}`);
+        assert.deepEqual(b, { ...sinVolantaDeFabrica(a, b), showQuantityOnProduct: true, showCombosOnProduct: true }, `título ${tn}, subtítulo ${sn}, ${JSON.stringify(extra)}`);
       }
 });
 

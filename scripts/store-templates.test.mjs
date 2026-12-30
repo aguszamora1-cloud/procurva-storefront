@@ -126,9 +126,19 @@ const FIXTURE_REGISTRY = [FIXTURE_DEF, { ...FIXTURE_DEF, version: 2, patch: { co
 test('golden: los payloads de ejemplo normalizan igual que antes de F0', () => {
   assert.deepEqual(Object.keys(golden).sort(), Object.keys(payloads).sort(), 'el golden no cubre los mismos payloads');
   for (const [name, p] of Object.entries(payloads)) {
+    for (const showQuantityOnProduct of [true, false]) {
+      for (const showCombosOnProduct of [true, false]) {
+        const input = clone(p);
+        input.settings = { ...input.settings,
+          show_quantity_on_product: showQuantityOnProduct,
+          show_combos_on_product: showCombosOnProduct };
+        assert.deepEqual(withoutTemplate(normalizeStoreConfig(input)),
+          { ...golden[name], showQuantityOnProduct, showCombosOnProduct }, name);
+      }
+    }
     const config = normalizeStoreConfig(clone(p));
     assert.equal(config.template, null, `${name}: sin plantilla guardada, template tiene que ser null`);
-    assert.deepEqual(withoutTemplate(config), golden[name], `${name}: la config normalizada cambió`);
+    assert.deepEqual(withoutTemplate(config), { ...golden[name], showQuantityOnProduct: true, showCombosOnProduct: true }, `${name}: la config normalizada cambió`);
   }
 });
 
@@ -173,7 +183,7 @@ test('referencia inválida o inexistente: misma config que sin plantilla, sin mu
       const { templateRef, ...rest } = withoutTemplate(config);
       if (shape) assert.deepEqual(templateRef, shape, `${name} ${JSON.stringify(bad)}: templateRef`);
       else assert.ok(!('templateRef' in config), `${name} ${JSON.stringify(bad)}: no tenía que agregar templateRef`);
-      assert.deepEqual(rest, golden[name], `${name} ${JSON.stringify(bad)}: cambió la config`);
+      assert.deepEqual(rest, { ...golden[name], showQuantityOnProduct: true, showCombosOnProduct: true }, `${name} ${JSON.stringify(bad)}: cambió la config`);
     }
   }
 });
@@ -556,7 +566,7 @@ test('ausencia de escrituras y efectos: funciones puras, entrada intacta, módul
 test('compatibilidad: configs guardadas antes del esquema 2 normalizan igual y resuelven Classic', () => {
   for (const [name, p] of Object.entries(payloads)) {
     const config = normalizeStoreConfig(clone(p));
-    assert.deepEqual(withoutTemplate(config), golden[name], `${name}: la config normalizada cambió con el esquema 2`);
+    assert.deepEqual(withoutTemplate(config), { ...golden[name], showQuantityOnProduct: true, showCombosOnProduct: true }, `${name}: la config normalizada cambió con el esquema 2`);
     assert.equal(resolveTemplateHeader(config.template), 'classic', `${name}: config.template de la tienda`);
     assert.equal(resolveTemplateHeader(p.settings?.template), 'classic', `${name}: settings.template crudo`);
   }
@@ -629,7 +639,7 @@ test('esquema 3: aplicar una tienda completa sólo guarda la referencia y normal
       assert.deepEqual({ ...payload.settings, template: undefined }, { ...antes, template: undefined }, `${name} ${def.id}: pisó settings`);
       const config = normalizeStoreConfig(payload);
       assert.deepEqual(config.template, { id: def.id, version: 1 }, `${name} ${def.id}`);
-      assert.deepEqual(withoutTemplate(config), golden[name], `${name} ${def.id}: cambió el resto de la config`);
+      assert.deepEqual(withoutTemplate(config), { ...golden[name], showQuantityOnProduct: true, showCombosOnProduct: true }, `${name} ${def.id}: cambió el resto de la config`);
       assert.equal(resolveTemplateApp(config.template), def.id);
       assert.equal(resolveTemplateHeader(config.template), 'classic');
     }
