@@ -1,0 +1,143 @@
+/* Volanta con movimiento del Producto destacado (FeaturedLabel.tsx).
+   Bloques planos y texto: sin brillos, sombras ni degradados. Sólo se animan
+   transform y clip-path, así que no mueve nada de lo que tiene alrededor. */
+.fl {
+  align-self: flex-start;
+  max-width: 100%;
+  font-size: calc(13px * var(--font-scale, 1));
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.fl-bloque {
+  padding: 7px 12px;
+  background: var(--fl-fondo);
+  color: var(--fl-texto);
+}
+
+/* Cinta: como la de embalaje, con los extremos cortados en diente. */
+.fl-cinta {
+  width: 15em;
+  overflow: hidden;
+  padding-inline: 0;
+  clip-path: polygon(
+    0 0, 100% 0, calc(100% - 4px) 12.5%, 100% 25%, calc(100% - 4px) 37.5%, 100% 50%, calc(100% - 4px) 62.5%, 100% 75%,
+    calc(100% - 4px) 87.5%, 100% 100%, 0 100%, 4px 87.5%, 0 75%, 4px 62.5%, 0 50%, 4px 37.5%, 0 25%, 4px 12.5%
+  );
+}
+.fl-pista {
+  display: flex;
+  width: max-content;
+  animation: fl-correr var(--fl-dura) linear infinite;
+}
+.fl-vuelta {
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+.fl-vuelta::after {
+  content: '';
+  width: 5px;
+  height: 5px;
+  margin-inline: 12px;
+  background: currentColor;
+}
+@keyframes fl-correr {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* Letras: cada una da una vuelta, en escalera; pares hacia arriba, impares hacia abajo. */
+.fl-letras {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.45em;
+}
+.fl-palabra {
+  display: inline-flex;
+}
+.fl-letra {
+  display: block;
+  height: 1.25em;
+  overflow: hidden;
+}
+.fl-letra > span {
+  display: flex;
+  flex-direction: column;
+  animation: fl-girar 3.6s cubic-bezier(0.7, 0, 0.2, 1) infinite;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.fl-letra > span > span {
+  height: 1.25em;
+}
+.fl-letra:nth-child(even) > span {
+  animation-name: fl-girar-inv;
+}
+@keyframes fl-girar {
+  0%,
+  72% {
+    transform: translateY(0);
+  }
+  88%,
+  100% {
+    transform: translateY(-50%);
+  }
+}
+@keyframes fl-girar-inv {
+  0%,
+  72% {
+    transform: translateY(-50%);
+  }
+  88%,
+  100% {
+    transform: translateY(0);
+  }
+}
+
+/* Barrido: el bloque entra por la izquierda, invierte el texto y sale por la derecha. */
+.fl-barrido {
+  position: relative;
+  padding: 7px 12px;
+  box-shadow: inset 0 0 0 1.5px currentColor;
+}
+.fl-barrido > .fl-bloque {
+  position: absolute;
+  inset: 0;
+  animation: fl-barrer 3.8s cubic-bezier(0.7, 0, 0.2, 1) infinite;
+}
+@keyframes fl-barrer {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  16%,
+  62% {
+    clip-path: inset(0);
+  }
+  78%,
+  100% {
+    clip-path: inset(0 0 0 100%);
+  }
+}
+
+/* Con mouse, al pasar por encima se frena para poder leerla. */
+@media (hover: hover) and (pointer: fine) {
+  .fl:hover * {
+    animation-play-state: paused;
+  }
+}
+/* Quien pidió menos movimiento ve el bloque quieto, con el texto una sola vez. */
+@media (prefers-reduced-motion: reduce) {
+  .fl * {
+    animation: none !important;
+  }
+  .fl-cinta {
+    width: fit-content;
+    padding-inline: 14px;
+  }
+  .fl-vuelta:not(:first-child),
+  .fl-vuelta::after {
+    display: none;
+  }
+}

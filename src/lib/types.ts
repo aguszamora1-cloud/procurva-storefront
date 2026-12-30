@@ -272,6 +272,10 @@ export interface CustomSectionFeaturedProductContent {
   product_id?: string;
   label?: string;
   body?: string;
+  /** Aspecto de la volanta: texto de color o bloque con movimiento. Sin esto, el texto chico de siempre. */
+  label_effect?: 'texto' | 'cinta' | 'letras' | 'barrido';
+  /** Color de la volanta con aspecto propio; vacío = acento de la tienda. */
+  label_color?: string;
   image_side?: 'left' | 'right';
   background_color?: string;
   text_color?: string;
@@ -908,7 +912,7 @@ export interface RawCatalogSettings {
   badges?: {
     // Globales (aplican a todos los badges por igual).
     style?: 'solid' | 'glass' | 'outline';
-    position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+    position?: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'above-name';
     show_icons?: boolean;
     // Por badge.
     low_stock?: { enabled?: boolean; color?: string; label?: string; threshold?: number };
@@ -1375,7 +1379,7 @@ export interface StoreConfig {
   badges: {
     // Globales (estilo, esquina de anclaje y si se muestran los íconos).
     style: 'solid' | 'glass' | 'outline';
-    position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right';
+    position: 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right' | 'above-name';
     showIcons: boolean;
     // Por badge.
     lowStock: { enabled: boolean; color: string; label: string; threshold: number };

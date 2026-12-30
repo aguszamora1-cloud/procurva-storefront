@@ -598,6 +598,16 @@ const CLASSIC_APPROVED = {
   'src/lib/legal/fuente.ts': '8e312fff48f369d1d2914b2eb2c7c9aca553116451ff3717fea404443a0ac9ce',
   'src/pages/legal/DocumentoLegal.tsx': '5e49b151d095ca80d5ef38d8bc92a2a687835baa5436080bbc72cafe7d96a007',
   'src/pages/legal/Solicitudes.tsx': '0928823537bc0acbbbb49b394d3024d751c680d1d5896a6d2af43af08bfa35fc',
+  // Pedido de Agus 30/12/2026: volanta del destacado con estilo propio (texto de color, letras, barrido,
+  // cinta) y etiquetas de las tarjetas arriba del nombre. Sin elegir nada, el marcado es el de siempre.
+  // Prueba: e2e/destacado/etiqueta.mjs. APROBADAS por Agus el 30/12/2026.
+  'src/components/ProductCard.tsx': 'b266217f3d277b8c3a16356731261f28a87e612896e62542dde97ab9f84ed2a8',
+  'src/components/home/CustomFeaturedProductSection.tsx': '354eeb67ed5af27d326ab39169ca32d4c4ce1401d9ffa100a031b8d9835b9413',
+  'src/components/home/FeaturedLabel.tsx': 'dfff3a491dccc179f3a57e21edbf16d4c90e5b7b8d5bd36601601b779db0a007',
+  'src/components/home/featuredLabel.css': 'c42191a63e10006ea6b461434c803817e251e25b7e94f859c234fa6dcb0fa5c1',
+  'src/hooks/useProductBadges.tsx': '4b67bb012ac7b5ec9b55ec9894c5c88212eab7cd6c4b433b93bb0bc9bf47a34b',
+  'src/lib/storeConfig.ts': 'b346a214a58fb7941ec66d564ff7d2aecea07f57ca4ad3d8cc09ba380b2ffc21',
+  'src/lib/types.ts': '043653b0a9a50b306d4a6c407524ad36b40787a2e2c360be473c923aaae9241f',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

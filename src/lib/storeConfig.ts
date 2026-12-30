@@ -636,12 +636,12 @@ export function normalizeStoreConfig(resolved: ResolvedStorefront): StoreConfig 
     badges: (() => {
       const b = s.badges ?? {};
       const num = (v: unknown, d: number) => (typeof v === 'number' && v > 0 ? v : d);
-      const POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
+      const POSITIONS = ['top-left', 'top-right', 'bottom-left', 'bottom-right', 'above-name'] as const;
       return {
         // Globales. Defaults conservadores para no alterar tiendas existentes.
         style: b.style === 'glass' || b.style === 'outline' ? b.style : 'solid',
         position: (POSITIONS as readonly string[]).includes(b.position as string)
-          ? (b.position as 'top-left' | 'top-right' | 'bottom-left' | 'bottom-right')
+          ? (b.position as (typeof POSITIONS)[number])
           : 'top-left',
         showIcons: bool(b.show_icons, true),
         lowStock: {
