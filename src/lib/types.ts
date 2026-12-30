@@ -869,6 +869,9 @@ export interface RawCatalogSettings {
   quantityTiersLayout?: 'cards' | 'list';   // default 'cards'
   quantityTiersShowSavings?: boolean;       // default false
   quantityTiersShowCardPrice?: boolean;     // default true
+  // «Elegí cómo comprar» en el producto. En false no se muestran; el carrito descuenta igual.
+  show_quantity_on_product?: boolean;       // default true: 2 remeras, 3 remeras…
+  show_combos_on_product?: boolean;         // default true
   // Shipping promise
   shipping_promise_enabled?: boolean;
   shipping_promise_title?: string;
@@ -1327,6 +1330,9 @@ export interface StoreConfig {
   quantityTiersLayout: 'cards' | 'list';
   quantityTiersShowSavings: boolean;
   quantityTiersShowCardPrice: boolean;
+  /** Mostrar en el producto las promos por cantidad / los combos. El carrito los aplica igual. */
+  showQuantityOnProduct: boolean;
+  showCombosOnProduct: boolean;
   // Shipping
   shippingPromiseEnabled: boolean;
   shippingPromiseTitle: string;

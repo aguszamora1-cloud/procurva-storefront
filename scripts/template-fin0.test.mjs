@@ -608,6 +608,13 @@ const CLASSIC_APPROVED = {
   'src/hooks/useProductBadges.tsx': '4b67bb012ac7b5ec9b55ec9894c5c88212eab7cd6c4b433b93bb0bc9bf47a34b',
   'src/lib/storeConfig.ts': 'b346a214a58fb7941ec66d564ff7d2aecea07f57ca4ad3d8cc09ba380b2ffc21',
   'src/lib/types.ts': '043653b0a9a50b306d4a6c407524ad36b40787a2e2c360be473c923aaae9241f',
+  // Pedido de Agus 30/12/2026: ocultar en el producto las cantidades y los combos; el carrito descuenta
+  // igual. Prendido por defecto. Prueba: e2e/destacado/ocultar.mjs. HUELLAS APROBADAS por Agus el 30/12/2026.
+  'src/components/combo/ComboProductHint.tsx': '3a19172e4165e5ee626f717f0345eb6efcc213bcb0540ed99a0da1e063620cec',
+  'src/context/PromotionsContext.tsx': 'a2fe79f1d91f973a0fe0de9ae581b7a8914cf9eb82e4641cda83bb6f6d5e1763',
+  'src/hooks/usePurchaseOptions.ts': 'a813aafc06e217693ee7964663b423d0efe16bff1958a442eb4dfda89e316454',
+  'src/lib/storeConfig.ts': '01d37762c0d08c395a5a63747cd769b9e4065795a3d25aaa0db779f4792c272e',
+  'src/lib/types.ts': 'b596464527f67c6de44f3f99346c66a98d948bc442f558d9c8534fc0df025dcf',
 };
 const contentHash = (file) =>
   createHash('sha256').update(readFileSync(resolve(repoRoot, file), 'utf8').replace(/\r\n/g, '\n')).digest('hex');

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
-import { useStoreStatus } from '@/context/StoreProvider';
+import { useStore, useStoreStatus } from '@/context/StoreProvider';
 import {
   bestPromoForProduct,
   colorPromoHintForProduct,
@@ -71,6 +71,8 @@ const PromotionsContext = createContext<PromotionsValue>({
 
 export function PromotionsProvider({ children }: { children: ReactNode }) {
   const { companyId, storeType } = useStoreStatus();
+  // Sólo lo que se ANUNCIA en el producto: el carrito calcula con `promotions`.
+  const { showQuantityOnProduct } = useStore();
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
@@ -136,16 +138,16 @@ export function PromotionsProvider({ children }: { children: ReactNode }) {
 
   const quantityPromoFor = useCallback(
     (product: PromoProduct, color?: string | null) =>
-      quantityPromoForProduct(product, promotions, effectiveStoreType, color),
-    [promotions, effectiveStoreType],
+      showQuantityOnProduct ? quantityPromoForProduct(product, promotions, effectiveStoreType, color) : null,
+    [promotions, effectiveStoreType, showQuantityOnProduct],
   );
 
   const quantityMessageFor = useCallback(
     (product: PromoProduct, color?: string | null) => {
-      const promo = quantityPromoForProduct(product, promotions, effectiveStoreType, color);
+      const promo = quantityPromoFor(product, color);
       return promo ? quantityPromoMessage(promo, effectiveStoreType) : null;
     },
-    [promotions, effectiveStoreType],
+    [quantityPromoFor, effectiveStoreType],
   );
 
   const colorPromoHintFor = useCallback(
